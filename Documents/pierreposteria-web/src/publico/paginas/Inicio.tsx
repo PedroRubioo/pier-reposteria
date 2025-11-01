@@ -1,5 +1,6 @@
-import { Award, ChevronLeft, ChevronRight, Clock, Heart, ShoppingCart, Star, TrendingUp } from 'lucide-react';
+﻿import { Award, ChevronLeft, ChevronRight, Clock, Heart, ShoppingCart, Star, TrendingUp } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 
 
 import producto1 from '../assets/imgStatic/productos/producto1.jpg';
@@ -14,7 +15,7 @@ const Inicio: React.FC = () => {
   const [isAutoPlaying, setIsAutoPlaying] = useState(true);
   const [visibleProducts, setVisibleProducts] = useState<Set<number>>(new Set());
   const [visibleFeatures, setVisibleFeatures] = useState<Set<number>>(new Set());
-  const [visibleTestimonials, setVisibleTestimonials] = useState<Set<number>>(new Set());
+  // Removed unused state
   const [visibleCTA, setVisibleCTA] = useState(false);
   const [visibleSucursales, setVisibleSucursales] = useState<Set<number>>(new Set());
   const [testimonialsVisible, setTestimonialsVisible] = useState(false);
@@ -32,21 +33,21 @@ const Inicio: React.FC = () => {
     {
       image: producto2,
       title: 'Rosca Cielito Lindo',
-      subtitle: 'Con glorias de Linares, un sabor único',
+      subtitle: 'Con glorias de Linares, un sabor Ãºnico',
     },
     {
       image: producto3,
-      title: 'Mostachón de Maracuyá',
-      subtitle: 'Explosión tropical en cada bocado',
+      title: 'MostachÃ³n de MaracuyÃ¡',
+      subtitle: 'ExplosiÃ³n tropical en cada bocado',
     },
     {
       image: producto4,
       title: 'Postres Cuchareables',
-      subtitle: 'Deliciosos y prácticos para disfrutar',
+      subtitle: 'Deliciosos y prÃ¡cticos para disfrutar',
     },
     {
       image: producto5,
-      title: 'Cafetería Artesanal',
+      title: 'CafeterÃ­a Artesanal',
       subtitle: 'Sodas italianas y bebidas especiales',
     },
   ];
@@ -57,18 +58,18 @@ const Inicio: React.FC = () => {
       name: 'Rosca Cielito Lindo',
       price: 250,
       image: producto2,
-      badge: '¡Novedad!',
+      badge: 'Â¡Novedad!',
       rating: 4.9,
-      description: 'Rosca única con glorias de Linares',
+      description: 'Rosca Ãºnica con glorias de Linares',
     },
     {
       id: 2,
-      name: 'Mostachón de Maracuyá',
+      name: 'MostachÃ³n de MaracuyÃ¡',
       price: 200,
       image: producto3,
       badge: 'Favorito',
       rating: 4.8,
-      description: 'Merengue artesanal con maracuyá fresco',
+      description: 'Merengue artesanal con maracuyÃ¡ fresco',
     },
     {
       id: 3,
@@ -102,7 +103,7 @@ const Inicio: React.FC = () => {
       name: 'Cheesecake de Fresa',
       price: 280,
       image: producto6,
-      badge: 'Clásico',
+      badge: 'ClÃ¡sico',
       rating: 4.8,
       description: 'Suave cheesecake con fresas frescas',
     },
@@ -112,12 +113,12 @@ const Inicio: React.FC = () => {
     {
       icon: <Award className="w-8 h-8" />,
       title: 'Calidad Premium',
-      description: 'Ingredientes seleccionados de la más alta calidad',
+      description: 'Ingredientes seleccionados de la mÃ¡s alta calidad',
       color: 'from-pier-dorado to-pier-dorado-oscuro',
     },
     {
       icon: <Clock className="w-8 h-8" />,
-      title: 'Entrega Rápida',
+      title: 'Entrega RÃ¡pida',
       description: 'Recoge tu pedido en 24-48 horas',
       color: 'from-pier-verde to-pier-verde-oscuro',
     },
@@ -129,29 +130,29 @@ const Inicio: React.FC = () => {
     },
     {
       icon: <Star className="w-8 h-8" />,
-      title: '15+ Años',
-      description: 'Experiencia y tradición en cada bocado',
+      title: '15+ AÃ±os',
+      description: 'Experiencia y tradiciÃ³n en cada bocado',
       color: 'from-yellow-400 to-amber-500',
     },
   ];
 
   const testimonials = [
     {
-      name: 'María González',
+      name: 'MarÃ­a GonzÃ¡lez',
       rating: 5,
-      comment: '¡Los mejores pasteles de Huejutla! El Mostachón de Maracuyá es increíble.',
-      date: 'Hace 2 días',
+      comment: 'Â¡Los mejores pasteles de Huejutla! El MostachÃ³n de MaracuyÃ¡ es increÃ­ble.',
+      date: 'Hace 2 dÃ­as',
     },
     {
-      name: 'Carlos Ramírez',
+      name: 'Carlos RamÃ­rez',
       rating: 5,
-      comment: 'Excelente servicio y calidad. La Rosca Cielito Lindo superó mis expectativas.',
+      comment: 'Excelente servicio y calidad. La Rosca Cielito Lindo superÃ³ mis expectativas.',
       date: 'Hace 1 semana',
     },
     {
-      name: 'Ana Martínez',
+      name: 'Ana MartÃ­nez',
       rating: 5,
-      comment: 'Pedí un pastel personalizado y quedó hermoso. Muy recomendado.',
+      comment: 'PedÃ­ un pastel personalizado y quedÃ³ hermoso. Muy recomendado.',
       date: 'Hace 2 semanas',
     },
   ];
@@ -184,12 +185,12 @@ const Inicio: React.FC = () => {
               setVisibleFeatures((prev) => new Set([...prev, featureIndex]));
             }
 
-            // Detectar sección completa de testimonios
+            // Detectar secciÃ³n completa de testimonios
             if (entry.target.hasAttribute('data-testimonials-section')) {
               setTestimonialsVisible(true);
             }
 
-            // Detectar sección completa de sucursales
+            // Detectar secciÃ³n completa de sucursales
             if (entry.target.hasAttribute('data-sucursales-section')) {
               setSucursalesVisible(true);
             }
@@ -198,7 +199,7 @@ const Inicio: React.FC = () => {
               setVisibleCTA(true);
             }
           } else {
-            // IMPORTANTE: Resetear la animación cuando sale del viewport
+            // IMPORTANTE: Resetear la animaciÃ³n cuando sale del viewport
             const index = Number(entry.target.getAttribute('data-product-index'));
             if (!isNaN(index)) {
               setVisibleProducts((prev) => {
@@ -217,12 +218,12 @@ const Inicio: React.FC = () => {
               });
             }
 
-            // Resetear sección completa de testimonios
+            // Resetear secciÃ³n completa de testimonios
             if (entry.target.hasAttribute('data-testimonials-section')) {
               setTestimonialsVisible(false);
             }
 
-            // Resetear sección completa de sucursales
+            // Resetear secciÃ³n completa de sucursales
             if (entry.target.hasAttribute('data-sucursales-section')) {
               setSucursalesVisible(false);
             }
@@ -283,12 +284,9 @@ const Inicio: React.FC = () => {
                   {slide.subtitle}
                 </p>
                 <div className="flex flex-col sm:flex-row gap-4 animate-fade-in-up animation-delay-400">
-                  <button className="btn-primary group">
-                    Explorar Productos
-                    <ShoppingCart className="inline ml-2 group-hover:translate-x-1 transition-transform" size={20} />
-                  </button>
+                  <Link to="/login" className="btn-primary group inline-flex items-center justify-center">`n                    Iniciar Sesión`n                    <ShoppingCart className="ml-2 group-hover:translate-x-1 transition-transform" size={20} />`n                  </Link>
                   <button className="bg-white/20 backdrop-blur-sm text-white px-8 py-3 rounded-full font-semibold hover:bg-white/30 transition-all">
-                    Ver Catálogo
+                    Ver CatÃ¡logo
                   </button>
                 </div>
               </div>
@@ -335,7 +333,7 @@ const Inicio: React.FC = () => {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-16">
             <h2 className="text-4xl md:text-5xl font-heading font-bold text-pier-verde-oscuro mb-4">
-              ¿Por qué elegirnos?
+              Â¿Por quÃ© elegirnos?
             </h2>
             <p className="text-lg text-gray-600 max-w-2xl mx-auto">
               Nos dedicamos a crear experiencias memorables con cada producto
@@ -383,14 +381,14 @@ const Inicio: React.FC = () => {
               Nuestros Favoritos
             </h2>
             <p className="text-lg text-gray-600 max-w-2xl mx-auto">
-              Los productos más vendidos y amados por nuestros clientes
+              Los productos mÃ¡s vendidos y amados por nuestros clientes
             </p>
           </div>
         </div>
 
-        {/* Categorías con imágenes grandes estilo Pier */}
+        {/* CategorÃ­as con imÃ¡genes grandes estilo Pier */}
         <div className="space-y-0">
-          {/* Categoría 1 - Pays */}
+          {/* CategorÃ­a 1 - Pays */}
           <div 
             data-product-index={0}
             className={`relative min-h-screen flex items-center overflow-hidden transition-all duration-1000 ${
@@ -418,7 +416,7 @@ const Inicio: React.FC = () => {
             </div>
           </div>
 
-          {/* Categoría 2 - Panqués y Roscas */}
+          {/* CategorÃ­a 2 - PanquÃ©s y Roscas */}
           <div 
             data-product-index={1}
             className={`relative min-h-screen flex items-center overflow-hidden transition-all duration-1000 ${
@@ -428,7 +426,7 @@ const Inicio: React.FC = () => {
             <div className="absolute inset-0 flex items-center justify-end">
               <img
                 src={producto2}
-                alt="Panqués y roscas"
+                alt="PanquÃ©s y roscas"
                 className={`w-3/5 h-[80vh] object-cover transition-all duration-1000 ${
                   visibleProducts.has(1) ? 'translate-x-0' : 'translate-x-full'
                 }`}
@@ -440,7 +438,7 @@ const Inicio: React.FC = () => {
               }`}
             >
               <h3 className="text-7xl md:text-8xl font-heading font-bold mb-4" style={{ color: '#c54d62' }}>
-                Panqués
+                PanquÃ©s
               </h3>
               <p className="text-4xl md:text-5xl font-heading" style={{ color: '#c54d62', fontWeight: 300 }}>
                 y roscas
@@ -448,7 +446,7 @@ const Inicio: React.FC = () => {
             </div>
           </div>
 
-          {/* Categoría 3 - Bocadillos y Canapés */}
+          {/* CategorÃ­a 3 - Bocadillos y CanapÃ©s */}
           <div 
             data-product-index={2}
             className={`relative min-h-screen flex items-center overflow-hidden transition-all duration-1000 ${
@@ -473,12 +471,12 @@ const Inicio: React.FC = () => {
                 Bocadillos
               </h3>
               <p className="text-4xl md:text-5xl font-heading" style={{ color: '#c54d62', fontWeight: 300 }}>
-                y canapés
+                y canapÃ©s
               </p>
             </div>
           </div>
 
-          {/* Categoría 4 - Postres Cuchareables */}
+          {/* CategorÃ­a 4 - Postres Cuchareables */}
           <div 
             data-product-index={3}
             className={`relative min-h-screen flex items-center overflow-hidden transition-all duration-1000 ${
@@ -508,7 +506,7 @@ const Inicio: React.FC = () => {
             </div>
           </div>
 
-          {/* Categoría 5 - Cafetería */}
+          {/* CategorÃ­a 5 - CafeterÃ­a */}
           <div 
             data-product-index={4}
             className={`relative min-h-screen flex items-center overflow-hidden transition-all duration-1000 ${
@@ -518,7 +516,7 @@ const Inicio: React.FC = () => {
             <div className="absolute inset-0 flex items-center justify-start">
               <img
                 src={producto5}
-                alt="Cafetería"
+                alt="CafeterÃ­a"
                 className={`w-3/5 h-[80vh] object-cover transition-all duration-1000 ${
                   visibleProducts.has(4) ? 'translate-x-0' : '-translate-x-full'
                 }`}
@@ -530,7 +528,7 @@ const Inicio: React.FC = () => {
               }`}
             >
               <h3 className="text-7xl md:text-8xl font-heading font-bold mb-4" style={{ color: '#c54d62' }}>
-                Cafetería
+                CafeterÃ­a
               </h3>
               <p className="text-3xl md:text-4xl font-heading text-gray-400">
                 Sodas italianas
@@ -538,7 +536,7 @@ const Inicio: React.FC = () => {
             </div>
           </div>
 
-          {/* Categoría 6 - Pasteles */}
+          {/* CategorÃ­a 6 - Pasteles */}
           <div 
             data-product-index={5}
             className={`relative min-h-screen flex items-center overflow-hidden transition-all duration-1000 ${
@@ -570,10 +568,7 @@ const Inicio: React.FC = () => {
         </div>
 
         <div className="text-center mt-20">
-          <button className="btn-secondary group">
-            Ver Todos los Productos
-            <ChevronRight className="inline ml-2 group-hover:translate-x-2 transition-transform" size={20} />
-          </button>
+          <Link to="/login" className="btn-secondary group inline-flex items-center">`n            Ver Todos los Productos`n            <ChevronRight className="ml-2 group-hover:translate-x-2 transition-transform" size={20} />`n          </Link>
         </div>
       </section>
 
@@ -641,17 +636,15 @@ const Inicio: React.FC = () => {
             
             <div className="relative z-10">
               <h2 className="text-4xl md:text-5xl font-heading font-bold text-white mb-6">
-                ¿Listo para tu próxima celebración?
+                Â¿Listo para tu prÃ³xima celebraciÃ³n?
               </h2>
               <p className="text-xl text-pier-arena mb-8 max-w-2xl mx-auto">
-                Haz tu pedido online y recógelo en sucursal. Calidad garantizada en cada bocado.
+                Haz tu pedido online y recÃ³gelo en sucursal. Calidad garantizada en cada bocado.
               </p>
               <div className="flex flex-col sm:flex-row gap-4 justify-center">
-                <button className="bg-white text-pier-verde px-8 py-4 rounded-full font-bold hover:scale-105 transition-transform shadow-2xl">
-                  Hacer un Pedido Ahora
-                </button>
+                <Link to="/registro" className="bg-white text-pier-verde px-8 py-4 rounded-full font-bold hover:scale-105 transition-transform shadow-2xl inline-block">`n                  Hacer un Pedido Ahora`n                </Link>
                 <button className="border-2 border-white text-white px-8 py-4 rounded-full font-bold hover:bg-white/10 transition-all">
-                  Ver Catálogo Completo
+                  Ver CatÃ¡logo Completo
                 </button>
               </div>
             </div>
@@ -665,17 +658,17 @@ const Inicio: React.FC = () => {
           <div className="grid md:grid-cols-2 gap-8" data-sucursales-section ref={sucursalesRef}>
             {[
               {
-                emoji: '🍰',
-                title: 'Sucursal Repostería',
+                emoji: 'ðŸ°',
+                title: 'Sucursal ReposterÃ­a',
                 subtitle: 'Especializada en pasteles',
                 address: 'Calle Allende, Col. Tahuizan, Huejutla de Reyes',
                 hours: 'Lun - Dom: 9:00 AM - 8:00 PM',
                 gradient: 'from-pier-verde to-pier-verde-oscuro',
               },
               {
-                emoji: '☕',
-                title: 'Sucursal Cafetería',
-                subtitle: 'Café y sodas italianas',
+                emoji: 'â˜•',
+                title: 'Sucursal CafeterÃ­a',
+                subtitle: 'CafÃ© y sodas italianas',
                 address: 'Huejutla de Reyes, Hidalgo',
                 hours: 'Lun - Dom: 10:00 AM - 9:00 PM',
                 gradient: 'from-pier-dorado to-pier-dorado-oscuro',
