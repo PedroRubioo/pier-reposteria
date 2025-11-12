@@ -1,13 +1,13 @@
 ﻿import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useAuth } from '../../context/AuthContext';
-import { User, Mail, Lock, Phone, Eye, EyeOff, UserPlus } from 'lucide-react';
+import { User, Mail, Lock, Phone, Eye, EyeOff, UserPlus, CheckCircle, RefreshCw } from 'lucide-react';
+import authService from '../../services/authService';
 
 export default function Registro() {
   const navigate = useNavigate();
-  const { register } = useAuth();
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [step, setStep] = useState<'register' | 'verify'>('register');
   const [formData, setFormData] = useState({
     nombre: '',
     apellido: '',
@@ -16,8 +16,10 @@ export default function Registro() {
     password: '',
     confirmPassword: ''
   });
+  const [verificationCode, setVerificationCode] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [resendLoading, setResendLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -36,7 +38,7 @@ export default function Registro() {
     setLoading(true);
 
     try {
-      const success = await register({
+      const response = await authService.register({
         nombre: formData.nombre,
         apellido: formData.apellido,
         email: formData.email,
@@ -45,15 +47,65 @@ export default function Registro() {
         rol: 'cliente'
       });
 
-      if (success) {
-        navigate('/cliente/dashboard');
+      if (response.success) {
+        // Cambiar a paso de verificación
+        setStep('verify');
+        setError('');
       } else {
-        setError('Error al registrar usuario. El email puede estar en uso.');
+        setError(response.message || 'Error al registrar usuario. El email puede estar en uso.');
       }
-    } catch (err) {
-      setError('Error al registrar usuario. Intenta de nuevo.');
+    } catch (err: any) {
+      setError(err.message || 'Error al registrar usuario. Intenta de nuevo.');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleVerify = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setLoading(true);
+
+    try {
+      const response = await authService.verifyEmail({
+        email: formData.email,
+        codigo: verificationCode
+      });
+
+      if (response.success && response.token && response.user) {
+        // Guardar token y usuario
+        localStorage.setItem('pierreposteria_token', response.token);
+        localStorage.setItem('pierreposteria_current_user', JSON.stringify(response.user));
+        
+        // Redirigir al dashboard del cliente
+        navigate('/cliente/dashboard');
+      } else {
+        setError(response.message || 'Código de verificación inválido');
+      }
+    } catch (err: any) {
+      setError(err.message || 'Error al verificar email. Intenta de nuevo.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResendCode = async () => {
+    setError('');
+    setResendLoading(true);
+
+    try {
+      const response = await authService.resendVerificationCode(formData.email);
+      
+      if (response.success) {
+        setError('');
+        alert('Código reenviado exitosamente. Revisa tu email.');
+      } else {
+        setError(response.message || 'Error al reenviar código');
+      }
+    } catch (err: any) {
+      setError(err.message || 'Error al reenviar código');
+    } finally {
+      setResendLoading(false);
     }
   };
 
@@ -64,12 +116,119 @@ export default function Registro() {
     });
   };
 
+  // Pantalla de verificación
+  if (step === 'verify') {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-pier-arena via-white to-pier-verde/10 flex items-center justify-center p-4">
+        <div className="w-full max-w-md">
+          <div className="text-center mb-8">
+            <div className="inline-flex items-center justify-center w-16 h-16 bg-gradient-to-r from-pier-verde to-pier-verde-oscuro rounded-2xl mb-4 shadow-lg">
+              <Mail className="h-8 w-8 text-white" />
+            </div>
+            <h1 className="text-3xl font-bold text-gray-900 mb-2">Verifica tu Email</h1>
+            <p className="text-gray-600">
+              Enviamos un código de 6 dígitos a<br />
+              <span className="font-semibold">{formData.email}</span>
+            </p>
+          </div>
+
+          <div className="bg-white rounded-2xl shadow-xl p-8">
+            {error && (
+              <div className="mb-6 p-4 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm">
+                {error}
+              </div>
+            )}
+
+            <form onSubmit={handleVerify} className="space-y-6">
+              <div>
+                <label htmlFor="verificationCode" className="block text-sm font-medium text-gray-700 mb-2">
+                  Código de Verificación
+                </label>
+                <input
+                  id="verificationCode"
+                  name="verificationCode"
+                  type="text"
+                  required
+                  maxLength={6}
+                  value={verificationCode}
+                  onChange={(e) => setVerificationCode(e.target.value.replace(/\D/g, ''))}
+                  className="block w-full px-4 py-3 border border-gray-300 rounded-lg text-center text-2xl font-bold tracking-widest focus:ring-2 focus:ring-pier-verde focus:border-transparent transition"
+                  placeholder="000000"
+                />
+                <p className="mt-2 text-xs text-gray-500 text-center">
+                  Ingresa el código de 6 dígitos que recibiste por email
+                </p>
+              </div>
+
+              <button
+                type="submit"
+                disabled={loading || verificationCode.length !== 6}
+                className="w-full flex items-center justify-center gap-2 bg-gradient-to-r from-pier-verde to-pier-verde-oscuro text-white py-3 px-4 rounded-lg font-medium hover:from-pier-verde-oscuro hover:to-pier-verde focus:outline-none focus:ring-2 focus:ring-pier-verde focus:ring-offset-2 transition disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {loading ? (
+                  <>
+                    <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div>
+                    Verificando...
+                  </>
+                ) : (
+                  <>
+                    <CheckCircle className="h-5 w-5" />
+                    Verificar Email
+                  </>
+                )}
+              </button>
+            </form>
+
+            <div className="mt-6">
+              <button
+                type="button"
+                onClick={handleResendCode}
+                disabled={resendLoading}
+                className="w-full flex items-center justify-center gap-2 text-pier-verde hover:text-pier-verde-oscuro font-medium transition disabled:opacity-50"
+              >
+                {resendLoading ? (
+                  <>
+                    <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-pier-verde"></div>
+                    Reenviando...
+                  </>
+                ) : (
+                  <>
+                    <RefreshCw className="h-4 w-4" />
+                    ¿No recibiste el código? Reenviar
+                  </>
+                )}
+              </button>
+            </div>
+
+            <div className="mt-6 text-center">
+              <button
+                type="button"
+                onClick={() => setStep('register')}
+                className="text-sm text-gray-600 hover:text-gray-900 transition"
+              >
+                ← Volver al registro
+              </button>
+            </div>
+          </div>
+
+          <div className="mt-6 p-4 bg-blue-50 border border-blue-200 rounded-lg">
+            <p className="text-xs text-blue-800">
+              <strong>Revisa tu bandeja de spam</strong> si no ves el email en tu bandeja principal.
+              El código expira en 24 horas.
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Pantalla de registro
   return (
     <div className="min-h-screen bg-gradient-to-br from-pier-arena via-white to-pier-verde/10 flex items-center justify-center p-4">
       <div className="w-full max-w-2xl">
         <div className="text-center mb-8">
           <div className="inline-flex items-center justify-center w-16 h-16 bg-gradient-to-r from-pier-verde to-pier-verde-oscuro rounded-2xl mb-4 shadow-lg">
-            <span className="text-3xl"></span>
+            <span className="text-3xl">🍰</span>
           </div>
           <h1 className="text-3xl font-bold text-gray-900 mb-2">Crear Cuenta</h1>
           <p className="text-gray-600">Únete a Pier Repostería</p>
@@ -188,7 +347,7 @@ export default function Registro() {
                     value={formData.password}
                     onChange={handleChange}
                     className="block w-full pl-10 pr-10 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pier-verde focus:border-transparent transition"
-                    placeholder=""
+                    placeholder="••••••"
                   />
                   <button
                     type="button"
@@ -220,7 +379,7 @@ export default function Registro() {
                     value={formData.confirmPassword}
                     onChange={handleChange}
                     className="block w-full pl-10 pr-10 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pier-verde focus:border-transparent transition"
-                    placeholder=""
+                    placeholder="••••••"
                   />
                   <button
                     type="button"
@@ -258,7 +417,7 @@ export default function Registro() {
 
           <div className="mt-6 text-center">
             <p className="text-sm text-gray-600">
-              Ya tienes una cuenta?{' '}
+              ¿Ya tienes una cuenta?{' '}
               <Link
                 to="/login"
                 className="font-medium text-pier-verde hover:text-pier-verde-oscuro transition"

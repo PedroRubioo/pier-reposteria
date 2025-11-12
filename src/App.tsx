@@ -15,7 +15,7 @@ import RecuperarContrasena from './publico/paginas/RecuperarContrasena';
 import DashboardCliente from './cliente/paginas/DashboardCliente';
 import DashboardEmpleado from './trabajador/paginas/DashboardEmpleado';
 import DashboardGerencia from './gerencia/paginas/DashboardGerencia';
-import DashboardDireccion from './direction/paginas/DashboardDireccion';
+import DashboardDireccion from './direccion/paginas/DashboardDireccion';
 
 // Componente para rutas protegidas
 function ProtectedRoute({ children, allowedRoles }: { children: ReactNode; allowedRoles?: string[] }) {

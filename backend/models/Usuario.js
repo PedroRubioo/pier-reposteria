@@ -13,6 +13,18 @@ class Usuario {
     this.activo = data.activo !== undefined ? data.activo : true;
     this.fechaRegistro = data.fechaRegistro || new Date();
     this.ultimoAcceso = data.ultimoAcceso || null;
+    
+    // Nuevos campos para verificación de email
+    this.emailVerificado = data.emailVerificado || false;
+    this.codigoVerificacion = data.codigoVerificacion || null;
+    this.codigoVerificacionExpira = data.codigoVerificacionExpira || null;
+    
+    // Campos para recuperación de contraseña
+    this.codigoRecuperacion = data.codigoRecuperacion || null;
+    this.codigoRecuperacionExpira = data.codigoRecuperacionExpira || null;
+    
+    // Campo para Google OAuth
+    this.googleId = data.googleId || null;
   }
 
   // Validar datos del usuario
@@ -31,7 +43,8 @@ class Usuario {
       errors.push('Email inválido');
     }
 
-    if (!this.password || this.password.length < 6) {
+    // La contraseña no es requerida si es login con Google
+    if (!this.googleId && (!this.password || this.password.length < 6)) {
       errors.push('La contraseña debe tener al menos 6 caracteres');
     }
 
@@ -64,10 +77,50 @@ class Usuario {
     return await bcrypt.compare(candidatePassword, this.password);
   }
 
+  // Generar código de verificación de 6 dígitos
+  generateVerificationCode() {
+    this.codigoVerificacion = Math.floor(100000 + Math.random() * 900000).toString();
+    this.codigoVerificacionExpira = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 horas
+    return this.codigoVerificacion;
+  }
+
+  // Generar código de recuperación de 6 dígitos
+  generateRecoveryCode() {
+    this.codigoRecuperacion = Math.floor(100000 + Math.random() * 900000).toString();
+    this.codigoRecuperacionExpira = new Date(Date.now() + 15 * 60 * 1000); // 15 minutos
+    return this.codigoRecuperacion;
+  }
+
+  // Verificar si el código de verificación es válido
+  isVerificationCodeValid(codigo) {
+    return this.codigoVerificacion === codigo && 
+           this.codigoVerificacionExpira && 
+           new Date() < this.codigoVerificacionExpira;
+  }
+
+  // Verificar si el código de recuperación es válido
+  isRecoveryCodeValid(codigo) {
+    return this.codigoRecuperacion === codigo && 
+           this.codigoRecuperacionExpira && 
+           new Date() < this.codigoRecuperacionExpira;
+  }
+
+  // Limpiar códigos de verificación
+  clearVerificationCodes() {
+    this.codigoVerificacion = null;
+    this.codigoVerificacionExpira = null;
+  }
+
+  // Limpiar códigos de recuperación
+  clearRecoveryCodes() {
+    this.codigoRecuperacion = null;
+    this.codigoRecuperacionExpira = null;
+  }
+
   // Convertir a objeto plano (sin password)
   toJSON() {
-    const { password, ...userWithoutPassword } = this;
-    return userWithoutPassword;
+    const { password, codigoVerificacion, codigoRecuperacion, ...userWithoutSensitiveData } = this;
+    return userWithoutSensitiveData;
   }
 
   // Convertir a objeto para base de datos
@@ -82,7 +135,13 @@ class Usuario {
       rol: this.rol,
       activo: this.activo,
       fechaRegistro: this.fechaRegistro,
-      ultimoAcceso: this.ultimoAcceso
+      ultimoAcceso: this.ultimoAcceso,
+      emailVerificado: this.emailVerificado,
+      codigoVerificacion: this.codigoVerificacion,
+      codigoVerificacionExpira: this.codigoVerificacionExpira,
+      codigoRecuperacion: this.codigoRecuperacion,
+      codigoRecuperacionExpira: this.codigoRecuperacionExpira,
+      googleId: this.googleId
     };
   }
 }

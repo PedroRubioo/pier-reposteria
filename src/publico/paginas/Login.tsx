@@ -1,31 +1,38 @@
 ﻿import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useAuth } from '../../context/AuthContext';
-import { Mail, Lock, Eye, EyeOff, LogIn } from 'lucide-react';
+import { Mail, Lock, Eye, EyeOff, LogIn, AlertCircle } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext'; // Importa el hook
 
 export default function Login() {
   const navigate = useNavigate();
-  const { login } = useAuth();
+  const { login } = useAuth(); // Usa el contexto
+  
   const [showPassword, setShowPassword] = useState(false);
   const [formData, setFormData] = useState({
     email: '',
     password: ''
   });
   const [error, setError] = useState('');
+  const [needsVerification, setNeedsVerification] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setNeedsVerification(false);
     setLoading(true);
 
     try {
-      const success = await login(formData.email, formData.password);
+      // Usa el login del contexto en lugar de authService directamente
+      const result = await login(formData.email, formData.password);
       
-      if (success) {
-        const currentUser = JSON.parse(localStorage.getItem('pierreposteria_current_user') || '{}');
+      if (result.success) {
+        // Login exitoso - redirigir según el rol del usuario en el contexto
+        const user = JSON.parse(localStorage.getItem('pierreposteria_current_user') || '{}');
         
-        switch (currentUser.rol) {
+        console.log('✅ Login exitoso, redirigiendo...', user.rol);
+        
+        switch (user.rol) {
           case 'cliente':
             navigate('/cliente/dashboard');
             break;
@@ -42,13 +49,24 @@ export default function Login() {
             navigate('/');
         }
       } else {
-        setError('Email o contraseña incorrectos');
+        // Manejar errores específicos del servidor
+        if (result.message?.includes('verifica tu correo')) {
+          setNeedsVerification(true);
+          setError('Por favor verifica tu correo electrónico antes de iniciar sesión.');
+        } else {
+          setError(result.message || 'Email o contraseña incorrectos');
+        }
       }
-    } catch (err) {
-      setError('Error al iniciar sesión. Intenta de nuevo.');
+    } catch (err: any) {
+      console.error('Login error:', err);
+      setError(err.message || 'Error al iniciar sesión. Intenta de nuevo.');
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleResendVerification = () => {
+    navigate('/registro', { state: { email: formData.email, resend: true } });
   };
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -63,7 +81,7 @@ export default function Login() {
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
           <div className="inline-flex items-center justify-center w-16 h-16 bg-gradient-to-r from-pier-verde to-pier-verde-oscuro rounded-2xl mb-4 shadow-lg">
-            <span className="text-3xl"></span>
+            <span className="text-3xl">🍰</span>
           </div>
           <h1 className="text-3xl font-bold text-gray-900 mb-2">Pier Repostería</h1>
           <p className="text-gray-600">Inicia sesión en tu cuenta</p>
@@ -71,8 +89,20 @@ export default function Login() {
 
         <div className="bg-white rounded-2xl shadow-xl p-8">
           {error && (
-            <div className="mb-6 p-4 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm">
-              {error}
+            <div className="mb-6 p-4 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm flex items-start gap-2">
+              <AlertCircle className="h-5 w-5 flex-shrink-0 mt-0.5" />
+              <div>
+                <p>{error}</p>
+                {needsVerification && (
+                  <button
+                    type="button"
+                    onClick={handleResendVerification}
+                    className="mt-2 text-sm font-medium text-red-800 hover:text-red-900 underline"
+                  >
+                    Reenviar código de verificación
+                  </button>
+                )}
+              </div>
             </div>
           )}
 
@@ -114,7 +144,7 @@ export default function Login() {
                   value={formData.password}
                   onChange={handleChange}
                   className="block w-full pl-10 pr-10 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pier-verde focus:border-transparent transition"
-                  placeholder=""
+                  placeholder="••••••"
                 />
                 <button
                   type="button"
@@ -135,7 +165,7 @@ export default function Login() {
                 to="/recuperar-contrasena"
                 className="text-sm font-medium text-pier-verde hover:text-pier-verde-oscuro transition"
               >
-                Olvidaste tu contraseña?
+                ¿Olvidaste tu contraseña?
               </Link>
             </div>
 
@@ -160,7 +190,7 @@ export default function Login() {
 
           <div className="mt-6 text-center">
             <p className="text-sm text-gray-600">
-              No tienes una cuenta?{' '}
+              ¿No tienes una cuenta?{' '}
               <Link
                 to="/registro"
                 className="font-medium text-pier-verde hover:text-pier-verde-oscuro transition"

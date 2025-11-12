@@ -11,6 +11,8 @@ export interface User {
   activo: boolean;
   fechaRegistro: Date;
   ultimoAcceso?: Date;
+  emailVerificado?: boolean;
+  googleId?: string;
 }
 
 export interface AuthResponse {
@@ -18,6 +20,9 @@ export interface AuthResponse {
   message: string;
   user?: Omit<User, 'password'>;
   token?: string;
+  needsVerification?: boolean;
+  email?: string;
+  codigoVerificacion?: string; // Solo para desarrollo
 }
 
 export interface LoginCredentials {
@@ -32,4 +37,19 @@ export interface RegisterData {
   password: string;
   telefono: string;
   rol?: UserRole;
+}
+
+export interface VerifyEmailData {
+  email: string;
+  codigo: string;
+}
+
+export interface PasswordResetRequest {
+  email: string;
+}
+
+export interface PasswordResetData {
+  email: string;
+  codigo: string;
+  nuevaPassword: string;
 }

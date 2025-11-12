@@ -7,8 +7,8 @@ interface AuthContextType {
   user: Omit<User, 'password'> | null;
   isAuthenticated: boolean;
   isLoading: boolean;
-  login: (email: string, password: string) => Promise<boolean>;
-  register: (data: any) => Promise<boolean>;
+  login: (email: string, password: string) => Promise<{ success: boolean; message?: string }>;
+  register: (data: any) => Promise<{ success: boolean; message?: string }>;
   logout: () => void;
 }
 
@@ -18,34 +18,73 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<Omit<User, 'password'> | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
+  // Verificar autenticación al cargar
   useEffect(() => {
-    const currentUser = authService.getCurrentUser();
-    if (currentUser) {
-      setUser(currentUser);
-    }
-    setIsLoading(false);
+    checkAuth();
   }, []);
 
-  const login = async (email: string, password: string): Promise<boolean> => {
-    const response = await authService.login({ email, password });
-    if (response.success && response.user) {
-      setUser(response.user);
-      return true;
+  const checkAuth = () => {
+    try {
+      const token = localStorage.getItem('pierreposteria_token');
+      const userData = localStorage.getItem('pierreposteria_current_user');
+      
+      if (token && userData) {
+        const user = JSON.parse(userData);
+        setUser(user);
+      }
+    } catch (error) {
+      console.error('Error checking auth:', error);
+      logout();
+    } finally {
+      setIsLoading(false);
     }
-    return false;
   };
 
-  const register = async (data: any): Promise<boolean> => {
-    const response = await authService.register(data);
-    if (response.success && response.user) {
-      setUser(response.user);
-      return true;
+  const login = async (email: string, password: string) => {
+    try {
+      const response = await authService.login({ email, password });
+      
+      if (response.success && response.user && response.token) {
+        setUser(response.user);
+        return { success: true };
+      } else {
+        return { 
+          success: false, 
+          message: response.message || 'Error en el login' 
+        };
+      }
+    } catch (error: any) {
+      return { 
+        success: false, 
+        message: error.message || 'Error de conexión' 
+      };
     }
-    return false;
+  };
+
+  const register = async (data: any) => {
+    try {
+      const response = await authService.register(data);
+      
+      if (response.success && response.user) {
+        // Para registro, no hacemos login automático a menos que incluya verificación
+        return { success: true };
+      } else {
+        return { 
+          success: false, 
+          message: response.message || 'Error en el registro' 
+        };
+      }
+    } catch (error: any) {
+      return { 
+        success: false, 
+        message: error.message || 'Error de conexión' 
+      };
+    }
   };
 
   const logout = () => {
-    authService.logout();
+    localStorage.removeItem('pierreposteria_token');
+    localStorage.removeItem('pierreposteria_current_user');
     setUser(null);
   };
 

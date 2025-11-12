@@ -1,10 +1,11 @@
 const { getDB } = require('../config/database');
 const Usuario = require('../models/Usuario');
 const jwt = require('jsonwebtoken');
+const { sendVerificationEmail, sendPasswordResetEmail } = require('../services/emailService');
 
 const JWT_SECRET = process.env.JWT_SECRET || 'pierreposteria_secret_key_2025';
 
-// Registrar nuevo usuario
+// Registrar nuevo usuario con verificación de email
 async function register(req, res) {
   try {
     const { nombre, apellido, email, password, telefono, rol } = req.body;
@@ -45,22 +46,28 @@ async function register(req, res) {
     // Hashear contraseña
     await nuevoUsuario.hashPassword();
 
+    // Generar código de verificación
+    const codigoVerificacion = nuevoUsuario.generateVerificationCode();
+
     // Guardar en la base de datos
     const resultado = await db.collection('Usuarios').insertOne(nuevoUsuario.toDocument());
 
-    // Generar token JWT
-    const token = jwt.sign(
-      { userId: resultado.insertedId, email: nuevoUsuario.email, rol: nuevoUsuario.rol },
-      JWT_SECRET,
-      { expiresIn: '7d' }
-    );
+    // Enviar email de verificación
+    try {
+      await sendVerificationEmail(email, codigoVerificacion);
+      console.log(`📧 Código de verificación enviado a ${email}: ${codigoVerificacion}`);
+    } catch (emailError) {
+      console.error('Error enviando email:', emailError);
+      // Continuamos aunque falle el email
+    }
 
     // Respuesta exitosa
     res.status(201).json({
       success: true,
-      message: 'Usuario registrado exitosamente',
-      user: nuevoUsuario.toJSON(),
-      token
+      message: 'Usuario registrado exitosamente. Por favor verifica tu correo electrónico.',
+      email: email,
+      // SOLO PARA DESARROLLO - QUITAR EN PRODUCCIÓN
+      codigoVerificacion: process.env.NODE_ENV === 'development' ? codigoVerificacion : undefined
     });
 
   } catch (error) {
@@ -73,7 +80,154 @@ async function register(req, res) {
   }
 }
 
-// Iniciar sesión
+// Verificar email con código
+async function verifyEmail(req, res) {
+  try {
+    const { email, codigo } = req.body;
+
+    if (!email || !codigo) {
+      return res.status(400).json({
+        success: false,
+        message: 'Email y código son requeridos'
+      });
+    }
+
+    const db = await getDB();
+    const usuarioDoc = await db.collection('Usuarios').findOne({
+      email: email.toLowerCase()
+    });
+
+    if (!usuarioDoc) {
+      return res.status(404).json({
+        success: false,
+        message: 'Usuario no encontrado'
+      });
+    }
+
+    const usuario = new Usuario(usuarioDoc);
+
+    // Verificar si ya está verificado
+    if (usuario.emailVerificado) {
+      return res.status(400).json({
+        success: false,
+        message: 'El email ya está verificado'
+      });
+    }
+
+    // Verificar código
+    if (!usuario.isVerificationCodeValid(codigo)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Código inválido o expirado'
+      });
+    }
+
+    // Marcar como verificado y limpiar códigos
+    await db.collection('Usuarios').updateOne(
+      { email: email.toLowerCase() },
+      {
+        $set: { emailVerificado: true },
+        $unset: { codigoVerificacion: '', codigoVerificacionExpira: '' }
+      }
+    );
+
+    // Generar token JWT
+    const token = jwt.sign(
+      { userId: usuario._id, email: usuario.email, rol: usuario.rol },
+      JWT_SECRET,
+      { expiresIn: '7d' }
+    );
+
+    res.json({
+      success: true,
+      message: 'Email verificado exitosamente',
+      token,
+      user: usuario.toJSON()
+    });
+
+  } catch (error) {
+    console.error('Error en verificación de email:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error al verificar email',
+      error: error.message
+    });
+  }
+}
+
+// Reenviar código de verificación
+async function resendVerificationCode(req, res) {
+  try {
+    const { email } = req.body;
+
+    if (!email) {
+      return res.status(400).json({
+        success: false,
+        message: 'Email es requerido'
+      });
+    }
+
+    const db = await getDB();
+    const usuarioDoc = await db.collection('Usuarios').findOne({
+      email: email.toLowerCase()
+    });
+
+    if (!usuarioDoc) {
+      return res.status(404).json({
+        success: false,
+        message: 'Usuario no encontrado'
+      });
+    }
+
+    const usuario = new Usuario(usuarioDoc);
+
+    if (usuario.emailVerificado) {
+      return res.status(400).json({
+        success: false,
+        message: 'El email ya está verificado'
+      });
+    }
+
+    // Generar nuevo código
+    const nuevoCodigoVerificacion = usuario.generateVerificationCode();
+
+    // Actualizar en base de datos
+    await db.collection('Usuarios').updateOne(
+      { email: email.toLowerCase() },
+      {
+        $set: {
+          codigoVerificacion: usuario.codigoVerificacion,
+          codigoVerificacionExpira: usuario.codigoVerificacionExpira
+        }
+      }
+    );
+
+    // Enviar email
+    try {
+      await sendVerificationEmail(email, nuevoCodigoVerificacion);
+      console.log(`📧 Nuevo código de verificación enviado a ${email}: ${nuevoCodigoVerificacion}`);
+    } catch (emailError) {
+      console.error('Error enviando email:', emailError);
+    }
+
+    res.json({
+      success: true,
+      message: 'Código de verificación reenviado',
+      // SOLO PARA DESARROLLO
+      codigoVerificacion: process.env.NODE_ENV === 'development' ? nuevoCodigoVerificacion : undefined
+    });
+
+  } catch (error) {
+    console.error('Error reenviando código:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error al reenviar código',
+      error: error.message
+    });
+  }
+}
+
+// Iniciar sesión (actualizado para verificar email)
 async function login(req, res) {
   try {
     const { email, password } = req.body;
@@ -94,12 +248,22 @@ async function login(req, res) {
     if (!usuarioDoc) {
       return res.status(401).json({
         success: false,
-        message: 'Usuario no encontrado'
+        message: 'Credenciales inválidas'
       });
     }
 
     // Crear instancia de usuario
     const usuario = new Usuario(usuarioDoc);
+
+    // Verificar si el email está verificado
+    if (!usuario.emailVerificado) {
+      return res.status(401).json({
+        success: false,
+        message: 'Por favor verifica tu correo electrónico antes de iniciar sesión',
+        needsVerification: true,
+        email: usuario.email
+      });
+    }
 
     // Verificar si está activo
     if (!usuario.activo) {
@@ -114,7 +278,7 @@ async function login(req, res) {
     if (!passwordValido) {
       return res.status(401).json({
         success: false,
-        message: 'Contraseña incorrecta'
+        message: 'Credenciales inválidas'
       });
     }
 
@@ -183,7 +347,7 @@ async function getProfile(req, res) {
   }
 }
 
-// Recuperar contraseña (enviar código)
+// Solicitar recuperación de contraseña (mejorado con email)
 async function requestPasswordReset(req, res) {
   try {
     const { email } = req.body;
@@ -196,11 +360,11 @@ async function requestPasswordReset(req, res) {
     }
 
     const db = await getDB();
-    const usuario = await db.collection('Usuarios').findOne({
+    const usuarioDoc = await db.collection('Usuarios').findOne({
       email: email.toLowerCase()
     });
 
-    if (!usuario) {
+    if (!usuarioDoc) {
       // Por seguridad, no revelamos si el email existe o no
       return res.json({
         success: true,
@@ -208,29 +372,35 @@ async function requestPasswordReset(req, res) {
       });
     }
 
-    // Generar código de recuperación (6 dígitos)
-    const codigoRecuperacion = Math.floor(100000 + Math.random() * 900000).toString();
-    
-    // Guardar código en la base de datos (válido por 15 minutos)
+    const usuario = new Usuario(usuarioDoc);
+
+    // Generar código de recuperación
+    const codigoRecuperacion = usuario.generateRecoveryCode();
+
+    // Guardar código en la base de datos
     await db.collection('Usuarios').updateOne(
       { email: email.toLowerCase() },
       {
         $set: {
-          codigoRecuperacion,
-          codigoRecuperacionExpira: new Date(Date.now() + 15 * 60 * 1000)
+          codigoRecuperacion: usuario.codigoRecuperacion,
+          codigoRecuperacionExpira: usuario.codigoRecuperacionExpira
         }
       }
     );
 
-    // TODO: Enviar email con el código
-    // Por ahora solo lo mostramos en consola
-    console.log(`Código de recuperación para ${email}: ${codigoRecuperacion}`);
+    // Enviar email con el código
+    try {
+      await sendPasswordResetEmail(email, codigoRecuperacion);
+      console.log(`📧 Código de recuperación enviado a ${email}: ${codigoRecuperacion}`);
+    } catch (emailError) {
+      console.error('Error enviando email de recuperación:', emailError);
+    }
 
     res.json({
       success: true,
       message: 'Si el email existe, recibirás un código de recuperación',
       // SOLO PARA DESARROLLO - QUITAR EN PRODUCCIÓN
-      codigo: codigoRecuperacion
+      codigo: process.env.NODE_ENV === 'development' ? codigoRecuperacion : undefined
     });
 
   } catch (error) {
@@ -264,9 +434,7 @@ async function resetPassword(req, res) {
 
     const db = await getDB();
     const usuarioDoc = await db.collection('Usuarios').findOne({
-      email: email.toLowerCase(),
-      codigoRecuperacion: codigo,
-      codigoRecuperacionExpira: { $gt: new Date() }
+      email: email.toLowerCase()
     });
 
     if (!usuarioDoc) {
@@ -276,11 +444,21 @@ async function resetPassword(req, res) {
       });
     }
 
-    // Crear instancia para hashear la nueva contraseña
-    const usuario = new Usuario({ ...usuarioDoc, password: nuevaPassword });
+    const usuario = new Usuario(usuarioDoc);
+
+    // Verificar código
+    if (!usuario.isRecoveryCodeValid(codigo)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Código inválido o expirado'
+      });
+    }
+
+    // Actualizar contraseña
+    usuario.password = nuevaPassword;
     await usuario.hashPassword();
 
-    // Actualizar contraseña y limpiar código
+    // Actualizar en base de datos y limpiar código
     await db.collection('Usuarios').updateOne(
       { email: email.toLowerCase() },
       {
@@ -306,6 +484,8 @@ async function resetPassword(req, res) {
 
 module.exports = {
   register,
+  verifyEmail,
+  resendVerificationCode,
   login,
   getProfile,
   requestPasswordReset,

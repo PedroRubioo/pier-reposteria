@@ -64,6 +64,26 @@ app.use((err, req, res, next) => {
 // Puerto
 const PORT = process.env.PORT || 5000;
 
+// Al final del archivo server.js, antes de startServer()
+const { verifyEmailConfig } = require('./services/emailService');
+
+async function startServer() {
+  try {
+    await connectDB();
+    
+    // PROBAR EMAIL
+    console.log('🧪 Probando configuración de email...');
+    await verifyEmailConfig();
+    
+    app.listen(PORT, () => {
+      // ... resto del código
+    });
+  } catch (error) {
+    console.error('❌ Error iniciando servidor:', error);
+    process.exit(1);
+  }
+}
+
 // Iniciar servidor
 async function startServer() {
   try {

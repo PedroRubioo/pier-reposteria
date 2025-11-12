@@ -1,4 +1,5 @@
-import type { LoginCredentials, RegisterData, AuthResponse, User } from '../types/user';
+import type { LoginCredentials, RegisterData, AuthResponse, User, VerifyEmailData } from '../types/user';
+
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 const TOKEN_KEY = 'pierreposteria_token';
 const CURRENT_USER_KEY = 'pierreposteria_current_user';
@@ -17,6 +18,8 @@ class AuthService {
 
       const result = await response.json();
 
+      // NO guardamos token aquí porque primero debe verificar el email
+      // Solo si el registro es exitoso sin verificación (por compatibilidad)
       if (result.success && result.token) {
         localStorage.setItem(TOKEN_KEY, result.token);
         localStorage.setItem(CURRENT_USER_KEY, JSON.stringify(result.user));
@@ -28,6 +31,57 @@ class AuthService {
       return {
         success: false,
         message: 'Error de conexión. Verifica que el servidor esté corriendo.',
+      };
+    }
+  }
+
+  // Verificar email con código
+  async verifyEmail(data: VerifyEmailData): Promise<AuthResponse> {
+    try {
+      const response = await fetch(`${API_URL}/auth/verify-email`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(data),
+      });
+
+      const result = await response.json();
+
+      // Guardar token y usuario después de verificar
+      if (result.success && result.token) {
+        localStorage.setItem(TOKEN_KEY, result.token);
+        localStorage.setItem(CURRENT_USER_KEY, JSON.stringify(result.user));
+      }
+
+      return result;
+    } catch (error) {
+      console.error('Error en verificación de email:', error);
+      return {
+        success: false,
+        message: 'Error de conexión. Verifica que el servidor esté corriendo.',
+      };
+    }
+  }
+
+  // Reenviar código de verificación
+  async resendVerificationCode(email: string): Promise<AuthResponse> {
+    try {
+      const response = await fetch(`${API_URL}/auth/resend-verification`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ email }),
+      });
+
+      const result = await response.json();
+      return result;
+    } catch (error) {
+      console.error('Error al reenviar código:', error);
+      return {
+        success: false,
+        message: 'Error de conexión.',
       };
     }
   }
