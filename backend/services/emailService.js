@@ -6,6 +6,12 @@ const transporter = nodemailer.createTransport({
   auth: {
     user: process.env.EMAIL_USER,
     pass: process.env.EMAIL_PASSWORD
+  },
+  // Agrega esto para Render:
+  port: 465, // Puerto alternativo
+  secure: true, // Usar SSL
+  tls: {
+    rejectUnauthorized: false
   }
 });
 
