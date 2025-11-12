@@ -1,6 +1,6 @@
 import type { LoginCredentials, RegisterData, AuthResponse, User, VerifyEmailData } from '../types/user';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+const API_URL = 'https://pier-reposteria-backend.onrender.com/api';
 const TOKEN_KEY = 'pierreposteria_token';
 const CURRENT_USER_KEY = 'pierreposteria_current_user';
 
