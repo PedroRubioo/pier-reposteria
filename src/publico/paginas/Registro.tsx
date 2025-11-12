@@ -1,6 +1,6 @@
-﻿import { useState } from 'react';
+﻿import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { User, Mail, Lock, Phone, Eye, EyeOff, UserPlus, CheckCircle, RefreshCw } from 'lucide-react';
+import { User, Mail, Lock, Phone, Eye, EyeOff, UserPlus, CheckCircle, RefreshCw, Clock, AlertCircle } from 'lucide-react';
 import authService from '../../services/authService';
 
 export default function Registro() {
@@ -20,6 +20,75 @@ export default function Registro() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [resendLoading, setResendLoading] = useState(false);
+  
+  // Temporizadores
+  const [codeExpiresAt, setCodeExpiresAt] = useState<Date | null>(null);
+  const [timeRemaining, setTimeRemaining] = useState<string>('24:00:00');
+  const [canResend, setCanResend] = useState(true);
+  const [resendCooldown, setResendCooldown] = useState(0);
+
+  // Validación de contraseña
+  const validatePassword = (password: string): { isValid: boolean; message: string } => {
+    if (password.length < 6) {
+      return { isValid: false, message: 'La contraseña debe tener al menos 6 caracteres' };
+    }
+    
+    // Validación simple: al menos una letra y un número
+    const hasLetter = /[a-zA-Z]/.test(password);
+    const hasNumber = /[0-9]/.test(password);
+    
+    if (!hasLetter || !hasNumber) {
+      return { isValid: false, message: 'La contraseña debe contener letras y números' };
+    }
+    
+    return { isValid: true, message: '' };
+  };
+
+  // Temporizador de expiración del código (24 horas para verificación)
+  useEffect(() => {
+    if (!codeExpiresAt) return;
+
+    const interval = setInterval(() => {
+      const now = new Date();
+      const diff = codeExpiresAt.getTime() - now.getTime();
+
+      if (diff <= 0) {
+        setTimeRemaining('Código expirado');
+        clearInterval(interval);
+        return;
+      }
+
+      const hours = Math.floor(diff / (1000 * 60 * 60));
+      const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+      const seconds = Math.floor((diff % (1000 * 60)) / 1000);
+
+      setTimeRemaining(
+        `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`
+      );
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [codeExpiresAt]);
+
+  // Cooldown para reenviar código (60 segundos)
+  useEffect(() => {
+    if (resendCooldown <= 0) {
+      setCanResend(true);
+      return;
+    }
+
+    const interval = setInterval(() => {
+      setResendCooldown(prev => {
+        if (prev <= 1) {
+          setCanResend(true);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [resendCooldown]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -30,8 +99,10 @@ export default function Registro() {
       return;
     }
 
-    if (formData.password.length < 6) {
-      setError('La contraseña debe tener al menos 6 caracteres');
+    // Validar contraseña
+    const passwordValidation = validatePassword(formData.password);
+    if (!passwordValidation.isValid) {
+      setError(passwordValidation.message);
       return;
     }
 
@@ -51,6 +122,10 @@ export default function Registro() {
         // Cambiar a paso de verificación
         setStep('verify');
         setError('');
+        // Establecer tiempo de expiración (24 horas)
+        const expiresAt = new Date();
+        expiresAt.setHours(expiresAt.getHours() + 24);
+        setCodeExpiresAt(expiresAt);
       } else {
         setError(response.message || 'Error al registrar usuario. El email puede estar en uso.');
       }
@@ -80,7 +155,7 @@ export default function Registro() {
         // Redirigir al dashboard del cliente
         navigate('/cliente/dashboard');
       } else {
-        setError(response.message || 'Código de verificación inválido');
+        setError(response.message || 'Código de verificación inválido o expirado');
       }
     } catch (err: any) {
       setError(err.message || 'Error al verificar email. Intenta de nuevo.');
@@ -90,20 +165,30 @@ export default function Registro() {
   };
 
   const handleResendCode = async () => {
+    if (!canResend) return;
+    
     setError('');
     setResendLoading(true);
+    setCanResend(false);
 
     try {
       const response = await authService.resendVerificationCode(formData.email);
       
       if (response.success) {
         setError('');
-        alert('Código reenviado exitosamente. Revisa tu email.');
+        // Reiniciar cooldown de 60 segundos
+        setResendCooldown(60);
+        // Actualizar tiempo de expiración
+        const expiresAt = new Date();
+        expiresAt.setHours(expiresAt.getHours() + 24);
+        setCodeExpiresAt(expiresAt);
       } else {
         setError(response.message || 'Error al reenviar código');
+        setCanResend(true);
       }
     } catch (err: any) {
       setError(err.message || 'Error al reenviar código');
+      setCanResend(true);
     } finally {
       setResendLoading(false);
     }
@@ -118,6 +203,8 @@ export default function Registro() {
 
   // Pantalla de verificación
   if (step === 'verify') {
+    const isExpired = timeRemaining === 'Código expirado';
+    
     return (
       <div className="min-h-screen bg-gradient-to-br from-pier-arena via-white to-pier-verde/10 flex items-center justify-center p-4">
         <div className="w-full max-w-md">
@@ -133,9 +220,34 @@ export default function Registro() {
           </div>
 
           <div className="bg-white rounded-2xl shadow-xl p-8">
+            {/* Temporizador de expiración */}
+            <div className={`mb-6 p-4 rounded-lg border ${
+              isExpired 
+                ? 'bg-red-50 border-red-200' 
+                : 'bg-blue-50 border-blue-200'
+            }`}>
+              <div className="flex items-center gap-2">
+                <Clock className={`h-5 w-5 ${isExpired ? 'text-red-600' : 'text-blue-600'}`} />
+                <div className="flex-1">
+                  <p className={`text-sm font-medium ${isExpired ? 'text-red-800' : 'text-blue-800'}`}>
+                    {isExpired ? 'Código expirado' : 'Tiempo restante'}
+                  </p>
+                  {!isExpired && (
+                    <p className="text-xs text-blue-600 font-mono font-bold">{timeRemaining}</p>
+                  )}
+                </div>
+              </div>
+              {isExpired && (
+                <p className="text-xs text-red-700 mt-2">
+                  Por favor, solicita un nuevo código
+                </p>
+              )}
+            </div>
+
             {error && (
-              <div className="mb-6 p-4 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm">
-                {error}
+              <div className="mb-6 p-4 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm flex items-start gap-2">
+                <AlertCircle className="h-5 w-5 flex-shrink-0 mt-0.5" />
+                <p>{error}</p>
               </div>
             )}
 
@@ -154,6 +266,7 @@ export default function Registro() {
                   onChange={(e) => setVerificationCode(e.target.value.replace(/\D/g, ''))}
                   className="block w-full px-4 py-3 border border-gray-300 rounded-lg text-center text-2xl font-bold tracking-widest focus:ring-2 focus:ring-pier-verde focus:border-transparent transition"
                   placeholder="000000"
+                  disabled={isExpired}
                 />
                 <p className="mt-2 text-xs text-gray-500 text-center">
                   Ingresa el código de 6 dígitos que recibiste por email
@@ -162,7 +275,7 @@ export default function Registro() {
 
               <button
                 type="submit"
-                disabled={loading || verificationCode.length !== 6}
+                disabled={loading || verificationCode.length !== 6 || isExpired}
                 className="w-full flex items-center justify-center gap-2 bg-gradient-to-r from-pier-verde to-pier-verde-oscuro text-white py-3 px-4 rounded-lg font-medium hover:from-pier-verde-oscuro hover:to-pier-verde focus:outline-none focus:ring-2 focus:ring-pier-verde focus:ring-offset-2 transition disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {loading ? (
@@ -183,13 +296,18 @@ export default function Registro() {
               <button
                 type="button"
                 onClick={handleResendCode}
-                disabled={resendLoading}
-                className="w-full flex items-center justify-center gap-2 text-pier-verde hover:text-pier-verde-oscuro font-medium transition disabled:opacity-50"
+                disabled={!canResend || resendLoading}
+                className="w-full flex items-center justify-center gap-2 text-pier-verde hover:text-pier-verde-oscuro font-medium transition disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {resendLoading ? (
                   <>
                     <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-pier-verde"></div>
                     Reenviando...
+                  </>
+                ) : !canResend ? (
+                  <>
+                    <Clock className="h-4 w-4" />
+                    Reenviar en {resendCooldown}s
                   </>
                 ) : (
                   <>
@@ -206,15 +324,15 @@ export default function Registro() {
                 onClick={() => setStep('register')}
                 className="text-sm text-gray-600 hover:text-gray-900 transition"
               >
-                ← Volver al registro
+                ← Cambiar email
               </button>
             </div>
           </div>
 
           <div className="mt-6 p-4 bg-blue-50 border border-blue-200 rounded-lg">
             <p className="text-xs text-blue-800">
-              <strong>Revisa tu bandeja de spam</strong> si no ves el email en tu bandeja principal.
-              El código expira en 24 horas.
+              <strong>Revisa tu bandeja de spam</strong> si no ves el email.
+              El código es válido por 24 horas.
             </p>
           </div>
         </div>
@@ -230,14 +348,15 @@ export default function Registro() {
           <div className="inline-flex items-center justify-center w-16 h-16 bg-gradient-to-r from-pier-verde to-pier-verde-oscuro rounded-2xl mb-4 shadow-lg">
             <span className="text-3xl">🍰</span>
           </div>
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">Crear Cuenta</h1>
+          <h1 className="text-3xl font-bold text-gray-900 mb-2">Pier Repostería</h1>
           <p className="text-gray-600">Únete a Pier Repostería</p>
         </div>
 
         <div className="bg-white rounded-2xl shadow-xl p-8">
           {error && (
-            <div className="mb-6 p-4 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm">
-              {error}
+            <div className="mb-6 p-4 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm flex items-start gap-2">
+              <AlertCircle className="h-5 w-5 flex-shrink-0 mt-0.5" />
+              <p>{error}</p>
             </div>
           )}
 
@@ -256,6 +375,7 @@ export default function Registro() {
                     name="nombre"
                     type="text"
                     required
+                    minLength={2}
                     value={formData.nombre}
                     onChange={handleChange}
                     className="block w-full pl-10 pr-3 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pier-verde focus:border-transparent transition"
@@ -277,6 +397,7 @@ export default function Registro() {
                     name="apellido"
                     type="text"
                     required
+                    minLength={2}
                     value={formData.apellido}
                     onChange={handleChange}
                     className="block w-full pl-10 pr-3 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pier-verde focus:border-transparent transition"
@@ -321,6 +442,7 @@ export default function Registro() {
                     name="telefono"
                     type="tel"
                     required
+                    minLength={10}
                     value={formData.telefono}
                     onChange={handleChange}
                     className="block w-full pl-10 pr-3 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pier-verde focus:border-transparent transition"
@@ -361,6 +483,9 @@ export default function Registro() {
                     )}
                   </button>
                 </div>
+                <p className="mt-1 text-xs text-gray-500">
+                  Mínimo 6 caracteres, debe incluir letras y números
+                </p>
               </div>
 
               <div>

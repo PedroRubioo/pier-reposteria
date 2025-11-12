@@ -1,6 +1,6 @@
-﻿import { useState } from 'react';
+﻿import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Mail, ArrowLeft, CheckCircle, Lock, Eye, EyeOff, RefreshCw } from 'lucide-react';
+import { Mail, ArrowLeft, CheckCircle, Lock, Eye, EyeOff, RefreshCw, Clock, AlertCircle } from 'lucide-react';
 import authService from '../../services/authService';
 
 type Step = 'request' | 'verify' | 'success';
@@ -16,6 +16,74 @@ export default function RecuperarContrasena() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  
+  // Temporizadores
+  const [codeExpiresAt, setCodeExpiresAt] = useState<Date | null>(null);
+  const [timeRemaining, setTimeRemaining] = useState<string>('5:00');
+  const [canResend, setCanResend] = useState(true);
+  const [resendCooldown, setResendCooldown] = useState(0);
+
+  // Validación de contraseña
+  const validatePassword = (password: string): { isValid: boolean; message: string } => {
+    if (password.length < 6) {
+      return { isValid: false, message: 'La contraseña debe tener al menos 6 caracteres' };
+    }
+    
+    // Validación simple: al menos una letra y un número
+    const hasLetter = /[a-zA-Z]/.test(password);
+    const hasNumber = /[0-9]/.test(password);
+    
+    if (!hasLetter || !hasNumber) {
+      return { isValid: false, message: 'La contraseña debe contener letras y números' };
+    }
+    
+    return { isValid: true, message: '' };
+  };
+
+  // Temporizador de expiración del código (5 minutos para recuperación)
+  useEffect(() => {
+    if (!codeExpiresAt) return;
+
+    const interval = setInterval(() => {
+      const now = new Date();
+      const diff = codeExpiresAt.getTime() - now.getTime();
+
+      if (diff <= 0) {
+        setTimeRemaining('Código expirado');
+        clearInterval(interval);
+        return;
+      }
+
+      const minutes = Math.floor(diff / (1000 * 60));
+      const seconds = Math.floor((diff % (1000 * 60)) / 1000);
+
+      setTimeRemaining(
+        `${minutes}:${seconds.toString().padStart(2, '0')}`
+      );
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [codeExpiresAt]);
+
+  // Cooldown para reenviar código (60 segundos)
+  useEffect(() => {
+    if (resendCooldown <= 0) {
+      setCanResend(true);
+      return;
+    }
+
+    const interval = setInterval(() => {
+      setResendCooldown(prev => {
+        if (prev <= 1) {
+          setCanResend(true);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [resendCooldown]);
 
   // Paso 1: Solicitar código
   const handleRequestCode = async (e: React.FormEvent) => {
@@ -29,6 +97,10 @@ export default function RecuperarContrasena() {
       if (response.success) {
         setStep('verify');
         setError('');
+        // Establecer tiempo de expiración (5 minutos)
+        const expiresAt = new Date();
+        expiresAt.setMinutes(expiresAt.getMinutes() + 5);
+        setCodeExpiresAt(expiresAt);
       } else {
         setError(response.message || 'Error al enviar el código');
       }
@@ -49,8 +121,10 @@ export default function RecuperarContrasena() {
       return;
     }
 
-    if (nuevaPassword.length < 6) {
-      setError('La contraseña debe tener al menos 6 caracteres');
+    // Validar contraseña
+    const passwordValidation = validatePassword(nuevaPassword);
+    if (!passwordValidation.isValid) {
+      setError(passwordValidation.message);
       return;
     }
 
@@ -74,19 +148,29 @@ export default function RecuperarContrasena() {
 
   // Reenviar código
   const handleResendCode = async () => {
+    if (!canResend) return;
+
     setError('');
     setLoading(true);
+    setCanResend(false);
 
     try {
       const response = await authService.requestPasswordReset(email);
       
       if (response.success) {
-        alert('Código reenviado exitosamente. Revisa tu email.');
+        // Reiniciar cooldown de 60 segundos
+        setResendCooldown(60);
+        // Actualizar tiempo de expiración (5 minutos)
+        const expiresAt = new Date();
+        expiresAt.setMinutes(expiresAt.getMinutes() + 5);
+        setCodeExpiresAt(expiresAt);
       } else {
         setError(response.message || 'Error al reenviar código');
+        setCanResend(true);
       }
     } catch (err: any) {
       setError(err.message || 'Error al reenviar código');
+      setCanResend(true);
     } finally {
       setLoading(false);
     }
@@ -124,6 +208,8 @@ export default function RecuperarContrasena() {
 
   // Pantalla de verificación y nueva contraseña
   if (step === 'verify') {
+    const isExpired = timeRemaining === 'Código expirado';
+    
     return (
       <div className="min-h-screen bg-gradient-to-br from-pier-arena via-white to-pier-verde/10 flex items-center justify-center p-4">
         <div className="w-full max-w-md">
@@ -139,9 +225,34 @@ export default function RecuperarContrasena() {
           </div>
 
           <div className="bg-white rounded-2xl shadow-xl p-8">
+            {/* Temporizador de expiración */}
+            <div className={`mb-6 p-4 rounded-lg border ${
+              isExpired 
+                ? 'bg-red-50 border-red-200' 
+                : 'bg-amber-50 border-amber-200'
+            }`}>
+              <div className="flex items-center gap-2">
+                <Clock className={`h-5 w-5 ${isExpired ? 'text-red-600' : 'text-amber-600'}`} />
+                <div className="flex-1">
+                  <p className={`text-sm font-medium ${isExpired ? 'text-red-800' : 'text-amber-800'}`}>
+                    {isExpired ? 'Código expirado' : 'Tiempo restante'}
+                  </p>
+                  {!isExpired && (
+                    <p className="text-xl text-amber-600 font-mono font-bold">{timeRemaining}</p>
+                  )}
+                </div>
+              </div>
+              {isExpired && (
+                <p className="text-xs text-red-700 mt-2">
+                  Por favor, solicita un nuevo código
+                </p>
+              )}
+            </div>
+
             {error && (
-              <div className="mb-6 p-4 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm">
-                {error}
+              <div className="mb-6 p-4 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm flex items-start gap-2">
+                <AlertCircle className="h-5 w-5 flex-shrink-0 mt-0.5" />
+                <p>{error}</p>
               </div>
             )}
 
@@ -160,9 +271,10 @@ export default function RecuperarContrasena() {
                   onChange={(e) => setCodigo(e.target.value.replace(/\D/g, ''))}
                   className="block w-full px-4 py-3 border border-gray-300 rounded-lg text-center text-2xl font-bold tracking-widest focus:ring-2 focus:ring-pier-verde focus:border-transparent transition"
                   placeholder="000000"
+                  disabled={isExpired}
                 />
                 <p className="mt-2 text-xs text-gray-500 text-center">
-                  Código de 6 dígitos válido por 15 minutos
+                  Código de 6 dígitos válido por 5 minutos
                 </p>
               </div>
 
@@ -183,6 +295,7 @@ export default function RecuperarContrasena() {
                     onChange={(e) => setNuevaPassword(e.target.value)}
                     className="block w-full pl-10 pr-10 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pier-verde focus:border-transparent transition"
                     placeholder="••••••"
+                    disabled={isExpired}
                   />
                   <button
                     type="button"
@@ -196,6 +309,9 @@ export default function RecuperarContrasena() {
                     )}
                   </button>
                 </div>
+                <p className="mt-1 text-xs text-gray-500">
+                  Mínimo 6 caracteres, debe incluir letras y números
+                </p>
               </div>
 
               <div>
@@ -215,6 +331,7 @@ export default function RecuperarContrasena() {
                     onChange={(e) => setConfirmarPassword(e.target.value)}
                     className="block w-full pl-10 pr-10 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pier-verde focus:border-transparent transition"
                     placeholder="••••••"
+                    disabled={isExpired}
                   />
                   <button
                     type="button"
@@ -232,7 +349,7 @@ export default function RecuperarContrasena() {
 
               <button
                 type="submit"
-                disabled={loading || codigo.length !== 6}
+                disabled={loading || codigo.length !== 6 || isExpired}
                 className="w-full flex items-center justify-center gap-2 bg-gradient-to-r from-pier-verde to-pier-verde-oscuro text-white py-3 px-4 rounded-lg font-medium hover:from-pier-verde-oscuro hover:to-pier-verde focus:outline-none focus:ring-2 focus:ring-pier-verde focus:ring-offset-2 transition disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {loading ? (
@@ -253,11 +370,25 @@ export default function RecuperarContrasena() {
               <button
                 type="button"
                 onClick={handleResendCode}
-                disabled={loading}
-                className="w-full flex items-center justify-center gap-2 text-pier-verde hover:text-pier-verde-oscuro font-medium transition disabled:opacity-50"
+                disabled={!canResend || loading}
+                className="w-full flex items-center justify-center gap-2 text-pier-verde hover:text-pier-verde-oscuro font-medium transition disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                <RefreshCw className="h-4 w-4" />
-                ¿No recibiste el código? Reenviar
+                {loading && !canResend ? (
+                  <>
+                    <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-pier-verde"></div>
+                    Reenviando...
+                  </>
+                ) : !canResend ? (
+                  <>
+                    <Clock className="h-4 w-4" />
+                    Reenviar en {resendCooldown}s
+                  </>
+                ) : (
+                  <>
+                    <RefreshCw className="h-4 w-4" />
+                    ¿No recibiste el código? Reenviar
+                  </>
+                )}
               </button>
             </div>
 
@@ -275,7 +406,7 @@ export default function RecuperarContrasena() {
           <div className="mt-6 p-4 bg-blue-50 border border-blue-200 rounded-lg">
             <p className="text-xs text-blue-800">
               <strong>Revisa tu bandeja de spam</strong> si no ves el email.
-              El código expira en 15 minutos.
+              El código expira en 5 minutos.
             </p>
           </div>
         </div>
@@ -297,8 +428,9 @@ export default function RecuperarContrasena() {
 
         <div className="bg-white rounded-2xl shadow-xl p-8">
           {error && (
-            <div className="mb-6 p-4 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm">
-              {error}
+            <div className="mb-6 p-4 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm flex items-start gap-2">
+              <AlertCircle className="h-5 w-5 flex-shrink-0 mt-0.5" />
+              <p>{error}</p>
             </div>
           )}
 
