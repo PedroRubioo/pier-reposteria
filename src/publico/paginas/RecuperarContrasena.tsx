@@ -40,7 +40,7 @@ export default function RecuperarContrasena() {
     return { isValid: true, message: '' };
   };
 
-  // Temporizador de expiración del código (5 minutos para recuperación)
+  // Temporizador de expiración del código (15 minutos para recuperación)
   useEffect(() => {
     if (!codeExpiresAt) return;
 
@@ -97,9 +97,9 @@ export default function RecuperarContrasena() {
       if (response.success) {
         setStep('verify');
         setError('');
-        // Establecer tiempo de expiración (5 minutos)
+        // Establecer tiempo de expiración (15 minutos)
         const expiresAt = new Date();
-        expiresAt.setMinutes(expiresAt.getMinutes() + 5);
+        expiresAt.setMinutes(expiresAt.getMinutes() + 15);
         setCodeExpiresAt(expiresAt);
       } else {
         setError(response.message || 'Error al enviar el código');
@@ -160,9 +160,9 @@ export default function RecuperarContrasena() {
       if (response.success) {
         // Reiniciar cooldown de 60 segundos
         setResendCooldown(60);
-        // Actualizar tiempo de expiración (5 minutos)
+        // Actualizar tiempo de expiración (15 minutos)
         const expiresAt = new Date();
-        expiresAt.setMinutes(expiresAt.getMinutes() + 5);
+        expiresAt.setMinutes(expiresAt.getMinutes() + 15);
         setCodeExpiresAt(expiresAt);
       } else {
         setError(response.message || 'Error al reenviar código');
@@ -274,7 +274,7 @@ export default function RecuperarContrasena() {
                   disabled={isExpired}
                 />
                 <p className="mt-2 text-xs text-gray-500 text-center">
-                  Código de 6 dígitos válido por 5 minutos
+                  Código de 6 dígitos válido por 15 minutos
                 </p>
               </div>
 
@@ -406,7 +406,7 @@ export default function RecuperarContrasena() {
           <div className="mt-6 p-4 bg-blue-50 border border-blue-200 rounded-lg">
             <p className="text-xs text-blue-800">
               <strong>Revisa tu bandeja de spam</strong> si no ves el email.
-              El código expira en 5 minutos.
+              El código expira en 15 minutos.
             </p>
           </div>
         </div>

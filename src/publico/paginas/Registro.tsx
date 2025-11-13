@@ -1,6 +1,6 @@
 ﻿import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { User, Mail, Lock, Phone, Eye, EyeOff, UserPlus, CheckCircle, RefreshCw, Clock, AlertCircle } from 'lucide-react';
+import { User, Mail, Lock, Phone, Eye, EyeOff, UserPlus, CheckCircle, RefreshCw, Clock, AlertCircle, Check } from 'lucide-react';
 import authService from '../../services/authService';
 
 export default function Registro() {
@@ -18,8 +18,13 @@ export default function Registro() {
   });
   const [verificationCode, setVerificationCode] = useState('');
   const [error, setError] = useState('');
+  const [successMessage, setSuccessMessage] = useState('');
   const [loading, setLoading] = useState(false);
   const [resendLoading, setResendLoading] = useState(false);
+  
+  // Checkboxes de términos
+  const [acceptTerms, setAcceptTerms] = useState(false);
+  const [acceptPrivacy, setAcceptPrivacy] = useState(false);
   
   // Temporizadores
   const [codeExpiresAt, setCodeExpiresAt] = useState<Date | null>(null);
@@ -93,6 +98,18 @@ export default function Registro() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setSuccessMessage('');
+
+    // Validar checkboxes
+    if (!acceptTerms) {
+      setError('Debes aceptar los Términos y Condiciones para continuar');
+      return;
+    }
+
+    if (!acceptPrivacy) {
+      setError('Debes aceptar la Política de Privacidad para continuar');
+      return;
+    }
 
     if (formData.password !== formData.confirmPassword) {
       setError('Las contraseñas no coinciden');
@@ -119,6 +136,8 @@ export default function Registro() {
       });
 
       if (response.success) {
+        // Mostrar mensaje de éxito
+        setSuccessMessage('¡Registro exitoso! Te enviamos un código de verificación a tu email.');
         // Cambiar a paso de verificación
         setStep('verify');
         setError('');
@@ -168,6 +187,7 @@ export default function Registro() {
     if (!canResend) return;
     
     setError('');
+    setSuccessMessage('');
     setResendLoading(true);
     setCanResend(false);
 
@@ -175,7 +195,7 @@ export default function Registro() {
       const response = await authService.resendVerificationCode(formData.email);
       
       if (response.success) {
-        setError('');
+        setSuccessMessage('Código reenviado exitosamente. Revisa tu email.');
         // Reiniciar cooldown de 60 segundos
         setResendCooldown(60);
         // Actualizar tiempo de expiración
@@ -220,6 +240,14 @@ export default function Registro() {
           </div>
 
           <div className="bg-white rounded-2xl shadow-xl p-8">
+            {/* Mensaje de éxito al registrarse */}
+            {successMessage && (
+              <div className="mb-6 p-4 bg-green-50 border border-green-200 text-green-700 rounded-lg text-sm flex items-start gap-2">
+                <CheckCircle className="h-5 w-5 flex-shrink-0 mt-0.5" />
+                <p>{successMessage}</p>
+              </div>
+            )}
+
             {/* Temporizador de expiración */}
             <div className={`mb-6 p-4 rounded-lg border ${
               isExpired 
@@ -342,7 +370,7 @@ export default function Registro() {
 
   // Pantalla de registro
   return (
-    <div className="min-h-screen bg-gradient-to-br from-pier-arena via-white to-pier-verde/10 flex items-center justify-center p-4">
+    <div className="min-h-screen bg-gradient-to-br from-pier-arena via-white to-pier-verde/10 flex items-center justify-center p-4 py-12">
       <div className="w-full max-w-2xl">
         <div className="text-center mb-8">
           <div className="inline-flex items-center justify-center w-16 h-16 bg-gradient-to-r from-pier-verde to-pier-verde-oscuro rounded-2xl mb-4 shadow-lg">
@@ -521,9 +549,68 @@ export default function Registro() {
               </div>
             </div>
 
+            {/* Checkboxes de Términos y Políticas */}
+            <div className="space-y-4 pt-4 border-t border-gray-200">
+              <div className="flex items-start">
+                <div className="flex items-center h-5">
+                  <input
+                    id="acceptTerms"
+                    name="acceptTerms"
+                    type="checkbox"
+                    checked={acceptTerms}
+                    onChange={(e) => setAcceptTerms(e.target.checked)}
+                    className="w-4 h-4 text-pier-verde border-gray-300 rounded focus:ring-pier-verde focus:ring-2 cursor-pointer"
+                  />
+                </div>
+                <div className="ml-3">
+                  <label htmlFor="acceptTerms" className="text-sm text-gray-700 cursor-pointer">
+                    He leído y acepto los{' '}
+                    <Link
+                      to="/terminos"
+                      target="_blank"
+                      className="font-medium text-pier-verde hover:text-pier-verde-oscuro underline"
+                    >
+                      Términos y Condiciones
+                    </Link>
+                    {' '}<span className="text-red-500">*</span>
+                  </label>
+                </div>
+              </div>
+
+              <div className="flex items-start">
+                <div className="flex items-center h-5">
+                  <input
+                    id="acceptPrivacy"
+                    name="acceptPrivacy"
+                    type="checkbox"
+                    checked={acceptPrivacy}
+                    onChange={(e) => setAcceptPrivacy(e.target.checked)}
+                    className="w-4 h-4 text-pier-verde border-gray-300 rounded focus:ring-pier-verde focus:ring-2 cursor-pointer"
+                  />
+                </div>
+                <div className="ml-3">
+                  <label htmlFor="acceptPrivacy" className="text-sm text-gray-700 cursor-pointer">
+                    Acepto la{' '}
+                    <Link
+                      to="/privacidad"
+                      target="_blank"
+                      className="font-medium text-pier-verde hover:text-pier-verde-oscuro underline"
+                    >
+                      Política de Privacidad
+                    </Link>
+                    {' '}<span className="text-red-500">*</span>
+                  </label>
+                </div>
+              </div>
+
+              <p className="text-xs text-gray-500 italic">
+                * Campos obligatorios
+              </p>
+            </div>
+
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || !acceptTerms || !acceptPrivacy}
               className="w-full flex items-center justify-center gap-2 bg-gradient-to-r from-pier-verde to-pier-verde-oscuro text-white py-3 px-4 rounded-lg font-medium hover:from-pier-verde-oscuro hover:to-pier-verde focus:outline-none focus:ring-2 focus:ring-pier-verde focus:ring-offset-2 transition disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {loading ? (
