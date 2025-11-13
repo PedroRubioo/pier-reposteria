@@ -10,6 +10,7 @@ import Inicio from './publico/paginas/Inicio';
 import Login from './publico/paginas/Login';
 import Registro from './publico/paginas/Registro';
 import RecuperarContrasena from './publico/paginas/RecuperarContrasena';
+import GoogleCallback from './publico/paginas/GoogleCallback'; // ← NUEVO
 
 // Dashboards
 import DashboardCliente from './cliente/paginas/DashboardCliente';
@@ -50,6 +51,9 @@ function AppRoutes() {
         <Route path="/registro" element={<Registro />} />
         <Route path="/recuperar-contrasena" element={<RecuperarContrasena />} />
       </Route>
+
+      {/* Ruta de callback de Google (SIN Layout porque es temporal) */}
+      <Route path="/auth/google/success" element={<GoogleCallback />} /> {/* ← NUEVO */}
 
       {/* Rutas protegidas - Cliente */}
       <Route
