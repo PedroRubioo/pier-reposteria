@@ -2,6 +2,7 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { Mail, Lock, Eye, EyeOff, LogIn, AlertCircle } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { BorderBeam } from '../../components/UI/border-beam';
 
 export default function Login() {
   const navigate = useNavigate();
@@ -62,7 +63,6 @@ export default function Login() {
     }
   };
 
-  // Función para manejar login con Google
   const handleGoogleLogin = () => {
     const backendUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000';
     window.location.href = `${backendUrl}/api/auth/google`;
@@ -90,7 +90,26 @@ export default function Login() {
           <p className="text-gray-600">Inicia sesión en tu cuenta</p>
         </div>
 
-        <div className="bg-white rounded-2xl shadow-xl p-8">
+        {/* Card con BorderBeam */}
+        <div className="relative bg-white rounded-2xl shadow-xl p-8 overflow-hidden">
+          {/* BorderBeam animado - Dorado */}
+          <BorderBeam
+            size={250}
+            duration={12}
+            delay={0}
+            borderWidth={3}
+            className="[--color-from:#d4a574] [--color-to:transparent]"
+          />
+          
+          {/* BorderBeam animado - Verde */}
+          <BorderBeam
+            size={250}
+            duration={12}
+            delay={6}
+            borderWidth={2}
+            className="[--color-from:#6b7c3e] [--color-to:transparent]"
+          />
+
           {error && (
             <div className="mb-6 p-4 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm flex items-start gap-2">
               <AlertCircle className="h-5 w-5 flex-shrink-0 mt-0.5" />

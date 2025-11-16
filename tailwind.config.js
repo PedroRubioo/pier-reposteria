@@ -21,6 +21,16 @@ export default {
         'heading': ['Playfair Display', 'Georgia', 'serif'],
         'body': ['Poppins', 'Helvetica Neue', 'Arial', 'sans-serif'],
       },
+      animation: {
+        "border-beam": "border-beam calc(var(--duration)*1s) infinite linear",
+      },
+      keyframes: {
+        "border-beam": {
+          "100%": {
+            "offset-distance": "100%",
+          },
+        },
+      },
     },
   },
   plugins: [],
