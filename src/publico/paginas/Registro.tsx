@@ -1,9 +1,143 @@
-﻿import { useState, useEffect } from 'react';
+﻿import { useState, useEffect, useMemo, useCallback, memo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { User, Mail, Lock, Phone, Eye, EyeOff, UserPlus, CheckCircle, RefreshCw, Clock, AlertCircle } from 'lucide-react';
+import { LazyMotion, domAnimation, m } from 'framer-motion';
+import { BorderBeam } from '../../components/UI/login/border-beam';
+import { Ripple } from '../../components/UI/login/ripple';
 import authService from '../../services/authService';
 
-export default function Registro() {
+// ✅ OPTIMIZACIÓN: Componente de input memoizado para evitar re-renders
+const AnimatedInput = memo(({ 
+  id, 
+  name, 
+  type, 
+  value, 
+  onChange, 
+  placeholder, 
+  required = false,
+  minLength,
+  maxLength,
+  icon: Icon,
+  whileFocus,
+  disabled = false
+}: any) => (
+  <div className="relative">
+    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+      <Icon className="h-5 w-5 text-gray-400" />
+    </div>
+    <m.input
+      id={id}
+      name={name}
+      type={type}
+      required={required}
+      minLength={minLength}
+      maxLength={maxLength}
+      value={value}
+      onChange={onChange}
+      className="block w-full pl-10 pr-3 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pier-verde focus:border-transparent transition"
+      placeholder={placeholder}
+      whileFocus={whileFocus}
+      disabled={disabled}
+    />
+  </div>
+));
+AnimatedInput.displayName = 'AnimatedInput';
+
+// ✅ OPTIMIZACIÓN: Componente de input con botón toggle memoizado
+const PasswordInput = memo(({ 
+  id, 
+  name, 
+  value, 
+  onChange, 
+  placeholder, 
+  showPassword,
+  onToggle,
+  required = false,
+  whileFocus,
+  buttonHover,
+  buttonTap,
+  helperText
+}: any) => (
+  <div>
+    <div className="relative">
+      <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+        <Lock className="h-5 w-5 text-gray-400" />
+      </div>
+      <m.input
+        id={id}
+        name={name}
+        type={showPassword ? 'text' : 'password'}
+        required={required}
+        value={value}
+        onChange={onChange}
+        className="block w-full pl-10 pr-10 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pier-verde focus:border-transparent transition"
+        placeholder={placeholder}
+        whileFocus={whileFocus}
+      />
+      <m.button
+        type="button"
+        onClick={onToggle}
+        className="absolute inset-y-0 right-0 pr-3 flex items-center"
+        whileHover={buttonHover}
+        whileTap={buttonTap}
+      >
+        {showPassword ? (
+          <EyeOff className="h-5 w-5 text-gray-400 hover:text-gray-600" />
+        ) : (
+          <Eye className="h-5 w-5 text-gray-400 hover:text-gray-600" />
+        )}
+      </m.button>
+    </div>
+    {helperText && (
+      <p className="mt-1 text-xs text-gray-500">{helperText}</p>
+    )}
+  </div>
+));
+PasswordInput.displayName = 'PasswordInput';
+
+// ✅ OPTIMIZACIÓN: Componente de checkbox memoizado
+const AnimatedCheckbox = memo(({ 
+  id, 
+  name, 
+  checked, 
+  onChange, 
+  label, 
+  linkTo, 
+  linkText 
+}: any) => (
+  <m.div 
+    className="flex items-start"
+    whileHover={{ x: 2 }}
+    transition={{ duration: 0.2 }}
+  >
+    <div className="flex items-center h-5">
+      <input
+        id={id}
+        name={name}
+        type="checkbox"
+        checked={checked}
+        onChange={onChange}
+        className="w-4 h-4 text-pier-verde border-gray-300 rounded focus:ring-pier-verde focus:ring-2 cursor-pointer"
+      />
+    </div>
+    <div className="ml-3">
+      <label htmlFor={id} className="text-sm text-gray-700 cursor-pointer">
+        {label}{' '}
+        <Link
+          to={linkTo}
+          target="_blank"
+          className="font-medium text-pier-verde hover:text-pier-verde-oscuro underline"
+        >
+          {linkText}
+        </Link>
+        {' '}<span className="text-red-500">*</span>
+      </label>
+    </div>
+  </m.div>
+));
+AnimatedCheckbox.displayName = 'AnimatedCheckbox';
+
+function Registro() {
   const navigate = useNavigate();
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -32,8 +166,50 @@ export default function Registro() {
   const [canResend, setCanResend] = useState(true);
   const [resendCooldown, setResendCooldown] = useState(0);
 
-  // Validación de contraseña
-  const validatePassword = (password: string): { isValid: boolean; message: string } => {
+  // ✅ OPTIMIZACIÓN: Variantes de animación memoizadas
+  const animationVariants = useMemo(() => ({
+    container: {
+      initial: { opacity: 0, y: 20 },
+      animate: { opacity: 1, y: 0 },
+      transition: { duration: 0.5 }
+    },
+    header: {
+      initial: { opacity: 0, y: -20 },
+      animate: { opacity: 1, y: 0 },
+      transition: { duration: 0.5, delay: 0.1 }
+    },
+    card: {
+      initial: { opacity: 0, scale: 0.95 },
+      animate: { opacity: 1, scale: 1 },
+      transition: { duration: 0.5, delay: 0.2 }
+    },
+    fadeIn: (delay: number) => ({
+      initial: { opacity: 0 },
+      animate: { opacity: 1 },
+      transition: { duration: 0.5, delay }
+    }),
+    slideIn: (delay: number) => ({
+      initial: { opacity: 0, x: -20 },
+      animate: { opacity: 1, x: 0 },
+      transition: { duration: 0.5, delay }
+    }),
+    errorMessage: {
+      initial: { opacity: 0, x: -20 },
+      animate: { opacity: 1, x: 0 },
+      exit: { opacity: 0, x: 20 },
+      transition: { duration: 0.3 }
+    }
+  }), []);
+
+  // ✅ OPTIMIZACIÓN: Configuraciones de hover/tap memoizadas
+  const hoverScale = useMemo(() => ({ scale: 1.1, rotate: 5 }), []);
+  const tapScale = useMemo(() => ({ scale: 0.95 }), []);
+  const inputFocusScale = useMemo(() => ({ scale: 1.01 }), []);
+  const buttonHover = useMemo(() => ({ scale: 1.1 }), []);
+  const buttonTap = useMemo(() => ({ scale: 0.9 }), []);
+
+  // ✅ OPTIMIZACIÓN: Validación de contraseña memoizada
+  const validatePassword = useCallback((password: string): { isValid: boolean; message: string } => {
     if (password.length < 6) {
       return { isValid: false, message: 'La contraseña debe tener al menos 6 caracteres' };
     }
@@ -46,7 +222,34 @@ export default function Registro() {
     }
     
     return { isValid: true, message: '' };
-  };
+  }, []);
+
+  // ✅ OPTIMIZACIÓN: Handler de cambio de inputs memoizado
+  const handleChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    const { name, value } = e.target;
+    setFormData(prev => ({
+      ...prev,
+      [name]: value
+    }));
+  }, []);
+
+  // ✅ OPTIMIZACIÓN: Toggles de contraseña memoizados
+  const toggleShowPassword = useCallback(() => {
+    setShowPassword(prev => !prev);
+  }, []);
+
+  const toggleShowConfirmPassword = useCallback(() => {
+    setShowConfirmPassword(prev => !prev);
+  }, []);
+
+  // ✅ OPTIMIZACIÓN: Handlers de checkboxes memoizados
+  const handleAcceptTermsChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    setAcceptTerms(e.target.checked);
+  }, []);
+
+  const handleAcceptPrivacyChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    setAcceptPrivacy(e.target.checked);
+  }, []);
 
   // Temporizador de expiración del código
   useEffect(() => {
@@ -94,7 +297,7 @@ export default function Registro() {
     return () => clearInterval(interval);
   }, [resendCooldown]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = useCallback(async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     setSuccessMessage('');
@@ -147,9 +350,9 @@ export default function Registro() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [acceptTerms, acceptPrivacy, formData, validatePassword]);
 
-  const handleVerify = async (e: React.FormEvent) => {
+  const handleVerify = useCallback(async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     setLoading(true);
@@ -172,9 +375,9 @@ export default function Registro() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [formData.email, verificationCode, navigate]);
 
-  const handleResendCode = async () => {
+  const handleResendCode = useCallback(async () => {
     if (!canResend) return;
     
     setError('');
@@ -201,18 +404,10 @@ export default function Registro() {
     } finally {
       setResendLoading(false);
     }
-  };
+  }, [canResend, formData.email]);
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setFormData({
-      ...formData,
-      [e.target.name]: e.target.value
-    });
-  };
-
-  // Función para manejar registro con Google
-  const handleGoogleRegister = () => {
-    // Verificar checkboxes antes de permitir registro con Google
+  // ✅ OPTIMIZACIÓN: Handler de Google Register memoizado
+  const handleGoogleRegister = useCallback(() => {
     if (!acceptTerms || !acceptPrivacy) {
       setError('Debes aceptar los Términos y Condiciones y la Política de Privacidad para continuar');
       return;
@@ -220,39 +415,102 @@ export default function Registro() {
     
     const backendUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000';
     window.location.href = `${backendUrl}/api/auth/google`;
-  };
+  }, [acceptTerms, acceptPrivacy]);
 
   // Pantalla de verificación
   if (step === 'verify') {
     const isExpired = timeRemaining === 'Código expirado';
     
     return (
-      <div className="min-h-screen bg-gradient-to-br from-pier-arena via-white to-pier-verde/10 flex items-center justify-center p-4">
-        <div className="w-full max-w-md">
-          <div className="text-center mb-8">
-            <div className="inline-flex items-center justify-center w-16 h-16 bg-gradient-to-r from-pier-verde to-pier-verde-oscuro rounded-2xl mb-4 shadow-lg">
-              <Mail className="h-8 w-8 text-white" />
-            </div>
-            <h1 className="text-3xl font-bold text-gray-900 mb-2">Verifica tu Email</h1>
-            <p className="text-gray-600">
-              Enviamos un código de 6 dígitos a<br />
-              <span className="font-semibold">{formData.email}</span>
-            </p>
+      <LazyMotion features={domAnimation} strict>
+        <div className="relative min-h-screen bg-gradient-to-br from-pier-arena via-white to-pier-verde/10 flex items-center justify-center p-4 overflow-hidden">
+          {/* Ripple de fondo */}
+          <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
+            <Ripple 
+              mainCircleSize={500}
+              mainCircleOpacity={0.55}
+              numCircles={10}
+            />
           </div>
 
-          <div className="bg-white rounded-2xl shadow-xl p-8">
+          <m.div 
+            className="relative z-10 w-full max-w-md"
+            {...animationVariants.container}
+          >
+          <m.div 
+            className="text-center mb-8"
+            {...animationVariants.header}
+          >
+            <m.div 
+              className="inline-flex items-center justify-center w-16 h-16 bg-gradient-to-r from-pier-verde to-pier-verde-oscuro rounded-2xl mb-4 shadow-lg"
+              whileHover={hoverScale}
+              whileTap={tapScale}
+            >
+              <Mail className="h-8 w-8 text-white" />
+            </m.div>
+            <m.h1 
+              className="text-3xl font-bold text-gray-900 mb-2"
+              {...animationVariants.fadeIn(0.2)}
+            >
+              Verifica tu Email
+            </m.h1>
+            <m.p 
+              className="text-gray-600"
+              {...animationVariants.fadeIn(0.3)}
+            >
+              Enviamos un código de 6 dígitos a<br />
+              <span className="font-semibold">{formData.email}</span>
+            </m.p>
+          </m.div>
+
+          <m.div 
+            className="relative bg-white rounded-2xl shadow-xl p-8 overflow-visible"
+            {...animationVariants.card}
+          >
+            {/* BorderBeam animado - Dorado */}
+            <div className="absolute inset-0 pointer-events-none rounded-2xl overflow-hidden">
+              <BorderBeam
+                size={300}
+                duration={12}
+                delay={0}
+                borderWidth={3}
+                anchor={90}
+                className="[--color-from:#d4a574] [--color-to:transparent]"
+              />
+            </div>
+            
+            {/* BorderBeam animado - Verde */}
+            <div className="absolute inset-0 pointer-events-none rounded-2xl overflow-hidden">
+              <BorderBeam
+                size={300}
+                duration={12}
+                delay={6}
+                borderWidth={2}
+                anchor={90}
+                className="[--color-from:#6b7c3e] [--color-to:transparent]"
+              />
+            </div>
+
             {successMessage && (
-              <div className="mb-6 p-4 bg-green-50 border border-green-200 text-green-700 rounded-lg text-sm flex items-start gap-2">
+              <m.div 
+                className="mb-6 p-4 bg-green-50 border border-green-200 text-green-700 rounded-lg text-sm flex items-start gap-2"
+                {...animationVariants.errorMessage}
+              >
                 <CheckCircle className="h-5 w-5 flex-shrink-0 mt-0.5" />
                 <p>{successMessage}</p>
-              </div>
+              </m.div>
             )}
 
-            <div className={`mb-6 p-4 rounded-lg border ${
-              isExpired 
-                ? 'bg-red-50 border-red-200' 
-                : 'bg-blue-50 border-blue-200'
-            }`}>
+            <m.div 
+              className={`mb-6 p-4 rounded-lg border ${
+                isExpired 
+                  ? 'bg-red-50 border-red-200' 
+                  : 'bg-blue-50 border-blue-200'
+              }`}
+              initial={{ opacity: 0, scale: 0.9 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ duration: 0.3, delay: 0.3 }}
+            >
               <div className="flex items-center gap-2">
                 <Clock className={`h-5 w-5 ${isExpired ? 'text-red-600' : 'text-blue-600'}`} />
                 <div className="flex-1">
@@ -269,21 +527,26 @@ export default function Registro() {
                   Por favor, solicita un nuevo código
                 </p>
               )}
-            </div>
+            </m.div>
 
             {error && (
-              <div className="mb-6 p-4 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm flex items-start gap-2">
+              <m.div 
+                className="mb-6 p-4 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm flex items-start gap-2"
+                {...animationVariants.errorMessage}
+              >
                 <AlertCircle className="h-5 w-5 flex-shrink-0 mt-0.5" />
                 <p>{error}</p>
-              </div>
+              </m.div>
             )}
 
             <form onSubmit={handleVerify} className="space-y-6">
-              <div>
+              <m.div
+                {...animationVariants.slideIn(0.4)}
+              >
                 <label htmlFor="verificationCode" className="block text-sm font-medium text-gray-700 mb-2">
                   Código de Verificación
                 </label>
-                <input
+                <m.input
                   id="verificationCode"
                   name="verificationCode"
                   type="text"
@@ -294,16 +557,20 @@ export default function Registro() {
                   className="block w-full px-4 py-3 border border-gray-300 rounded-lg text-center text-2xl font-bold tracking-widest focus:ring-2 focus:ring-pier-verde focus:border-transparent transition"
                   placeholder="000000"
                   disabled={isExpired}
+                  whileFocus={inputFocusScale}
                 />
                 <p className="mt-2 text-xs text-gray-500 text-center">
                   Ingresa el código de 6 dígitos que recibiste por email
                 </p>
-              </div>
+              </m.div>
 
-              <button
+              <m.button
                 type="submit"
                 disabled={loading || verificationCode.length !== 6 || isExpired}
                 className="w-full flex items-center justify-center gap-2 bg-gradient-to-r from-pier-verde to-pier-verde-oscuro text-white py-3 px-4 rounded-lg font-medium hover:from-pier-verde-oscuro hover:to-pier-verde focus:outline-none focus:ring-2 focus:ring-pier-verde focus:ring-offset-2 transition disabled:opacity-50 disabled:cursor-not-allowed"
+                {...animationVariants.slideIn(0.5)}
+                whileHover={loading ? undefined : { scale: 1.02 }}
+                whileTap={loading ? undefined : { scale: 0.98 }}
               >
                 {loading ? (
                   <>
@@ -316,15 +583,20 @@ export default function Registro() {
                     Verificar Email
                   </>
                 )}
-              </button>
+              </m.button>
             </form>
 
-            <div className="mt-6">
-              <button
+            <m.div 
+              className="mt-6"
+              {...animationVariants.fadeIn(0.6)}
+            >
+              <m.button
                 type="button"
                 onClick={handleResendCode}
                 disabled={!canResend || resendLoading}
                 className="w-full flex items-center justify-center gap-2 text-pier-verde hover:text-pier-verde-oscuro font-medium transition disabled:opacity-50 disabled:cursor-not-allowed"
+                whileHover={canResend && !resendLoading ? { scale: 1.02 } : undefined}
+                whileTap={canResend && !resendLoading ? { scale: 0.98 } : undefined}
               >
                 {resendLoading ? (
                   <>
@@ -342,280 +614,283 @@ export default function Registro() {
                     ¿No recibiste el código? Reenviar
                   </>
                 )}
-              </button>
-            </div>
+              </m.button>
+            </m.div>
 
-            <div className="mt-6 text-center">
-              <button
+            <m.div 
+              className="mt-6 text-center"
+              {...animationVariants.fadeIn(0.7)}
+            >
+              <m.button
                 type="button"
                 onClick={() => setStep('register')}
                 className="text-sm text-gray-600 hover:text-gray-900 transition"
+                whileHover={{ scale: 1.05 }}
               >
                 ← Cambiar email
-              </button>
-            </div>
-          </div>
+              </m.button>
+            </m.div>
+          </m.div>
 
-          <div className="mt-6 p-4 bg-blue-50 border border-blue-200 rounded-lg">
+          <m.div 
+            className="mt-6 p-4 bg-blue-50 border border-blue-200 rounded-lg"
+            {...animationVariants.slideIn(0.8)}
+          >
             <p className="text-xs text-blue-800">
               <strong>Revisa tu bandeja de spam</strong> si no ves el email.
               El código es válido por 24 horas.
             </p>
-          </div>
-        </div>
+          </m.div>
+        </m.div>
       </div>
+      </LazyMotion>
     );
   }
 
   // Pantalla de registro
   return (
-    <div className="min-h-screen bg-gradient-to-br from-pier-arena via-white to-pier-verde/10 flex items-center justify-center p-4 py-12">
-      <div className="w-full max-w-2xl">
-        <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-16 h-16 bg-gradient-to-r from-pier-verde to-pier-verde-oscuro rounded-2xl mb-4 shadow-lg">
-            <span className="text-3xl">🍰</span>
-          </div>
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">Pier Repostería</h1>
-          <p className="text-gray-600">Únete a Pier Repostería</p>
+    <LazyMotion features={domAnimation} strict>
+      <div className="relative min-h-screen bg-gradient-to-br from-pier-arena via-white to-pier-verde/10 flex items-center justify-center p-4 py-32 overflow-hidden">
+        {/* Ripple de fondo */}
+        <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
+          <Ripple 
+            mainCircleSize={500}
+            mainCircleOpacity={0.55}
+            numCircles={10}
+          />
         </div>
 
-        <div className="bg-white rounded-2xl shadow-xl p-8">
+        <m.div 
+          className="relative z-10 w-full max-w-2xl"
+          {...animationVariants.container}
+        >
+        <m.div 
+          className="text-center mb-8"
+          {...animationVariants.header}
+        >
+          <m.div 
+            className="inline-flex items-center justify-center w-16 h-16 bg-gradient-to-r from-pier-verde to-pier-verde-oscuro rounded-2xl mb-4 shadow-lg"
+            whileHover={hoverScale}
+            whileTap={tapScale}
+          >
+            <span className="text-3xl">🍰</span>
+          </m.div>
+          <m.h1 
+            className="text-3xl font-bold text-gray-900 mb-2"
+            {...animationVariants.fadeIn(0.2)}
+          >
+            Pier Repostería
+          </m.h1>
+          <m.p 
+            className="text-gray-600"
+            {...animationVariants.fadeIn(0.3)}
+          >
+            Únete a Pier Repostería
+          </m.p>
+        </m.div>
+
+        <m.div 
+          className="relative bg-white rounded-2xl shadow-xl p-8 overflow-visible"
+          {...animationVariants.card}
+        >
+          {/* BorderBeam animado - Dorado */}
+          <div className="absolute inset-0 pointer-events-none rounded-2xl overflow-hidden">
+            <BorderBeam
+              size={300}
+              duration={12}
+              delay={0}
+              borderWidth={3}
+              anchor={90}
+              className="[--color-from:#d4a574] [--color-to:transparent]"
+            />
+          </div>
+          
+          {/* BorderBeam animado - Verde */}
+          <div className="absolute inset-0 pointer-events-none rounded-2xl overflow-hidden">
+            <BorderBeam
+              size={300}
+              duration={12}
+              delay={6}
+              borderWidth={2}
+              anchor={90}
+              className="[--color-from:#6b7c3e] [--color-to:transparent]"
+            />
+          </div>
+
           {error && (
-            <div className="mb-6 p-4 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm flex items-start gap-2">
+            <m.div 
+              className="mb-6 p-4 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm flex items-start gap-2"
+              {...animationVariants.errorMessage}
+            >
               <AlertCircle className="h-5 w-5 flex-shrink-0 mt-0.5" />
               <p>{error}</p>
-            </div>
+            </m.div>
           )}
 
           <form onSubmit={handleSubmit} className="space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div>
+              <m.div {...animationVariants.slideIn(0.3)}>
                 <label htmlFor="nombre" className="block text-sm font-medium text-gray-700 mb-2">
                   Nombre
                 </label>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                    <User className="h-5 w-5 text-gray-400" />
-                  </div>
-                  <input
-                    id="nombre"
-                    name="nombre"
-                    type="text"
-                    required
-                    minLength={2}
-                    value={formData.nombre}
-                    onChange={handleChange}
-                    className="block w-full pl-10 pr-3 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pier-verde focus:border-transparent transition"
-                    placeholder="Juan"
-                  />
-                </div>
-              </div>
+                <AnimatedInput
+                  id="nombre"
+                  name="nombre"
+                  type="text"
+                  value={formData.nombre}
+                  onChange={handleChange}
+                  placeholder="Juan"
+                  required
+                  minLength={2}
+                  icon={User}
+                  whileFocus={inputFocusScale}
+                />
+              </m.div>
 
-              <div>
+              <m.div {...animationVariants.slideIn(0.35)}>
                 <label htmlFor="apellido" className="block text-sm font-medium text-gray-700 mb-2">
                   Apellido
                 </label>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                    <User className="h-5 w-5 text-gray-400" />
-                  </div>
-                  <input
-                    id="apellido"
-                    name="apellido"
-                    type="text"
-                    required
-                    minLength={2}
-                    value={formData.apellido}
-                    onChange={handleChange}
-                    className="block w-full pl-10 pr-3 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pier-verde focus:border-transparent transition"
-                    placeholder="Pérez"
-                  />
-                </div>
-              </div>
+                <AnimatedInput
+                  id="apellido"
+                  name="apellido"
+                  type="text"
+                  value={formData.apellido}
+                  onChange={handleChange}
+                  placeholder="Pérez"
+                  required
+                  minLength={2}
+                  icon={User}
+                  whileFocus={inputFocusScale}
+                />
+              </m.div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div>
+              <m.div {...animationVariants.slideIn(0.4)}>
                 <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-2">
                   Correo Electrónico
                 </label>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                    <Mail className="h-5 w-5 text-gray-400" />
-                  </div>
-                  <input
-                    id="email"
-                    name="email"
-                    type="email"
-                    required
-                    value={formData.email}
-                    onChange={handleChange}
-                    className="block w-full pl-10 pr-3 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pier-verde focus:border-transparent transition"
-                    placeholder="correo@ejemplo.com"
-                  />
-                </div>
-              </div>
+                <AnimatedInput
+                  id="email"
+                  name="email"
+                  type="email"
+                  value={formData.email}
+                  onChange={handleChange}
+                  placeholder="correo@ejemplo.com"
+                  required
+                  icon={Mail}
+                  whileFocus={inputFocusScale}
+                />
+              </m.div>
 
-              <div>
+              <m.div {...animationVariants.slideIn(0.45)}>
                 <label htmlFor="telefono" className="block text-sm font-medium text-gray-700 mb-2">
                   Teléfono
                 </label>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                    <Phone className="h-5 w-5 text-gray-400" />
-                  </div>
-                  <input
-                    id="telefono"
-                    name="telefono"
-                    type="tel"
-                    required
-                    minLength={10}
-                    value={formData.telefono}
-                    onChange={handleChange}
-                    className="block w-full pl-10 pr-3 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pier-verde focus:border-transparent transition"
-                    placeholder="(555) 123-4567"
-                  />
-                </div>
-              </div>
+                <AnimatedInput
+                  id="telefono"
+                  name="telefono"
+                  type="tel"
+                  value={formData.telefono}
+                  onChange={handleChange}
+                  placeholder="(555) 123-4567"
+                  required
+                  minLength={10}
+                  icon={Phone}
+                  whileFocus={inputFocusScale}
+                />
+              </m.div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div>
+              <m.div {...animationVariants.slideIn(0.5)}>
                 <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-2">
                   Contraseña
                 </label>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                    <Lock className="h-5 w-5 text-gray-400" />
-                  </div>
-                  <input
-                    id="password"
-                    name="password"
-                    type={showPassword ? 'text' : 'password'}
-                    required
-                    value={formData.password}
-                    onChange={handleChange}
-                    className="block w-full pl-10 pr-10 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pier-verde focus:border-transparent transition"
-                    placeholder="••••••"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute inset-y-0 right-0 pr-3 flex items-center"
-                  >
-                    {showPassword ? (
-                      <EyeOff className="h-5 w-5 text-gray-400 hover:text-gray-600" />
-                    ) : (
-                      <Eye className="h-5 w-5 text-gray-400 hover:text-gray-600" />
-                    )}
-                  </button>
-                </div>
-                <p className="mt-1 text-xs text-gray-500">
-                  Mínimo 6 caracteres, debe incluir letras y números
-                </p>
-              </div>
+                <PasswordInput
+                  id="password"
+                  name="password"
+                  value={formData.password}
+                  onChange={handleChange}
+                  placeholder="••••••"
+                  showPassword={showPassword}
+                  onToggle={toggleShowPassword}
+                  required
+                  whileFocus={inputFocusScale}
+                  buttonHover={buttonHover}
+                  buttonTap={buttonTap}
+                  helperText="Mínimo 6 caracteres, debe incluir letras y números"
+                />
+              </m.div>
 
-              <div>
+              <m.div {...animationVariants.slideIn(0.55)}>
                 <label htmlFor="confirmPassword" className="block text-sm font-medium text-gray-700 mb-2">
                   Confirmar Contraseña
                 </label>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                    <Lock className="h-5 w-5 text-gray-400" />
-                  </div>
-                  <input
-                    id="confirmPassword"
-                    name="confirmPassword"
-                    type={showConfirmPassword ? 'text' : 'password'}
-                    required
-                    value={formData.confirmPassword}
-                    onChange={handleChange}
-                    className="block w-full pl-10 pr-10 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pier-verde focus:border-transparent transition"
-                    placeholder="••••••"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                    className="absolute inset-y-0 right-0 pr-3 flex items-center"
-                  >
-                    {showConfirmPassword ? (
-                      <EyeOff className="h-5 w-5 text-gray-400 hover:text-gray-600" />
-                    ) : (
-                      <Eye className="h-5 w-5 text-gray-400 hover:text-gray-600" />
-                    )}
-                  </button>
-                </div>
-              </div>
+                <PasswordInput
+                  id="confirmPassword"
+                  name="confirmPassword"
+                  value={formData.confirmPassword}
+                  onChange={handleChange}
+                  placeholder="••••••"
+                  showPassword={showConfirmPassword}
+                  onToggle={toggleShowConfirmPassword}
+                  required
+                  whileFocus={inputFocusScale}
+                  buttonHover={buttonHover}
+                  buttonTap={buttonTap}
+                />
+              </m.div>
             </div>
 
             {/* Checkboxes de Términos y Políticas */}
-            <div className="space-y-4 pt-4 border-t border-gray-200">
-              <div className="flex items-start">
-                <div className="flex items-center h-5">
-                  <input
-                    id="acceptTerms"
-                    name="acceptTerms"
-                    type="checkbox"
-                    checked={acceptTerms}
-                    onChange={(e) => setAcceptTerms(e.target.checked)}
-                    className="w-4 h-4 text-pier-verde border-gray-300 rounded focus:ring-pier-verde focus:ring-2 cursor-pointer"
-                  />
-                </div>
-                <div className="ml-3">
-                  <label htmlFor="acceptTerms" className="text-sm text-gray-700 cursor-pointer">
-                    He leído y acepto los{' '}
-                    <Link
-                      to="/terminos"
-                      target="_blank"
-                      className="font-medium text-pier-verde hover:text-pier-verde-oscuro underline"
-                    >
-                      Términos y Condiciones
-                    </Link>
-                    {' '}<span className="text-red-500">*</span>
-                  </label>
-                </div>
-              </div>
+            <m.div 
+              className="space-y-4 pt-4 border-t border-gray-200"
+              {...animationVariants.slideIn(0.6)}
+            >
+              <AnimatedCheckbox
+                id="acceptTerms"
+                name="acceptTerms"
+                checked={acceptTerms}
+                onChange={handleAcceptTermsChange}
+                label="He leído y acepto los"
+                linkTo="/terminos"
+                linkText="Términos y Condiciones"
+              />
 
-              <div className="flex items-start">
-                <div className="flex items-center h-5">
-                  <input
-                    id="acceptPrivacy"
-                    name="acceptPrivacy"
-                    type="checkbox"
-                    checked={acceptPrivacy}
-                    onChange={(e) => setAcceptPrivacy(e.target.checked)}
-                    className="w-4 h-4 text-pier-verde border-gray-300 rounded focus:ring-pier-verde focus:ring-2 cursor-pointer"
-                  />
-                </div>
-                <div className="ml-3">
-                  <label htmlFor="acceptPrivacy" className="text-sm text-gray-700 cursor-pointer">
-                    Acepto la{' '}
-                    <Link
-                      to="/privacidad"
-                      target="_blank"
-                      className="font-medium text-pier-verde hover:text-pier-verde-oscuro underline"
-                    >
-                      Política de Privacidad
-                    </Link>
-                    {' '}<span className="text-red-500">*</span>
-                  </label>
-                </div>
-              </div>
+              <AnimatedCheckbox
+                id="acceptPrivacy"
+                name="acceptPrivacy"
+                checked={acceptPrivacy}
+                onChange={handleAcceptPrivacyChange}
+                label="Acepto la"
+                linkTo="/privacidad"
+                linkText="Política de Privacidad"
+              />
 
               <p className="text-xs text-gray-500 italic">
                 * Campos obligatorios
               </p>
-            </div>
+            </m.div>
 
-            <button
+            <m.button
               type="submit"
               disabled={loading || !acceptTerms || !acceptPrivacy}
               className="w-full flex items-center justify-center gap-2 bg-gradient-to-r from-pier-verde to-pier-verde-oscuro text-white py-3 px-4 rounded-lg font-medium hover:from-pier-verde-oscuro hover:to-pier-verde focus:outline-none focus:ring-2 focus:ring-pier-verde focus:ring-offset-2 transition disabled:opacity-50 disabled:cursor-not-allowed"
+              {...animationVariants.slideIn(0.7)}
+              whileHover={loading || !acceptTerms || !acceptPrivacy ? undefined : { scale: 1.02 }}
+              whileTap={loading || !acceptTerms || !acceptPrivacy ? undefined : { scale: 0.98 }}
             >
               {loading ? (
                 <>
                   <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div>
                   Creando cuenta...
+                </>
+              ) : (!acceptTerms || !acceptPrivacy) ? (
+                <>
+                  <AlertCircle className="h-5 w-5" />
+                  Acepta los términos para continuar
                 </>
               ) : (
                 <>
@@ -623,25 +898,31 @@ export default function Registro() {
                   Crear Cuenta
                 </>
               )}
-            </button>
+            </m.button>
           </form>
 
           {/* Divider */}
-          <div className="relative my-6">
+          <m.div 
+            className="relative my-6"
+            {...animationVariants.fadeIn(0.8)}
+          >
             <div className="absolute inset-0 flex items-center">
               <div className="w-full border-t border-gray-300"></div>
             </div>
             <div className="relative flex justify-center text-sm">
               <span className="px-2 bg-white text-gray-500">O regístrate con</span>
             </div>
-          </div>
+          </m.div>
 
           {/* Botón de Google */}
-          <button
+          <m.button
             type="button"
             onClick={handleGoogleRegister}
             disabled={!acceptTerms || !acceptPrivacy}
             className="w-full flex items-center justify-center gap-3 bg-white border-2 border-gray-300 text-gray-700 py-3 px-4 rounded-lg font-medium hover:bg-gray-50 hover:border-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-400 focus:ring-offset-2 transition disabled:opacity-50 disabled:cursor-not-allowed"
+            {...animationVariants.slideIn(0.9)}
+            whileHover={acceptTerms && acceptPrivacy ? { scale: 1.02, y: -2 } : undefined}
+            whileTap={acceptTerms && acceptPrivacy ? { scale: 0.98 } : undefined}
           >
             <svg className="w-5 h-5" viewBox="0 0 24 24">
               <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
@@ -654,21 +935,30 @@ export default function Registro() {
             ) : (
               'Continuar con Google'
             )}
-          </button>
+          </m.button>
 
-          <div className="mt-6 text-center">
+          <m.div 
+            className="mt-6 text-center"
+            {...animationVariants.fadeIn(1.0)}
+          >
             <p className="text-sm text-gray-600">
               ¿Ya tienes una cuenta?{' '}
               <Link
                 to="/login"
                 className="font-medium text-pier-verde hover:text-pier-verde-oscuro transition"
               >
-                Inicia sesión aquí
+                <m.span whileHover={{ scale: 1.05 }} className="inline-block">
+                  Inicia sesión aquí
+                </m.span>
               </Link>
             </p>
-          </div>
-        </div>
-      </div>
+          </m.div>
+        </m.div>
+      </m.div>
     </div>
+    </LazyMotion>
   );
 }
+
+// ✅ OPTIMIZACIÓN MÁXIMA: Exportar componente memoizado
+export default memo(Registro);

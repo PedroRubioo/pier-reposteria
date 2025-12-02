@@ -1,11 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import { Link, useLocation } from 'react-router-dom';
-import { Menu, X, ShoppingCart } from 'lucide-react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Menu, X, LogIn } from 'lucide-react';
+import { BordeGradienteHover } from '../../components/UI/borde-gradiente-hover';
 
 const EncabezadoPublico: React.FC = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
   const location = useLocation();
+  const navigate = useNavigate();
 
   useEffect(() => {
     const handleScroll = () => {
@@ -22,6 +24,10 @@ const EncabezadoPublico: React.FC = () => {
     { name: 'Nosotros', path: '/nosotros' },
     { name: 'Contacto', path: '/contacto' },
   ];
+
+  const handleLoginClick = () => {
+    navigate('/login');
+  };
 
   return (
     <header
@@ -68,14 +74,19 @@ const EncabezadoPublico: React.FC = () => {
             ))}
           </nav>
 
-          {/* Action Buttons - PÚBLICO (Sin Login) */}
+          {/* Action Buttons - PÚBLICO con BordeGradienteHover OFICIAL */}
           <div className="hidden md:flex items-center space-x-4">
-            <Link 
-              to="/login" 
-              className="btn-primary"
+            <BordeGradienteHover
+              containerClassName="rounded-full"
+              className="bg-gradient-to-r from-pier-verde to-pier-verde-oscuro text-white flex items-center space-x-2 px-6 py-2 font-medium"
+              as="button"
+              onClick={handleLoginClick}
+              duration={1}
+              clockwise={true}
             >
-              Iniciar Sesión
-            </Link>
+              <LogIn className="h-4 w-4" />
+              <span>Iniciar Sesión</span>
+            </BordeGradienteHover>
           </div>
 
           {/* Mobile Menu Button */}
@@ -113,9 +124,10 @@ const EncabezadoPublico: React.FC = () => {
             <Link
               to="/login"
               onClick={() => setIsMenuOpen(false)}
-              className="btn-primary text-center"
+              className="bg-gradient-to-r from-pier-verde to-pier-verde-oscuro text-white py-3 px-4 rounded-lg font-medium hover:from-pier-verde-oscuro hover:to-pier-verde focus:outline-none focus:ring-2 focus:ring-pier-verde focus:ring-offset-2 transition active:scale-95 active:translate-y-0.5 text-center flex items-center justify-center space-x-2"
             >
-              Iniciar Sesión
+              <LogIn className="h-4 w-4" />
+              <span>Iniciar Sesión</span>
             </Link>
           </div>
         </div>
