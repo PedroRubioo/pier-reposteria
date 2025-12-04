@@ -1,6 +1,11 @@
 import type { LoginCredentials, RegisterData, AuthResponse, User, VerifyEmailData } from '../types/user';
 
-const API_URL = 'https://pier-reposteria-backend.onrender.com/api';
+// 🔥 CONFIGURACIÓN DINÁMICA: Detecta automáticamente si es local o producción
+const API_URL = import.meta.env.VITE_API_URL || 
+                (window.location.hostname === 'localhost' 
+                  ? 'http://localhost:5000/api' 
+                  : 'https://pier-reposteria-backend.onrender.com/api');
+
 const TOKEN_KEY = 'pierreposteria_token';
 const CURRENT_USER_KEY = 'pierreposteria_current_user';
 
@@ -18,8 +23,6 @@ class AuthService {
 
       const result = await response.json();
 
-      // NO guardamos token aquí porque primero debe verificar el email
-      // Solo si el registro es exitoso sin verificación (por compatibilidad)
       if (result.success && result.token) {
         localStorage.setItem(TOKEN_KEY, result.token);
         localStorage.setItem(CURRENT_USER_KEY, JSON.stringify(result.user));
@@ -48,7 +51,6 @@ class AuthService {
 
       const result = await response.json();
 
-      // Guardar token y usuario después de verificar
       if (result.success && result.token) {
         localStorage.setItem(TOKEN_KEY, result.token);
         localStorage.setItem(CURRENT_USER_KEY, JSON.stringify(result.user));
@@ -114,8 +116,52 @@ class AuthService {
     }
   }
 
-  // Cerrar sesión
-  logout(): void {
+  // 🔥 Cerrar sesión (llama al backend para invalidar token)
+  async logout(): Promise<AuthResponse> {
+    try {
+      const token = this.getToken();
+      
+      if (!token) {
+        this.clearLocalStorage();
+        return {
+          success: true,
+          message: 'Sesión cerrada'
+        };
+      }
+
+      console.log('🔐 Enviando logout a:', `${API_URL}/auth/logout`);
+
+      // Llamar al backend para invalidar el token
+      const response = await fetch(`${API_URL}/auth/logout`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+      });
+
+      const result = await response.json();
+
+      // Limpiar localStorage independientemente de la respuesta
+      this.clearLocalStorage();
+
+      console.log('✅ Logout exitoso - Token invalidado en backend');
+
+      return result;
+      
+    } catch (error) {
+      console.error('Error en logout:', error);
+      // Aunque falle el backend, limpiar localStorage
+      this.clearLocalStorage();
+      return {
+        success: true,
+        message: 'Sesión cerrada localmente'
+      };
+    }
+  }
+
+  // Método auxiliar para limpiar localStorage
+  private clearLocalStorage(): void {
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(CURRENT_USER_KEY);
   }

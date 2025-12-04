@@ -9,7 +9,7 @@ interface AuthContextType {
   isLoading: boolean;
   login: (email: string, password: string) => Promise<{ success: boolean; message?: string }>;
   register: (data: any) => Promise<{ success: boolean; message?: string }>;
-  logout: () => void;
+  logout: () => Promise<void>; // 🔥 CAMBIO: Ahora es async
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -82,10 +82,21 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
-  const logout = () => {
-    localStorage.removeItem('pierreposteria_token');
-    localStorage.removeItem('pierreposteria_current_user');
-    setUser(null);
+  // 🔥 ACTUALIZADO: Logout ahora es async y llama al backend
+  const logout = async () => {
+    try {
+      // Llamar al backend para invalidar el token
+      await authService.logout();
+      
+      // Actualizar estado local
+      setUser(null);
+      
+      console.log('✅ Logout exitoso');
+    } catch (error) {
+      console.error('Error en logout:', error);
+      // Aunque falle, limpiar el estado local
+      setUser(null);
+    }
   };
 
   return (
