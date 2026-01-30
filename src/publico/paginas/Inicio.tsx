@@ -1,8 +1,7 @@
 ﻿import { Award, ChevronRight, Clock, Heart, Star, TrendingUp } from 'lucide-react';
-import React, { useEffect, useRef, useState, useCallback, useMemo, memo, lazy, Suspense } from 'react';
+import React, { useEffect, useRef, useState, useCallback, useMemo, memo } from 'react';
 import { Link } from 'react-router-dom';
-import { LazyMotion, domAnimation, m } from 'framer-motion';
-import { gsap } from 'gsap';
+import { LazyMotion, domAnimation } from 'framer-motion';
 
 import producto1 from '../assets/imgStatic/productos/producto1.jpg';
 import producto2 from '../assets/imgStatic/productos/producto2.jpg';
@@ -10,43 +9,10 @@ import producto3 from '../assets/imgStatic/productos/producto3.jpg';
 import producto4 from '../assets/imgStatic/productos/producto4.jpg';
 import producto5 from '../assets/imgStatic/productos/producto5.jpg';
 import producto6 from '../assets/imgStatic/productos/producto6.jpg';
-import FloatingLines from '../../components/UI/FloatingLines';
+import CarouselExpandido from '../../components/UI/CarouselExpandido';
 import { CafeScrollAnimado3D } from '../../components/UI/CafeScrollAnimado3D';
 
-// ✅ OPTIMIZACIÓN: Lazy loading solo para el carousel
-const Carousel = lazy(() => import('../../components/UI/carousel'));
-
-// ✅ Fallback ligero para Suspense (sin texto)
-const CarouselSkeleton = () => (
-  <div className="w-full h-full bg-gradient-to-br from-pier-verde/20 to-pier-dorado/20 animate-pulse rounded-xl" />
-);
-
-// ✅ OPTIMIZACIÓN: Componente Feature memoizado CON ANIMACIONES
-const FeatureCard = memo(({ feature, index, isVisible }: any) => {
-  const isEven = index % 2 === 0;
-  
-  return (
-    <div
-      data-feature-index={index}
-      className={`group p-8 bg-white/90 rounded-2xl hover:shadow-2xl transition-all duration-700 hover:-translate-y-2 ${
-        isVisible
-          ? 'opacity-100 translate-x-0'
-          : `opacity-0 ${isEven ? '-translate-x-20' : 'translate-x-20'}`
-      }`}
-    >
-      <div className={`w-16 h-16 bg-gradient-to-br ${feature.color} rounded-xl flex items-center justify-center text-white mb-6 group-hover:scale-110 transition-transform`}>
-        {feature.icon}
-      </div>
-      <h3 className="text-xl font-bold text-pier-verde-oscuro mb-3 group-hover:text-pier-dorado transition-colors">
-        {feature.title}
-      </h3>
-      <p className="text-gray-600 leading-relaxed">{feature.description}</p>
-    </div>
-  );
-});
-FeatureCard.displayName = 'FeatureCard';
-
-// ✅ OPTIMIZACIÓN: ProductSection CON ANIMACIONES
+// ✅ OPTIMIZACIÓN: ProductSection memoizado CON ANIMACIONES
 const ProductSection = memo(({ product, index, isVisible }: any) => {
   const isLeft = index % 2 === 0;
   
@@ -96,14 +62,11 @@ const Inicio: React.FC = () => {
   const [visibleProducts, setVisibleProducts] = useState<Set<number>>(new Set());
   const [visibleFeatures, setVisibleFeatures] = useState<Set<number>>(new Set());
   const [visibleCTA, setVisibleCTA] = useState(false);
-  const [visibleSucursales, setVisibleSucursales] = useState<Set<number>>(new Set());
   const [testimonialsVisible, setTestimonialsVisible] = useState(false);
   const [sucursalesVisible, setSucursalesVisible] = useState(false);
-  const [carouselVisible, setCarouselVisible] = useState(true);
   const productsRef = useRef<HTMLDivElement>(null);
   const testimonialsRef = useRef<HTMLDivElement>(null);
   const sucursalesRef = useRef<HTMLDivElement>(null);
-  const carouselRef = useRef<HTMLElement>(null);
 
   // ✅ OPTIMIZACIÓN: Memoizar datos estáticos
   const slides = useMemo(() => [
@@ -203,13 +166,6 @@ const Inicio: React.FC = () => {
     rootMargin: '0px 0px 0px 0px'
   }), []);
 
-  useEffect(() => {
-    console.log('📊 ESTADO ACTUAL:', {
-      carouselVisible,
-      testimonialsVisible
-    });
-  }, [carouselVisible, testimonialsVisible]);
-
   const handleIntersection = useCallback((entries: IntersectionObserverEntry[]) => {
     entries.forEach((entry) => {
       if (entry.isIntersecting) {
@@ -233,11 +189,6 @@ const Inicio: React.FC = () => {
 
         if (entry.target.hasAttribute('data-cta')) {
           setVisibleCTA(true);
-        }
-
-        if (entry.target.hasAttribute('data-carousel-section')) {
-          console.log('🟢 CAROUSEL VISIBLE - Montando FloatingLines (Carousel siempre en DOM)');
-          setCarouselVisible(true);
         }
       } else {
         const index = Number(entry.target.getAttribute('data-product-index'));
@@ -269,11 +220,6 @@ const Inicio: React.FC = () => {
         if (entry.target.hasAttribute('data-cta')) {
           setVisibleCTA(false);
         }
-
-        if (entry.target.hasAttribute('data-carousel-section')) {
-          console.log('🔴 CAROUSEL NO VISIBLE - Desmontando FloatingLines (Carousel permanece en DOM)');
-          setCarouselVisible(false);
-        }
       }
     });
   }, []);
@@ -282,7 +228,7 @@ const Inicio: React.FC = () => {
     const observer = new IntersectionObserver(handleIntersection, observerConfig);
 
     const elementsToObserve = document.querySelectorAll(
-      '[data-product-index], [data-feature-index], [data-testimonials-section], [data-cta], [data-sucursales-section], [data-carousel-section]'
+      '[data-product-index], [data-feature-index], [data-testimonials-section], [data-cta], [data-sucursales-section]'
     );
     elementsToObserve.forEach((el) => observer.observe(el));
 
@@ -303,48 +249,18 @@ const Inicio: React.FC = () => {
 
       {/* Contenedor de todo el contenido */}
       <div className="relative z-20">
-        {/* ✅ CAROUSEL SIEMPRE VISIBLE - SOLO FL SE DESMONTA */}
-        <section 
-          ref={carouselRef}
-          data-carousel-section
-          className="relative h-[750px] overflow-hidden bg-black"
-        >
-          {/* FloatingLines solo si el carousel está visible en viewport */}
-          {carouselVisible && (
-            <div className="absolute inset-0 z-0">
-              <FloatingLines 
-                linesGradient={['#8ba84e', '#6b7c3e', '#d4a574', '#e0bb8f', '#f5deb3', '#d4a574']}
-                enabledWaves={['top', 'middle', 'bottom']}
-                lineCount={[5, 5, 5]}
-                lineDistance={[8, 6, 4]}
-                topWavePosition={{ x: 10.0, y: 0.5, rotate: -0.4 }}
-                middleWavePosition={{ x: 5.0, y: 0.0, rotate: 0.2 }}
-                bottomWavePosition={{ x: 2.0, y: -0.7, rotate: -1 }}
-                bendRadius={5.0}
-                bendStrength={-0.5}
-                interactive={true}
-                parallax={true}
-                parallaxStrength={0.2}
-                animationSpeed={1}
-                mouseDamping={0.05}
-                mixBlendMode="screen"
-              />
-            </div>
-          )}
-
-          {/* Carousel SIEMPRE renderizado - NO se desmonta nunca */}
-          <div className="absolute inset-0 z-10 flex items-end justify-center pb-4">
-            <div className="w-[95%] h-[90%]">
-              <Suspense fallback={<CarouselSkeleton />}>
-                <Carousel slides={slideData} />
-              </Suspense>
-            </div>
-          </div>
+        {/* ✅ NUEVO CAROUSEL EXPANDIDO */}
+        <section className="relative h-[100vh] overflow-hidden">
+          <CarouselExpandido 
+            slides={slideData} 
+            autoplay={true}
+            autoplayInterval={6000}
+          />
         </section>
 
         <div className="h-2 bg-gradient-to-r from-pier-verde via-pier-verde-oscuro to-pier-verde"></div>
 
-        {/* 🆕 NUEVA SECCIÓN: Café 3D Scroll */}
+        {/* 🆕 SECCIÓN: Café 3D Scroll */}
         <CafeScrollAnimado3D />
 
         <div className="h-2 bg-gradient-to-r from-pier-verde via-pier-verde-oscuro to-pier-verde"></div>
