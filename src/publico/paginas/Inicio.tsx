@@ -1,7 +1,6 @@
 ﻿import { Award, ChevronRight, Clock, Heart, Star, TrendingUp } from 'lucide-react';
-import React, { useEffect, useRef, useState, useCallback, useMemo, memo } from 'react';
+import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { LazyMotion, domAnimation } from 'framer-motion';
 
 import producto1 from '../assets/imgStatic/productos/producto1.jpg';
 import producto2 from '../assets/imgStatic/productos/producto2.jpg';
@@ -11,64 +10,17 @@ import producto5 from '../assets/imgStatic/productos/producto5.jpg';
 import producto6 from '../assets/imgStatic/productos/producto6.jpg';
 import CarouselExpandido from '../../components/UI/CarouselExpandido';
 import { CafeScrollAnimado3D } from '../../components/UI/CafeScrollAnimado3D';
-
-// ✅ OPTIMIZACIÓN: ProductSection memoizado CON ANIMACIONES
-const ProductSection = memo(({ product, index, isVisible }: any) => {
-  const isLeft = index % 2 === 0;
-  
-  return (
-    <div 
-      data-product-index={index}
-      className={`relative h-[85vh] flex items-center overflow-hidden transition-all duration-1000 ${
-        isVisible ? 'opacity-100' : 'opacity-0'
-      }`}
-      style={{ willChange: isVisible ? 'opacity, transform' : 'auto' }}
-    >
-      <div 
-        className={`absolute inset-0 flex items-center ${isLeft ? 'justify-start pl-12' : 'justify-end pr-12'} transition-all duration-1000 ${
-          isVisible ? 'translate-x-0' : isLeft ? '-translate-x-full' : 'translate-x-full'
-        }`}
-        style={{ willChange: isVisible ? 'transform' : 'auto' }}
-      >
-        <div className="relative p-2.5 bg-gradient-to-br from-pier-dorado via-pier-dorado-oscuro to-pier-dorado rounded-2xl shadow-xl hover:shadow-pier-dorado/50 transition-all duration-500 hover:scale-[1.02]">
-          <img
-            src={product.image}
-            alt={product.title}
-            loading="lazy"
-            decoding="async"
-            className="w-[45vw] h-[60vh] object-cover rounded-xl"
-          />
-        </div>
-      </div>
-      <div 
-        className={`relative z-10 ${isLeft ? 'ml-auto mr-16 text-right' : 'ml-16 text-left'} transition-all duration-1000 delay-300 ${
-          isVisible ? 'opacity-100 translate-x-0' : isLeft ? 'opacity-0 translate-x-20' : 'opacity-0 -translate-x-20'
-        }`}
-        style={{ willChange: isVisible ? 'opacity, transform' : 'auto' }}
-      >
-        <h3 className={`font-heading font-bold mb-4 ${product.titleSize}`} style={{ color: product.color }}>
-          {product.title}
-        </h3>
-        <p className={`font-heading ${product.subtitleSize}`} style={{ color: product.subtitleColor, fontWeight: 300 }}>
-          {product.subtitle}
-        </p>
-      </div>
-    </div>
-  );
-});
-ProductSection.displayName = 'ProductSection';
+import ScrollStackSection, { ScrollStackItem } from '../../components/UI/ScrollStack';
 
 const Inicio: React.FC = () => {
-  const [visibleProducts, setVisibleProducts] = useState<Set<number>>(new Set());
   const [visibleFeatures, setVisibleFeatures] = useState<Set<number>>(new Set());
   const [visibleCTA, setVisibleCTA] = useState(false);
   const [testimonialsVisible, setTestimonialsVisible] = useState(false);
   const [sucursalesVisible, setSucursalesVisible] = useState(false);
-  const productsRef = useRef<HTMLDivElement>(null);
   const testimonialsRef = useRef<HTMLDivElement>(null);
   const sucursalesRef = useRef<HTMLDivElement>(null);
 
-  // ✅ OPTIMIZACIÓN: Memoizar datos estáticos
+  // Datos del carousel
   const slides = useMemo(() => [
     {
       image: producto1,
@@ -104,6 +56,7 @@ const Inicio: React.FC = () => {
     subtitle: slide.subtitle
   })), [slides]);
 
+  // Features
   const features = useMemo(() => [
     {
       icon: <Award className="w-8 h-8" />,
@@ -131,6 +84,7 @@ const Inicio: React.FC = () => {
     },
   ], []);
 
+  // Testimonios
   const testimonials = useMemo(() => [
     {
       name: 'María González',
@@ -152,28 +106,66 @@ const Inicio: React.FC = () => {
     },
   ], []);
 
+  // Productos para ScrollStack
   const productsShowcase = useMemo(() => [
-    { image: producto3, title: 'Pays', subtitle: 'Los favoritos', titleSize: 'text-8xl md:text-9xl', subtitleSize: 'text-3xl md:text-4xl', color: '#c54d62', subtitleColor: '#9ca3af' },
-    { image: producto2, title: 'Panques', subtitle: 'y roscas', titleSize: 'text-7xl md:text-8xl', subtitleSize: 'text-4xl md:text-5xl', color: '#c54d62', subtitleColor: '#c54d62' },
-    { image: producto4, title: 'Bocadillos', subtitle: 'y canapés', titleSize: 'text-7xl md:text-8xl', subtitleSize: 'text-4xl md:text-5xl', color: '#d4a5ad', subtitleColor: '#c54d62' },
-    { image: producto4, title: 'Postres', subtitle: 'cuchareables', titleSize: 'text-6xl md:text-7xl', subtitleSize: 'text-4xl md:text-5xl', color: '#c54d62', subtitleColor: '#d4a5ad' },
-    { image: producto5, title: 'Cafetería', subtitle: 'Sodas italianas', titleSize: 'text-7xl md:text-8xl', subtitleSize: 'text-3xl md:text-4xl', color: '#c54d62', subtitleColor: '#9ca3af' },
-    { image: producto6, title: 'Pasteles', subtitle: 'Especiales', titleSize: 'text-8xl md:text-9xl', subtitleSize: 'text-3xl md:text-4xl', color: '#c54d62', subtitleColor: '#9ca3af' },
+    { 
+      image: producto3, 
+      title: 'Pays', 
+      subtitle: 'Los favoritos de la casa',
+      description: 'Deliciosos pays de queso con diferentes toppings: piña, plátano, manzana y más.',
+      price: 'Desde $400',
+      bgGradient: 'from-amber-50 to-orange-100'
+    },
+    { 
+      image: producto2, 
+      title: 'Panques y Roscas', 
+      subtitle: 'Tradición en cada bocado',
+      description: 'Nuestra famosa Rosca Cielito Lindo con glorias de Linares, única en la región.',
+      price: 'Desde $280',
+      bgGradient: 'from-pink-50 to-rose-100'
+    },
+    { 
+      image: producto4, 
+      title: 'Postres Cuchareables', 
+      subtitle: 'Prácticos y deliciosos',
+      description: 'Perfectos para cualquier ocasión: tiramisú, tres leches en vaso, y más.',
+      price: 'Desde $65',
+      bgGradient: 'from-purple-50 to-indigo-100'
+    },
+    { 
+      image: producto5, 
+      title: 'Cafetería', 
+      subtitle: 'Sodas italianas y más',
+      description: 'Disfruta de nuestras bebidas artesanales: café de especialidad, frappes y sodas.',
+      price: 'Desde $30',
+      bgGradient: 'from-teal-50 to-cyan-100'
+    },
+    { 
+      image: producto6, 
+      title: 'Pasteles Especiales', 
+      subtitle: 'Para momentos únicos',
+      description: 'Tres leches, chocolate, zanahoria y más. Personalizados para tu celebración.',
+      price: 'Desde $225',
+      bgGradient: 'from-pier-arena to-amber-50'
+    },
+    { 
+      image: producto1, 
+      title: 'Cheesecakes', 
+      subtitle: 'Cremosidad perfecta',
+      description: 'Oreo, Ferrero, Snickers, Zarzamora y más sabores irresistibles.',
+      price: 'Desde $430',
+      bgGradient: 'from-yellow-50 to-amber-100'
+    },
   ], []);
 
   const observerConfig = useMemo(() => ({ 
-    threshold: 0,
-    rootMargin: '0px 0px 0px 0px'
+    threshold: 0.1,
+    rootMargin: '0px'
   }), []);
 
   const handleIntersection = useCallback((entries: IntersectionObserverEntry[]) => {
     entries.forEach((entry) => {
       if (entry.isIntersecting) {
-        const index = Number(entry.target.getAttribute('data-product-index'));
-        if (!isNaN(index)) {
-          setVisibleProducts((prev) => new Set([...prev, index]));
-        }
-
         const featureIndex = Number(entry.target.getAttribute('data-feature-index'));
         if (!isNaN(featureIndex)) {
           setVisibleFeatures((prev) => new Set([...prev, featureIndex]));
@@ -191,15 +183,6 @@ const Inicio: React.FC = () => {
           setVisibleCTA(true);
         }
       } else {
-        const index = Number(entry.target.getAttribute('data-product-index'));
-        if (!isNaN(index)) {
-          setVisibleProducts((prev) => {
-            const newSet = new Set(prev);
-            newSet.delete(index);
-            return newSet;
-          });
-        }
-
         const featureIndex = Number(entry.target.getAttribute('data-feature-index'));
         if (!isNaN(featureIndex)) {
           setVisibleFeatures((prev) => {
@@ -228,7 +211,7 @@ const Inicio: React.FC = () => {
     const observer = new IntersectionObserver(handleIntersection, observerConfig);
 
     const elementsToObserve = document.querySelectorAll(
-      '[data-product-index], [data-feature-index], [data-testimonials-section], [data-cta], [data-sucursales-section]'
+      '[data-feature-index], [data-testimonials-section], [data-cta], [data-sucursales-section]'
     );
     elementsToObserve.forEach((el) => observer.observe(el));
 
@@ -238,7 +221,7 @@ const Inicio: React.FC = () => {
   }, [handleIntersection, observerConfig]);
 
   return (
-    <div className="relative min-h-screen bg-white overflow-hidden">
+    <div className="relative min-h-screen bg-white overflow-x-hidden">
       {/* ✨ FONDO ARENA - Blurred Gradient */}
       <div className="fixed top-0 left-0 z-0 h-full w-full bg-white pointer-events-none">
         <div 
@@ -249,7 +232,7 @@ const Inicio: React.FC = () => {
 
       {/* Contenedor de todo el contenido */}
       <div className="relative z-20">
-        {/* ✅ NUEVO CAROUSEL EXPANDIDO */}
+        {/* ✅ CAROUSEL EXPANDIDO */}
         <section className="relative h-[100vh] overflow-hidden">
           <CarouselExpandido 
             slides={slideData} 
@@ -306,9 +289,9 @@ const Inicio: React.FC = () => {
           </div>
         </section>
 
-        {/* PRODUCTOS SHOWCASE */}
-        <section className="py-20" ref={productsRef}>
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-16">
+        {/* 🆕 PRODUCTOS SHOWCASE CON SCROLL STACK */}
+        <section className="py-20 bg-gradient-to-b from-white via-pier-arena/10 to-white">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-12">
             <div className="text-center">
               <div className="inline-flex items-center space-x-2 bg-pier-verde/10 px-6 py-2 rounded-full mb-6">
                 <TrendingUp className="text-pier-verde" size={20} />
@@ -318,26 +301,61 @@ const Inicio: React.FC = () => {
                 Nuestros Favoritos
               </h2>
               <p className="text-lg text-gray-600 max-w-2xl mx-auto">
-                Los productos más vendidos y amados por nuestros clientes
+                Descubre los productos más vendidos y amados por nuestros clientes
               </p>
             </div>
           </div>
 
-          <LazyMotion features={domAnimation} strict>
-            <div className="space-y-0">
-              {productsShowcase.map((product, index) => (
-                <ProductSection
-                  key={index}
-                  product={product}
-                  index={index}
-                  isVisible={visibleProducts.has(index)}
-                />
-              ))}
-            </div>
-          </LazyMotion>
+          <ScrollStackSection
+            cardHeight="380px"
+            cardSpacing={40}
+            scaleReduction={0.02}
+            topOffset="12vh"
+          >
+            {productsShowcase.map((product, index) => (
+              <ScrollStackItem 
+                key={index} 
+                className={`bg-gradient-to-br ${product.bgGradient} overflow-hidden`}
+              >
+                <div className="flex flex-col md:flex-row items-center gap-6 h-full p-6">
+                  {/* Imagen del producto */}
+                  <div className="relative w-full md:w-2/5 h-48 md:h-full flex-shrink-0">
+                    <img 
+                      src={product.image} 
+                      alt={product.title}
+                      className="w-full h-full object-cover rounded-2xl shadow-xl"
+                    />
+                    <div className="absolute top-3 right-3 bg-white/95 backdrop-blur-sm px-4 py-2 rounded-full shadow-lg">
+                      <span className="text-pier-verde-oscuro font-bold text-sm">{product.price}</span>
+                    </div>
+                  </div>
+                  
+                  {/* Contenido */}
+                  <div className="w-full md:w-3/5 flex flex-col justify-center">
+                    <span className="text-pier-dorado-oscuro font-semibold text-sm uppercase tracking-wider mb-1">
+                      {product.subtitle}
+                    </span>
+                    <h3 className="text-3xl md:text-4xl font-heading font-bold text-pier-verde-oscuro mb-3">
+                      {product.title}
+                    </h3>
+                    <p className="text-gray-600 text-base md:text-lg mb-5 leading-relaxed">
+                      {product.description}
+                    </p>
+                    <Link 
+                      to="/productos" 
+                      className="inline-flex items-center gap-2 bg-pier-verde text-white px-6 py-3 rounded-full font-semibold hover:bg-pier-verde-oscuro transition-colors w-fit group shadow-lg hover:shadow-xl"
+                    >
+                      Ver más
+                      <ChevronRight className="group-hover:translate-x-1 transition-transform" size={20} />
+                    </Link>
+                  </div>
+                </div>
+              </ScrollStackItem>
+            ))}
+          </ScrollStackSection>
 
-          <div className="text-center mt-20">
-            <Link to="/login" className="btn-secondary group inline-flex items-center">
+          <div className="text-center mt-16">
+            <Link to="/productos" className="btn-secondary group inline-flex items-center">
               Ver Todos los Productos
               <ChevronRight className="ml-2 group-hover:translate-x-2 transition-transform" size={20} />
             </Link>
@@ -357,36 +375,35 @@ const Inicio: React.FC = () => {
             </div>
 
             <div className="grid md:grid-cols-3 gap-8" data-testimonials-section ref={testimonialsRef}>
-              {testimonials.map((testimonial, index) => {
-                return (
-                  <div
-                    key={index}
-                    className={`bg-white/90 p-8 rounded-2xl shadow-lg hover:shadow-2xl transition-all duration-700 hover:-translate-y-2 ${
-                      testimonialsVisible
-                        ? 'opacity-100 translate-y-0 scale-100'
-                        : 'opacity-0 translate-y-32 scale-95'
-                    }`}
-                  >
-                    <div className="flex items-center mb-4">
-                      {[...Array(testimonial.rating)].map((_, i) => (
-                        <Star key={i} className="text-yellow-400 fill-yellow-400" size={20} />
-                      ))}
+              {testimonials.map((testimonial, index) => (
+                <div
+                  key={index}
+                  className={`bg-white/90 p-8 rounded-2xl shadow-lg hover:shadow-2xl transition-all duration-700 hover:-translate-y-2 ${
+                    testimonialsVisible
+                      ? 'opacity-100 translate-y-0 scale-100'
+                      : 'opacity-0 translate-y-32 scale-95'
+                  }`}
+                  style={{ transitionDelay: `${index * 100}ms` }}
+                >
+                  <div className="flex items-center mb-4">
+                    {[...Array(testimonial.rating)].map((_, i) => (
+                      <Star key={i} className="text-yellow-400 fill-yellow-400" size={20} />
+                    ))}
+                  </div>
+                  <p className="text-gray-700 mb-6 italic leading-relaxed">
+                    "{testimonial.comment}"
+                  </p>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="font-bold text-pier-verde-oscuro">{testimonial.name}</p>
+                      <p className="text-sm text-gray-500">{testimonial.date}</p>
                     </div>
-                    <p className="text-gray-700 mb-6 italic leading-relaxed">
-                      "{testimonial.comment}"
-                    </p>
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <p className="font-bold text-pier-verde-oscuro">{testimonial.name}</p>
-                        <p className="text-sm text-gray-500">{testimonial.date}</p>
-                      </div>
-                      <div className="w-12 h-12 bg-gradient-to-br from-pier-dorado to-pier-dorado-oscuro rounded-full flex items-center justify-center text-white font-bold text-xl">
-                        {testimonial.name.charAt(0)}
-                      </div>
+                    <div className="w-12 h-12 bg-gradient-to-br from-pier-dorado to-pier-dorado-oscuro rounded-full flex items-center justify-center text-white font-bold text-xl">
+                      {testimonial.name.charAt(0)}
                     </div>
                   </div>
-                );
-              })}
+                </div>
+              ))}
             </div>
           </div>
         </section>
@@ -413,9 +430,9 @@ const Inicio: React.FC = () => {
                   <Link to="/registro" className="bg-white text-pier-verde px-8 py-4 rounded-full font-bold hover:scale-105 transition-transform shadow-2xl inline-block">
                     Hacer un Pedido Ahora
                   </Link>
-                  <button className="border-2 border-white text-white px-8 py-4 rounded-full font-bold hover:bg-white/10 transition-all">
+                  <Link to="/productos" className="border-2 border-white text-white px-8 py-4 rounded-full font-bold hover:bg-white/10 transition-all inline-block">
                     Ver Catálogo Completo
-                  </button>
+                  </Link>
                 </div>
               </div>
             </div>

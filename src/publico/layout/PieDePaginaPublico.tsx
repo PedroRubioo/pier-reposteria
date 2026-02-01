@@ -138,13 +138,13 @@ const PieDePaginaPublico: React.FC = () => {
               © {currentYear} Pier Repostería. Todos los derechos reservados.
             </p>
             <div className="flex flex-wrap justify-center gap-6 text-sm">
-              <Link to="/privacidad" className="hover:text-pier-dorado transition-colors">
+              <Link to="/legales" className="hover:text-pier-dorado transition-colors">
                 Política de Privacidad
               </Link>
-              <Link to="/terminos" className="hover:text-pier-dorado transition-colors">
+              <Link to="/legales" className="hover:text-pier-dorado transition-colors">
                 Términos y Condiciones
               </Link>
-              <Link to="/reembolsos" className="hover:text-pier-dorado transition-colors">
+              <Link to="/legales" className="hover:text-pier-dorado transition-colors">
                 Política de Reembolsos
               </Link>
             </div>

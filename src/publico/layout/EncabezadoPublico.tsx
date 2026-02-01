@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Menu, X, LogIn } from 'lucide-react';
+import { Menu, X, LogIn, HelpCircle } from 'lucide-react';
 import { BordeGradienteHover } from '../../components/UI/borde-gradiente-hover';
+import Logo from '../assets/imgStatic/logos/PierLogo.jpg';
 
 const EncabezadoPublico: React.FC = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -23,6 +24,7 @@ const EncabezadoPublico: React.FC = () => {
     { name: 'Productos', path: '/productos' },
     { name: 'Nosotros', path: '/nosotros' },
     { name: 'Contacto', path: '/contacto' },
+    { name: 'FAQ', path: '/preguntas-frecuentes', icon: HelpCircle },
   ];
 
   const handleLoginClick = () => {
@@ -41,9 +43,11 @@ const EncabezadoPublico: React.FC = () => {
         <div className="flex justify-between items-center h-20">
           {/* Logo */}
           <Link to="/" className="flex items-center space-x-3 group">
-            <div className="w-12 h-12 bg-gradient-to-br from-pier-dorado to-pier-dorado-oscuro rounded-xl flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform duration-300">
-              <span className="text-white text-2xl font-bold font-heading">P</span>
-            </div>
+            <img 
+               src={Logo} 
+                alt="Pier Repostería" 
+                className="w-12 h-12 rounded-xl shadow-lg object-cover group-hover:scale-110 transition-transform duration-300"
+              />
             <div className="hidden sm:block">
               <h1 className="text-2xl font-heading font-bold text-gray-800 group-hover:text-pier-dorado transition-colors">
                 Pier
@@ -60,12 +64,13 @@ const EncabezadoPublico: React.FC = () => {
               <Link
                 key={link.path}
                 to={link.path}
-                className={`relative font-medium transition-colors duration-300 ${
+                className={`relative font-medium transition-colors duration-300 flex items-center gap-1.5 ${
                   location.pathname === link.path
                     ? 'text-pier-verde'
                     : 'text-gray-700 hover:text-pier-dorado'
                 }`}
               >
+                {link.icon && <link.icon size={16} />}
                 {link.name}
                 {location.pathname === link.path && (
                   <span className="absolute -bottom-1 left-0 right-0 h-0.5 bg-pier-verde animate-pulse" />
@@ -74,7 +79,7 @@ const EncabezadoPublico: React.FC = () => {
             ))}
           </nav>
 
-          {/* Action Buttons - PÚBLICO con BordeGradienteHover OFICIAL */}
+          {/* Action Buttons */}
           <div className="hidden md:flex items-center space-x-4">
             <BordeGradienteHover
               containerClassName="rounded-full"
@@ -102,21 +107,22 @@ const EncabezadoPublico: React.FC = () => {
       {/* Mobile Menu */}
       <div
         className={`md:hidden overflow-hidden transition-all duration-300 ${
-          isMenuOpen ? 'max-h-96' : 'max-h-0'
+          isMenuOpen ? 'max-h-[500px]' : 'max-h-0'
         }`}
       >
-        <div className="px-4 pt-2 pb-6 space-y-4 bg-white/95 backdrop-blur-md border-t border-gray-200">
+        <div className="px-4 pt-2 pb-6 space-y-2 bg-white/95 backdrop-blur-md border-t border-gray-200">
           {navLinks.map((link) => (
             <Link
               key={link.path}
               to={link.path}
               onClick={() => setIsMenuOpen(false)}
-              className={`block py-2 px-4 rounded-lg transition-colors ${
+              className={`flex items-center gap-2 py-3 px-4 rounded-lg transition-colors ${
                 location.pathname === link.path
                   ? 'bg-pier-verde text-white'
                   : 'text-gray-700 hover:bg-pier-arena'
               }`}
             >
+              {link.icon && <link.icon size={18} />}
               {link.name}
             </Link>
           ))}
