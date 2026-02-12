@@ -1,12 +1,21 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Menu, X, LogIn, HelpCircle } from 'lucide-react';
+import { Menu, X, LogIn, HelpCircle, ChevronDown } from 'lucide-react';
 import { BordeGradienteHover } from '../../components/UI/borde-gradiente-hover';
 import Logo from '../assets/imgStatic/logos/PierLogo.jpg';
+
+interface NavLink {
+  name: string;
+  path: string;
+  icon?: React.ComponentType<{ size?: number }>;
+  submenu?: { name: string; path: string }[];
+}
 
 const EncabezadoPublico: React.FC = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
+  const [submenuOpen, setSubmenuOpen] = useState<string | null>(null);
+  const submenuRef = useRef<HTMLDivElement>(null);
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -19,16 +28,42 @@ const EncabezadoPublico: React.FC = () => {
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
-  const navLinks = [
+  // Cerrar submenu al hacer clic fuera
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (submenuRef.current && !submenuRef.current.contains(e.target as Node)) {
+        setSubmenuOpen(null);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const navLinks: NavLink[] = [
     { name: 'Inicio', path: '/' },
     { name: 'Productos', path: '/productos' },
-    { name: 'Nosotros', path: '/nosotros' },
+    { 
+      name: 'Nosotros', 
+      path: '/nosotros',
+      submenu: [
+        { name: 'Acerca de', path: '/nosotros' },
+        { name: 'Nuestro Local', path: '/conocenos' },
+      ]
+    },
     { name: 'Contacto', path: '/contacto' },
     { name: 'FAQ', path: '/preguntas-frecuentes', icon: HelpCircle },
   ];
 
   const handleLoginClick = () => {
     navigate('/login');
+  };
+
+  const isLinkActive = (link: NavLink) => {
+    if (link.submenu) {
+      return link.submenu.some(sub => location.pathname === sub.path);
+    }
+    return location.pathname === link.path;
   };
 
   return (
@@ -44,13 +79,13 @@ const EncabezadoPublico: React.FC = () => {
           {/* Logo */}
           <Link to="/" className="flex items-center space-x-3 group">
             <img 
-               src={Logo} 
-                alt="Pier Repostería" 
-                className="w-12 h-12 rounded-xl shadow-lg object-cover group-hover:scale-110 transition-transform duration-300"
-              />
+              src={Logo} 
+              alt="Pier Repostería" 
+              className="w-12 h-12 rounded-xl shadow-lg object-cover group-hover:scale-110 transition-transform duration-300"
+            />
             <div className="hidden sm:block">
               <h1 className="text-2xl font-heading font-bold text-gray-800 group-hover:text-pier-dorado transition-colors">
-                Pier
+                Pier Reposteria
               </h1>
               <p className="text-xs text-gray-500 font-light">
                 Repostería Artesanal
@@ -61,21 +96,70 @@ const EncabezadoPublico: React.FC = () => {
           {/* Desktop Navigation */}
           <nav className="hidden md:flex items-center space-x-8">
             {navLinks.map((link) => (
-              <Link
-                key={link.path}
-                to={link.path}
-                className={`relative font-medium transition-colors duration-300 flex items-center gap-1.5 ${
-                  location.pathname === link.path
-                    ? 'text-pier-verde'
-                    : 'text-gray-700 hover:text-pier-dorado'
-                }`}
-              >
-                {link.icon && <link.icon size={16} />}
-                {link.name}
-                {location.pathname === link.path && (
-                  <span className="absolute -bottom-1 left-0 right-0 h-0.5 bg-pier-verde animate-pulse" />
+              <div key={link.path} className="relative" ref={link.submenu ? submenuRef : undefined}>
+                {link.submenu ? (
+                  <>
+                    <button
+                      onClick={() => setSubmenuOpen(submenuOpen === link.name ? null : link.name)}
+                      className={`relative font-medium transition-colors duration-300 flex items-center gap-1.5 ${
+                        isLinkActive(link)
+                          ? 'text-pier-verde'
+                          : 'text-gray-700 hover:text-pier-dorado'
+                      }`}
+                    >
+                      {link.name}
+                      <ChevronDown 
+                        size={16} 
+                        className={`transition-transform duration-200 ${
+                          submenuOpen === link.name ? 'rotate-180' : ''
+                        }`}
+                      />
+                      {isLinkActive(link) && (
+                        <span className="absolute -bottom-1 left-0 right-0 h-0.5 bg-pier-verde animate-pulse" />
+                      )}
+                    </button>
+
+                    {/* Dropdown */}
+                    <div
+                      className={`absolute top-full left-1/2 -translate-x-1/2 mt-2 w-48 bg-white rounded-xl shadow-xl border border-gray-100 overflow-hidden transition-all duration-200 ${
+                        submenuOpen === link.name
+                          ? 'opacity-100 visible translate-y-0'
+                          : 'opacity-0 invisible -translate-y-2'
+                      }`}
+                    >
+                      {link.submenu.map((sub) => (
+                        <Link
+                          key={sub.path}
+                          to={sub.path}
+                          onClick={() => setSubmenuOpen(null)}
+                          className={`block px-4 py-3 text-sm font-medium transition-colors ${
+                            location.pathname === sub.path
+                              ? 'bg-pier-verde/10 text-pier-verde'
+                              : 'text-gray-700 hover:bg-pier-arena hover:text-pier-dorado'
+                          }`}
+                        >
+                          {sub.name}
+                        </Link>
+                      ))}
+                    </div>
+                  </>
+                ) : (
+                  <Link
+                    to={link.path}
+                    className={`relative font-medium transition-colors duration-300 flex items-center gap-1.5 ${
+                      location.pathname === link.path
+                        ? 'text-pier-verde'
+                        : 'text-gray-700 hover:text-pier-dorado'
+                    }`}
+                  >
+                    {link.icon && <link.icon size={16} />}
+                    {link.name}
+                    {location.pathname === link.path && (
+                      <span className="absolute -bottom-1 left-0 right-0 h-0.5 bg-pier-verde animate-pulse" />
+                    )}
+                  </Link>
                 )}
-              </Link>
+              </div>
             ))}
           </nav>
 
@@ -107,25 +191,73 @@ const EncabezadoPublico: React.FC = () => {
       {/* Mobile Menu */}
       <div
         className={`md:hidden overflow-hidden transition-all duration-300 ${
-          isMenuOpen ? 'max-h-[500px]' : 'max-h-0'
+          isMenuOpen ? 'max-h-[600px]' : 'max-h-0'
         }`}
       >
         <div className="px-4 pt-2 pb-6 space-y-2 bg-white/95 backdrop-blur-md border-t border-gray-200">
           {navLinks.map((link) => (
-            <Link
-              key={link.path}
-              to={link.path}
-              onClick={() => setIsMenuOpen(false)}
-              className={`flex items-center gap-2 py-3 px-4 rounded-lg transition-colors ${
-                location.pathname === link.path
-                  ? 'bg-pier-verde text-white'
-                  : 'text-gray-700 hover:bg-pier-arena'
-              }`}
-            >
-              {link.icon && <link.icon size={18} />}
-              {link.name}
-            </Link>
+            <div key={link.path}>
+              {link.submenu ? (
+                <>
+                  <button
+                    onClick={() => setSubmenuOpen(submenuOpen === link.name ? null : link.name)}
+                    className={`w-full flex items-center justify-between py-3 px-4 rounded-lg transition-colors ${
+                      isLinkActive(link)
+                        ? 'bg-pier-verde/10 text-pier-verde'
+                        : 'text-gray-700 hover:bg-pier-arena'
+                    }`}
+                  >
+                    {link.name}
+                    <ChevronDown 
+                      size={18} 
+                      className={`transition-transform duration-200 ${
+                        submenuOpen === link.name ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </button>
+                  
+                  {/* Mobile Submenu */}
+                  <div
+                    className={`overflow-hidden transition-all duration-200 ${
+                      submenuOpen === link.name ? 'max-h-40' : 'max-h-0'
+                    }`}
+                  >
+                    {link.submenu.map((sub) => (
+                      <Link
+                        key={sub.path}
+                        to={sub.path}
+                        onClick={() => {
+                          setSubmenuOpen(null);
+                          setIsMenuOpen(false);
+                        }}
+                        className={`block py-2.5 pl-8 pr-4 text-sm transition-colors ${
+                          location.pathname === sub.path
+                            ? 'text-pier-verde font-medium'
+                            : 'text-gray-600 hover:text-pier-dorado'
+                        }`}
+                      >
+                        {sub.name}
+                      </Link>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <Link
+                  to={link.path}
+                  onClick={() => setIsMenuOpen(false)}
+                  className={`flex items-center gap-2 py-3 px-4 rounded-lg transition-colors ${
+                    location.pathname === link.path
+                      ? 'bg-pier-verde text-white'
+                      : 'text-gray-700 hover:bg-pier-arena'
+                  }`}
+                >
+                  {link.icon && <link.icon size={18} />}
+                  {link.name}
+                </Link>
+              )}
+            </div>
           ))}
+          
           <div className="flex flex-col space-y-3 pt-4 border-t border-gray-200">
             <Link
               to="/login"

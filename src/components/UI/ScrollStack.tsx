@@ -1,143 +1,255 @@
 // src/components/UI/ScrollStack.tsx
-// Versión simplificada de ScrollStack que funciona como sección dentro de una página
+// ScrollStack con GSAP ScrollTrigger
+// Usa un solo pin en el contenedor (igual que CafeScrollAnimado3D)
+// y controla las cards via translateY dentro del timeline
+// Esto elimina el bounce causado por múltiples pins con spacers
 
-import React, { useEffect, useRef, useCallback } from 'react';
+import React, { useEffect, useRef } from 'react';
 import type { ReactNode, CSSProperties } from 'react';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+
+gsap.registerPlugin(ScrollTrigger);
 
 // ============================================
-// ESTILOS
-// ============================================
-const cardBaseStyle: CSSProperties = {
-  position: 'sticky',
-  top: '15vh',
-  transformOrigin: 'top center',
-  willChange: 'transform',
-  backfaceVisibility: 'hidden',
-  borderRadius: '2rem',
-  boxSizing: 'border-box',
-  transition: 'transform 0.1s ease-out, box-shadow 0.3s ease',
-};
-
-// ============================================
-// SCROLL STACK ITEM
+// TIPOS
 // ============================================
 export interface ScrollStackItemProps {
-  children: ReactNode;
+  children?: ReactNode;
   className?: string;
   style?: CSSProperties;
 }
 
-export const ScrollStackItem: React.FC<ScrollStackItemProps> = ({ 
-  children, 
+interface ScrollStackProps {
+  children: ReactNode;
+  className?: string;
+  /** Escala de la card comprimida en el stack */
+  baseScale?: number;
+  /** Incremento de escala por card */
+  itemScale?: number;
+  /** Separación vertical entre cards apiladas (px) */
+  stackGap?: number;
+  /** Posición vertical donde se fijan (% de viewport) */
+  stackPosition?: string;
+  /** Oscurecimiento por profundidad (0-1) */
+  dimAmount?: number;
+  /** Altura de cada card */
+  cardHeight?: string;
+  /** Altura total de scroll (controla la velocidad del efecto) */
+  scrollLength?: string;
+  /** Callback al completar el stack */
+  onStackComplete?: () => void;
+}
+
+// ============================================
+// SCROLL STACK ITEM
+// ============================================
+export const ScrollStackItem: React.FC<ScrollStackItemProps> = ({
+  children,
   className = '',
-  style = {}
+  style = {},
 }) => (
-  <div 
-    className={`scroll-stack-item ${className}`.trim()}
-    style={{ ...cardBaseStyle, ...style }}
+  <div
+    className={`scroll-stack-card ${className}`.trim()}
+    style={{
+      position: 'absolute',
+      left: 0,
+      width: '100%',
+      padding: '2rem',
+      borderRadius: '2rem',
+      boxSizing: 'border-box',
+      boxShadow: '0 10px 50px rgba(0, 0, 0, 0.08)',
+      transformOrigin: 'top center',
+      willChange: 'transform',
+      backfaceVisibility: 'hidden',
+      WebkitBackfaceVisibility: 'hidden',
+      overflow: 'hidden',
+      ...style,
+    }}
   >
     {children}
+    {/* Dim overlay */}
+    <div
+      className="scroll-stack-dim"
+      style={{
+        position: 'absolute',
+        inset: 0,
+        backgroundColor: 'rgba(0,0,0,0.45)',
+        opacity: 0,
+        borderRadius: 'inherit',
+        pointerEvents: 'none',
+        willChange: 'opacity',
+      }}
+    />
   </div>
 );
 
 // ============================================
-// SCROLL STACK SECTION
+// SCROLL STACK
 // ============================================
-interface ScrollStackProps {
-  children: ReactNode;
-  className?: string;
-  cardHeight?: string;
-  cardSpacing?: number;
-  scaleReduction?: number;
-  topOffset?: string;
-}
-
 const ScrollStack: React.FC<ScrollStackProps> = ({
   children,
   className = '',
-  cardHeight = '420px',
-  cardSpacing = 60,
-  scaleReduction = 0.03,
-  topOffset = '15vh',
+  baseScale = 0.85,
+  itemScale = 0.03,
+  stackGap = 28,
+  stackPosition = '18%',
+  dimAmount = 0.55,
+  cardHeight = '22rem',
+  scrollLength = '350vh',
+  onStackComplete,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
-  const cardsRef = useRef<HTMLElement[]>([]);
-
-  const updateCards = useCallback(() => {
-    if (!containerRef.current || !cardsRef.current.length) return;
-
-    const containerRect = containerRef.current.getBoundingClientRect();
-    const windowHeight = window.innerHeight;
-    const topOffsetPx = (parseFloat(topOffset) / 100) * windowHeight;
-
-    cardsRef.current.forEach((card, index) => {
-      if (!card) return;
-
-      const cardRect = card.getBoundingClientRect();
-      const cardTop = cardRect.top;
-      
-      // Calcular progreso basado en posición del card
-      const distanceFromTop = cardTop - topOffsetPx;
-      const progress = Math.max(0, Math.min(1, -distanceFromTop / (windowHeight * 0.5)));
-      
-      // Escala: las tarjetas anteriores se hacen más pequeñas
-      const scale = 1 - (progress * scaleReduction * (cardsRef.current.length - index));
-      
-      // Sombra dinámica
-      const shadowIntensity = 0.1 + (progress * 0.15);
-      
-      // Aplicar transformaciones
-      card.style.transform = `scale(${Math.max(0.85, Math.min(1, scale))})`;
-      card.style.boxShadow = `0 ${10 + progress * 20}px ${30 + progress * 30}px rgba(0, 0, 0, ${shadowIntensity})`;
-      card.style.zIndex = `${index + 1}`;
-    });
-  }, [topOffset, scaleReduction]);
+  const stickyRef = useRef<HTMLDivElement>(null);
+  const cardsWrapperRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const container = containerRef.current;
-    if (!container) return;
+    const sticky = stickyRef.current;
+    const cardsWrapper = cardsWrapperRef.current;
+    if (!container || !sticky || !cardsWrapper) return;
 
-    // Obtener todas las tarjetas
-    const cards = Array.from(container.querySelectorAll('.scroll-stack-item')) as HTMLElement[];
-    cardsRef.current = cards;
+    const cards = gsap.utils.toArray<HTMLElement>(
+      cardsWrapper.querySelectorAll('.scroll-stack-card')
+    );
+    const dims = gsap.utils.toArray<HTMLElement>(
+      cardsWrapper.querySelectorAll('.scroll-stack-dim')
+    );
+    const totalCards = cards.length;
+    if (totalCards === 0) return;
 
-    // Aplicar estilos iniciales
-    cards.forEach((card, index) => {
-      card.style.top = topOffset;
-      card.style.marginBottom = `${cardSpacing}px`;
-      card.style.zIndex = `${index + 1}`;
+    const vh = window.innerHeight;
+    const stackPosFraction = parseFloat(stackPosition) / 100;
+    const stackPosPx = stackPosFraction * vh;
+    const cardHeightPx = parseFloat(cardHeight) * 16; // rem to px
+
+    // Posición inicial: primera card en stackPosition, las demás abajo fuera de vista
+    cards.forEach((card, i) => {
       card.style.height = cardHeight;
+      card.style.zIndex = `${totalCards + i}`;
+
+      if (i === 0) {
+        // Primera card empieza en su posición de stack
+        gsap.set(card, {
+          top: `${stackPosPx}px`,
+          scale: 1,
+        });
+      } else {
+        // Las demás empiezan debajo del viewport
+        gsap.set(card, {
+          top: `${vh + (i - 1) * cardHeightPx * 0.3}px`,
+          scale: 1,
+        });
+      }
+
+      gsap.set(dims[i], { opacity: 0 });
     });
 
-    // Listener de scroll
-    const handleScroll = () => {
-      requestAnimationFrame(updateCards);
-    };
+    const ctx = gsap.context(() => {
+      // Un solo timeline maestro vinculado al scroll del contenedor
+      const masterTl = gsap.timeline({
+        scrollTrigger: {
+          trigger: container,
+          start: 'top top',
+          end: 'bottom bottom',
+          scrub: true,
+          pin: sticky,
+          anticipatePin: 1,
+          invalidateOnRefresh: true,
+        },
+      });
 
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    updateCards(); // Inicial
+      // Cada card tiene un segmento en el timeline
+      const segmentSize = 1 / totalCards;
 
-    return () => {
-      window.removeEventListener('scroll', handleScroll);
-    };
-  }, [cardHeight, cardSpacing, topOffset, updateCards]);
+      cards.forEach((card, i) => {
+        const targetScale = baseScale + i * itemScale;
+        const stackY = stackPosPx + i * stackGap;
 
-  // Calcular altura del contenedor
-  const childCount = React.Children.count(children);
-  const containerHeight = `calc(${childCount} * (${cardHeight} + ${cardSpacing}px) + 50vh)`;
+        if (i > 0) {
+          // Segmento: la card sube desde abajo hasta su posición de stack
+          const enterStart = (i - 1) * segmentSize + segmentSize * 0.3;
+          const enterEnd = i * segmentSize;
+
+          masterTl.fromTo(card,
+            { top: vh + 20 },
+            { top: stackY, ease: 'none', duration: enterEnd - enterStart },
+            enterStart
+          );
+        }
+
+        if (i < totalCards - 1) {
+          // La card actual se comprime cuando la siguiente sube
+          const compressStart = i * segmentSize + segmentSize * 0.3;
+          const compressEnd = (i + 1) * segmentSize;
+
+          // Scale down
+          masterTl.to(card, {
+            scale: targetScale,
+            top: stackPosPx + i * stackGap,
+            ease: 'none',
+            duration: compressEnd - compressStart,
+          }, compressStart);
+
+          // Dim
+          if (dims[i] && dimAmount > 0) {
+            masterTl.to(dims[i], {
+              opacity: dimAmount * 0.35,
+              ease: 'none',
+              duration: compressEnd - compressStart,
+            }, compressStart);
+          }
+        }
+
+        // Dim progresivo para cards más profundas
+        if (i < totalCards - 2 && dims[i] && dimAmount > 0) {
+          for (let j = i + 2; j < totalCards; j++) {
+            const depth = j - i;
+            const targetDim = Math.min(0.8, dimAmount * depth * 0.35);
+            const deepStart = (j - 1) * segmentSize + segmentSize * 0.3;
+            const deepEnd = j * segmentSize;
+
+            masterTl.to(dims[i], {
+              opacity: targetDim,
+              ease: 'none',
+              duration: deepEnd - deepStart,
+            }, deepStart);
+          }
+        }
+      });
+
+      // Callback
+      if (onStackComplete) {
+        masterTl.call(() => onStackComplete(), [], 0.95);
+      }
+
+    }, container);
+
+    return () => ctx.revert();
+  }, [baseScale, itemScale, stackGap, stackPosition, dimAmount, cardHeight, scrollLength, onStackComplete]);
 
   return (
-    <div 
+    <div
       ref={containerRef}
-      className={`scroll-stack-section ${className}`.trim()}
-      style={{
-        position: 'relative',
-        minHeight: containerHeight,
-        padding: '0 1rem',
-      }}
+      className={`scroll-stack-wrapper ${className}`.trim()}
+      style={{ height: scrollLength }}
     >
-      <div style={{ maxWidth: '1200px', margin: '0 auto' }}>
-        {children}
+      {/* Un solo sticky container — sin múltiples pins */}
+      <div
+        ref={stickyRef}
+        className="h-screen w-full overflow-hidden"
+      >
+        <div
+          ref={cardsWrapperRef}
+          className="relative w-full h-full"
+          style={{
+            maxWidth: '56rem',
+            marginInline: 'auto',
+            padding: '0 1.5rem',
+          }}
+        >
+          {children}
+        </div>
       </div>
     </div>
   );

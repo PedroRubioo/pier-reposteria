@@ -17,6 +17,7 @@ import Nosotros from './publico/paginas/Nosotros';
 import Contacto from './publico/paginas/Contacto';
 import FAQ from './publico/paginas/FAQ';
 import Legales from './publico/paginas/Legales';
+import Conocenos from './publico/paginas/Conocenos';
 
 // Páginas de error
 import PaginaNo404 from './components/errores/PaginaNo404';
@@ -83,6 +84,8 @@ function AppRoutes() {
         <Route path="/contacto" element={<Contacto />} />
         <Route path="/preguntas-frecuentes" element={<FAQ />} />
         <Route path="/legales" element={<Legales />} />
+        <Route path="/conocenos" element={<Conocenos />} />
+        
       </Route>
 
       {/* Ruta de éxito de Google (SIN Layout porque es temporal) */}

@@ -1,4 +1,4 @@
-﻿import { Award, ChevronRight, Clock, Heart, Star, TrendingUp } from 'lucide-react';
+﻿import { Award, ChevronRight, Clock, Heart, Star, MapPin } from 'lucide-react';
 import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 
@@ -10,43 +10,294 @@ import producto5 from '../assets/imgStatic/productos/producto5.jpg';
 import producto6 from '../assets/imgStatic/productos/producto6.jpg';
 import CarouselExpandido from '../../components/UI/CarouselExpandido';
 import { CafeScrollAnimado3D } from '../../components/UI/CafeScrollAnimado3D';
-import ScrollStackSection, { ScrollStackItem } from '../../components/UI/ScrollStack';
+import ScrollStack, { ScrollStackItem } from '../../components/UI/ScrollStack';
 
+// ============================================
+// TIPOS
+// ============================================
+interface Feature {
+  icon: React.ReactNode;
+  title: string;
+  description: string;
+  gradient: string;
+}
+
+interface Testimonial {
+  name: string;
+  rating: number;
+  comment: string;
+  date: string;
+}
+
+interface Product {
+  image: string;
+  title: string;
+  subtitle: string;
+  description: string;
+  price: string;
+  bgColor: string;
+  textColor: string;
+  accentColor: string;
+}
+
+interface Sucursal {
+  emoji: string;
+  title: string;
+  subtitle: string;
+  address: string;
+  hours: string;
+  bgColor: string;
+  textAccent: string;
+}
+
+// ============================================
+// COMPONENTE: FEATURE CARD
+// ============================================
+const FeatureCard: React.FC<{
+  feature: Feature;
+  index: number;
+  isVisible: boolean;
+}> = ({ feature, index, isVisible }) => {
+  const isEven = index % 2 === 0;
+  
+  return (
+    <article
+      data-feature-index={index}
+      className={`
+        group relative p-6 md:p-8 bg-white/90 backdrop-blur-sm rounded-3xl
+        border border-gray-100/50
+        transition-all duration-500 ease-out
+        hover:shadow-2xl hover:-translate-y-2 hover:border-pier-verde/20
+        ${isVisible
+          ? 'opacity-100 translate-x-0'
+          : `opacity-0 ${isEven ? '-translate-x-12' : 'translate-x-12'}`
+        }
+      `}
+      style={{ transitionDelay: `${index * 75}ms` }}
+    >
+      <div 
+        className={`
+          w-14 h-14 md:w-16 md:h-16 bg-gradient-to-br ${feature.gradient} 
+          rounded-2xl flex items-center justify-center text-white mb-5 md:mb-6
+          shadow-lg shadow-pier-verde/20
+          transition-transform duration-300 ease-out group-hover:scale-110 group-hover:rotate-3
+        `}
+      >
+        {feature.icon}
+      </div>
+      
+      <h3 className="text-lg md:text-xl font-bold text-pier-verde-oscuro mb-2 md:mb-3 
+                     group-hover:text-pier-dorado transition-colors duration-300">
+        {feature.title}
+      </h3>
+      <p className="text-sm md:text-base text-gray-600 leading-relaxed">
+        {feature.description}
+      </p>
+      
+      <div className="absolute inset-0 rounded-3xl bg-gradient-to-br from-pier-verde/5 to-transparent 
+                      opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none" />
+    </article>
+  );
+};
+
+// ============================================
+// COMPONENTE: TESTIMONIAL CARD
+// ============================================
+const TestimonialCard: React.FC<{
+  testimonial: Testimonial;
+  index: number;
+  isVisible: boolean;
+}> = ({ testimonial, index, isVisible }) => {
+  return (
+    <article
+      className={`
+        relative p-6 md:p-8 bg-white rounded-3xl
+        border border-gray-100 shadow-lg shadow-gray-200/50
+        transition-all duration-500 ease-out
+        hover:shadow-2xl hover:-translate-y-2 hover:border-pier-dorado/30
+        ${isVisible
+          ? 'opacity-100 translate-y-0 scale-100'
+          : 'opacity-0 translate-y-16 scale-95'
+        }
+      `}
+      style={{ transitionDelay: `${index * 100}ms` }}
+    >
+      <div className="flex items-center gap-1 mb-4 md:mb-5">
+        {[...Array(testimonial.rating)].map((_, i) => (
+          <Star key={i} className="w-4 h-4 md:w-5 md:h-5 text-yellow-400 fill-yellow-400" />
+        ))}
+      </div>
+      
+      <blockquote className="text-gray-700 mb-5 md:mb-6 leading-relaxed text-sm md:text-base">
+        "{testimonial.comment}"
+      </blockquote>
+      
+      <footer className="flex items-center justify-between">
+        <div>
+          <p className="font-bold text-pier-verde-oscuro text-sm md:text-base">{testimonial.name}</p>
+          <p className="text-xs md:text-sm text-gray-500">{testimonial.date}</p>
+        </div>
+        <div className="w-10 h-10 md:w-12 md:h-12 bg-gradient-to-br from-pier-dorado to-pier-dorado-oscuro 
+                        rounded-full flex items-center justify-center text-white font-bold text-base md:text-lg
+                        shadow-lg shadow-pier-dorado/30">
+          {testimonial.name.charAt(0)}
+        </div>
+      </footer>
+      
+      <div className="absolute top-4 right-4 text-6xl md:text-7xl text-pier-dorado/10 font-serif leading-none">
+        "
+      </div>
+    </article>
+  );
+};
+
+// ============================================
+// COMPONENTE: SUCURSAL CARD
+// ============================================
+const SucursalCard: React.FC<{
+  sucursal: Sucursal;
+  index: number;
+  isVisible: boolean;
+}> = ({ sucursal, index, isVisible }) => {
+  const isEven = index % 2 === 0;
+  
+  return (
+    <article
+      className={`
+        ${sucursal.bgColor} text-white p-6 md:p-8 rounded-3xl
+        shadow-xl shadow-pier-verde/20
+        transition-all duration-500 ease-out
+        hover:shadow-2xl hover:scale-[1.02]
+        ${isVisible
+          ? 'opacity-100 translate-x-0'
+          : `opacity-0 ${isEven ? '-translate-x-16' : 'translate-x-16'}`
+        }
+      `}
+      style={{ transitionDelay: `${index * 150}ms` }}
+    >
+      <div className="flex items-center gap-4 mb-5 md:mb-6">
+        <div className="w-14 h-14 md:w-16 md:h-16 bg-white/20 backdrop-blur-sm rounded-2xl 
+                        flex items-center justify-center text-2xl md:text-3xl
+                        border border-white/30">
+          {sucursal.emoji}
+        </div>
+        <div>
+          <h3 className="text-xl md:text-2xl font-bold font-heading">{sucursal.title}</h3>
+          <p className={`text-sm ${sucursal.textAccent}`}>{sucursal.subtitle}</p>
+        </div>
+      </div>
+      
+      <div className="space-y-3">
+        <div className="flex items-start gap-3">
+          <MapPin className="w-5 h-5 mt-0.5 flex-shrink-0 opacity-80" />
+          <p className={`text-sm md:text-base ${sucursal.textAccent}`}>{sucursal.address}</p>
+        </div>
+        <div className="flex items-center gap-3">
+          <Clock className="w-5 h-5 flex-shrink-0 opacity-80" />
+          <p className="text-sm md:text-base font-semibold">{sucursal.hours}</p>
+        </div>
+      </div>
+      
+      <div className="absolute top-0 right-0 w-32 h-32 bg-white/5 rounded-full -translate-y-1/2 translate-x-1/2" />
+    </article>
+  );
+};
+
+// ============================================
+// COMPONENTE: SECTION HEADER
+// ============================================
+const SectionHeader: React.FC<{
+  badge?: { icon: React.ReactNode; text: string };
+  title: string;
+  subtitle: string;
+  centered?: boolean;
+}> = ({ badge, title, subtitle, centered = true }) => (
+  <header className={`mb-10 md:mb-16 ${centered ? 'text-center' : ''}`}>
+    {badge && (
+      <div className="inline-flex items-center gap-2 bg-pier-verde/10 px-4 py-2 rounded-full mb-4 md:mb-6 border border-pier-verde/20">
+        <span className="text-pier-verde">{badge.icon}</span>
+        <span className="text-pier-verde font-semibold text-sm">{badge.text}</span>
+      </div>
+    )}
+    <h2 className="text-3xl sm:text-4xl md:text-5xl font-heading font-bold text-pier-verde-oscuro mb-3 md:mb-4">
+      {title}
+    </h2>
+    <p className="text-base md:text-lg text-gray-600 max-w-2xl mx-auto leading-relaxed">
+      {subtitle}
+    </p>
+  </header>
+);
+
+// ============================================
+// COMPONENTE: PRODUCT CARD (contenido dentro de ScrollStackItem)
+// ============================================
+const ProductCardContent: React.FC<{ product: Product }> = ({ product }) => (
+  <div className="flex flex-col md:flex-row gap-6 h-full">
+    {/* Imagen */}
+    <div className="relative w-full md:w-2/5 h-48 md:h-full flex-shrink-0 rounded-2xl overflow-hidden">
+      <img
+        src={product.image}
+        alt={product.title}
+        className="w-full h-full object-cover"
+        loading="lazy"
+      />
+      {product.price && (
+        <div className="absolute top-3 right-3 bg-white/95 backdrop-blur-sm px-4 py-2 rounded-full shadow-lg">
+          <span className="font-bold text-sm" style={{ color: product.textColor }}>{product.price}</span>
+        </div>
+      )}
+    </div>
+
+    {/* Contenido */}
+    <div className="flex flex-col justify-center flex-1 py-2">
+      <span
+        className="text-xs font-bold uppercase tracking-wider mb-2"
+        style={{ color: product.accentColor }}
+      >
+        {product.subtitle}
+      </span>
+      <h3 className="text-2xl md:text-3xl font-bold mb-3" style={{ color: product.textColor }}>
+        {product.title}
+      </h3>
+      <p className="text-gray-600 text-sm md:text-base leading-relaxed mb-6">
+        {product.description}
+      </p>
+      <Link
+        to="/productos"
+        className="inline-flex items-center gap-2 text-sm font-bold px-5 py-2.5 rounded-full 
+                   transition-all duration-300 hover:scale-105 hover:shadow-lg w-fit"
+        style={{
+          backgroundColor: product.textColor,
+          color: 'white',
+        }}
+      >
+        Ver más <ChevronRight className="w-4 h-4" />
+      </Link>
+    </div>
+  </div>
+);
+
+// ============================================
+// COMPONENTE PRINCIPAL
+// ============================================
 const Inicio: React.FC = () => {
   const [visibleFeatures, setVisibleFeatures] = useState<Set<number>>(new Set());
   const [visibleCTA, setVisibleCTA] = useState(false);
   const [testimonialsVisible, setTestimonialsVisible] = useState(false);
   const [sucursalesVisible, setSucursalesVisible] = useState(false);
+  
   const testimonialsRef = useRef<HTMLDivElement>(null);
   const sucursalesRef = useRef<HTMLDivElement>(null);
 
-  // Datos del carousel
+  // ============================================
+  // DATOS
+  // ============================================
   const slides = useMemo(() => [
-    {
-      image: producto1,
-      title: 'Pasteles Artesanales',
-      subtitle: 'Hechos con amor y los mejores ingredientes',
-    },
-    {
-      image: producto2,
-      title: 'Rosca Cielito Lindo',
-      subtitle: 'Con glorias de Linares, un sabor único',
-    },
-    {
-      image: producto3,
-      title: 'Mostachón de maracuyá',
-      subtitle: 'Explosión tropical en cada bocado',
-    },
-    {
-      image: producto4,
-      title: 'Postres Cuchareables',
-      subtitle: 'Deliciosos y prácticos para disfrutar',
-    },
-    {
-      image: producto5,
-      title: 'Cafetería Artesanal',
-      subtitle: 'Sodas italianas y bebidas especiales',
-    },
+    { image: producto1, title: 'Pasteles Artesanales', subtitle: 'Hechos con amor y los mejores ingredientes' },
+    { image: producto2, title: 'Rosca Cielito Lindo', subtitle: 'Con glorias de Linares, un sabor único' },
+    { image: producto3, title: 'Mostachón de maracuyá', subtitle: 'Explosión tropical en cada bocado' },
+    { image: producto4, title: 'Postres Cuchareables', subtitle: 'Deliciosos y prácticos para disfrutar' },
+    { image: producto5, title: 'Cafetería Artesanal', subtitle: 'Sodas italianas y bebidas especiales' },
   ], []);
 
   const slideData = useMemo(() => slides.map(slide => ({
@@ -56,40 +307,38 @@ const Inicio: React.FC = () => {
     subtitle: slide.subtitle
   })), [slides]);
 
-  // Features
-  const features = useMemo(() => [
+  const features: Feature[] = useMemo(() => [
     {
-      icon: <Award className="w-8 h-8" />,
+      icon: <Award className="w-6 h-6 md:w-8 md:h-8" />,
       title: 'Calidad Premium',
-      description: 'Ingredientes seleccionados de la más alta calidad',
-      color: 'from-pier-dorado to-pier-dorado-oscuro',
+      description: 'Ingredientes seleccionados de la más alta calidad para un sabor inigualable.',
+      gradient: 'from-pier-dorado to-pier-dorado-oscuro',
     },
     {
-      icon: <Clock className="w-8 h-8" />,
+      icon: <Clock className="w-6 h-6 md:w-8 md:h-8" />,
       title: 'Entrega Rápida',
-      description: 'Recoge tu pedido en 24-48 horas',
-      color: 'from-pier-verde to-pier-verde-oscuro',
+      description: 'Recoge tu pedido en 24-48 horas. Frescura garantizada en cada entrega.',
+      gradient: 'from-pier-verde to-pier-verde-oscuro',
     },
     {
-      icon: <Heart className="w-8 h-8" />,
+      icon: <Heart className="w-6 h-6 md:w-8 md:h-8" />,
       title: 'Hecho con Amor',
-      description: 'Cada producto es elaborado artesanalmente',
-      color: 'from-pink-500 to-red-500',
+      description: 'Cada producto es elaborado artesanalmente con dedicación y pasión.',
+      gradient: 'from-pink-500 to-rose-500',
     },
     {
-      icon: <Star className="w-8 h-8" />,
+      icon: <Star className="w-6 h-6 md:w-8 md:h-8" />,
       title: '15+ Años',
-      description: 'Experiencia y tradición en cada bocado',
-      color: 'from-yellow-400 to-amber-500',
+      description: 'Experiencia y tradición en cada bocado. Confianza de generaciones.',
+      gradient: 'from-amber-400 to-orange-500',
     },
   ], []);
 
-  // Testimonios
-  const testimonials = useMemo(() => [
+  const testimonials: Testimonial[] = useMemo(() => [
     {
       name: 'María González',
       rating: 5,
-      comment: 'Los mejores pasteles de Huejutla! El Mostachón de Maracuyá es increíble.',
+      comment: 'Los mejores pasteles de Huejutla! El Mostachón de Maracuyá es increíble. Siempre vuelvo por más.',
       date: 'Hace 2 días',
     },
     {
@@ -101,336 +350,231 @@ const Inicio: React.FC = () => {
     {
       name: 'Ana Martínez',
       rating: 5,
-      comment: 'Pedí un pastel personalizado y quedó hermoso. Muy recomendado.',
+      comment: 'Pedí un pastel personalizado y quedó hermoso. Muy recomendado para cualquier ocasión.',
       date: 'Hace 2 semanas',
     },
   ], []);
 
-  // Productos para ScrollStack
-  const productsShowcase = useMemo(() => [
+  const productsShowcase: Product[] = useMemo(() => [
     { 
-      image: producto3, 
-      title: 'Pays', 
-      subtitle: 'Los favoritos de la casa',
+      image: producto3, title: 'Pays', subtitle: 'Los favoritos de la casa',
       description: 'Deliciosos pays de queso con diferentes toppings: piña, plátano, manzana y más.',
-      price: 'Desde $400',
-      bgGradient: 'from-amber-50 to-orange-100'
+      price: 'Desde $400', bgColor: '#fffbeb', textColor: '#92400e', accentColor: '#d97706',
     },
     { 
-      image: producto2, 
-      title: 'Panques y Roscas', 
-      subtitle: 'Tradición en cada bocado',
+      image: producto2, title: 'Panques y Roscas', subtitle: 'Tradición en cada bocado',
       description: 'Nuestra famosa Rosca Cielito Lindo con glorias de Linares, única en la región.',
-      price: 'Desde $280',
-      bgGradient: 'from-pink-50 to-rose-100'
+      price: 'Desde $280', bgColor: '#fff1f2', textColor: '#9f1239', accentColor: '#e11d48',
     },
     { 
-      image: producto4, 
-      title: 'Postres Cuchareables', 
-      subtitle: 'Prácticos y deliciosos',
+      image: producto4, title: 'Postres Cuchareables', subtitle: 'Prácticos y deliciosos',
       description: 'Perfectos para cualquier ocasión: tiramisú, tres leches en vaso, y más.',
-      price: 'Desde $65',
-      bgGradient: 'from-purple-50 to-indigo-100'
+      price: 'Desde $65', bgColor: '#f5f3ff', textColor: '#5b21b6', accentColor: '#7c3aed',
     },
     { 
-      image: producto5, 
-      title: 'Cafetería', 
-      subtitle: 'Sodas italianas y más',
+      image: producto5, title: 'Cafetería', subtitle: 'Sodas italianas y más',
       description: 'Disfruta de nuestras bebidas artesanales: café de especialidad, frappes y sodas.',
-      price: 'Desde $30',
-      bgGradient: 'from-teal-50 to-cyan-100'
+      price: 'Desde $30', bgColor: '#f0fdfa', textColor: '#115e59', accentColor: '#0d9488',
     },
     { 
-      image: producto6, 
-      title: 'Pasteles Especiales', 
-      subtitle: 'Para momentos únicos',
+      image: producto6, title: 'Pasteles Especiales', subtitle: 'Para momentos únicos',
       description: 'Tres leches, chocolate, zanahoria y más. Personalizados para tu celebración.',
-      price: 'Desde $225',
-      bgGradient: 'from-pier-arena to-amber-50'
+      price: 'Desde $225', bgColor: '#fef3c7', textColor: '#78350f', accentColor: '#b45309',
     },
     { 
-      image: producto1, 
-      title: 'Cheesecakes', 
-      subtitle: 'Cremosidad perfecta',
+      image: producto1, title: 'Cheesecakes', subtitle: 'Cremosidad perfecta',
       description: 'Oreo, Ferrero, Snickers, Zarzamora y más sabores irresistibles.',
-      price: 'Desde $430',
-      bgGradient: 'from-yellow-50 to-amber-100'
+      price: 'Desde $430', bgColor: '#fefce8', textColor: '#713f12', accentColor: '#ca8a04',
     },
   ], []);
 
-  const observerConfig = useMemo(() => ({ 
-    threshold: 0.1,
-    rootMargin: '0px'
-  }), []);
+  const sucursales: Sucursal[] = useMemo(() => [
+    {
+      emoji: '🍰', title: 'Sucursal Repostería', subtitle: 'Especializada en pasteles',
+      address: 'Calle Allende, Col. Tahuizán, Huejutla de Reyes',
+      hours: 'Lun - Dom: 9:00 AM - 8:00 PM',
+      bgColor: 'bg-pier-verde', textAccent: 'text-pier-arena-oscuro',
+    },
+    {
+      emoji: '☕', title: 'Sucursal Cafetería', subtitle: 'Café y sodas italianas',
+      address: 'Huejutla de Reyes, Hidalgo',
+      hours: 'Lun - Dom: 10:00 AM - 9:00 PM',
+      bgColor: 'bg-pier-dorado', textAccent: 'text-white/80',
+    },
+  ], []);
+
+  // ============================================
+  // INTERSECTION OBSERVER
+  // ============================================
+  const observerConfig = useMemo(() => ({ threshold: 0.15, rootMargin: '-50px 0px' }), []);
 
   const handleIntersection = useCallback((entries: IntersectionObserverEntry[]) => {
     entries.forEach((entry) => {
+      const target = entry.target;
+      
       if (entry.isIntersecting) {
-        const featureIndex = Number(entry.target.getAttribute('data-feature-index'));
-        if (!isNaN(featureIndex)) {
-          setVisibleFeatures((prev) => new Set([...prev, featureIndex]));
-        }
-
-        if (entry.target.hasAttribute('data-testimonials-section')) {
-          setTestimonialsVisible(true);
-        }
-
-        if (entry.target.hasAttribute('data-sucursales-section')) {
-          setSucursalesVisible(true);
-        }
-
-        if (entry.target.hasAttribute('data-cta')) {
-          setVisibleCTA(true);
-        }
+        const featureIndex = Number(target.getAttribute('data-feature-index'));
+        if (!isNaN(featureIndex)) setVisibleFeatures((prev) => new Set([...prev, featureIndex]));
+        if (target.hasAttribute('data-testimonials-section')) setTestimonialsVisible(true);
+        if (target.hasAttribute('data-sucursales-section')) setSucursalesVisible(true);
+        if (target.hasAttribute('data-cta')) setVisibleCTA(true);
       } else {
-        const featureIndex = Number(entry.target.getAttribute('data-feature-index'));
+        const featureIndex = Number(target.getAttribute('data-feature-index'));
         if (!isNaN(featureIndex)) {
-          setVisibleFeatures((prev) => {
-            const newSet = new Set(prev);
-            newSet.delete(featureIndex);
-            return newSet;
-          });
+          setVisibleFeatures((prev) => { const s = new Set(prev); s.delete(featureIndex); return s; });
         }
-
-        if (entry.target.hasAttribute('data-testimonials-section')) {
-          setTestimonialsVisible(false);
-        }
-
-        if (entry.target.hasAttribute('data-sucursales-section')) {
-          setSucursalesVisible(false);
-        }
-
-        if (entry.target.hasAttribute('data-cta')) {
-          setVisibleCTA(false);
-        }
+        if (target.hasAttribute('data-testimonials-section')) setTestimonialsVisible(false);
+        if (target.hasAttribute('data-sucursales-section')) setSucursalesVisible(false);
+        if (target.hasAttribute('data-cta')) setVisibleCTA(false);
       }
     });
   }, []);
 
   useEffect(() => {
     const observer = new IntersectionObserver(handleIntersection, observerConfig);
-
-    const elementsToObserve = document.querySelectorAll(
+    const elements = document.querySelectorAll(
       '[data-feature-index], [data-testimonials-section], [data-cta], [data-sucursales-section]'
     );
-    elementsToObserve.forEach((el) => observer.observe(el));
-
-    return () => {
-      observer.disconnect();
-    };
+    elements.forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
   }, [handleIntersection, observerConfig]);
 
+  // ============================================
+  // RENDER
+  // ============================================
   return (
     <div className="relative min-h-screen bg-white overflow-x-hidden">
-      {/* ✨ FONDO ARENA - Blurred Gradient */}
-      <div className="fixed top-0 left-0 z-0 h-full w-full bg-white pointer-events-none">
+      {/* Fondo decorativo */}
+      <div className="fixed inset-0 z-0 pointer-events-none">
         <div 
-          className="absolute bottom-auto left-auto right-0 top-0 h-[800px] w-[800px] -translate-x-[50%] translate-y-[20%] rounded-full opacity-50 blur-[80px]"
+          className="absolute -top-[20%] -right-[20%] w-[60vw] h-[60vw] rounded-full opacity-30 blur-[120px]"
           style={{ backgroundColor: 'rgb(245, 222, 179)' }}
+        />
+        <div 
+          className="absolute top-[40%] -left-[10%] w-[40vw] h-[40vw] rounded-full opacity-20 blur-[100px]"
+          style={{ backgroundColor: 'rgb(107, 124, 62)' }}
         />
       </div>
 
-      {/* Contenedor de todo el contenido */}
-      <div className="relative z-20">
-        {/* ✅ CAROUSEL EXPANDIDO */}
-        <section className="relative h-[100vh] overflow-hidden">
-          <CarouselExpandido 
-            slides={slideData} 
-            autoplay={true}
-            autoplayInterval={6000}
-          />
+      {/* Contenido principal */}
+      <main className="relative z-10">
+        {/* HERO */}
+        <section className="relative h-screen overflow-hidden">
+          <CarouselExpandido slides={slideData} autoplay={true} autoplayInterval={6000} />
         </section>
 
-        <div className="h-2 bg-gradient-to-r from-pier-verde via-pier-verde-oscuro to-pier-verde"></div>
+        <div className="h-1.5 bg-gradient-to-r from-pier-verde via-pier-verde-oscuro to-pier-verde" />
 
-        {/* 🆕 SECCIÓN: Café 3D Scroll */}
+        {/* Café 3D */}
         <CafeScrollAnimado3D />
 
-        <div className="h-2 bg-gradient-to-r from-pier-verde via-pier-verde-oscuro to-pier-verde"></div>
+        <div className="h-1.5 bg-gradient-to-r from-pier-verde via-pier-verde-oscuro to-pier-verde" />
 
-        {/* ✨ SECCIÓN FEATURES */}
-        <section className="py-20">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="text-center mb-16">
-              <h2 className="text-4xl md:text-5xl font-heading font-bold text-pier-verde-oscuro mb-4">
-                ¿Por qué elegirnos?
-              </h2>
-              <p className="text-lg text-gray-600 max-w-2xl mx-auto">
-                Nos dedicamos a crear experiencias memorables con cada producto
-              </p>
-            </div>
-
-            <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-8">
-              {features.map((feature, index) => {
-                const isEven = index % 2 === 0;
-                const isVisible = visibleFeatures.has(index);
-                
-                return (
-                  <div
-                    key={index}
-                    data-feature-index={index}
-                    className={`group p-8 bg-white/90 rounded-2xl hover:shadow-2xl transition-all duration-700 hover:-translate-y-2 ${
-                      isVisible
-                        ? 'opacity-100 translate-x-0'
-                        : `opacity-0 ${isEven ? '-translate-x-20' : 'translate-x-20'}`
-                    }`}
-                  >
-                    <div className={`w-16 h-16 bg-gradient-to-br ${feature.color} rounded-xl flex items-center justify-center text-white mb-6 group-hover:scale-110 transition-transform`}>
-                      {feature.icon}
-                    </div>
-                    <h3 className="text-xl font-bold text-pier-verde-oscuro mb-3 group-hover:text-pier-dorado transition-colors">
-                      {feature.title}
-                    </h3>
-                    <p className="text-gray-600 leading-relaxed">{feature.description}</p>
-                  </div>
-                );
-              })}
+        {/* FEATURES */}
+        <section className="py-16 md:py-24 lg:py-32">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
+            <SectionHeader
+              title="¿Por qué elegirnos?"
+              subtitle="Nos dedicamos a crear experiencias memorables con cada producto que elaboramos."
+            />
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6 lg:gap-8">
+              {features.map((feature, index) => (
+                <FeatureCard key={index} feature={feature} index={index} isVisible={visibleFeatures.has(index)} />
+              ))}
             </div>
           </div>
         </section>
 
-        {/* 🆕 PRODUCTOS SHOWCASE CON SCROLL STACK */}
-        <section className="py-20 bg-gradient-to-b from-white via-pier-arena/10 to-white">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-12">
-            <div className="text-center">
-              <div className="inline-flex items-center space-x-2 bg-pier-verde/10 px-6 py-2 rounded-full mb-6">
-                <TrendingUp className="text-pier-verde" size={20} />
-                <span className="text-pier-verde font-semibold">Productos Estrella</span>
-              </div>
-              <h2 className="text-4xl md:text-5xl font-heading font-bold text-pier-verde-oscuro mb-4">
-                Nuestros Favoritos
-              </h2>
-              <p className="text-lg text-gray-600 max-w-2xl mx-auto">
-                Descubre los productos más vendidos y amados por nuestros clientes
-              </p>
-            </div>
-          </div>
-
-          <ScrollStackSection
-            cardHeight="380px"
-            cardSpacing={40}
-            scaleReduction={0.02}
-            topOffset="12vh"
-          >
-            {productsShowcase.map((product, index) => (
-              <ScrollStackItem 
-                key={index} 
-                className={`bg-gradient-to-br ${product.bgGradient} overflow-hidden`}
-              >
-                <div className="flex flex-col md:flex-row items-center gap-6 h-full p-6">
-                  {/* Imagen del producto */}
-                  <div className="relative w-full md:w-2/5 h-48 md:h-full flex-shrink-0">
-                    <img 
-                      src={product.image} 
-                      alt={product.title}
-                      className="w-full h-full object-cover rounded-2xl shadow-xl"
-                    />
-                    <div className="absolute top-3 right-3 bg-white/95 backdrop-blur-sm px-4 py-2 rounded-full shadow-lg">
-                      <span className="text-pier-verde-oscuro font-bold text-sm">{product.price}</span>
-                    </div>
-                  </div>
-                  
-                  {/* Contenido */}
-                  <div className="w-full md:w-3/5 flex flex-col justify-center">
-                    <span className="text-pier-dorado-oscuro font-semibold text-sm uppercase tracking-wider mb-1">
-                      {product.subtitle}
-                    </span>
-                    <h3 className="text-3xl md:text-4xl font-heading font-bold text-pier-verde-oscuro mb-3">
-                      {product.title}
-                    </h3>
-                    <p className="text-gray-600 text-base md:text-lg mb-5 leading-relaxed">
-                      {product.description}
-                    </p>
-                    <Link 
-                      to="/productos" 
-                      className="inline-flex items-center gap-2 bg-pier-verde text-white px-6 py-3 rounded-full font-semibold hover:bg-pier-verde-oscuro transition-colors w-fit group shadow-lg hover:shadow-xl"
-                    >
-                      Ver más
-                      <ChevronRight className="group-hover:translate-x-1 transition-transform" size={20} />
-                    </Link>
-                  </div>
-                </div>
-              </ScrollStackItem>
-            ))}
-          </ScrollStackSection>
-
-          <div className="text-center mt-16">
-            <Link to="/productos" className="btn-secondary group inline-flex items-center">
-              Ver Todos los Productos
-              <ChevronRight className="ml-2 group-hover:translate-x-2 transition-transform" size={20} />
-            </Link>
+        {/* ============================================ */}
+        {/* PRODUCTOS - SCROLL STACK                     */}
+        {/* ============================================ */}
+        <section className="py-12 md:py-16">
+          <div className="text-center mb-8 px-4">
+            <h2 className="text-3xl sm:text-4xl md:text-5xl font-heading font-bold text-pier-verde-oscuro mb-3">
+              Nuestros Productos
+            </h2>
+            <p className="text-base md:text-lg text-gray-600 max-w-2xl mx-auto">
+              Descubre nuestra selección de productos artesanales, elaborados con los mejores ingredientes.
+            </p>
           </div>
         </section>
+
+        <ScrollStack
+          baseScale={0.85}
+          itemScale={0.03}
+          stackGap={28}
+          stackPosition="18%"
+          dimAmount={0.55}
+          cardHeight="22rem"
+          scrollLength="500vh"
+        >
+          {productsShowcase.map((product, index) => (
+            <ScrollStackItem
+              key={index}
+              style={{ backgroundColor: product.bgColor }}
+            >
+              <ProductCardContent product={product} />
+            </ScrollStackItem>
+          ))}
+        </ScrollStack>
 
         {/* TESTIMONIOS */}
-        <section className="py-20">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="text-center mb-16">
-              <h2 className="text-4xl md:text-5xl font-heading font-bold text-pier-verde-oscuro mb-4">
-                Lo que dicen nuestros clientes
-              </h2>
-              <p className="text-lg text-gray-600">
-                Testimonios reales de personas que aman nuestros productos
-              </p>
-            </div>
-
-            <div className="grid md:grid-cols-3 gap-8" data-testimonials-section ref={testimonialsRef}>
+        <section className="py-16 md:py-24 lg:py-32">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
+            <SectionHeader
+              title="Lo que dicen nuestros clientes"
+              subtitle="Testimonios reales de personas que aman nuestros productos."
+            />
+            <div 
+              className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6 lg:gap-8" 
+              data-testimonials-section 
+              ref={testimonialsRef}
+            >
               {testimonials.map((testimonial, index) => (
-                <div
-                  key={index}
-                  className={`bg-white/90 p-8 rounded-2xl shadow-lg hover:shadow-2xl transition-all duration-700 hover:-translate-y-2 ${
-                    testimonialsVisible
-                      ? 'opacity-100 translate-y-0 scale-100'
-                      : 'opacity-0 translate-y-32 scale-95'
-                  }`}
-                  style={{ transitionDelay: `${index * 100}ms` }}
-                >
-                  <div className="flex items-center mb-4">
-                    {[...Array(testimonial.rating)].map((_, i) => (
-                      <Star key={i} className="text-yellow-400 fill-yellow-400" size={20} />
-                    ))}
-                  </div>
-                  <p className="text-gray-700 mb-6 italic leading-relaxed">
-                    "{testimonial.comment}"
-                  </p>
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="font-bold text-pier-verde-oscuro">{testimonial.name}</p>
-                      <p className="text-sm text-gray-500">{testimonial.date}</p>
-                    </div>
-                    <div className="w-12 h-12 bg-gradient-to-br from-pier-dorado to-pier-dorado-oscuro rounded-full flex items-center justify-center text-white font-bold text-xl">
-                      {testimonial.name.charAt(0)}
-                    </div>
-                  </div>
-                </div>
+                <TestimonialCard key={index} testimonial={testimonial} index={index} isVisible={testimonialsVisible} />
               ))}
             </div>
           </div>
         </section>
 
         {/* CTA */}
-        <section className="py-20 px-4 sm:px-6 lg:px-8">
+        <section className="py-16 md:py-24 px-4 sm:px-6 lg:px-8">
           <div className="max-w-4xl mx-auto">
             <div 
               data-cta
-              className={`relative bg-gradient-to-br from-pier-verde via-pier-verde-oscuro to-pier-verde rounded-3xl p-12 md:p-16 text-center overflow-hidden transition-all duration-700 ${
-                visibleCTA
-                  ? 'opacity-100 scale-100'
-                  : 'opacity-0 scale-90'
-              }`}
+              className={`
+                relative bg-gradient-to-br from-pier-verde via-pier-verde-oscuro to-pier-verde 
+                rounded-3xl md:rounded-[2.5rem] p-8 md:p-12 lg:p-16 text-center overflow-hidden
+                shadow-2xl shadow-pier-verde/30
+                transition-all duration-700 ease-out
+                ${visibleCTA ? 'opacity-100 scale-100' : 'opacity-0 scale-95'}
+              `}
             >
+              <div className="absolute inset-0 overflow-hidden">
+                <div className="absolute -top-1/2 -right-1/4 w-[60%] h-[100%] bg-white/5 rounded-full blur-3xl" />
+                <div className="absolute -bottom-1/2 -left-1/4 w-[60%] h-[100%] bg-white/5 rounded-full blur-3xl" />
+              </div>
+              
               <div className="relative z-10">
-                <h2 className="text-4xl md:text-5xl font-heading font-bold text-white mb-6">
+                <h2 className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-heading font-bold text-white mb-4 md:mb-6">
                   ¿Listo para tu próxima celebración?
                 </h2>
-                <p className="text-xl text-pier-arena mb-8 max-w-2xl mx-auto">
+                <p className="text-base md:text-lg lg:text-xl text-pier-arena mb-6 md:mb-8 max-w-2xl mx-auto leading-relaxed">
                   Haz tu pedido online y recógelo en sucursal. Calidad garantizada en cada bocado.
                 </p>
-                <div className="flex flex-col sm:flex-row gap-4 justify-center">
-                  <Link to="/registro" className="bg-white text-pier-verde px-8 py-4 rounded-full font-bold hover:scale-105 transition-transform shadow-2xl inline-block">
+                <div className="flex flex-col sm:flex-row gap-3 md:gap-4 justify-center">
+                  <Link 
+                    to="/registro" 
+                    className="bg-white text-pier-verde px-6 py-3 md:px-8 md:py-4 rounded-full font-bold text-sm md:text-base
+                               hover:scale-105 hover:shadow-xl transition-all duration-300 shadow-lg"
+                  >
                     Hacer un Pedido Ahora
                   </Link>
-                  <Link to="/productos" className="border-2 border-white text-white px-8 py-4 rounded-full font-bold hover:bg-white/10 transition-all inline-block">
+                  <Link 
+                    to="/productos" 
+                    className="border-2 border-white text-white px-6 py-3 md:px-8 md:py-4 rounded-full font-bold text-sm md:text-base
+                               hover:bg-white/10 hover:scale-105 transition-all duration-300"
+                  >
                     Ver Catálogo Completo
                   </Link>
                 </div>
@@ -440,58 +584,20 @@ const Inicio: React.FC = () => {
         </section>
 
         {/* SUCURSALES */}
-        <section className="py-12">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="grid md:grid-cols-2 gap-8" data-sucursales-section ref={sucursalesRef}>
-              {[
-                {
-                  emoji: '🍰',
-                  title: 'Sucursal Repostería',
-                  subtitle: 'Especializada en pasteles',
-                  address: 'Calle Allende, Col. Tahuizán, Huejutla de Reyes',
-                  hours: 'Lun - Dom: 9:00 AM - 8:00 PM',
-                  bgColor: 'bg-pier-verde',
-                },
-                {
-                  emoji: '☕',
-                  title: 'Sucursal Cafetería',
-                  subtitle: 'Café y sodas italianas',
-                  address: 'Huejutla de Reyes, Hidalgo',
-                  hours: 'Lun - Dom: 10:00 AM - 9:00 PM',
-                  bgColor: 'bg-pier-dorado',
-                },
-              ].map((sucursal, index) => {
-                const isEven = index % 2 === 0;
-                
-                return (
-                  <div
-                    key={index}
-                    className={`${sucursal.bgColor} text-white p-8 rounded-2xl shadow-xl transition-all duration-700 ${
-                      sucursalesVisible
-                        ? 'opacity-100 translate-x-0'
-                        : `opacity-0 ${isEven ? '-translate-x-32' : 'translate-x-32'}`
-                    }`}
-                  >
-                    <div className="flex items-center space-x-4 mb-4">
-                      <div className="w-16 h-16 bg-white/20 rounded-full flex items-center justify-center text-3xl">
-                        {sucursal.emoji}
-                      </div>
-                      <div>
-                        <h3 className="text-2xl font-bold font-heading">{sucursal.title}</h3>
-                        <p className={index === 0 ? 'text-pier-arena-oscuro' : 'text-white/80'}>{sucursal.subtitle}</p>
-                      </div>
-                    </div>
-                    <p className={index === 0 ? 'text-pier-arena mb-4' : 'text-white/90 mb-4'}>
-                      {sucursal.address}
-                    </p>
-                    <p className="text-white font-semibold">{sucursal.hours}</p>
-                  </div>
-                );
-              })}
+        <section className="py-12 md:py-16 lg:py-20">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
+            <div 
+              className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6 lg:gap-8" 
+              data-sucursales-section 
+              ref={sucursalesRef}
+            >
+              {sucursales.map((sucursal, index) => (
+                <SucursalCard key={index} sucursal={sucursal} index={index} isVisible={sucursalesVisible} />
+              ))}
             </div>
           </div>
         </section>
-      </div>
+      </main>
     </div>
   );
 };

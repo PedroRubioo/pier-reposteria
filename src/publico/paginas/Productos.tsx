@@ -1,6 +1,5 @@
 import { Search, Filter, ShoppingCart, Heart, Star, ChevronDown, X, SlidersHorizontal } from 'lucide-react';
 import React, { useState, useMemo } from 'react';
-import { Link } from 'react-router-dom';
 
 import producto1 from '../assets/imgStatic/productos/producto1.jpg';
 import producto2 from '../assets/imgStatic/productos/producto2.jpg';

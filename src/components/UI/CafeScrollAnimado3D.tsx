@@ -1,11 +1,12 @@
 // src/components/compartido/CafeScrollAnimado3D.tsx
+// Optimizado: sin traverse por frame, sin filter:blur, luces reducidas, DPR limitado
 
-import { useRef, useEffect, Suspense, useMemo } from 'react';
-import { Canvas, useFrame } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
-import * as THREE from 'three';
+import { Canvas, useFrame } from '@react-three/fiber';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import * as THREE from 'three';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -18,42 +19,50 @@ interface ModeloProps {
 const ModeloCafe = ({ rotationRef, scaleRef, opacityRef }: ModeloProps) => {
   const { scene } = useGLTF('/assets/iconos/cafe hunyuan demo.glb');
   const meshRef = useRef<THREE.Group>(null);
-  
-  // ✅ Clonamos la escena solo una vez
+
   const clonedScene = useMemo(() => scene.clone(), [scene]);
 
-  useFrame(() => {
-    if (meshRef.current) {
-      // ✅ Rotación controlada por GSAP
-      meshRef.current.rotation.y = rotationRef.current.value;
-      
-      // 🎯 TAMAÑO INICIAL DEL MODELO - Ajusta este número (1.5 = mediano, 1.0 = pequeño, 2.0 = grande)
-      const TAMAÑO_BASE = 1.5;
-      const animatedScale = TAMAÑO_BASE * scaleRef.current.value;
-      meshRef.current.scale.setScalar(animatedScale);
-      
-      // ✅ Opacidad animada (optimizada con traverse una sola vez al inicio)
-      meshRef.current.traverse((child) => {
-        if ((child as THREE.Mesh).isMesh) {
-          const mesh = child as THREE.Mesh;
-          if (mesh.material) {
-            if (Array.isArray(mesh.material)) {
-              mesh.material.forEach((mat) => {
-                mat.transparent = true;
-                mat.opacity = opacityRef.current.value;
-              });
-            } else {
-              mesh.material.transparent = true;
-              mesh.material.opacity = opacityRef.current.value;
-            }
-          }
+  // ✅ Cachear materiales UNA VEZ — elimina traverse() en cada frame
+  const materialsRef = useRef<THREE.Material[]>([]);
+  const lastOpacityRef = useRef(-1);
+
+  useEffect(() => {
+    const mats: THREE.Material[] = [];
+    clonedScene.traverse((child) => {
+      if ((child as THREE.Mesh).isMesh) {
+        const mesh = child as THREE.Mesh;
+        if (mesh.material) {
+          const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+          materials.forEach((mat) => {
+            mat.transparent = true;
+            mats.push(mat);
+          });
         }
-      });
-      
-      // ✅ Wiggle sutil (solo cuando está visible)
-      if (opacityRef.current.value > 0.5) {
-        meshRef.current.position.y = -0.8 + Math.sin(Date.now() * 0.001) * 0.02;
       }
+    });
+    materialsRef.current = mats;
+  }, [clonedScene]);
+
+  useFrame(() => {
+    if (!meshRef.current) return;
+
+    meshRef.current.rotation.y = rotationRef.current.value;
+
+    const TAMAÑO_BASE = 1.5;
+    meshRef.current.scale.setScalar(TAMAÑO_BASE * scaleRef.current.value);
+
+    // ✅ Solo actualizar opacidad si cambió (evita writes innecesarios al GPU)
+    const newOpacity = opacityRef.current.value;
+    if (Math.abs(newOpacity - lastOpacityRef.current) > 0.005) {
+      lastOpacityRef.current = newOpacity;
+      for (let i = 0; i < materialsRef.current.length; i++) {
+        (materialsRef.current[i] as THREE.MeshStandardMaterial).opacity = newOpacity;
+      }
+    }
+
+    // Wiggle sutil
+    if (newOpacity > 0.5) {
+      meshRef.current.position.y = -0.8 + Math.sin(Date.now() * 0.001) * 0.02;
     }
   });
 
@@ -119,181 +128,151 @@ export const CafeScrollAnimado3D = () => {
   const containerRef = useRef<HTMLDivElement>(null);
   const stickyRef = useRef<HTMLDivElement>(null);
   const canvasContainerRef = useRef<HTMLDivElement>(null);
-  
+  const [isVisible, setIsVisible] = useState(false);
+
   const rotationRef = useRef({ value: 0 });
   const scaleRef = useRef({ value: 0 });
   const opacityRef = useRef({ value: 0 });
+
+  // ✅ Pausar canvas cuando no está en el viewport
+  useEffect(() => {
+    if (!containerRef.current) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => setIsVisible(entry.isIntersecting),
+      { rootMargin: '200px 0px' }
+    );
+    observer.observe(containerRef.current);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     if (!containerRef.current || !stickyRef.current || !canvasContainerRef.current) return;
 
     const ctx = gsap.context(() => {
-      
-      // ✅ ANIMACIÓN DE ENTRADA DEL MODELO (Fade in inicial)
-      const entryTimeline = gsap.timeline({
-        scrollTrigger: {
-          trigger: containerRef.current,
-          start: 'top 80%',
-          end: 'top 20%',
-          scrub: 1,
-        },
-      });
 
-      entryTimeline
-        .to(opacityRef.current, {
-          value: 1,
-          ease: 'power2.out',
-        }, 0)
-        .to(scaleRef.current, {
-          value: 1,
-          ease: 'back.out(1.7)',
-        }, 0)
-        .fromTo(canvasContainerRef.current, {
-          filter: 'blur(20px)',
-          y: 100,
-        }, {
-          filter: 'blur(0px)',
-          y: 0,
-          ease: 'power2.out',
-        }, 0);
-
-      // ✅ TIMELINE PRINCIPAL - Rotación + Zoom progresivo del modelo
+      // Todo dentro de UN SOLO timeline para evitar conflictos
       const mainTimeline = gsap.timeline({
         scrollTrigger: {
           trigger: containerRef.current,
           start: 'top top',
           end: 'bottom bottom',
-          scrub: 1,
+          scrub: true,
           pin: stickyRef.current,
           anticipatePin: 1,
           invalidateOnRefresh: true,
         },
       });
 
-      // Rotación completa durante todo el scroll
+      // Fase 1 (0% - 8%): Modelo aparece via refs (el contenedor siempre está centrado)
+      mainTimeline.fromTo(opacityRef.current,
+        { value: 0 },
+        { value: 1, ease: 'power2.out', duration: 0.08 },
+        0
+      );
+      mainTimeline.fromTo(scaleRef.current,
+        { value: 0 },
+        { value: 1, ease: 'back.out(1.7)', duration: 0.08 },
+        0
+      );
+
+      // Fase 2 (8% - 92%): Rotación completa + zoom progresivo
       mainTimeline.to(rotationRef.current, {
         value: Math.PI * 4,
         ease: 'none',
-      }, 0);
+        duration: 0.84,
+      }, 0.08);
 
-      // 🎯 ZOOM FINAL DEL MODELO - Ajusta este número (1.3 = +30%, 1.5 = +50%, 1.2 = +20%)
       mainTimeline.to(scaleRef.current, {
-        value: 1.3, // Crece hasta este valor multiplicado por TAMAÑO_BASE
+        value: 1.3,
         ease: 'power1.inOut',
-      }, 0);
+        duration: 0.84,
+      }, 0.08);
 
-      // ✅ ANIMACIONES DE CARDS - UN CARD A LA VEZ, SIN SOLAPAMIENTO
+      // Fase 3 (92% - 100%): Fade out — modelo desaparece antes de que el pin se libere
+      mainTimeline.to(opacityRef.current, {
+        value: 0,
+        ease: 'power2.in',
+        duration: 0.08,
+      }, 0.92);
+
+      // ✅ Cards — sin variables no utilizadas (fadeInEnd, fadeOutStart eliminadas)
       infoCards.forEach((card, index) => {
         const cardElement = document.querySelector(`[data-card-id="${card.id}"]`);
         if (!cardElement) return;
 
         const totalCards = infoCards.length;
-        
-        // Timing específico para cada card sin solapamiento
+
         let startPercent: number;
         let stayDuration: number;
-        
+
         if (index === totalCards - 1) {
-          // Último card: más tiempo visible
           startPercent = 75;
           stayDuration = 25;
         } else {
-          // Cards 1-4: distribuidos equitativamente
-          const availableSpace = 75; // 75% del scroll para 4 cards
+          const availableSpace = 75;
           const cardSpace = availableSpace / totalCards;
           startPercent = index * cardSpace;
           stayDuration = cardSpace;
         }
-        
-        const fadeInEnd = startPercent + (stayDuration * 0.15);  // 15% para fade in
-        const fadeOutStart = startPercent + (stayDuration * 0.85); // 85% empieza fade out
+
         const endPercent = startPercent + stayDuration;
 
-        // Timeline optimizado con 3 fases claras
         const timeline = gsap.timeline({
           scrollTrigger: {
             trigger: containerRef.current,
             start: `${startPercent}% top`,
             end: `${endPercent}% top`,
-            scrub: 1.5,
+            scrub: true,
           },
         });
 
-        // Fase 1: Fade in desde abajo (rápido)
+        // Asegurar que las cards empiecen ocultas
+        gsap.set(cardElement, { opacity: 0, y: 150, scale: 0.9 });
+
         timeline.fromTo(cardElement,
-          {
-            opacity: 0,
-            y: 150,
-            scale: 0.9,
-          },
-          {
-            opacity: 1,
-            y: 0,
-            scale: 1,
-            ease: 'power2.out',
-            duration: 0.15,
-          }
+          { opacity: 0, y: 150, scale: 0.9 },
+          { opacity: 1, y: 0, scale: 1, ease: 'power2.out', duration: 0.15, immediateRender: false }
         );
 
-        // Fase 2: Permanece visible (la mayor parte del tiempo)
         timeline.to(cardElement, {
-          opacity: 1,
-          y: 0,
-          scale: 1,
-          ease: 'none',
-          duration: 0.7,
+          opacity: 1, y: 0, scale: 1, ease: 'none', duration: 0.7,
         });
 
-        // Fase 3: Fade out hacia arriba (rápido)
         timeline.to(cardElement, {
-          opacity: 0,
-          y: -150,
-          scale: 0.9,
-          ease: 'power2.in',
-          duration: 0.15,
+          opacity: 0, y: -150, scale: 0.9, ease: 'power2.in', duration: 0.15,
         });
       });
 
-      // ✅ ANIMACIÓN DE CURVA DECORATIVA - Movimiento de serpiente exagerado
+      // Curva decorativa
       gsap.timeline({
         scrollTrigger: {
           trigger: containerRef.current,
           start: 'top top',
           end: 'bottom bottom',
-          scrub: 1,
+          scrub: true,
         },
       })
-      .to('[data-curve-path]', {
-        attr: {
-          d: 'M 0,400 Q 300,100 600,400 T 1200,350 T 1800,500',
-        },
-        ease: 'sine.inOut',
-      })
-      .to('[data-curve-path]', {
-        attr: {
-          d: 'M 0,200 Q 400,600 800,200 T 1400,650 T 2000,300',
-        },
-        ease: 'sine.inOut',
-      })
-      .to('[data-curve-path]', {
-        attr: {
-          d: 'M 0,600 Q 500,150 1000,600 T 1600,200 T 2200,650',
-        },
-        ease: 'sine.inOut',
-      })
-      .to('[data-curve-path]', {
-        attr: {
-          d: 'M 0,350 Q 600,700 1200,300 T 1900,600 T 2400,250',
-        },
-        ease: 'sine.inOut',
-      });
+        .to('[data-curve-path]', {
+          attr: { d: 'M 0,400 Q 300,100 600,400 T 1200,350 T 1800,500' },
+          ease: 'sine.inOut',
+        })
+        .to('[data-curve-path]', {
+          attr: { d: 'M 0,200 Q 400,600 800,200 T 1400,650 T 2000,300' },
+          ease: 'sine.inOut',
+        })
+        .to('[data-curve-path]', {
+          attr: { d: 'M 0,600 Q 500,150 1000,600 T 1600,200 T 2200,650' },
+          ease: 'sine.inOut',
+        })
+        .to('[data-curve-path]', {
+          attr: { d: 'M 0,350 Q 600,700 1200,300 T 1900,600 T 2400,250' },
+          ease: 'sine.inOut',
+        });
 
     }, containerRef);
 
-    return () => {
-      ctx.revert();
-      ScrollTrigger.getAll().forEach((trigger) => trigger.kill());
-    };
+    // ✅ Solo revertir contexto propio — NO ScrollTrigger.getAll().kill()
+    return () => ctx.revert();
   }, []);
 
   return (
@@ -303,36 +282,40 @@ export const CafeScrollAnimado3D = () => {
       style={{
         height: '500vh',
         background: 'linear-gradient(to bottom, #e8ebe4, #f5f1ed, #e8ebe4)',
+        overflow: 'clip',
       }}
     >
-      {/* ✅ STICKY CONTAINER */}
-      <div ref={stickyRef} className="h-screen w-full overflow-hidden">
+      <div ref={stickyRef} className="h-screen w-full" style={{ clipPath: 'inset(0)', overflow: 'clip' }}>
         <div className="relative h-full w-full flex items-center justify-center">
-          
-          {/* ✅ PRODUCTO 3D CON ANIMACIÓN DE ENTRADA */}
-          <div 
+
+          {/* Canvas 3D */}
+          <div
             ref={canvasContainerRef}
             className="absolute inset-0 flex items-center justify-center z-10 pointer-events-none"
           >
             <div className="w-full h-full max-w-[900px] max-h-[900px]">
               <Canvas
                 camera={{ position: [0, 0.2, 6], fov: 50 }}
-                dpr={[1, 2]}
-                gl={{ alpha: true, antialias: true, premultipliedAlpha: false }}
+                dpr={[1, 1.5]}
+                gl={{
+                  alpha: true,
+                  antialias: true,
+                  premultipliedAlpha: false,
+                  powerPreference: 'high-performance',
+                }}
                 style={{ background: 'transparent' }}
                 onCreated={({ gl }) => gl.setClearColor(0x000000, 0)}
+                frameloop={isVisible ? 'always' : 'never'}
               >
-                <ambientLight intensity={1.8} />
-                <directionalLight position={[10, 10, 5]} intensity={2} castShadow />
-                <directionalLight position={[-10, 10, -5]} intensity={1.5} />
-                <directionalLight position={[0, -10, 5]} intensity={1} />
-                <pointLight position={[5, 5, 5]} intensity={1.2} color="#ffffff" />
-                <pointLight position={[-5, 5, 5]} intensity={1.2} color="#ffffff" />
-                <spotLight position={[0, 15, 0]} intensity={1} angle={0.5} penumbra={0.5} />
+                {/* ✅ 4 luces en vez de 7 */}
+                <ambientLight intensity={2} />
+                <directionalLight position={[10, 10, 5]} intensity={2.5} />
+                <directionalLight position={[-8, 8, -5]} intensity={1.8} />
+                <directionalLight position={[0, -5, 5]} intensity={0.8} />
 
                 <Suspense fallback={<LoadingFallback />}>
-                  <ModeloCafe 
-                    rotationRef={rotationRef} 
+                  <ModeloCafe
+                    rotationRef={rotationRef}
                     scaleRef={scaleRef}
                     opacityRef={opacityRef}
                   />
@@ -341,7 +324,7 @@ export const CafeScrollAnimado3D = () => {
             </div>
           </div>
 
-          {/* ✅ CARDS FLOTANTES */}
+          {/* Cards flotantes */}
           <div className="absolute inset-0 pointer-events-none">
             {infoCards.map((card, index) => {
               const positions = [
@@ -366,7 +349,6 @@ export const CafeScrollAnimado3D = () => {
                     <p className="text-3xl md:text-4xl font-heading text-pier-verde">
                       {card.subtitle}
                     </p>
-
                     <p
                       className="mt-8 text-xl italic text-gray-600"
                       style={{ fontFamily: 'cursive' }}
@@ -390,7 +372,6 @@ export const CafeScrollAnimado3D = () => {
                         {card.emoji}
                       </div>
                     )}
-
                     <div className="relative z-10">
                       <h3 className="text-4xl md:text-5xl font-heading font-bold mb-2 leading-tight">
                         {card.title}
@@ -400,7 +381,6 @@ export const CafeScrollAnimado3D = () => {
                       )}
                       <p className="text-lg leading-relaxed opacity-95">{card.desc}</p>
                     </div>
-
                     <svg
                       className="absolute -bottom-10 -right-10 w-32 h-32 opacity-20"
                       viewBox="0 0 100 100"
@@ -418,7 +398,7 @@ export const CafeScrollAnimado3D = () => {
             })}
           </div>
 
-          {/* ✅ CURVA DECORATIVA - EFECTO SERPIENTE */}
+          {/* Curva decorativa */}
           <svg
             className="absolute inset-0 w-full h-full pointer-events-none opacity-40"
             style={{ zIndex: 1 }}
