@@ -1,5 +1,5 @@
-import { Award, Heart, Users, Clock, Star, ChefHat, Target, Sparkles } from 'lucide-react';
-import React, { useState, useEffect } from 'react';
+import { Award, ChefHat, Clock, Heart, Sparkles, Star, Target, Users } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 
 import producto1 from '../assets/imgStatic/productos/producto1.jpg';
@@ -95,19 +95,19 @@ const Nosotros: React.FC = () => {
 
   const team = [
     {
-      name: 'María González',
+      name: 'María González(Ejemplo)',
       role: 'Fundadora & Repostera Principal',
       description: 'Con más de 15 años de experiencia, María es el corazón de Pier Repostería.',
       emoji: '👩‍🍳'
     },
     {
-      name: 'Carlos Ramírez',
+      name: 'Carlos Ramírez(Ejemplo)',
       role: 'Maestro Pastelero',
       description: 'Especialista en pasteles personalizados y decoración artística.',
       emoji: '🧑‍🍳'
     },
     {
-      name: 'Ana Martínez',
+      name: 'Ana Martínez(Ejemplo)',
       role: 'Chef de Cafetería',
       description: 'Experta en bebidas artesanales y sodas italianas premium.',
       emoji: '☕'
