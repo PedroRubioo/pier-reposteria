@@ -1,0 +1,25 @@
+name: Backup Neon DB
+
+on:
+  schedule:
+    - cron: '0 * * * *'  # cada hora
+  workflow_dispatch:      # ← esto debe ir pegado a la izquierda
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Instalar PostgreSQL
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      
+      - name: Crear backup
+        env:
+          DB_URL: ${{ secrets.NEON_DATABASE_URL }}
+        run: |
+          pg_dump "$DB_URL" > backup-$(date +%Y%m%d-%H%M%S).sql
+      
+      - name: Subir backup
+        uses: actions/upload-artifact@v4
+        with:
+          name: neon-backup-${{ github.run_id }}
+          path: backup-*.sql
