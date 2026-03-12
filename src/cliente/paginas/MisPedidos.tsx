@@ -6,7 +6,7 @@ interface Pedido {
   id: string;
   fecha: string;
   horaRecoleccion: string;
-  estado: 'pendiente' | 'preparando' | 'listo' | 'entregado' | 'cancelado';
+  estado: 'pendiente' | 'en_preparacion' | 'listo' | 'completado' | 'cancelado';
   items: { nombre: string; cantidad: number; precio: number }[];
   total: number;
 }
@@ -22,7 +22,7 @@ const MisPedidos: React.FC = () => {
       id: 'PIER-0042',
       fecha: '2025-01-30',
       horaRecoleccion: '14:00',
-      estado: 'preparando',
+      estado: 'en_preparacion',
       items: [
         { nombre: 'Pastel Tres Leches Grande', cantidad: 1, precio: 400 },
         { nombre: 'Cheesecake de Oreo', cantidad: 1, precio: 430 },
@@ -44,7 +44,7 @@ const MisPedidos: React.FC = () => {
       id: 'PIER-0025',
       fecha: '2025-01-20',
       horaRecoleccion: '11:00',
-      estado: 'entregado',
+      estado: 'completado',
       items: [
         { nombre: 'Pastel de Zanahoria Grande', cantidad: 1, precio: 380 },
       ],
@@ -54,7 +54,7 @@ const MisPedidos: React.FC = () => {
       id: 'PIER-0019',
       fecha: '2025-01-15',
       horaRecoleccion: '15:00',
-      estado: 'entregado',
+      estado: 'completado',
       items: [
         { nombre: 'Frappe Moka', cantidad: 2, precio: 70 },
         { nombre: 'Cheesecake Ferrero-Nutella', cantidad: 1, precio: 490 },
@@ -103,10 +103,10 @@ const MisPedidos: React.FC = () => {
           color: 'bg-yellow-100 text-yellow-700 border-yellow-300',
           iconBg: 'bg-yellow-500'
         };
-      case 'preparando':
+      case 'en_preparacion':
         return {
           icon: <ChefHat size={18} />,
-          label: 'Preparando',
+          label: 'En preparación',
           color: 'bg-blue-100 text-blue-700 border-blue-300',
           iconBg: 'bg-blue-500'
         };
@@ -117,10 +117,10 @@ const MisPedidos: React.FC = () => {
           color: 'bg-green-100 text-green-700 border-green-300',
           iconBg: 'bg-green-500'
         };
-      case 'entregado':
+      case 'completado':
         return {
           icon: <Check size={18} />,
-          label: 'Entregado',
+          label: 'Completado',
           color: 'bg-gray-100 text-gray-600 border-gray-300',
           iconBg: 'bg-gray-500'
         };
@@ -143,7 +143,7 @@ const MisPedidos: React.FC = () => {
     ? pedidos 
     : pedidos.filter(p => p.estado === filtroEstado);
 
-  const estadosUnicos = ['todos', 'pendiente', 'preparando', 'listo', 'entregado', 'cancelado'];
+  const estadosUnicos = ['todos', 'pendiente', 'en_preparacion', 'listo', 'completado', 'cancelado'];
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-pier-arena/30 to-white pt-24">
@@ -267,7 +267,7 @@ const MisPedidos: React.FC = () => {
                     }`}>
                       <div className="px-6 pb-6 border-t border-gray-100">
                         {/* Info de recolección */}
-                        {(pedido.estado === 'listo' || pedido.estado === 'preparando') && (
+                        {(pedido.estado === 'listo' || pedido.estado === 'en_preparacion') && (
                           <div className="bg-pier-arena/50 rounded-xl p-4 mt-4 mb-4">
                             <div className="flex items-center gap-2 text-pier-verde-oscuro">
                               <MapPin size={18} />
@@ -305,7 +305,7 @@ const MisPedidos: React.FC = () => {
                         </div>
 
                         {/* Acciones según estado */}
-                        {(pedido.estado === 'entregado' || pedido.estado === 'listo') && (
+                        {(pedido.estado === 'completado' || pedido.estado === 'listo') && (
                           <div className="flex flex-wrap gap-3 mt-4 pt-4 border-t border-gray-100">
                             <Link
                               to="/cliente/reembolsos"

@@ -5,6 +5,8 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 // Layouts
 import LayoutPublico from './publico/layout/LayoutPublico';
 import LayoutCliente from './cliente/layout/LayoutCliente';
+import LayoutEmpleado from './Empleado/layout/LayoutEmpleado';
+import LayoutGerencia from './gerencia/layout/LayoutGerencia';
 
 // Páginas públicas
 import Inicio from './publico/paginas/Inicio';
@@ -18,6 +20,7 @@ import Contacto from './publico/paginas/Contacto';
 import FAQ from './publico/paginas/FAQ';
 import Legales from './publico/paginas/Legales';
 import Conocenos from './publico/paginas/Conocenos';
+import DetalleProductoPublico from './publico/paginas/DetalleProductoPublico';
 
 // Páginas de error
 import PaginaNo404 from './components/errores/PaginaNo404';
@@ -27,7 +30,7 @@ import PaginaError500 from './components/errores/PaginaError500';
 // Páginas de Cliente
 import DashboardCliente from './cliente/paginas/DashboardCliente';
 import ProductosCliente from './cliente/paginas/ProductosCliente';
-import DetalleProducto from './cliente/paginas/DetalleProducto';
+import DetalleProductoCliente from './cliente/paginas/DetalleProductoCliente';
 import Carrito from './cliente/paginas/Carrito';
 import Checkout from './cliente/paginas/Checkout';
 import MisPedidos from './cliente/paginas/MisPedidos';
@@ -37,13 +40,37 @@ import Notificaciones from './cliente/paginas/Notificaciones';
 import Reembolsos from './cliente/paginas/Reembolsos';
 import Resenas from './cliente/paginas/Resenas';
 
-// Dashboards de otros roles
-import DashboardEmpleado from './trabajador/paginas/DashboardEmpleado';
-import DashboardGerencia from './gerencia/paginas/DashboardGerencia';
-import DashboardDireccion from './direccion/paginas/DashboardDireccion';
+// Páginas de Empleado
+import DashboardEmpleado from './Empleado/paginas/DashboardEmpleado';
+import GestionCategorias from './Empleado/paginas/GestionCategorias';
+import GestionProductos from './Empleado/paginas/GestionProductos';
+import GestionPromociones from './Empleado/paginas/GestionPromociones';
+import GestionPedidos from './Empleado/paginas/GestionPedidos';
+import GestionPagos from './Empleado/paginas/GestionPagos';
+import GestionReembolsos from './Empleado/paginas/GestionReembolsos';
+import GestionQuejas from './Empleado/paginas/GestionQuejas';
+import GestionResenas from './Empleado/paginas/GestionResenas';
+import ReportesOperativos from './Empleado/paginas/ReportesOperativos';
+import NotificacionesEmpleado from './Empleado/paginas/NotificacionesEmpleado';
 
-// Componente WhatsApp flotante
-import BotonWhatsApp from './components/compartido/BotonWhatsApp';
+// Páginas de Gerencia
+import DashboardGerencia from './gerencia/paginas/DashboardGerencia';
+import GestionUsuarios from './gerencia/paginas/GestionUsuarios';
+import SupervisionOperaciones from './gerencia/paginas/SupervisionOperaciones';
+import ReportesGerenciales from './gerencia/paginas/ReportesGerenciales';
+import GestionContenido from './gerencia/paginas/GestionContenido';
+
+// Páginas de Dirección General
+import DashboardDireccion from './direccion/paginas/DashboardDireccion';
+import GestionUsuariosRoles from './direccion/paginas/GestionUsuariosRoles';
+import ConfiguracionSistema from './direccion/paginas/ConfiguracionSistema';
+import Integraciones from './direccion/paginas/Integraciones';
+import ReportesAuditoria from './direccion/paginas/ReportesAuditoria';
+import SorteosRifas from './direccion/paginas/SorteosRifas';
+import PersonalizacionSitio from './direccion/paginas/PersonalizacionSitio';
+import LayoutDireccion from './direccion/layout/LayoutDireccion';
+import SimuladorProduccion from './direccion/paginas/SimuladorProduccion';
+// Componente WhatsApp flotante (se usa dentro de LayoutPublico y LayoutCliente)
 
 // Componente para rutas protegidas
 function ProtectedRoute({ children, allowedRoles }: { children: ReactNode; allowedRoles?: string[] }) {
@@ -85,7 +112,7 @@ function AppRoutes() {
         <Route path="/preguntas-frecuentes" element={<FAQ />} />
         <Route path="/legales" element={<Legales />} />
         <Route path="/conocenos" element={<Conocenos />} />
-        
+        <Route path="/producto/:id" element={<DetalleProductoPublico />} />
       </Route>
 
       {/* Ruta de éxito de Google (SIN Layout porque es temporal) */}
@@ -107,7 +134,7 @@ function AppRoutes() {
       >
         <Route path="/cliente/dashboard" element={<DashboardCliente />} />
         <Route path="/cliente/productos" element={<ProductosCliente />} />
-        <Route path="/cliente/producto/:id" element={<DetalleProducto />} />
+        <Route path="/cliente/producto/:id" element={<DetalleProductoCliente />} />
         <Route path="/cliente/carrito" element={<Carrito />} />
         <Route path="/cliente/checkout" element={<Checkout />} />
         <Route path="/cliente/pedidos" element={<MisPedidos />} />
@@ -119,40 +146,65 @@ function AppRoutes() {
       </Route>
 
       {/* ============================================ */}
-      {/* RUTAS PROTEGIDAS - EMPLEADO                 */}
+      {/* RUTAS PROTEGIDAS - EMPLEADO CON LAYOUT      */}
       {/* ============================================ */}
       <Route
-        path="/empleado/dashboard"
         element={
           <ProtectedRoute allowedRoles={['empleado']}>
-            <DashboardEmpleado />
+            <LayoutEmpleado />
           </ProtectedRoute>
         }
-      />
+      >
+        <Route path="/empleado/dashboard" element={<DashboardEmpleado />} />
+        <Route path="/empleado/categorias" element={<GestionCategorias />} />
+        <Route path="/empleado/productos" element={<GestionProductos />} />
+        <Route path="/empleado/promociones" element={<GestionPromociones />} />
+        <Route path="/empleado/pedidos" element={<GestionPedidos />} />
+        <Route path="/empleado/pagos" element={<GestionPagos />} />
+        <Route path="/empleado/reembolsos" element={<GestionReembolsos />} />
+        <Route path="/empleado/quejas" element={<GestionQuejas />} />
+        <Route path="/empleado/resenas" element={<GestionResenas />} />
+        <Route path="/empleado/reportes" element={<ReportesOperativos />} />
+        <Route path="/empleado/notificaciones" element={<NotificacionesEmpleado />} />
+      </Route>
 
       {/* ============================================ */}
-      {/* RUTAS PROTEGIDAS - GERENCIA                 */}
+      {/* RUTAS PROTEGIDAS - GERENCIA CON LAYOUT      */}
       {/* ============================================ */}
       <Route
-        path="/gerencia/dashboard"
         element={
           <ProtectedRoute allowedRoles={['gerencia']}>
-            <DashboardGerencia />
+            <LayoutGerencia />
           </ProtectedRoute>
         }
-      />
+      >
+        <Route path="/gerencia/dashboard" element={<DashboardGerencia />} />
+        <Route path="/gerencia/usuarios" element={<GestionUsuarios />} />
+        <Route path="/gerencia/supervision" element={<SupervisionOperaciones />} />
+        <Route path="/gerencia/reportes" element={<ReportesGerenciales />} />
+        <Route path="/gerencia/contenido" element={<GestionContenido />} />
+      </Route>
 
       {/* ============================================ */}
-      {/* RUTAS PROTEGIDAS - DIRECCIÓN GENERAL        */}
+      {/* RUTAS PROTEGIDAS - DIRECCIÓN CON LAYOUT     */}
       {/* ============================================ */}
       <Route
-        path="/direccion/dashboard"
         element={
           <ProtectedRoute allowedRoles={['direccion_general']}>
-            <DashboardDireccion />
+            <LayoutDireccion />
           </ProtectedRoute>
         }
-      />
+      >
+        <Route path="/direccion/dashboard" element={<DashboardDireccion />} />
+        <Route path="/direccion/usuarios" element={<GestionUsuariosRoles />} />
+        <Route path="/direccion/configuracion" element={<ConfiguracionSistema />} />
+        <Route path="/direccion/integraciones" element={<Integraciones />} />
+        <Route path="/direccion/reportes" element={<ReportesAuditoria />} />
+        <Route path="/direccion/sorteos" element={<SorteosRifas />} />
+        <Route path="/direccion/personalizacion" element={<PersonalizacionSitio />} />
+        <Route path="/direccion/simulador" element={<SimuladorProduccion />} />
+        
+      </Route>
 
       {/* Ruta 404 - Catch all */}
       <Route path="*" element={<PaginaNo404 />} />
@@ -165,11 +217,6 @@ function App() {
     <BrowserRouter>
       <AuthProvider>
         <AppRoutes />
-        {/* Botón WhatsApp flotante global */}
-        <BotonWhatsApp 
-          telefono="527717750043" 
-          mensaje="¡Hola! Me gustaría hacer un pedido en Pier Repostería 🍰"
-        />
       </AuthProvider>
     </BrowserRouter>
   );

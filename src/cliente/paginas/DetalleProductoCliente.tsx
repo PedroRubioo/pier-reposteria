@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { ShoppingCart, Heart, Star, ChevronLeft, ChevronRight, Plus, Minus, Check, Share2, ChevronDown, ChevronUp, ThumbsUp, Camera, X } from 'lucide-react';
+import { ShoppingCart, Heart, Star, ChevronLeft, ChevronRight, Plus, Minus, Check, Share2, ChevronDown, ChevronUp, ThumbsUp, Camera, X, Send, AlertCircle, Edit3 } from 'lucide-react';
 
 // Datos mock de productos (basados en el menú real de Pier)
 const productosData = [
@@ -161,7 +161,7 @@ const resenasData: Record<number, { nombre: string; fecha: string; rating: numbe
   ],
 };
 
-const DetalleProducto: React.FC = () => {
+const DetalleProductoCliente: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const [producto, setProducto] = useState<any>(null);
@@ -192,6 +192,75 @@ const DetalleProducto: React.FC = () => {
   const [modalCerrando, setModalCerrando] = useState(false);
   const [filtroModalEstrellas, setFiltroModalEstrellas] = useState(0);
   const [ordenModal, setOrdenModal] = useState<'recientes' | 'utiles'>('recientes');
+
+  // Estados del formulario de reseña inline
+  const [mostrarFormResena, setMostrarFormResena] = useState(false);
+  const [resenaCalificacion, setResenaCalificacion] = useState(0);
+  const [resenaHover, setResenaHover] = useState(0);
+  const [resenaTitulo, setResenaTitulo] = useState('');
+  const [resenaComentario, setResenaComentario] = useState('');
+  const [resenaEnviada, setResenaEnviada] = useState(false);
+  const [resenaError, setResenaError] = useState('');
+
+  // Mock: verificar si el usuario ya dejó reseña en este producto
+  const [resenasLocales, setResenasLocales] = useState<{ nombre: string; fecha: string; rating: number; titulo: string; comentario: string; verificada: boolean; util: number }[]>([]);
+  const yaReseno = resenaEnviada || resenasLocales.length > 0;
+
+  // Likes
+  const [likesData, setLikesData] = useState<Record<string, boolean>>({});
+  const [likesExtra, setLikesExtra] = useState<Record<string, number>>({});
+
+  const toggleLike = (resenaKey: string) => {
+    setLikesData(prev => ({ ...prev, [resenaKey]: !prev[resenaKey] }));
+    setLikesExtra(prev => ({ ...prev, [resenaKey]: (prev[resenaKey] || 0) + (likesData[resenaKey] ? -1 : 1) }));
+  };
+
+  // Edición de reseña propia
+  const [editandoResena, setEditandoResena] = useState(false);
+
+  const iniciarEdicion = () => {
+    if (resenasLocales.length > 0) {
+      const r = resenasLocales[0];
+      setResenaCalificacion(r.rating);
+      setResenaTitulo(r.titulo);
+      setResenaComentario(r.comentario);
+      setEditandoResena(true);
+      setMostrarFormResena(true);
+      setResenaEnviada(false);
+      setTimeout(() => document.getElementById('form-resena-inline')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 100);
+    }
+  };
+
+  // Scroll al formulario
+  const abrirFormConScroll = () => {
+    setMostrarFormResena(true);
+    setTimeout(() => document.getElementById('form-resena-inline')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 100);
+  };
+
+  const enviarResena = () => {
+    setResenaError('');
+    if (resenaCalificacion === 0) { setResenaError('Selecciona una calificación'); return; }
+    if (!resenaTitulo.trim()) { setResenaError('Escribe un título para tu reseña'); return; }
+    if (!resenaComentario.trim()) { setResenaError('Escribe tu opinión'); return; }
+    if (resenaComentario.trim().length < 10) { setResenaError('Tu opinión debe tener al menos 10 caracteres'); return; }
+
+    const nueva = {
+      nombre: 'Pedro Rubio',
+      fecha: new Date().toISOString().split('T')[0],
+      rating: resenaCalificacion,
+      titulo: resenaTitulo.trim(),
+      comentario: resenaComentario.trim(),
+      verificada: true,
+      util: editandoResena ? (resenasLocales[0]?.util || 0) : 0,
+    };
+    setResenasLocales([nueva]);
+    setResenaEnviada(true);
+    setMostrarFormResena(false);
+    setEditandoResena(false);
+    setResenaTitulo('');
+    setResenaComentario('');
+    setResenaCalificacion(0);
+  };
 
   const abrirModal = () => {
     setModalResenas(true);
@@ -624,7 +693,7 @@ const DetalleProducto: React.FC = () => {
 
         {/* Reseñas del Producto */}
         {(() => {
-          const resenasProducto = resenasData[producto.id] || [];
+          const resenasProducto = [...resenasLocales, ...(resenasData[producto.id] || [])];
           
           const distribucion = [5, 4, 3, 2, 1].map((stars) => {
             const count = resenasProducto.filter((r) => r.rating === stars).length;
@@ -642,15 +711,24 @@ const DetalleProducto: React.FC = () => {
               return new Date(b.fecha).getTime() - new Date(a.fecha).getTime();
             });
 
-          const ResenaItem = ({ resena, compact = false }: { resena: typeof resenasProducto[0]; compact?: boolean }) => (
+          const ResenaItem = ({ resena, compact = false, idx = 0 }: { resena: typeof resenasProducto[0]; compact?: boolean; idx?: number }) => {
+            const likeKey = `${producto.id}-${resena.nombre}-${resena.fecha}`;
+            const liked = likesData[likeKey] || false;
+            const extraLikes = likesExtra[likeKey] || 0;
+            const esPropia = resena.nombre === 'Pedro Rubio';
+
+            return (
             <div className={`${compact ? 'py-5' : 'pb-6'} border-b border-gray-100 last:border-0`}>
               <div className="flex items-start justify-between mb-2">
                 <div className="flex items-center gap-3">
-                  <div className={`${compact ? 'w-9 h-9 text-sm' : 'w-10 h-10'} bg-gradient-to-br from-pier-dorado to-pier-dorado-oscuro rounded-full flex items-center justify-center text-white font-bold flex-shrink-0`}>
+                  <div className={`${compact ? 'w-9 h-9 text-sm' : 'w-10 h-10'} bg-gradient-to-br ${esPropia ? 'from-pier-verde to-pier-verde-oscuro' : 'from-pier-dorado to-pier-dorado-oscuro'} rounded-full flex items-center justify-center text-white font-bold flex-shrink-0`}>
                     {resena.nombre.charAt(0)}
                   </div>
                   <div>
-                    <p className="font-semibold text-pier-verde-oscuro text-sm">{resena.nombre}</p>
+                    <div className="flex items-center gap-2">
+                      <p className="font-semibold text-pier-verde-oscuro text-sm">{resena.nombre}</p>
+                      {esPropia && <span className="text-[10px] bg-pier-verde/10 text-pier-verde px-2 py-0.5 rounded-full font-semibold">Tú</span>}
+                    </div>
                     <div className="flex items-center gap-2 flex-wrap">
                       <div className="flex gap-0.5">
                         {[...Array(5)].map((_, i) => (
@@ -665,20 +743,31 @@ const DetalleProducto: React.FC = () => {
                     </div>
                   </div>
                 </div>
-                <span className="text-xs text-gray-400 flex-shrink-0">
-                  {new Date(resena.fecha).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' })}
-                </span>
+                <div className="flex items-center gap-2">
+                  {esPropia && !compact && (
+                    <button onClick={iniciarEdicion} className="text-xs text-pier-dorado hover:text-pier-dorado-oscuro flex items-center gap-1 transition-colors">
+                      <Edit3 size={12} /> Editar
+                    </button>
+                  )}
+                  <span className="text-xs text-gray-400 flex-shrink-0">
+                    {new Date(resena.fecha).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' })}
+                  </span>
+                </div>
               </div>
               <div className="ml-[48px]">
                 <p className="font-semibold text-gray-800 mb-1 text-sm">{resena.titulo}</p>
                 <p className="text-gray-600 leading-relaxed text-sm">{resena.comentario}</p>
-                <button className="flex items-center gap-1.5 text-xs text-gray-400 hover:text-pier-verde mt-2 transition-colors">
-                  <ThumbsUp size={12} />
-                  Útil ({resena.util})
-                </button>
+                {!esPropia && (
+                  <button onClick={() => toggleLike(likeKey)}
+                    className={`flex items-center gap-1.5 text-xs mt-2 transition-all ${liked ? 'text-pier-verde font-semibold' : 'text-gray-400 hover:text-pier-verde'}`}>
+                    <ThumbsUp size={12} className={`transition-transform ${liked ? 'scale-110 fill-pier-verde' : ''}`} />
+                    Útil ({resena.util + extraLikes})
+                  </button>
+                )}
               </div>
             </div>
-          );
+            );
+          };
 
           const ResumenCalificacion = ({ compacto = false }: { compacto?: boolean }) => (
             <div className={`flex flex-col sm:flex-row items-center gap-6 ${compacto ? '' : 'mb-8 pb-8 border-b border-gray-100'}`}>
@@ -735,14 +824,76 @@ const DetalleProducto: React.FC = () => {
                   </button>
                 )}
 
-                <div className="text-center mt-6 pt-6 border-t border-gray-100">
-                  <Link
-                    to="/cliente/resenas"
-                    className="inline-flex items-center gap-2 bg-pier-verde text-white px-6 py-3 rounded-full font-semibold hover:bg-pier-verde-oscuro transition-all shadow-md hover:shadow-lg"
-                  >
-                    <Star size={18} />
-                    Escribir una opinión
-                  </Link>
+                <div className="mt-6 pt-6 border-t border-gray-100">
+                  {resenaEnviada ? (
+                    <div className="flex items-center justify-center gap-3 py-4 bg-green-50 rounded-xl">
+                      <Check size={20} className="text-green-600" />
+                      <p className="text-green-700 font-semibold">¡Gracias por tu opinión! Tu reseña ha sido enviada.</p>
+                    </div>
+                  ) : mostrarFormResena ? (
+                    <div id="form-resena-inline" className="bg-pier-arena/30 rounded-2xl p-6 space-y-4">
+                      <div className="flex items-center justify-between">
+                        <h3 className="text-lg font-bold text-pier-verde-oscuro">{editandoResena ? 'Editar tu reseña' : `Tu opinión sobre ${producto.nombre}`}</h3>
+                        <button onClick={() => { setMostrarFormResena(false); setResenaError(''); }} className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg"><X size={18} /></button>
+                      </div>
+
+                      {/* Calificación */}
+                      <div>
+                        <p className="text-sm font-semibold text-gray-700 mb-2">Calificación</p>
+                        <div className="flex items-center gap-1">
+                          {[1, 2, 3, 4, 5].map((star) => (
+                            <button key={star} onMouseEnter={() => setResenaHover(star)} onMouseLeave={() => setResenaHover(0)} onClick={() => setResenaCalificacion(star)}
+                              className="transition-transform hover:scale-125">
+                              <Star size={28} className={`${(resenaHover || resenaCalificacion) >= star ? 'fill-yellow-400 text-yellow-400' : 'text-gray-300'} transition-colors`} />
+                            </button>
+                          ))}
+                          {resenaCalificacion > 0 && <span className="ml-2 text-sm text-gray-500">{resenaCalificacion === 5 ? 'Excelente' : resenaCalificacion === 4 ? 'Muy bueno' : resenaCalificacion === 3 ? 'Bueno' : resenaCalificacion === 2 ? 'Regular' : 'Malo'}</span>}
+                        </div>
+                      </div>
+
+                      {/* Título */}
+                      <div>
+                        <label className="block text-sm font-semibold text-gray-700 mb-1.5">Título de tu reseña</label>
+                        <input type="text" value={resenaTitulo} onChange={(e) => setResenaTitulo(e.target.value)} placeholder="Ej: ¡Increíble sabor!" maxLength={80}
+                          className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl text-sm focus:outline-none focus:border-pier-verde transition-all" />
+                      </div>
+
+                      {/* Comentario */}
+                      <div>
+                        <label className="block text-sm font-semibold text-gray-700 mb-1.5">Tu opinión</label>
+                        <textarea value={resenaComentario} onChange={(e) => setResenaComentario(e.target.value)} placeholder="Cuéntanos tu experiencia con este producto..." rows={4} maxLength={500}
+                          className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl text-sm focus:outline-none focus:border-pier-verde transition-all resize-none" />
+                        <p className="text-xs text-gray-400 text-right mt-1">{resenaComentario.length}/500</p>
+                      </div>
+
+                      {/* Error */}
+                      {resenaError && (
+                        <div className="flex items-center gap-2 text-red-600 text-sm bg-red-50 px-4 py-2.5 rounded-xl">
+                          <AlertCircle size={16} />{resenaError}
+                        </div>
+                      )}
+
+                      {/* Botones */}
+                      <div className="flex gap-3">
+                        <button onClick={() => { setMostrarFormResena(false); setResenaError(''); }}
+                          className="flex-1 py-3 border border-gray-200 rounded-xl text-gray-600 font-semibold hover:bg-gray-50 transition-all">
+                          Cancelar
+                        </button>
+                        <button onClick={enviarResena}
+                          className="flex-1 py-3 bg-pier-verde text-white rounded-xl font-semibold hover:bg-pier-verde-oscuro transition-all flex items-center justify-center gap-2">
+                          <Send size={16} /> {editandoResena ? 'Guardar cambios' : 'Publicar reseña'}
+                        </button>
+                      </div>
+                    </div>
+                  ) : !yaReseno ? (
+                    <div className="text-center">
+                      <button onClick={abrirFormConScroll}
+                        className="inline-flex items-center gap-2 bg-pier-verde text-white px-6 py-3 rounded-full font-semibold hover:bg-pier-verde-oscuro transition-all shadow-md hover:shadow-lg">
+                        <Star size={18} />
+                        Escribir una opinión
+                      </button>
+                    </div>
+                  ) : null}
                 </div>
               </div>
 
@@ -835,20 +986,83 @@ const DetalleProducto: React.FC = () => {
                     </div>
 
                     <div className="p-4 border-t border-gray-100 flex-shrink-0">
-                      <Link
-                        to="/cliente/resenas"
-                        onClick={cerrarModal}
-                        className="w-full inline-flex items-center justify-center gap-2 bg-pier-verde text-white py-3 rounded-xl font-semibold hover:bg-pier-verde-oscuro transition-all"
-                      >
-                        <Star size={18} />
-                        Escribir una opinión
-                      </Link>
+                      {!yaReseno ? (
+                        <button
+                          onClick={() => { cerrarModal(); setTimeout(() => { abrirFormConScroll(); }, 400); }}
+                          className="w-full inline-flex items-center justify-center gap-2 bg-pier-verde text-white py-3 rounded-xl font-semibold hover:bg-pier-verde-oscuro transition-all"
+                        >
+                          <Star size={18} />
+                          Escribir una opinión
+                        </button>
+                      ) : (
+                        <div className="flex items-center justify-center gap-2 py-3 text-green-600">
+                          <Check size={18} /><span className="font-semibold text-sm">Ya dejaste tu reseña en este producto</span>
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>
               )}
             </>
-          ) : null;
+          ) : (
+            <div
+              id="resenas-producto"
+              data-section="resenas"
+              className={`mt-16 bg-white rounded-3xl shadow-xl p-8 transition-all duration-1000 ${
+                visibleSections.has('resenas') ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-10'
+              }`}
+            >
+              <h2 className="text-2xl font-heading font-bold text-pier-verde-oscuro mb-6">
+                Opiniones del producto
+              </h2>
+              {resenaEnviada ? (
+                <div className="flex items-center justify-center gap-3 py-6 bg-green-50 rounded-xl">
+                  <Check size={20} className="text-green-600" />
+                  <p className="text-green-700 font-semibold">¡Gracias! Tu reseña ha sido enviada y será la primera de este producto.</p>
+                </div>
+              ) : mostrarFormResena ? (
+                <div id="form-resena-inline" className="bg-pier-arena/30 rounded-2xl p-6 space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-lg font-bold text-pier-verde-oscuro">Sé el primero en opinar sobre {producto.nombre}</h3>
+                    <button onClick={() => { setMostrarFormResena(false); setResenaError(''); }} className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg"><X size={18} /></button>
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold text-gray-700 mb-2">Calificación</p>
+                    <div className="flex items-center gap-1">
+                      {[1, 2, 3, 4, 5].map((star) => (
+                        <button key={star} onMouseEnter={() => setResenaHover(star)} onMouseLeave={() => setResenaHover(0)} onClick={() => setResenaCalificacion(star)} className="transition-transform hover:scale-125">
+                          <Star size={28} className={`${(resenaHover || resenaCalificacion) >= star ? 'fill-yellow-400 text-yellow-400' : 'text-gray-300'} transition-colors`} />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-semibold text-gray-700 mb-1.5">Título</label>
+                    <input type="text" value={resenaTitulo} onChange={(e) => setResenaTitulo(e.target.value)} placeholder="Ej: ¡Increíble sabor!" maxLength={80} className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl text-sm focus:outline-none focus:border-pier-verde transition-all" />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-semibold text-gray-700 mb-1.5">Tu opinión</label>
+                    <textarea value={resenaComentario} onChange={(e) => setResenaComentario(e.target.value)} placeholder="Cuéntanos tu experiencia..." rows={4} maxLength={500} className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl text-sm focus:outline-none focus:border-pier-verde transition-all resize-none" />
+                    <p className="text-xs text-gray-400 text-right mt-1">{resenaComentario.length}/500</p>
+                  </div>
+                  {resenaError && <div className="flex items-center gap-2 text-red-600 text-sm bg-red-50 px-4 py-2.5 rounded-xl"><AlertCircle size={16} />{resenaError}</div>}
+                  <div className="flex gap-3">
+                    <button onClick={() => { setMostrarFormResena(false); setResenaError(''); }} className="flex-1 py-3 border border-gray-200 rounded-xl text-gray-600 font-semibold hover:bg-gray-50 transition-all">Cancelar</button>
+                    <button onClick={enviarResena} className="flex-1 py-3 bg-pier-verde text-white rounded-xl font-semibold hover:bg-pier-verde-oscuro transition-all flex items-center justify-center gap-2"><Send size={16} /> Publicar</button>
+                  </div>
+                </div>
+              ) : (
+                <div className="text-center py-10">
+                  <Star size={48} className="mx-auto text-gray-300 mb-4" />
+                  <p className="text-gray-500 mb-4">Este producto aún no tiene reseñas. ¡Sé el primero!</p>
+                  <button onClick={abrirFormConScroll}
+                    className="inline-flex items-center gap-2 bg-pier-verde text-white px-6 py-3 rounded-full font-semibold hover:bg-pier-verde-oscuro transition-all shadow-md hover:shadow-lg">
+                    <Star size={18} /> Escribir la primera opinión
+                  </button>
+                </div>
+              )}
+            </div>
+          );
         })()}
 
         {/* Productos Relacionados */}
@@ -897,4 +1111,4 @@ const DetalleProducto: React.FC = () => {
   );
 };
 
-export default DetalleProducto;
+export default DetalleProductoCliente;

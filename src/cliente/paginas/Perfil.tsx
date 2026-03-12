@@ -10,7 +10,8 @@ const Perfil: React.FC = () => {
   const [cambiarPassword, setCambiarPassword] = useState(false);
 
   const [datosUsuario, setDatosUsuario] = useState({
-    nombre: 'Pedro Rubio Ángeles',
+    nombre: 'Pedro',
+    apellido: 'Rubio Ángeles',
     email: 'pedro@ejemplo.com',
     telefono: '7711234567',
     avatar: ''
@@ -66,6 +67,10 @@ const Perfil: React.FC = () => {
 
     if (!datosUsuario.nombre.trim()) {
       nuevosErrores.nombre = 'El nombre es requerido';
+    }
+
+    if (!datosUsuario.apellido.trim()) {
+      nuevosErrores.apellido = 'El apellido es requerido';
     }
 
     if (!datosUsuario.email.trim()) {
@@ -163,7 +168,7 @@ const Perfil: React.FC = () => {
                 {datosUsuario.avatar ? (
                   <img src={datosUsuario.avatar} alt="Avatar" className="w-full h-full rounded-full object-cover" />
                 ) : (
-                  getInitials(datosUsuario.nombre)
+                  getInitials(`${datosUsuario.nombre} ${datosUsuario.apellido}`)
                 )}
               </div>
               {editando && (
@@ -173,7 +178,7 @@ const Perfil: React.FC = () => {
               )}
             </div>
             <h2 className="text-2xl font-bold text-pier-verde-oscuro mt-4">
-              {datosUsuario.nombre}
+              {datosUsuario.nombre} {datosUsuario.apellido}
             </h2>
             <p className="text-gray-500">{datosUsuario.email}</p>
           </div>
@@ -208,7 +213,7 @@ const Perfil: React.FC = () => {
               <div>
                 <label className="block text-sm font-semibold text-gray-700 mb-2">
                   <User size={16} className="inline mr-2" />
-                  Nombre completo
+                  Nombre
                 </label>
                 <input
                   type="text"
@@ -225,6 +230,31 @@ const Perfil: React.FC = () => {
                 {errores.nombre && (
                   <p className="text-red-500 text-sm mt-1 flex items-center gap-1">
                     <AlertCircle size={14} /> {errores.nombre}
+                  </p>
+                )}
+              </div>
+
+              {/* Apellido */}
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                  <User size={16} className="inline mr-2" />
+                  Apellido
+                </label>
+                <input
+                  type="text"
+                  name="apellido"
+                  value={datosUsuario.apellido}
+                  onChange={handleChange}
+                  disabled={!editando}
+                  className={`w-full px-4 py-3 border-2 rounded-lg transition-all ${
+                    editando
+                      ? 'border-gray-200 focus:outline-none focus:border-pier-verde'
+                      : 'border-transparent bg-gray-50 text-gray-600'
+                  } ${errores.apellido ? 'border-red-400' : ''}`}
+                />
+                {errores.apellido && (
+                  <p className="text-red-500 text-sm mt-1 flex items-center gap-1">
+                    <AlertCircle size={14} /> {errores.apellido}
                   </p>
                 )}
               </div>

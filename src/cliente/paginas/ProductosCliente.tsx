@@ -476,27 +476,31 @@ const ProductosCliente: React.FC = () => {
                   
                   {/* Badge popular */}
                   {producto.popular && (
-                    <div className="absolute top-2 left-2 bg-pier-dorado text-white text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1">
+                    <div className="absolute top-2 left-2 z-20 bg-pier-dorado text-white text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1">
                       <Star size={10} className="fill-white" /> Popular
                     </div>
                   )}
                   
                   {/* Favorito */}
                   <button
-                    onClick={(e) => { e.preventDefault(); toggleFavorito(producto.id); }}
-                    className="absolute top-2 right-2 w-8 h-8 bg-white/90 rounded-full flex items-center justify-center shadow hover:scale-110 transition-transform"
+                    onClick={(e) => { 
+                      e.preventDefault(); 
+                      e.stopPropagation();
+                      toggleFavorito(producto.id); 
+                    }}
+                    className="absolute top-2 right-2 z-20 w-8 h-8 bg-white/90 hover:bg-white rounded-full flex items-center justify-center shadow hover:scale-110 transition-all cursor-pointer"
                   >
                     <Heart
                       size={16}
-                      className={favoritos.includes(producto.id) ? 'fill-red-500 text-red-500' : 'text-gray-400'}
+                      className={favoritos.includes(producto.id) ? 'fill-red-500 text-red-500' : 'text-gray-400 hover:text-red-400'}
                     />
                   </button>
 
                   {/* Overlay */}
-                  <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                  <div className="absolute inset-0 z-10 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center pointer-events-none">
                     <Link
                       to={`/cliente/producto/${producto.id}`}
-                      className="bg-white text-pier-verde-oscuro px-4 py-2 rounded-full text-sm font-bold hover:bg-pier-verde hover:text-white transition-colors"
+                      className="bg-white text-pier-verde-oscuro px-4 py-2 rounded-full text-sm font-bold hover:bg-pier-verde hover:text-white transition-colors pointer-events-auto"
                     >
                       Ver Detalles
                     </Link>
@@ -574,8 +578,8 @@ const ProductosCliente: React.FC = () => {
                       }}
                     />
                     {producto.popular && (
-                      <div className="absolute top-2 left-2 bg-pier-dorado text-white text-[10px] font-bold px-2 py-0.5 rounded-full">
-                        ⭐ Popular
+                      <div className="absolute top-2 left-2 bg-pier-dorado text-white text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1">
+                        <Star size={10} className="fill-white" /> Popular
                       </div>
                     )}
                   </div>
@@ -609,7 +613,11 @@ const ProductosCliente: React.FC = () => {
                       </div>
                       <div className="flex items-center gap-2">
                         <button
-                          onClick={() => toggleFavorito(producto.id)}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            toggleFavorito(producto.id);
+                          }}
                           className="w-9 h-9 border border-gray-200 rounded-full flex items-center justify-center hover:border-red-300 transition-colors"
                         >
                           <Heart
