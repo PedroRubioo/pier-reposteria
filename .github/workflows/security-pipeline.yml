@@ -31,11 +31,6 @@ on:
 
 # =============================================================================
 # JOB 1 — SAST: ANÁLISIS ESTÁTICO
-# Herramientas: Semgrep + ESLint Security Plugin + npm audit
-# Sin necesidad de levantar la aplicación.
-# Detecta: secrets hardcodeados, JWT incorrecto, dependencias inseguras,
-#          validación insuficiente de entradas, variables de entorno expuestas.
-# Frecuencia: En cada commit (CI/CD) y antes de cada entrega parcial.
 # =============================================================================
 jobs:
   sast:
@@ -46,7 +41,6 @@ jobs:
       - name: Checkout del repositorio
         uses: actions/checkout@v4
 
-      # Semgrep
       - name: "SAST [1/3] Semgrep - Analisis de codigo fuente"
         uses: returntocorp/semgrep-action@v1
         with:
@@ -83,13 +77,10 @@ jobs:
             print(f'  [{sev}] {path}:{line} - {rule}')
           " || true
 
-      # ESLint Security Plugin - Frontend
       - name: Configurar Node.js
         uses: actions/setup-node@v4
         with:
           node-version: "18"
-          cache: "npm"
-          cache-dependency-path: pier-reposteria/package-lock.json
 
       - name: "SAST [2/3] ESLint Security Plugin - Frontend React"
         working-directory: pier-reposteria
@@ -119,7 +110,6 @@ jobs:
             src/ || true
           echo "ESLint Frontend completado."
 
-      # ESLint Security Plugin - Backend
       - name: "SAST [2/3] ESLint Security Plugin - Backend Node.js"
         working-directory: pier-reposteria-backend
         run: |
@@ -151,7 +141,6 @@ jobs:
             . --ignore-pattern node_modules/ || true
           echo "ESLint Backend completado."
 
-      # npm audit
       - name: "SAST [3/3] npm audit - Dependencias vulnerables (Frontend)"
         working-directory: pier-reposteria
         run: |
@@ -181,10 +170,6 @@ jobs:
 
 # =============================================================================
 # JOB 2 — DAST: ANÁLISIS DINÁMICO
-# Herramientas: OWASP ZAP + Nikto
-# Levanta el backend con PostgreSQL temporal dentro del pipeline.
-# Detecta: XSS, CSRF, manipulación de parámetros, fuerza bruta, cabeceras HTTP.
-# Frecuencia: Al finalizar cada sprint (2-3 semanas) y antes de liberación.
 # =============================================================================
   dast:
     name: "DAST - OWASP ZAP + Nikto"
@@ -214,8 +199,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "18"
-          cache: "npm"
-          cache-dependency-path: pier-reposteria-backend/package-lock.json
 
       - name: Instalar dependencias del backend
         working-directory: pier-reposteria-backend
@@ -249,7 +232,6 @@ jobs:
             sleep 2
           done
 
-      # OWASP ZAP - Baseline
       - name: "DAST [1/2] OWASP ZAP - Baseline Scan"
         uses: zaproxy/action-baseline@v0.12.0
         with:
@@ -259,7 +241,6 @@ jobs:
           artifact_name: dast-zap-baseline-report
         continue-on-error: true
 
-      # OWASP ZAP - API Scan
       - name: "DAST [1/2] OWASP ZAP - API Scan (endpoints REST)"
         uses: zaproxy/action-api-scan@v0.7.0
         with:
@@ -269,7 +250,6 @@ jobs:
           artifact_name: dast-zap-api-report
         continue-on-error: true
 
-      # Nikto
       - name: "DAST [2/2] Nikto - Escaneo de servidor web"
         run: |
           sudo apt-get install -y nikto --quiet
@@ -291,10 +271,6 @@ jobs:
 
 # =============================================================================
 # JOB 3 — IAST: ANÁLISIS INTERACTIVO
-# Herramientas: OpenTelemetry SDK + middleware logging Express
-# Monitorea el comportamiento interno mientras se ejecutan flujos críticos.
-# Detecta: deserialización insegura, IDOR, manejo inseguro de sesiones, SQLi.
-# Frecuencia: Durante sesiones de pruebas funcionales con la empresa (staging).
 # =============================================================================
   iast:
     name: "IAST - OpenTelemetry + Middleware Logging"
@@ -324,8 +300,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "18"
-          cache: "npm"
-          cache-dependency-path: pier-reposteria-backend/package-lock.json
 
       - name: Instalar dependencias + OpenTelemetry
         working-directory: pier-reposteria-backend
@@ -357,8 +331,6 @@ jobs:
         working-directory: pier-reposteria-backend
         run: |
           cat > iast-agent.js << 'EOF'
-          // Agente IAST - OpenTelemetry para Pier Reposteria
-          // Instrumenta HTTP, Express y consultas PostgreSQL automaticamente
           const { NodeSDK } = require('@opentelemetry/sdk-node');
           const { getNodeAutoInstrumentations } = require('@opentelemetry/auto-instrumentations-node');
           const { ConsoleSpanExporter } = require('@opentelemetry/sdk-trace-base');
@@ -443,10 +415,6 @@ jobs:
 
 # =============================================================================
 # JOB 4 — RASP: PROTECCIÓN EN TIEMPO DE EJECUCIÓN
-# Herramientas: Helmet.js + express-rate-limit + validaciones custom middleware
-# Verifica que todas las protecciones estén instaladas y activas.
-# Detecta: SQL injection, escalación de privilegios, manipulación de JWT.
-# Frecuencia: Permanente en staging. Activo antes de cada reunión con la empresa.
 # =============================================================================
   rasp:
     name: "RASP - Helmet.js + express-rate-limit + Validaciones"
@@ -461,8 +429,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "18"
-          cache: "npm"
-          cache-dependency-path: pier-reposteria-backend/package-lock.json
 
       - name: Instalar dependencias del backend
         working-directory: pier-reposteria-backend
@@ -511,14 +477,13 @@ jobs:
 
           [ -f "middleware/validation.js" ]     && echo "middleware/validation.js encontrado"     || echo "middleware/validation.js no encontrado"
           [ -f "middleware/auth.js" ]            && echo "middleware/auth.js encontrado"            || echo "middleware/auth.js no encontrado"
-          [ -f "middleware/tokenBlacklist.js" ]  && echo "middleware/tokenBlacklist.js encontrado (proteccion post-logout)" || echo "tokenBlacklist no encontrado - riesgo tokens reutilizables"
+          [ -f "middleware/tokenBlacklist.js" ]  && echo "middleware/tokenBlacklist.js encontrado (proteccion post-logout)" || echo "tokenBlacklist no encontrado"
           [ -f "middleware/securityHeaders.js" ] && echo "middleware/securityHeaders.js encontrado" || echo "securityHeaders no encontrado"
 
           if grep -q "jwt.verify" middleware/auth.js 2>/dev/null; then
             echo "Validacion JWT activa (jwt.verify detectado)"
           fi
 
-          # Verificar hallazgo SAST: rejectUnauthorized
           echo ""
           echo "--- Verificando correccion hallazgo SAST (TLS) ---"
           if grep -rq "rejectUnauthorized.*false" services/ 2>/dev/null; then
