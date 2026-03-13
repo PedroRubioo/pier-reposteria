@@ -6,18 +6,11 @@
 # Docente: Ing. Ana María Felipe Redondo
 # Alumnos: Pedro Rubio Ángeles (20230074) / Alexander Hernández Meza (20230106)
 #
-# Nota: Este pipeline corre sobre el repositorio del frontend (React + TypeScript)
-#       El backend (Node.js/Express) fue escaneado localmente con Semgrep
-#       y los resultados están documentados en el Reporte SAST adjunto.
-#
 # Jobs incluidos:
 #   Job 1 — SAST  → Semgrep + ESLint Security Plugin + npm audit
 #   Job 2 — RASP  → Verificacion de dependencias de seguridad
-#   Job 3 — RESUMEN FINAL
-#
-# Triggers:
-#   - Push a main o develop
-#   - Pull request hacia main
+#   Job 3 — REPORTE HTML → Genera reporte visual de resultados
+#   Job 4 — RESUMEN FINAL
 # =============================================================================
 
 name: "Pier Reposteria - Pipeline de Seguridad"
@@ -31,11 +24,10 @@ on:
     branches:
       - main
 
-# =============================================================================
-# JOB 1 — SAST: ANÁLISIS ESTÁTICO
-# Herramientas: Semgrep + ESLint Security Plugin + npm audit
-# =============================================================================
 jobs:
+# =============================================================================
+# JOB 1 — SAST
+# =============================================================================
   sast:
     name: "SAST - Semgrep + ESLint + npm audit"
     runs-on: ubuntu-latest
@@ -120,11 +112,11 @@ jobs:
           npm audit --json > sast-npm-audit.json 2>&1 || true
           npm audit --audit-level=high || true
 
-      - name: Subir reportes SAST
+      - name: Subir reportes SAST (JSON)
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: sast-reports
+          name: sast-reports-json
           path: |
             sast-semgrep-results.json
             sast-eslint-results.json
@@ -132,7 +124,7 @@ jobs:
           retention-days: 30
 
 # =============================================================================
-# JOB 2 — RASP: VERIFICACION DE DEPENDENCIAS DE SEGURIDAD
+# JOB 2 — RASP
 # =============================================================================
   rasp:
     name: "RASP - Verificacion de dependencias"
@@ -170,7 +162,7 @@ jobs:
 
           echo "=== RASP: Verificacion completada ==="
 
-      - name: Generar reporte RASP
+      - name: Generar reporte RASP txt
         if: always()
         run: |
           cat > rasp-report.txt << EOF
@@ -200,12 +192,242 @@ jobs:
           retention-days: 30
 
 # =============================================================================
-# JOB 3 — RESUMEN FINAL
+# JOB 3 — REPORTE HTML VISUAL
+# =============================================================================
+  reporte-html:
+    name: "Reporte HTML Visual"
+    runs-on: ubuntu-latest
+    needs: [sast, rasp]
+    if: always()
+
+    steps:
+      - name: Checkout del repositorio
+        uses: actions/checkout@v4
+
+      - name: Descargar reportes SAST
+        uses: actions/download-artifact@v4
+        with:
+          name: sast-reports-json
+        continue-on-error: true
+
+      - name: Generar reporte HTML
+        run: |
+          python3 << 'PYEOF'
+          import json, os
+          from datetime import datetime
+
+          # Leer resultados Semgrep
+          semgrep_results = []
+          try:
+            with open('sast-semgrep-results.json') as f:
+              data = json.load(f)
+            semgrep_results = data.get('results', [])
+          except:
+            pass
+
+          # Leer resultados ESLint
+          eslint_results = []
+          eslint_errors = 0
+          eslint_warnings = 0
+          try:
+            with open('sast-eslint-results.json') as f:
+              eslint_data = json.load(f)
+            for file_result in eslint_data:
+              for msg in file_result.get('messages', []):
+                eslint_results.append({
+                  'file': file_result.get('filePath', '').replace('/home/runner/work/pier-reposteria/pier-reposteria/', ''),
+                  'line': msg.get('line', 0),
+                  'severity': 'ERROR' if msg.get('severity') == 2 else 'WARNING',
+                  'message': msg.get('message', ''),
+                  'rule': msg.get('ruleId', '')
+                })
+                if msg.get('severity') == 2:
+                  eslint_errors += 1
+                else:
+                  eslint_warnings += 1
+          except:
+            pass
+
+          # Leer npm audit
+          npm_vulns = {'critical': 0, 'high': 0, 'moderate': 0, 'low': 0}
+          try:
+            with open('sast-npm-audit.json') as f:
+              npm_data = json.load(f)
+            meta = npm_data.get('metadata', {}).get('vulnerabilities', {})
+            npm_vulns = {
+              'critical': meta.get('critical', 0),
+              'high': meta.get('high', 0),
+              'moderate': meta.get('moderate', 0),
+              'low': meta.get('low', 0)
+            }
+          except:
+            pass
+
+          # Estado general
+          total_semgrep = len(semgrep_results)
+          estado = 'SEGURO' if total_semgrep == 0 and eslint_errors == 0 and npm_vulns['critical'] == 0 and npm_vulns['high'] == 0 else 'REQUIERE ATENCION'
+          estado_color = '#27ae60' if estado == 'SEGURO' else '#e74c3c'
+          fecha = datetime.now().strftime('%d/%m/%Y %H:%M:%S')
+
+          # Filas semgrep
+          semgrep_rows = ''
+          if semgrep_results:
+            for r in semgrep_results:
+              sev = r['extra']['severity']
+              sev_color = '#e74c3c' if sev == 'ERROR' else '#f39c12'
+              path = r['path']
+              line = r['start']['line']
+              rule = r['check_id'].split('.')[-1]
+              msg = r['extra']['message'][:80] + '...' if len(r['extra']['message']) > 80 else r['extra']['message']
+              semgrep_rows += f'<tr><td><span style="background:{sev_color};color:#fff;padding:2px 8px;border-radius:4px;font-size:12px">{sev}</span></td><td><code>{path}</code></td><td>{line}</td><td>{rule}</td><td style="font-size:12px">{msg}</td></tr>'
+          else:
+            semgrep_rows = '<tr><td colspan="5" style="text-align:center;color:#27ae60;padding:20px">✅ Sin vulnerabilidades detectadas</td></tr>'
+
+          # Filas ESLint
+          eslint_rows = ''
+          if eslint_results:
+            for r in eslint_results[:20]:
+              sev_color = '#e74c3c' if r['severity'] == 'ERROR' else '#f39c12'
+              eslint_rows += f'<tr><td><span style="background:{sev_color};color:#fff;padding:2px 8px;border-radius:4px;font-size:12px">{r["severity"]}</span></td><td><code>{r["file"]}</code></td><td>{r["line"]}</td><td>{r["rule"]}</td><td style="font-size:12px">{r["message"][:60]}</td></tr>'
+          else:
+            eslint_rows = '<tr><td colspan="5" style="text-align:center;color:#27ae60;padding:20px">✅ Sin problemas de seguridad detectados</td></tr>'
+
+          html = f"""<!DOCTYPE html>
+          <html lang="es">
+          <head>
+            <meta charset="UTF-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1.0">
+            <title>Reporte SAST - Pier Reposteria</title>
+            <style>
+              * {{ margin: 0; padding: 0; box-sizing: border-box; }}
+              body {{ font-family: 'Segoe UI', Arial, sans-serif; background: #f0f2f5; color: #333; }}
+              .header {{ background: linear-gradient(135deg, #2c3e50, #4a6741); color: white; padding: 30px 40px; }}
+              .header h1 {{ font-size: 26px; margin-bottom: 6px; }}
+              .header p {{ opacity: 0.85; font-size: 14px; }}
+              .badge {{ display: inline-block; background: {estado_color}; color: white; padding: 6px 18px; border-radius: 20px; font-weight: bold; margin-top: 12px; font-size: 14px; }}
+              .container {{ max-width: 1100px; margin: 30px auto; padding: 0 20px; }}
+              .cards {{ display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 30px; }}
+              .card {{ background: white; border-radius: 10px; padding: 20px; text-align: center; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }}
+              .card .num {{ font-size: 36px; font-weight: bold; margin-bottom: 6px; }}
+              .card .label {{ font-size: 13px; color: #666; }}
+              .card.verde .num {{ color: #27ae60; }}
+              .card.naranja .num {{ color: #f39c12; }}
+              .card.rojo .num {{ color: #e74c3c; }}
+              .card.azul .num {{ color: #3498db; }}
+              .section {{ background: white; border-radius: 10px; padding: 24px; margin-bottom: 24px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }}
+              .section h2 {{ font-size: 17px; color: #2c3e50; margin-bottom: 16px; padding-bottom: 10px; border-bottom: 2px solid #eee; display: flex; align-items: center; gap: 8px; }}
+              table {{ width: 100%; border-collapse: collapse; font-size: 13px; }}
+              th {{ background: #2c3e50; color: white; padding: 10px 12px; text-align: left; }}
+              td {{ padding: 10px 12px; border-bottom: 1px solid #f0f0f0; vertical-align: top; }}
+              tr:hover td {{ background: #f9f9f9; }}
+              code {{ background: #f0f2f5; padding: 2px 6px; border-radius: 4px; font-size: 12px; }}
+              .npm-grid {{ display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }}
+              .npm-card {{ padding: 14px; border-radius: 8px; text-align: center; }}
+              .npm-card .n {{ font-size: 28px; font-weight: bold; }}
+              .npm-card .l {{ font-size: 12px; margin-top: 4px; }}
+              .npm-critical {{ background: #fde8e8; color: #c0392b; }}
+              .npm-high {{ background: #fef0e6; color: #d35400; }}
+              .npm-moderate {{ background: #fef9e7; color: #d4a017; }}
+              .npm-low {{ background: #eafaf1; color: #1e8449; }}
+              .footer {{ text-align: center; color: #999; font-size: 12px; padding: 20px; }}
+              .info-grid {{ display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }}
+              .info-item {{ background: #f8f9fa; padding: 12px 16px; border-radius: 8px; border-left: 4px solid #4a6741; }}
+              .info-item .key {{ font-size: 11px; color: #888; text-transform: uppercase; margin-bottom: 4px; }}
+              .info-item .val {{ font-size: 14px; font-weight: 600; color: #2c3e50; }}
+            </style>
+          </head>
+          <body>
+            <div class="header">
+              <h1>🔐 Reporte de Seguridad SAST — Pier Reposteria</h1>
+              <p>Analisis estatico automatizado via GitHub Actions CI/CD</p>
+              <p style="margin-top:6px;font-size:13px">Docente: Ing. Ana Maria Felipe Redondo &nbsp;|&nbsp; Alumnos: Pedro Rubio Angeles (20230074) / Alexander Hernandez Meza (20230106)</p>
+              <div class="badge">{estado}</div>
+            </div>
+
+            <div class="container">
+
+              <div class="cards">
+                <div class="card verde">
+                  <div class="num">{total_semgrep}</div>
+                  <div class="label">Alertas Semgrep</div>
+                </div>
+                <div class="card {'rojo' if eslint_errors > 0 else 'verde'}">
+                  <div class="num">{eslint_errors}</div>
+                  <div class="label">Errores ESLint</div>
+                </div>
+                <div class="card naranja">
+                  <div class="num">{eslint_warnings}</div>
+                  <div class="label">Warnings ESLint</div>
+                </div>
+                <div class="card {'rojo' if npm_vulns['critical'] > 0 or npm_vulns['high'] > 0 else 'azul'}">
+                  <div class="num">{npm_vulns['critical'] + npm_vulns['high']}</div>
+                  <div class="label">Vulns npm Criticas/Altas</div>
+                </div>
+              </div>
+
+              <div class="section">
+                <h2>ℹ️ Informacion del Escaneo</h2>
+                <div class="info-grid">
+                  <div class="info-item"><div class="key">Proyecto</div><div class="val">Pier Reposteria v1.0</div></div>
+                  <div class="info-item"><div class="key">Fecha de escaneo</div><div class="val">{fecha}</div></div>
+                  <div class="info-item"><div class="key">Herramientas</div><div class="val">Semgrep + ESLint Security + npm audit</div></div>
+                  <div class="info-item"><div class="key">Alcance</div><div class="val">Frontend React + TypeScript (src/)</div></div>
+                  <div class="info-item"><div class="key">Reglas aplicadas</div><div class="val">p/nodejs, p/react, p/jwt, p/secrets</div></div>
+                  <div class="info-item"><div class="key">Estado general</div><div class="val" style="color:{estado_color}">{estado}</div></div>
+                </div>
+              </div>
+
+              <div class="section">
+                <h2>🔍 Resultados Semgrep</h2>
+                <table>
+                  <thead><tr><th>Severidad</th><th>Archivo</th><th>Linea</th><th>Regla</th><th>Descripcion</th></tr></thead>
+                  <tbody>{semgrep_rows}</tbody>
+                </table>
+              </div>
+
+              <div class="section">
+                <h2>⚡ Resultados ESLint Security Plugin</h2>
+                <table>
+                  <thead><tr><th>Severidad</th><th>Archivo</th><th>Linea</th><th>Regla</th><th>Mensaje</th></tr></thead>
+                  <tbody>{eslint_rows}</tbody>
+                </table>
+              </div>
+
+              <div class="section">
+                <h2>📦 npm audit — Vulnerabilidades en Dependencias</h2>
+                <div class="npm-grid">
+                  <div class="npm-card npm-critical"><div class="n">{npm_vulns['critical']}</div><div class="l">Criticas</div></div>
+                  <div class="npm-card npm-high"><div class="n">{npm_vulns['high']}</div><div class="l">Altas</div></div>
+                  <div class="npm-card npm-moderate"><div class="n">{npm_vulns['moderate']}</div><div class="l">Moderadas</div></div>
+                  <div class="npm-card npm-low"><div class="n">{npm_vulns['low']}</div><div class="l">Bajas</div></div>
+                </div>
+              </div>
+
+            </div>
+            <div class="footer">Generado automaticamente por GitHub Actions — Pier Reposteria Security Pipeline</div>
+          </body>
+          </html>"""
+
+          with open('sast-reporte-visual.html', 'w', encoding='utf-8') as f:
+            f.write(html)
+          print("Reporte HTML generado: sast-reporte-visual.html")
+          PYEOF
+
+      - name: Subir reporte HTML
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sast-reporte-visual
+          path: sast-reporte-visual.html
+          retention-days: 30
+
+# =============================================================================
+# JOB 4 — RESUMEN FINAL
 # =============================================================================
   resumen-final:
     name: "Resumen del Pipeline de Seguridad"
     runs-on: ubuntu-latest
-    needs: [sast, rasp]
+    needs: [sast, rasp, reporte-html]
     if: always()
 
     steps:
@@ -222,7 +444,8 @@ jobs:
           echo "  Resultados:"
           echo "  SAST (Semgrep + ESLint + npm audit) : ${{ needs.sast.result }}"
           echo "  RASP (Verificacion dependencias)    : ${{ needs.rasp.result }}"
+          echo "  Reporte HTML Visual                 : ${{ needs.reporte-html.result }}"
           echo ""
           echo "  Artefactos disponibles en GitHub Actions > Artifacts:"
-          echo "    sast-reports / rasp-report"
+          echo "    sast-reports-json / rasp-report / sast-reporte-visual"
           echo "======================================================"
