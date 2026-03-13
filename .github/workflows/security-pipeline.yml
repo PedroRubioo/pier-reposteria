@@ -83,7 +83,7 @@ jobs:
           node-version: "18"
 
       - name: "SAST [2/3] ESLint Security Plugin - Frontend React"
-        working-directory: pier-reposteria
+        working-directory: .
         run: |
           npm ci
           npm install --save-dev eslint-plugin-security 2>/dev/null || true
