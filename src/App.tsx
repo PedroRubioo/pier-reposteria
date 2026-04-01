@@ -70,6 +70,7 @@ import SorteosRifas from './direccion/paginas/SorteosRifas';
 import PersonalizacionSitio from './direccion/paginas/PersonalizacionSitio';
 import LayoutDireccion from './direccion/layout/LayoutDireccion';
 import SimuladorProduccion from './direccion/paginas/SimuladorProduccion';
+import Backups from './direccion/paginas/Backups';
 // Componente WhatsApp flotante (se usa dentro de LayoutPublico y LayoutCliente)
 
 // Componente para rutas protegidas
@@ -203,6 +204,7 @@ function AppRoutes() {
         <Route path="/direccion/sorteos" element={<SorteosRifas />} />
         <Route path="/direccion/personalizacion" element={<PersonalizacionSitio />} />
         <Route path="/direccion/simulador" element={<SimuladorProduccion />} />
+          <Route path="/direccion/backups" element={<Backups />} />
         
       </Route>
 

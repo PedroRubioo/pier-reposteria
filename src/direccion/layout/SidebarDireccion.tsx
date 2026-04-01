@@ -22,6 +22,7 @@ const SidebarDireccion: React.FC = () => {
     { name: 'Sorteos', path: '/direccion/sorteos', icon: Gift },
     { name: 'Personalización', path: '/direccion/personalizacion', icon: Palette },
     { name: 'Simulador', path: '/direccion/simulador', icon: ChefHat },
+    { name: 'Backups', path: '/direccion/backups', icon: Store },
   ];
 
   const isActive = (path: string) => location.pathname === path;
