@@ -1,6 +1,8 @@
-import React, { useState, useMemo, useCallback } from 'react';
+import { AlertTriangle, Camera, Check, Clock, DollarSign, ExternalLink, Eye, RotateCcw, Search, ThumbsDown, ThumbsUp, X } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Search, X, Check, AlertTriangle, RotateCcw, Clock, Eye, ThumbsUp, ThumbsDown, Camera, DollarSign, ExternalLink } from 'lucide-react';
+
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
 interface Reembolso {
   id: number; pedido_numero: string; cliente_nombre: string; cliente_email: string;
@@ -16,15 +18,22 @@ const MOTIVOS: Record<string, string> = {
   pedido_incorrecto: 'Pedido incorrecto', tardanza: 'Tardanza en preparación',
 };
 
-const reembolsosMock: Reembolso[] = [
-  { id: 1, pedido_numero: 'PIER-0051', cliente_nombre: 'Laura Pérez', cliente_email: 'laura@email.com', monto: 400, motivo: 'producto_danado', descripcion: 'El pastel llegó aplastado de un lado, se ve que lo movieron mal.', fotos_evidencia: ['/evidencia/foto1.jpg', '/evidencia/foto2.jpg'], estado: 'pendiente', justificacion_rechazo: '', created_at: '2026-02-27T16:45:00', updated_at: '2026-02-27T16:45:00', dias_desde_compra: 0, cumple_politica: true },
-  { id: 2, pedido_numero: 'PIER-0048', cliente_nombre: 'Jorge Ramírez', cliente_email: 'jorge@email.com', monto: 235, motivo: 'pedido_incorrecto', descripcion: 'Pedí tres leches de durazno y me dieron de fresa.', fotos_evidencia: ['/evidencia/foto3.jpg'], estado: 'pendiente', justificacion_rechazo: '', created_at: '2026-02-26T10:00:00', updated_at: '2026-02-26T10:00:00', dias_desde_compra: 0, cumple_politica: true },
-  { id: 3, pedido_numero: 'PIER-0045', cliente_nombre: 'Diana Torres', cliente_email: 'diana@email.com', monto: 430, motivo: 'no_satisfecho', descripcion: 'El cheesecake no tenía el sabor que esperaba.', fotos_evidencia: [], estado: 'rechazado', justificacion_rechazo: 'El producto fue entregado en condiciones correctas. La preferencia de sabor no aplica para reembolso según política.', created_at: '2026-02-24T09:00:00', updated_at: '2026-02-25T11:00:00', dias_desde_compra: 1, cumple_politica: false },
-  { id: 4, pedido_numero: 'PIER-0042', cliente_nombre: 'Miguel Cruz', cliente_email: 'miguel@email.com', monto: 245, motivo: 'producto_danado', descripcion: 'El pastel estaba derretido cuando lo recogí.', fotos_evidencia: ['/evidencia/foto4.jpg'], estado: 'aprobado', justificacion_rechazo: '', created_at: '2026-02-22T14:00:00', updated_at: '2026-02-22T15:30:00', dias_desde_compra: 0, cumple_politica: true },
-];
 
-const GestionReembolsos: React.FC = () => {
-  const [reembolsos, setReembolsos] = useState<Reembolso[]>(reembolsosMock);
+const GestionReembolsos = () => {
+  const [reembolsos, setReembolsos] = useState<Reembolso[]>([]);
+  
+  const getToken = () => localStorage.getItem('pierreposteria_token');
+  const authHeaders = () => ({ 'Authorization': `Bearer ${getToken()}`, 'Content-Type': 'application/json' });
+
+  const cargarReembolsos = async () => {
+    try {
+      const res = await fetch(`${API_URL}/api/reembolsos`, { headers: authHeaders() });
+      const data = await res.json();
+      if (data.success) setReembolsos(data.reembolsos);
+    } catch { console.error('Error cargando reembolsos'); }
+    
+  };
+  useEffect(() => { cargarReembolsos(); }, []);
   const [busqueda, setBusqueda] = useState('');
   const [filtroEstado, setFiltroEstado] = useState('todos');
   const [modalDetalle, setModalDetalle] = useState<Reembolso | null>(null);
@@ -53,6 +62,7 @@ const GestionReembolsos: React.FC = () => {
       mostrarToast('La justificación debe tener al menos 20 caracteres', 'error');
       return;
     }
+    fetch(`${API_URL}/api/reembolsos/${reembolso.id}`, { method: 'PUT', headers: authHeaders(), body: JSON.stringify({ estado: accion === 'aprobar' ? 'aprobado' : 'rechazado', respuesta_admin: accion === 'aprobar' ? justificacion || 'Reembolso aprobado' : undefined, justificacion_rechazo: accion === 'rechazar' ? justificacion : undefined }) }).catch(() => {});
     setReembolsos(prev => prev.map(r => r.id === reembolso.id ? {
       ...r, estado: accion === 'aprobar' ? 'aprobado' : 'rechazado',
       justificacion_rechazo: accion === 'rechazar' ? justificacion : '',
@@ -202,11 +212,11 @@ const GestionReembolsos: React.FC = () => {
                 </p>
                 <p className="text-xs text-gray-500 mt-1">Días desde compra: {modalDetalle.dias_desde_compra} | Máximo permitido: mismo día</p>
               </div>
-              {modalDetalle.fotos_evidencia.length > 0 && (
+              {(modalDetalle.fotos_evidencia || []).length > 0 && (
                 <div>
-                  <p className="text-xs text-gray-500 mb-2 flex items-center gap-1"><Camera size={12} /> Evidencia fotográfica ({modalDetalle.fotos_evidencia.length})</p>
+                  <p className="text-xs text-gray-500 mb-2 flex items-center gap-1"><Camera size={12} /> Evidencia fotográfica ({(modalDetalle.fotos_evidencia || []).length})</p>
                   <div className="flex gap-2">
-                    {modalDetalle.fotos_evidencia.map((foto, i) => (
+                    {(modalDetalle.fotos_evidencia || []).map((foto, i) => (
                       <div key={i} className="w-20 h-20 bg-gray-100 rounded-xl overflow-hidden border-2 border-dashed border-gray-200 flex items-center justify-center text-gray-400"><Camera size={20} /></div>
                     ))}
                   </div>

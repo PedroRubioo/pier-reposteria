@@ -40,6 +40,7 @@ import Notificaciones from './cliente/paginas/Notificaciones';
 import Reembolsos from './cliente/paginas/Reembolsos';
 import Resenas from './cliente/paginas/Resenas';
 
+
 // Páginas de Empleado
 import DashboardEmpleado from './Empleado/paginas/DashboardEmpleado';
 import GestionCategorias from './Empleado/paginas/GestionCategorias';
@@ -71,6 +72,8 @@ import PersonalizacionSitio from './direccion/paginas/PersonalizacionSitio';
 import LayoutDireccion from './direccion/layout/LayoutDireccion';
 import SimuladorProduccion from './direccion/paginas/SimuladorProduccion';
 import Backups from './direccion/paginas/Backups';
+import SeguridadBD from './direccion/paginas/SeguridadBD';
+import MonitoreoBD from './direccion/paginas/MonitoreoBD';
 // Componente WhatsApp flotante (se usa dentro de LayoutPublico y LayoutCliente)
 
 // Componente para rutas protegidas
@@ -204,7 +207,9 @@ function AppRoutes() {
         <Route path="/direccion/sorteos" element={<SorteosRifas />} />
         <Route path="/direccion/personalizacion" element={<PersonalizacionSitio />} />
         <Route path="/direccion/simulador" element={<SimuladorProduccion />} />
-          <Route path="/direccion/backups" element={<Backups />} />
+        <Route path="/direccion/backups" element={<Backups />} />
+        <Route path="/direccion/seguridad-bd" element={<SeguridadBD />} />
+        <Route path="/direccion/monitoreo" element={<MonitoreoBD />} />
         
       </Route>
 

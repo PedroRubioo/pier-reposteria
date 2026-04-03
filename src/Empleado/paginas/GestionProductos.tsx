@@ -1,10 +1,12 @@
-import React, { useState, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Plus, Search, Edit3, Trash2, X, Eye, EyeOff, AlertTriangle, Check,
   Image as ImageIcon, Package, Star, DollarSign, Tag,
   ChevronLeft, ChevronRight, Sparkles, Zap, Leaf, TrendingUp, Megaphone, Info
 } from 'lucide-react';
+
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
 // ============================================
 // TIPOS
@@ -66,17 +68,7 @@ const SABORES = ['Chocolate', 'Vainilla', 'Frutas', 'Café', 'Nuez'];
 const TAMANOS = ['Chico', 'Grande', 'Único'];
 const TIPOS = ['Tres Leches', 'Tradicional', 'Especial'];
 
-// ============================================
-// PROMOS MOCK (simula datos de GestionPromociones)
-// En producción esto vendría de la BD
-// ============================================
-const PROMOS_POR_PRODUCTO: Record<number, PromoActiva[]> = {
-  1: [{ tipo: 'destacado', label: 'Más vendido', detalle: 'Sin expiración' }],
-  2: [{ tipo: 'destacado', label: 'Popular', detalle: 'Sin expiración' }],
-  5: [{ tipo: 'nuevo', label: 'Nuevo', detalle: '4 días restantes' }],
-  6: [{ tipo: 'temporada', label: 'Primavera 2026', detalle: 'Hasta 31 may 2026' }],
-  8: [{ tipo: 'relampago', label: '-33%', detalle: '$120 (era $180)' }],
-};
+
 
 const PROMO_ICON: Record<string, typeof Sparkles> = {
   nuevo: Sparkles, relampago: Zap, temporada: Leaf, destacado: TrendingUp, banner: Megaphone,
@@ -89,37 +81,6 @@ const PROMO_COLOR: Record<string, string> = {
 // ============================================
 // DATOS MOCK
 // ============================================
-const productosMock: Producto[] = [
-  { id: 1, nombre: 'Pastel de Zanahoria', descripcion: 'Delicioso pastel con nueces y cobertura de queso crema', categoria_id: 1, categoria: 'Pasteles', precio_chico: 225, precio_grande: 380, imagen_url: '/productos/zanahoria.jpg', sabor: 'Nuez', tamano: 'Chico', tipo: 'Tradicional', popular: true, activo: true, es_nuevo: false, fecha_nuevo_expira: null, created_at: '2025-10-01T10:00:00', updated_at: '2026-02-20T14:00:00', rating: 5, reviews: 24 },
-  { id: 2, nombre: 'Tres Leches con Durazno y Nuez', descripcion: 'Clásico tres leches bañado en mezcla perfecta de leches', categoria_id: 1, categoria: 'Pasteles', precio_chico: 235, precio_grande: 400, imagen_url: '/productos/tresleches.jpg', sabor: 'Frutas', tamano: 'Chico', tipo: 'Tres Leches', popular: true, activo: true, es_nuevo: false, fecha_nuevo_expira: null, created_at: '2025-10-01T10:05:00', updated_at: '2026-02-18T09:00:00', rating: 5, reviews: 42 },
-  { id: 3, nombre: 'Tres Leches con Fresas', descripcion: 'Tres leches con fresas frescas y cobertura de yogurt', categoria_id: 1, categoria: 'Pasteles', precio_chico: 235, precio_grande: 400, imagen_url: '/productos/treslechesfresa.jpg', sabor: 'Frutas', tamano: 'Chico', tipo: 'Tres Leches', popular: false, activo: true, es_nuevo: false, fecha_nuevo_expira: null, created_at: '2025-10-01T10:10:00', updated_at: '2026-01-15T11:00:00', rating: 5, reviews: 38 },
-  { id: 4, nombre: 'Tres Leches Chocolate y Almendras', descripcion: 'Tres leches con chocolate y almendras crujientes', categoria_id: 1, categoria: 'Pasteles', precio_chico: 235, precio_grande: 400, imagen_url: '/productos/tresleschoco.jpg', sabor: 'Chocolate', tamano: 'Chico', tipo: 'Tres Leches', popular: false, activo: true, es_nuevo: false, fecha_nuevo_expira: null, created_at: '2025-10-01T10:15:00', updated_at: '2026-01-20T16:00:00', rating: 5, reviews: 35 },
-  { id: 5, nombre: 'Pastel Doble Chocolate', descripcion: 'Para los amantes del chocolate intenso', categoria_id: 1, categoria: 'Pasteles', precio_chico: 245, precio_grande: 420, imagen_url: '/productos/doblechoco.jpg', sabor: 'Chocolate', tamano: 'Chico', tipo: 'Tradicional', popular: true, activo: true, es_nuevo: true, fecha_nuevo_expira: '2026-03-10T10:00:00', created_at: '2025-10-01T10:20:00', updated_at: '2026-02-10T08:30:00', rating: 5, reviews: 29 },
-  { id: 6, nombre: 'Pastel Alemán', descripcion: 'Clásico pastel alemán de chocolate con coco', categoria_id: 1, categoria: 'Pasteles', precio_chico: 255, precio_grande: 430, imagen_url: '/productos/aleman.jpg', sabor: 'Chocolate', tamano: 'Chico', tipo: 'Tradicional', popular: false, activo: true, es_nuevo: false, fecha_nuevo_expira: null, created_at: '2025-10-02T10:00:00', updated_at: '2026-02-05T10:00:00', rating: 5, reviews: 31 },
-  { id: 7, nombre: 'Pastel Choco Avellana', descripcion: 'Chocolate con crema de avellana', categoria_id: 1, categoria: 'Pasteles', precio_chico: 280, precio_grande: 460, imagen_url: '/productos/chocoavellana.jpg', sabor: 'Chocolate', tamano: 'Chico', tipo: 'Especial', popular: false, activo: true, es_nuevo: false, fecha_nuevo_expira: null, created_at: '2025-10-02T10:05:00', updated_at: '2026-01-28T14:00:00', rating: 5, reviews: 27 },
-  { id: 8, nombre: 'Pastel Fresas con Crema', descripcion: 'Suave bizcocho con fresas naturales', categoria_id: 1, categoria: 'Pasteles', precio_chico: 225, precio_grande: 380, imagen_url: '/productos/fresascrema.jpg', sabor: 'Frutas', tamano: 'Chico', tipo: 'Tradicional', popular: false, activo: true, es_nuevo: false, fecha_nuevo_expira: null, created_at: '2025-10-02T10:10:00', updated_at: '2026-02-12T09:30:00', rating: 5, reviews: 33 },
-  { id: 9, nombre: 'Pastel Queso con Zarzamora', descripcion: 'Cremoso pastel de queso con zarzamoras', categoria_id: 1, categoria: 'Pasteles', precio_chico: 225, precio_grande: 380, imagen_url: '/productos/quesozarza.jpg', sabor: 'Frutas', tamano: 'Chico', tipo: 'Tradicional', popular: false, activo: true, es_nuevo: false, fecha_nuevo_expira: null, created_at: '2025-10-02T10:15:00', updated_at: '2026-01-30T11:00:00', rating: 5, reviews: 22 },
-  { id: 10, nombre: 'Pastel Cajetoso', descripcion: 'Delicioso pastel bañado en cajeta', categoria_id: 1, categoria: 'Pasteles', precio_chico: 225, precio_grande: 380, imagen_url: '/productos/cajetoso.jpg', sabor: 'Café', tamano: 'Chico', tipo: 'Tradicional', popular: false, activo: true, es_nuevo: false, fecha_nuevo_expira: null, created_at: '2025-10-02T10:20:00', updated_at: '2026-02-01T13:00:00', rating: 5, reviews: 26 },
-  { id: 11, nombre: 'Cheesecake Tortuga', descripcion: 'Con caramelo, chocolate y nuez', categoria_id: 2, categoria: 'Cheesecakes', precio_chico: 430, precio_grande: null, imagen_url: '/productos/cstortuga.jpg', sabor: 'Chocolate', tamano: 'Único', tipo: 'Especial', popular: true, activo: true, es_nuevo: false, fecha_nuevo_expira: null, created_at: '2025-10-03T10:00:00', updated_at: '2026-02-22T10:00:00', rating: 5, reviews: 41 },
-  { id: 12, nombre: 'Cheesecake Oreo', descripcion: 'Cremoso con galleta Oreo', categoria_id: 2, categoria: 'Cheesecakes', precio_chico: 430, precio_grande: null, imagen_url: '/productos/csoreo.jpg', sabor: 'Chocolate', tamano: 'Único', tipo: 'Especial', popular: true, activo: true, es_nuevo: false, fecha_nuevo_expira: null, created_at: '2025-10-03T10:05:00', updated_at: '2026-02-22T10:05:00', rating: 5, reviews: 45 },
-  { id: 13, nombre: 'Cheesecake Zarzamora', descripcion: 'Con salsa de zarzamora natural', categoria_id: 2, categoria: 'Cheesecakes', precio_chico: 430, precio_grande: null, imagen_url: '/productos/cszarza.jpg', sabor: 'Frutas', tamano: 'Único', tipo: 'Tradicional', popular: false, activo: true, es_nuevo: false, fecha_nuevo_expira: null, created_at: '2025-10-03T10:10:00', updated_at: '2026-01-18T10:00:00', rating: 5, reviews: 28 },
-  { id: 14, nombre: 'Cheesecake Fresa', descripcion: 'Con fresas frescas', categoria_id: 2, categoria: 'Cheesecakes', precio_chico: 430, precio_grande: null, imagen_url: '/productos/csfresa.jpg', sabor: 'Frutas', tamano: 'Único', tipo: 'Tradicional', popular: false, activo: true, es_nuevo: false, fecha_nuevo_expira: null, created_at: '2025-10-03T10:15:00', updated_at: '2026-01-22T10:00:00', rating: 5, reviews: 32 },
-  { id: 15, nombre: 'Cheesecake Ferrero-Nutella', descripcion: 'Con Nutella y Ferrero Rocher', categoria_id: 2, categoria: 'Cheesecakes', precio_chico: 490, precio_grande: null, imagen_url: '/productos/csferrero.jpg', sabor: 'Chocolate', tamano: 'Único', tipo: 'Especial', popular: true, activo: true, es_nuevo: false, fecha_nuevo_expira: null, created_at: '2025-10-03T10:20:00', updated_at: '2026-02-20T10:00:00', rating: 5, reviews: 38 },
-  { id: 16, nombre: 'Cheesecake Snickers', descripcion: 'Con caramelo, cacahuate y chocolate', categoria_id: 2, categoria: 'Cheesecakes', precio_chico: 490, precio_grande: null, imagen_url: '/productos/cssnickers.jpg', sabor: 'Chocolate', tamano: 'Único', tipo: 'Especial', popular: false, activo: true, es_nuevo: false, fecha_nuevo_expira: null, created_at: '2025-10-03T10:25:00', updated_at: '2026-02-08T10:00:00', rating: 5, reviews: 29 },
-  { id: 17, nombre: 'Pay de Queso con Piña y Nuez', descripcion: 'Cremoso pay con piña caramelizada', categoria_id: 3, categoria: 'Pays', precio_chico: 400, precio_grande: null, imagen_url: '/productos/paypina.jpg', sabor: 'Frutas', tamano: 'Único', tipo: 'Tradicional', popular: false, activo: true, es_nuevo: false, fecha_nuevo_expira: null, created_at: '2025-10-04T10:00:00', updated_at: '2026-01-10T10:00:00', rating: 5, reviews: 24 },
-  { id: 18, nombre: 'Pay de Queso con Plátano', descripcion: 'Con plátano fresco y caramelo', categoria_id: 3, categoria: 'Pays', precio_chico: 400, precio_grande: null, imagen_url: '/productos/payplatano.jpg', sabor: 'Frutas', tamano: 'Único', tipo: 'Tradicional', popular: false, activo: true, es_nuevo: false, fecha_nuevo_expira: null, created_at: '2025-10-04T10:05:00', updated_at: '2026-01-12T10:00:00', rating: 5, reviews: 21 },
-  { id: 19, nombre: 'Pay de Queso con Manzana', descripcion: 'Con manzana caramelizada y canela', categoria_id: 3, categoria: 'Pays', precio_chico: 400, precio_grande: null, imagen_url: '/productos/paymanzana.jpg', sabor: 'Frutas', tamano: 'Único', tipo: 'Tradicional', popular: false, activo: true, es_nuevo: false, fecha_nuevo_expira: null, created_at: '2025-10-04T10:10:00', updated_at: '2026-01-14T10:00:00', rating: 5, reviews: 26 },
-  { id: 20, nombre: 'Chocoflan', descripcion: 'Flan y pastel de chocolate en uno', categoria_id: 4, categoria: 'Postres', precio_chico: 225, precio_grande: 380, imagen_url: '/productos/chocoflan.jpg', sabor: 'Chocolate', tamano: 'Chico', tipo: 'Especial', popular: true, activo: true, es_nuevo: false, fecha_nuevo_expira: null, created_at: '2025-10-05T10:00:00', updated_at: '2026-02-25T10:00:00', rating: 5, reviews: 47 },
-  { id: 21, nombre: 'Flan Napolitano', descripcion: 'Tradicional flan cremoso', categoria_id: 4, categoria: 'Postres', precio_chico: 225, precio_grande: 380, imagen_url: '/productos/flan.jpg', sabor: 'Vainilla', tamano: 'Chico', tipo: 'Tradicional', popular: false, activo: true, es_nuevo: false, fecha_nuevo_expira: null, created_at: '2025-10-05T10:05:00', updated_at: '2026-02-15T10:00:00', rating: 5, reviews: 35 },
-  { id: 22, nombre: 'Mostachón Fresa y Durazno', descripcion: 'Merengue crujiente con frutas', categoria_id: 4, categoria: 'Postres', precio_chico: 430, precio_grande: null, imagen_url: '/productos/mostachon.jpg', sabor: 'Frutas', tamano: 'Único', tipo: 'Especial', popular: false, activo: true, es_nuevo: false, fecha_nuevo_expira: null, created_at: '2025-10-05T10:10:00', updated_at: '2026-02-10T10:00:00', rating: 5, reviews: 23 },
-  { id: 23, nombre: 'Mostachón con Blueberries', descripcion: 'Merengue con arándanos frescos', categoria_id: 4, categoria: 'Postres', precio_chico: 460, precio_grande: null, imagen_url: '/productos/mostachonblue.jpg', sabor: 'Frutas', tamano: 'Único', tipo: 'Especial', popular: false, activo: true, es_nuevo: false, fecha_nuevo_expira: null, created_at: '2025-10-05T10:15:00', updated_at: '2026-02-08T10:00:00', rating: 5, reviews: 19 },
-  { id: 24, nombre: 'Americano', descripcion: 'Café americano de grano seleccionado', categoria_id: 5, categoria: 'Cafetería', precio_chico: 30, precio_grande: null, imagen_url: '/productos/americano.jpg', sabor: 'Café', tamano: 'Único', tipo: 'Tradicional', popular: false, activo: true, es_nuevo: false, fecha_nuevo_expira: null, created_at: '2025-10-06T10:00:00', updated_at: '2026-02-20T10:00:00', rating: 5, reviews: 56 },
-  { id: 25, nombre: 'Capuccino Tradicional', descripcion: 'Espresso con leche espumada', categoria_id: 5, categoria: 'Cafetería', precio_chico: 50, precio_grande: null, imagen_url: '/productos/capuccino.jpg', sabor: 'Café', tamano: 'Único', tipo: 'Tradicional', popular: false, activo: true, es_nuevo: false, fecha_nuevo_expira: null, created_at: '2025-10-06T10:05:00', updated_at: '2026-02-18T10:00:00', rating: 5, reviews: 42 },
-  { id: 26, nombre: 'Latte Vainilla', descripcion: 'Café latte con esencia de vainilla', categoria_id: 5, categoria: 'Cafetería', precio_chico: 60, precio_grande: null, imagen_url: '/productos/lattevainilla.jpg', sabor: 'Vainilla', tamano: 'Único', tipo: 'Especial', popular: false, activo: true, es_nuevo: false, fecha_nuevo_expira: null, created_at: '2025-10-06T10:10:00', updated_at: '2026-02-15T10:00:00', rating: 5, reviews: 38 },
-  { id: 27, nombre: 'Frappe Moka', descripcion: 'Frappe de moka con espresso', categoria_id: 5, categoria: 'Cafetería', precio_chico: 70, precio_grande: null, imagen_url: '/productos/frappemoka.jpg', sabor: 'Chocolate', tamano: 'Único', tipo: 'Especial', popular: true, activo: true, es_nuevo: false, fecha_nuevo_expira: null, created_at: '2025-10-06T10:15:00', updated_at: '2026-02-22T10:00:00', rating: 5, reviews: 44 },
-  { id: 28, nombre: 'Frappe Oreo', descripcion: 'Frappe cremoso con galleta Oreo', categoria_id: 5, categoria: 'Cafetería', precio_chico: 70, precio_grande: null, imagen_url: '/productos/frappeoreo.jpg', sabor: 'Chocolate', tamano: 'Único', tipo: 'Especial', popular: false, activo: true, es_nuevo: false, fecha_nuevo_expira: null, created_at: '2025-10-06T10:20:00', updated_at: '2026-02-19T10:00:00', rating: 5, reviews: 39 },
-  { id: 29, nombre: 'Chocolate Oaxaca', descripcion: 'Chocolate caliente tradicional', categoria_id: 5, categoria: 'Cafetería', precio_chico: 60, precio_grande: null, imagen_url: '/productos/chocolateoaxaca.jpg', sabor: 'Chocolate', tamano: 'Único', tipo: 'Tradicional', popular: false, activo: true, es_nuevo: false, fecha_nuevo_expira: null, created_at: '2025-10-06T10:25:00', updated_at: '2026-02-14T10:00:00', rating: 5, reviews: 31 },
-];
 
 const formVacio: FormProducto = {
   nombre: '', descripcion: '', categoria_id: 0, precio_chico: 0, precio_grande: null,
@@ -131,8 +92,82 @@ const PRODUCTOS_POR_PAGINA = 10;
 // ============================================
 // COMPONENTE
 // ============================================
-const GestionProductos: React.FC = () => {
-  const [productos, setProductos] = useState<Producto[]>(productosMock);
+const GestionProductos = () => {
+  const [productos, setProductos] = useState<Producto[]>([]);
+  const [cargandoProductos, setCargandoProductos] = useState(true);
+  const [categoriasAPI, setCategoriasAPI] = useState<{id:number;nombre:string}[]>([]);
+  const [promosPorProducto, setPromosPorProducto] = useState<Record<number, PromoActiva[]>>({});
+
+  const getToken = () => localStorage.getItem('pierreposteria_token');
+  const authHeaders = () => ({ 'Authorization': `Bearer ${getToken()}`, 'Content-Type': 'application/json' });
+
+  const [subiendoImagen, setSubiendoImagen] = useState(false);
+
+  const subirImagen = async (file: File): Promise<string | null> => {
+    setSubiendoImagen(true);
+    try {
+      const formData = new FormData();
+      formData.append('imagen', file);
+      formData.append('tipo', 'producto');
+      const res = await fetch(`${API_URL}/api/upload/imagen`, {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${getToken()}` },
+        body: formData
+      });
+      const data = await res.json();
+      if (data.success) return data.imagen.url;
+      return null;
+    } catch { return null; }
+    finally { setSubiendoImagen(false); }
+  };
+
+  const cargarProductos = async () => {
+    try {
+      const [prodRes, catRes, filtrosRes] = await Promise.all([
+        fetch(`${API_URL}/api/productos`),
+        fetch(`${API_URL}/api/categorias`),
+        fetch(`${API_URL}/api/filtros`)
+      ]);
+      const prodData = await prodRes.json();
+      const catData = await catRes.json();
+      const filtrosData = await filtrosRes.json();
+      if (prodData.success) {
+        setProductos(prodData.productos.map((p: Record<string, string | number | boolean | null>) => ({
+          id: p.id, nombre: p.nombre, descripcion: p.descripcion || '',
+          categoria_id: p.categoria_id || 0, categoria: p.categoria || '',
+          precio_chico: parseFloat(String(p.precio_chico)), precio_grande: p.precio_grande ? parseFloat(String(p.precio_grande)) : null,
+          imagen_url: p.imagen_url || '', sabor: p.sabor || '', tamano: p.tamano || '', tipo: p.tipo || '',
+          popular: Boolean(p.popular), activo: Boolean(p.activo), es_nuevo: Boolean(p.es_nuevo),
+          fecha_nuevo_expira: p.fecha_nuevo_expira ? String(p.fecha_nuevo_expira) : null,
+          created_at: String(p.created_at), updated_at: String(p.updated_at),
+          rating: parseFloat(String(p.rating || 0)), reviews: parseInt(String(p.reviews || 0)),
+        })));
+      }
+      if (catData.success) setCategoriasAPI(catData.categorias);
+      // Cargar promociones activas
+      const promoRes = await fetch(`${API_URL}/api/promociones/activas`);
+      const promoData = await promoRes.json();
+      if (promoData.success) {
+        const map: Record<number, PromoActiva[]> = {};
+        promoData.promociones.forEach((p: Record<string, string | number | null>) => {
+          const pid = Number(p.producto_id);
+          if (!pid) return;
+          const entry: PromoActiva = { tipo: String(p.tipo) as PromoActiva['tipo'], label: '', detalle: '' };
+          if (p.tipo === 'relampago') { entry.label = `-${p.descuento_porcentaje}%`; entry.detalle = `$${p.precio_oferta} (era $${p.precio_original})`; }
+          else if (p.tipo === 'banner') { entry.label = 'Banner'; entry.detalle = String(p.titulo_banner || ''); }
+          else if (p.tipo === 'temporada') { entry.label = String(p.nombre_temporada || 'Temporada'); entry.detalle = ''; }
+          else if (p.tipo === 'destacado') { entry.label = String(p.badge_destacado || 'Destacado'); entry.detalle = 'Sin expiración'; }
+          else if (p.tipo === 'nuevo') { entry.label = 'Nuevo'; entry.detalle = ''; }
+          if (!map[pid]) map[pid] = [];
+          map[pid].push(entry);
+        });
+        setPromosPorProducto(map);
+      }
+    } catch { console.error('Error cargando productos'); }
+    finally { setCargandoProductos(false); }
+  };
+
+  useEffect(() => { cargarProductos(); }, []);
   const [busqueda, setBusqueda] = useState('');
   const [filtroCategoria, setFiltroCategoria] = useState<number>(0);
   const [filtroEstado, setFiltroEstado] = useState<'todos' | 'activo' | 'inactivo'>('todos');
@@ -199,50 +234,46 @@ const GestionProductos: React.FC = () => {
     setErroresForm({}); setModoEdicion(true); setProductoEditando(p.id); setModalAbierto(true);
   };
 
-  const guardarProducto = () => {
+  const guardarProducto = async () => {
     if (!validarForm()) return;
-    const ahora = new Date().toISOString();
-    const catNombre = CATEGORIAS.find(c => c.id === form.categoria_id)?.nombre || '';
-
-    if (modoEdicion && productoEditando) {
-      setProductos(prev => prev.map(p => p.id === productoEditando ? {
-        ...p, nombre: form.nombre.trim(), descripcion: form.descripcion.trim(), categoria_id: form.categoria_id,
-        categoria: catNombre, precio_chico: form.precio_chico, precio_grande: form.precio_grande,
-        imagen_url: form.imagen_url, sabor: form.sabor, tamano: form.tamano, tipo: form.tipo,
-        popular: form.popular, activo: form.activo, updated_at: ahora,
-      } : p));
-      mostrarToast(`Producto "${form.nombre.trim()}" actualizado`, 'exito');
-    } else {
-      const expNuevo = new Date(); expNuevo.setDate(expNuevo.getDate() + 14);
-      const nuevo: Producto = {
-        id: Math.max(...productos.map(p => p.id), 0) + 1,
+    try {
+      const body = {
         nombre: form.nombre.trim(), descripcion: form.descripcion.trim(), categoria_id: form.categoria_id,
-        categoria: catNombre, precio_chico: form.precio_chico, precio_grande: form.precio_grande,
-        imagen_url: form.imagen_url || '/productos/placeholder.jpg', sabor: form.sabor, tamano: form.tamano,
-        tipo: form.tipo, popular: form.popular, activo: form.activo,
-        es_nuevo: form.marcar_nuevo, fecha_nuevo_expira: form.marcar_nuevo ? expNuevo.toISOString() : null,
-        created_at: ahora, updated_at: ahora, rating: 0, reviews: 0,
+        precio_chico: form.precio_chico, precio_grande: form.precio_grande, imagen_url: form.imagen_url,
+        sabor: form.sabor, tamano: form.tamano, tipo: form.tipo, popular: form.popular, activo: form.activo,
+        es_nuevo: !modoEdicion && form.marcar_nuevo,
       };
-      setProductos(prev => [...prev, nuevo]);
-      const msg = form.marcar_nuevo
-        ? `Producto "${form.nombre.trim()}" creado con badge "Nuevo" por 14 días`
-        : `Producto "${form.nombre.trim()}" creado`;
-      mostrarToast(msg, 'exito');
-    }
+      const url = modoEdicion ? `${API_URL}/api/productos/${productoEditando}` : `${API_URL}/api/productos`;
+      const method = modoEdicion ? 'PUT' : 'POST';
+      const res = await fetch(url, { method, headers: authHeaders(), body: JSON.stringify(body) });
+      const data = await res.json();
+      if (data.success) {
+        mostrarToast(modoEdicion ? `Producto actualizado` : `Producto creado`, 'exito');
+        cargarProductos();
+      } else { mostrarToast(data.message || 'Error', 'error'); }
+    } catch { mostrarToast('Error de conexión', 'error'); }
     setModalAbierto(false);
   };
 
   const confirmarEliminar = (p: Producto) => { setProductoEliminar(p); setModalEliminar(true); };
-  const eliminarProducto = () => {
+  const eliminarProducto = async () => {
     if (!productoEliminar) return;
-    setProductos(prev => prev.filter(p => p.id !== productoEliminar.id));
-    mostrarToast(`Producto "${productoEliminar.nombre}" eliminado`, 'exito');
+    try {
+      const res = await fetch(`${API_URL}/api/productos/${productoEliminar.id}`, { method: 'DELETE', headers: authHeaders() });
+      const data = await res.json();
+      if (data.success) { setProductos(prev => prev.filter(p => p.id !== productoEliminar.id)); mostrarToast(`Producto eliminado`, 'exito'); }
+      else mostrarToast(data.message || 'Error', 'error');
+    } catch { mostrarToast('Error de conexión', 'error'); }
     setModalEliminar(false); setProductoEliminar(null);
   };
-  const toggleEstado = (id: number) => {
-    setProductos(prev => prev.map(p => p.id === id ? { ...p, activo: !p.activo, updated_at: new Date().toISOString() } : p));
-    const p = productos.find(p => p.id === id);
-    if (p) mostrarToast(`"${p.nombre}" ${p.activo ? 'desactivado' : 'activado'}`, 'exito');
+  const toggleEstado = async (id: number) => {
+    const p = productos.find(pr => pr.id === id);
+    if (!p) return;
+    try {
+      await fetch(`${API_URL}/api/productos/${id}`, { method: 'PUT', headers: authHeaders(), body: JSON.stringify({ activo: !p.activo }) });
+      setProductos(prev => prev.map(pr => pr.id === id ? { ...pr, activo: !pr.activo, updated_at: new Date().toISOString() } : pr));
+      mostrarToast(`"${p.nombre}" ${p.activo ? 'desactivado' : 'activado'}`, 'exito');
+    } catch { mostrarToast('Error', 'error'); }
   };
   const quitarNuevo = (id: number) => {
     setProductos(prev => prev.map(p => p.id === id ? { ...p, es_nuevo: false, fecha_nuevo_expira: null } : p));
@@ -250,8 +281,7 @@ const GestionProductos: React.FC = () => {
   };
 
   const formatearPrecio = (p: number) => `$${p.toLocaleString('es-MX')}`;
-  const formatearFecha = (f: string) => new Date(f).toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' });
-  const diasRestantes = (f: string) => Math.max(0, Math.ceil((new Date(f).getTime() - Date.now()) / (1000 * 60 * 60 * 24)));
+ 
 
   const stats = useMemo(() => ({
     total: productos.length, activos: productos.filter(p => p.activo).length,
@@ -300,7 +330,7 @@ const GestionProductos: React.FC = () => {
           <select value={filtroCategoria} onChange={(e) => handleFiltroCategoria(parseInt(e.target.value))}
             className="px-4 py-2.5 border border-gray-200 rounded-xl text-sm bg-white focus:outline-none focus:border-pier-verde cursor-pointer">
             <option value={0}>Todas las categorías</option>
-            {CATEGORIAS.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+            {(categoriasAPI.length > 0 ? categoriasAPI : CATEGORIAS).map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
           </select>
           <select value={filtroEstado} onChange={(e) => handleFiltroEstado(e.target.value as typeof filtroEstado)}
             className="px-4 py-2.5 border border-gray-200 rounded-xl text-sm bg-white focus:outline-none focus:border-pier-verde cursor-pointer">
@@ -330,13 +360,13 @@ const GestionProductos: React.FC = () => {
                 </thead>
                 <tbody className="divide-y divide-gray-50">
                   {productosPaginados.map(producto => {
-                    const promos = PROMOS_POR_PRODUCTO[producto.id] || [];
+                    const promos = promosPorProducto[producto.id] || [];
                     return (
                       <tr key={producto.id} className="hover:bg-pier-arena/20 transition-colors">
                         <td className="px-6 py-4">
                           <div className="flex items-center gap-3">
                             <div className="w-12 h-12 rounded-xl overflow-hidden bg-gray-100 flex-shrink-0 relative">
-                              <img src={producto.imagen_url} alt={producto.nombre} className="w-full h-full object-cover"
+                              <img src={producto.imagen_url || "https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=100"} alt={producto.nombre} className="w-full h-full object-cover"
                                 onError={(e) => { (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=100'; }} />
                               {producto.popular && (
                                 <div className="absolute -top-1 -right-1 w-5 h-5 bg-pier-dorado rounded-full flex items-center justify-center">
@@ -443,7 +473,7 @@ const GestionProductos: React.FC = () => {
 
             <div className="px-6 py-5 space-y-5 overflow-y-auto flex-1">
               {/* Promos activas del producto (solo en edición) */}
-              {modoEdicion && productoEditando && PROMOS_POR_PRODUCTO[productoEditando] && (
+              {modoEdicion && productoEditando && promosPorProducto[productoEditando] && (
                 <div className="p-4 bg-pier-arena/30 rounded-xl border border-pier-dorado/20">
                   <div className="flex items-center justify-between mb-2">
                     <p className="text-sm font-semibold text-gray-700">Promociones activas</p>
@@ -452,7 +482,7 @@ const GestionProductos: React.FC = () => {
                     </Link>
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    {PROMOS_POR_PRODUCTO[productoEditando].map((pr, i) => {
+                    {promosPorProducto[productoEditando].map((pr, i) => {
                       const Icon = PROMO_ICON[pr.tipo];
                       return (
                         <span key={i} className={`inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg font-medium ${PROMO_COLOR[pr.tipo]}`}>
@@ -487,7 +517,7 @@ const GestionProductos: React.FC = () => {
                   <select value={form.categoria_id} onChange={(e) => { setForm(p => ({ ...p, categoria_id: parseInt(e.target.value) })); if (erroresForm.categoria_id) setErroresForm(p => ({ ...p, categoria_id: undefined })); }}
                     className={`w-full px-4 py-2.5 border rounded-xl text-sm focus:outline-none cursor-pointer ${erroresForm.categoria_id ? 'border-red-300' : 'border-gray-200 focus:border-pier-verde'}`}>
                     <option value={0}>Seleccionar</option>
-                    {CATEGORIAS.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+                    {(categoriasAPI.length > 0 ? categoriasAPI : CATEGORIAS).map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
                   </select>
                   {erroresForm.categoria_id && <p className="text-xs text-red-500 mt-1 flex items-center gap-1"><AlertTriangle size={12} /> {erroresForm.categoria_id}</p>}
                 </div>
@@ -548,19 +578,29 @@ const GestionProductos: React.FC = () => {
 
               {/* Imagen */}
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1.5">Imagen</label>
+                <label className="block text-sm font-semibold text-gray-700 mb-1.5">Imagen del producto</label>
                 <div className="flex items-center gap-4">
                   <div className="w-20 h-20 rounded-xl overflow-hidden bg-gray-100 flex-shrink-0 border-2 border-dashed border-gray-200">
                     {form.imagen_url ? (
-                      <img src={form.imagen_url} alt="Preview" className="w-full h-full object-cover" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }} />
+                      <img src={form.imagen_url || undefined} alt="Preview" className="w-full h-full object-cover" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }} />
                     ) : (
                       <div className="w-full h-full flex items-center justify-center text-gray-400"><ImageIcon size={24} /></div>
                     )}
                   </div>
                   <div className="flex-1">
-                    <input type="text" value={form.imagen_url} onChange={(e) => setForm(p => ({ ...p, imagen_url: e.target.value }))}
-                      placeholder="URL de la imagen" className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-pier-verde" />
-                    <p className="text-[11px] text-gray-400 mt-1">Se conectará con Cloudinary después.</p>
+                    <label className="flex items-center gap-2 px-4 py-2.5 border border-gray-200 rounded-xl text-sm cursor-pointer hover:bg-gray-50 transition-colors">
+                      <ImageIcon size={16} className="text-gray-400" />
+                      <span className="text-gray-500">{subiendoImagen ? 'Subiendo...' : form.imagen_url ? 'Cambiar imagen' : 'Seleccionar imagen'}</span>
+                      <input type="file" accept="image/*" className="hidden" disabled={subiendoImagen}
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+                          const url = await subirImagen(file);
+                          if (url) setForm(p => ({ ...p, imagen_url: url }));
+                          else mostrarToast('Error al subir imagen', 'error');
+                        }} />
+                    </label>
+                    {form.imagen_url && <p className="text-[11px] text-green-600 mt-1 flex items-center gap-1"><Check size={10} /> Imagen cargada en Cloudinary</p>}
                   </div>
                 </div>
               </div>

@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   Plus,
   Search,
@@ -16,8 +16,10 @@ import {
   Filter
 } from 'lucide-react';
 
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+
 // ============================================
-// TIPOS - Coinciden con tabla PostgreSQL: categorias
+// TIPOS
 // ============================================
 interface Categoria {
   id: number;
@@ -40,66 +42,6 @@ interface FormCategoria {
   activo: boolean;
 }
 
-// ============================================
-// DATOS MOCK - Coinciden con categorías de ProductosCliente.tsx
-// ============================================
-const categoriasMock: Categoria[] = [
-  {
-    id: 1,
-    nombre: 'Pasteles',
-    descripcion: 'Pasteles artesanales elaborados con ingredientes de primera calidad. Desde tres leches hasta opciones de chocolate y frutas.',
-    imagen_url: '/productos/tresleches.jpg',
-    orden: 1,
-    activo: true,
-    created_at: '2025-09-15T10:00:00',
-    updated_at: '2026-02-20T14:30:00',
-    totalProductos: 10
-  },
-  {
-    id: 2,
-    nombre: 'Cheesecakes',
-    descripcion: 'Cheesecakes cremosos con variedad de toppings: Oreo, frutas, Ferrero, Snickers y más.',
-    imagen_url: '/productos/csoreo.jpg',
-    orden: 2,
-    activo: true,
-    created_at: '2025-09-15T10:05:00',
-    updated_at: '2026-02-18T09:15:00',
-    totalProductos: 6
-  },
-  {
-    id: 3,
-    nombre: 'Pays',
-    descripcion: 'Pays de queso artesanales con frutas frescas de temporada: piña, plátano, manzana.',
-    imagen_url: '/productos/paypina.jpg',
-    orden: 3,
-    activo: true,
-    created_at: '2025-09-15T10:10:00',
-    updated_at: '2026-01-25T11:00:00',
-    totalProductos: 3
-  },
-  {
-    id: 4,
-    nombre: 'Postres',
-    descripcion: 'Postres tradicionales mexicanos: chocoflan, flan napolitano, mostachones y más delicias.',
-    imagen_url: '/productos/chocoflan.jpg',
-    orden: 4,
-    activo: true,
-    created_at: '2025-09-15T10:15:00',
-    updated_at: '2026-02-10T16:45:00',
-    totalProductos: 4
-  },
-  {
-    id: 5,
-    nombre: 'Cafetería',
-    descripcion: 'Bebidas de café de grano seleccionado, frappes, lattes y chocolate caliente artesanal.',
-    imagen_url: '/productos/capuccino.jpg',
-    orden: 5,
-    activo: true,
-    created_at: '2025-09-15T10:20:00',
-    updated_at: '2026-02-15T08:30:00',
-    totalProductos: 6
-  },
-];
 
 // ============================================
 // FORMULARIO VACÍO POR DEFECTO
@@ -115,9 +57,56 @@ const formVacio: FormCategoria = {
 // ============================================
 // COMPONENTE PRINCIPAL
 // ============================================
-const GestionCategorias: React.FC = () => {
+const GestionCategorias = () => {
   // Estado principal
-  const [categorias, setCategorias] = useState<Categoria[]>(categoriasMock);
+  const [categorias, setCategorias] = useState<Categoria[]>([]);
+  const [cargandoCategorias, setCargandoCategorias] = useState(true);
+
+  const getToken = () => localStorage.getItem('pierreposteria_token');
+  const authHeaders = () => ({ 'Authorization': `Bearer ${getToken()}`, 'Content-Type': 'application/json' });
+
+  const [subiendoImagen, setSubiendoImagen] = useState(false);
+
+  const subirImagen = async (file: File): Promise<string | null> => {
+    setSubiendoImagen(true);
+    try {
+      const formData = new FormData();
+      formData.append('imagen', file);
+      formData.append('tipo', 'categoria');
+      const res = await fetch(`${API_URL}/api/upload/imagen`, {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${getToken()}` },
+        body: formData
+      });
+      const data = await res.json();
+      if (data.success) return data.imagen.url;
+      return null;
+    } catch { return null; }
+    finally { setSubiendoImagen(false); }
+  };
+
+  const cargarCategorias = async () => {
+    try {
+      const [catRes, prodRes] = await Promise.all([
+        fetch(`${API_URL}/api/categorias`),
+        fetch(`${API_URL}/api/productos`)
+      ]);
+      const catData = await catRes.json();
+      const prodData = await prodRes.json();
+      if (catData.success) {
+        const conteos: Record<string, number> = {};
+        if (prodData.success) prodData.productos.forEach((p: {categoria: string}) => { conteos[p.categoria] = (conteos[p.categoria] || 0) + 1; });
+        setCategorias(catData.categorias.map((c: Record<string, string | number | boolean | null>) => ({
+          id: c.id, nombre: c.nombre || '', descripcion: c.descripcion || '', imagen_url: c.imagen_url || '',
+          orden: c.orden || 0, activo: c.activo !== false, created_at: String(c.created_at || ''), updated_at: String(c.updated_at || ''),
+          totalProductos: conteos[String(c.nombre)] || 0,
+        })));
+      }
+    } catch { console.error('Error cargando categorías'); }
+    finally { setCargandoCategorias(false); }
+  };
+
+  useEffect(() => { cargarCategorias(); }, []);
   const [busqueda, setBusqueda] = useState('');
   const [filtroEstado, setFiltroEstado] = useState<'todos' | 'activo' | 'inactivo'>('todos');
 
@@ -219,46 +208,17 @@ const GestionCategorias: React.FC = () => {
     setModalAbierto(true);
   };
 
-  const guardarCategoria = () => {
+  const guardarCategoria = async () => {
     if (!validarForm()) return;
-
-    const ahora = new Date().toISOString();
-
-    if (modoEdicion && categoriaEditando) {
-      // Editar existente
-      setCategorias(prev =>
-        prev.map(cat =>
-          cat.id === categoriaEditando
-            ? {
-                ...cat,
-                nombre: form.nombre.trim(),
-                descripcion: form.descripcion.trim(),
-                imagen_url: form.imagen_url,
-                orden: form.orden,
-                activo: form.activo,
-                updated_at: ahora,
-              }
-            : cat
-        )
-      );
-      mostrarToast(`Categoría "${form.nombre.trim()}" actualizada exitosamente`, 'exito');
-    } else {
-      // Crear nueva
-      const nuevaCategoria: Categoria = {
-        id: Math.max(...categorias.map(c => c.id), 0) + 1,
-        nombre: form.nombre.trim(),
-        descripcion: form.descripcion.trim(),
-        imagen_url: form.imagen_url || '/productos/placeholder.jpg',
-        orden: form.orden,
-        activo: form.activo,
-        created_at: ahora,
-        updated_at: ahora,
-        totalProductos: 0,
-      };
-      setCategorias(prev => [...prev, nuevaCategoria]);
-      mostrarToast(`Categoría "${form.nombre.trim()}" creada exitosamente`, 'exito');
-    }
-
+    try {
+      const body = { nombre: form.nombre.trim(), descripcion: form.descripcion.trim(), imagen_url: form.imagen_url, orden: form.orden, activo: form.activo };
+      const url = modoEdicion ? `${API_URL}/api/categorias/${categoriaEditando}` : `${API_URL}/api/categorias`;
+      const method = modoEdicion ? 'PUT' : 'POST';
+      const res = await fetch(url, { method, headers: authHeaders(), body: JSON.stringify(body) });
+      const data = await res.json();
+      if (data.success) { mostrarToast(modoEdicion ? 'Categoría actualizada' : 'Categoría creada', 'exito'); cargarCategorias(); }
+      else mostrarToast(data.message || 'Error', 'error');
+    } catch { mostrarToast('Error de conexión', 'error'); }
     setModalAbierto(false);
   };
 
@@ -267,44 +227,39 @@ const GestionCategorias: React.FC = () => {
     setModalEliminar(true);
   };
 
-  const eliminarCategoria = () => {
+  const eliminarCategoria = async () => {
     if (!categoriaEliminar) return;
-
     if (categoriaEliminar.totalProductos > 0) {
       mostrarToast(`No se puede eliminar "${categoriaEliminar.nombre}" porque tiene ${categoriaEliminar.totalProductos} productos asociados`, 'error');
-      setModalEliminar(false);
-      setCategoriaEliminar(null);
-      return;
+      setModalEliminar(false); setCategoriaEliminar(null); return;
     }
-
-    setCategorias(prev => prev.filter(c => c.id !== categoriaEliminar.id));
-    mostrarToast(`Categoría "${categoriaEliminar.nombre}" eliminada`, 'exito');
-    setModalEliminar(false);
-    setCategoriaEliminar(null);
+    try {
+      const res = await fetch(`${API_URL}/api/categorias/${categoriaEliminar.id}`, { method: 'DELETE', headers: authHeaders() });
+      const data = await res.json();
+      if (data.success) { setCategorias(prev => prev.filter(c => c.id !== categoriaEliminar.id)); mostrarToast('Categoría eliminada', 'exito'); }
+      else mostrarToast(data.message || 'Error', 'error');
+    } catch { mostrarToast('Error de conexión', 'error'); }
+    setModalEliminar(false); setCategoriaEliminar(null);
   };
 
-  const toggleEstado = (id: number) => {
-    setCategorias(prev =>
-      prev.map(cat =>
-        cat.id === id
-          ? { ...cat, activo: !cat.activo, updated_at: new Date().toISOString() }
-          : cat
-      )
-    );
+  const toggleEstado = async (id: number) => {
     const cat = categorias.find(c => c.id === id);
-    if (cat) {
-      mostrarToast(
-        `Categoría "${cat.nombre}" ${cat.activo ? 'desactivada' : 'activada'}`,
-        'exito'
-      );
-    }
+    if (!cat) return;
+    try {
+      await fetch(`${API_URL}/api/categorias/${id}`, { method: 'PUT', headers: authHeaders(), body: JSON.stringify({ activo: !cat.activo }) });
+      setCategorias(prev => prev.map(c => c.id === id ? { ...c, activo: !c.activo, updated_at: new Date().toISOString() } : c));
+      mostrarToast(`"${cat.nombre}" ${cat.activo ? 'desactivada' : 'activada'}`, 'exito');
+    } catch { mostrarToast('Error', 'error'); }
   };
 
   // ============================================
   // HELPERS
   // ============================================
-  const formatearFecha = (fechaStr: string): string => {
-    return new Date(fechaStr).toLocaleDateString('es-MX', {
+  const formatearFecha = (fechaStr: string | null): string => {
+    if (!fechaStr) return 'Sin modificar';
+    const d = new Date(fechaStr);
+    if (isNaN(d.getTime())) return 'Sin modificar';
+    return d.toLocaleDateString('es-MX', {
       day: '2-digit',
       month: 'short',
       year: 'numeric',
@@ -498,7 +453,7 @@ const GestionCategorias: React.FC = () => {
                       <div className="flex items-center gap-3">
                         <div className="w-12 h-12 rounded-xl overflow-hidden bg-gray-100 flex-shrink-0">
                           <img
-                            src={categoria.imagen_url}
+                            src={categoria.imagen_url || "https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=100"}
                             alt={categoria.nombre}
                             className="w-full h-full object-cover"
                             onError={(e) => {
@@ -686,7 +641,7 @@ const GestionCategorias: React.FC = () => {
                   <div className="w-20 h-20 rounded-xl overflow-hidden bg-gray-100 flex-shrink-0 border-2 border-dashed border-gray-200">
                     {form.imagen_url ? (
                       <img
-                        src={form.imagen_url}
+                        src={form.imagen_url || undefined}
                         alt="Preview"
                         className="w-full h-full object-cover"
                         onError={(e) => {
@@ -701,18 +656,22 @@ const GestionCategorias: React.FC = () => {
                     )}
                   </div>
 
-                  {/* Input URL */}
+                  {/* Upload imagen */}
                   <div className="flex-1">
-                    <input
-                      type="text"
-                      value={form.imagen_url}
-                      onChange={(e) => setForm(prev => ({ ...prev, imagen_url: e.target.value }))}
-                      placeholder="URL de la imagen o ruta local"
-                      className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-pier-verde focus:ring-1 focus:ring-pier-verde transition-all"
-                    />
-                    <p className="text-[11px] text-gray-400 mt-1">
-                      Formatos: JPG, PNG, WebP. Se conectará con Cloudinary después.
-                    </p>
+                    <label className="flex items-center gap-2 px-4 py-2.5 border border-gray-200 rounded-xl text-sm cursor-pointer hover:bg-gray-50 transition-colors">
+                      <ImageIcon size={16} className="text-gray-400" />
+                      <span className="text-gray-500">{subiendoImagen ? 'Subiendo...' : form.imagen_url ? 'Cambiar imagen' : 'Seleccionar imagen'}</span>
+                      <input type="file" accept="image/*" className="hidden" disabled={subiendoImagen}
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+                          const url = await subirImagen(file);
+                          if (url) setForm(prev => ({ ...prev, imagen_url: url }));
+                          else mostrarToast('Error al subir imagen', 'error');
+                        }} />
+                    </label>
+                    {form.imagen_url && <p className="text-[11px] text-green-600 mt-1 flex items-center gap-1"><Check size={10} /> Imagen cargada</p>}
+                    <p className="text-[11px] text-gray-400 mt-1">Formatos: JPG, PNG, WebP</p>
                   </div>
                 </div>
               </div>

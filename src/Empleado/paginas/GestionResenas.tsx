@@ -1,9 +1,11 @@
 import { AlertTriangle, Check, ExternalLink, MessageCircle, Search, Send, ShieldAlert, Star, ThumbsDown, ThumbsUp, X } from 'lucide-react';
-import React, { useCallback, useMemo, useState } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 
 // ============================================
 // TIPOS
 // ============================================
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+
 interface Resena {
   id: number;
   producto_id: number;
@@ -23,69 +25,32 @@ interface Resena {
 }
 
 // ============================================
-// DETECCIÓN DE LENGUAJE INAPROPIADO (mock)
 // En producción esto sería un servicio o IA
 // ============================================
-const PALABRAS_INAPROPIADAS = [
-  'basura', 'asco', 'porquería', 'estafa', 'robo', 'mierda', 'idiota',
-  'asdf', 'spam', 'xxx', 'http://', 'https://',
-];
 
-const detectarLenguajeInapropiado = (texto: string): boolean => {
-  const textoLower = texto.toLowerCase();
-  return PALABRAS_INAPROPIADAS.some(palabra => textoLower.includes(palabra));
-};
 
 // ============================================
 // DATOS MOCK
 // ============================================
-const resenasMock: Resena[] = [
-  {
-    id: 1, producto_id: 1, producto_nombre: 'Pastel Tres Leches con Durazno', producto_categoria: 'Pasteles',
-    cliente_nombre: 'María García López', rating: 5, titulo: '¡Increíble sabor casero!',
-    comentario: 'Increíble sabor, la textura perfecta y el durazno fresco. Lo pedimos para el cumpleaños de mi mamá y fue un éxito.',
-    respuesta_negocio: '', estado: 'aprobada', motivo_rechazo: '', auto_aprobada: true, verificada: true, util_count: 12, created_at: '2026-02-28T10:00:00'
-  },
-  {
-    id: 2, producto_id: 3, producto_nombre: 'Cheesecake Oreo', producto_categoria: 'Cheesecakes',
-    cliente_nombre: 'Carlos Hernández', rating: 5, titulo: 'El mejor cheesecake de Huejutla',
-    comentario: 'El mejor cheesecake que he probado en Huejutla. La base de galleta y la cremosidad son perfectas.',
-    respuesta_negocio: '', estado: 'aprobada', motivo_rechazo: '', auto_aprobada: true, verificada: true, util_count: 7, created_at: '2026-02-27T16:00:00'
-  },
-  {
-    id: 3, producto_id: 22, producto_nombre: 'Frappe Moka', producto_categoria: 'Cafetería',
-    cliente_nombre: 'Ana Martínez', rating: 4, titulo: 'Muy rico, faltó espresso',
-    comentario: 'Muy rico el frappe, solo le faltó un poco más de espresso para mi gusto. Pero en general excelente.',
-    respuesta_negocio: '¡Gracias Ana! La próxima vez puedes pedir un shot extra de espresso sin costo adicional.',
-    estado: 'aprobada', motivo_rechazo: '', auto_aprobada: true, verificada: true, util_count: 5, created_at: '2026-02-26T14:00:00'
-  },
-  {
-    id: 4, producto_id: 15, producto_nombre: 'Chocoflan', producto_categoria: 'Postres',
-    cliente_nombre: 'Roberto Sánchez', rating: 5, titulo: 'Sin comparación',
-    comentario: 'Simplemente delicioso. El chocoflan de Pier no tiene comparación.',
-    respuesta_negocio: '', estado: 'aprobada', motivo_rechazo: '', auto_aprobada: true, verificada: true, util_count: 8, created_at: '2026-02-25T11:00:00'
-  },
-  {
-    id: 5, producto_id: 7, producto_nombre: 'Pastel Doble Chocolate', producto_categoria: 'Pasteles',
-    cliente_nombre: 'Usuario123', rating: 1, titulo: 'no sirve',
-    comentario: 'asdf no sirve para nada basura',
-    respuesta_negocio: '', estado: 'pendiente', motivo_rechazo: '',
-    auto_aprobada: false, verificada: false, util_count: 0, created_at: '2026-02-24T09:00:00'
-  },
-  {
-    id: 6, producto_id: 10, producto_nombre: 'Pay de Queso con Zarzamora', producto_categoria: 'Pays',
-    cliente_nombre: 'Fernando López', rating: 2, titulo: 'Muy malo',
-    comentario: 'Una porquería total, ni siquiera sabía a queso. Estafa completa.',
-    respuesta_negocio: '', estado: 'pendiente', motivo_rechazo: '',
-    auto_aprobada: false, verificada: true, util_count: 0, created_at: '2026-02-23T18:30:00'
-  },
-];
 
 // ============================================
 // COMPONENTE
 // ============================================
-const GestionResenas: React.FC = () => {
-  const [resenas, setResenas] = useState<Resena[]>(resenasMock);
+const GestionResenas = () => {
+  const [resenas, setResenas] = useState<Resena[]>([]);
+  
+  const getToken = () => localStorage.getItem('pierreposteria_token');
+  const authHeaders = () => ({ 'Authorization': `Bearer ${getToken()}`, 'Content-Type': 'application/json' });
+
+  const cargarResenas = async () => {
+    try {
+      const res = await fetch(`${API_URL}/api/resenas`, { headers: authHeaders() });
+      const data = await res.json();
+      if (data.success) setResenas(data.resenas);
+    } catch { console.error('Error cargando reseñas'); }
+    
+  };
+  useEffect(() => { cargarResenas(); }, []);
   const [busqueda, setBusqueda] = useState('');
   const [filtroEstado, setFiltroEstado] = useState('todos');
   const [respuestaAbierta, setRespuestaAbierta] = useState<number | null>(null);
@@ -120,6 +85,7 @@ const GestionResenas: React.FC = () => {
       mostrarToast('El motivo debe tener al menos 10 caracteres', 'error');
       return;
     }
+    fetch(`${API_URL}/api/resenas/${modalAccion.resena.id}/estado`, { method: 'PUT', headers: authHeaders(), body: JSON.stringify({ estado: modalAccion.accion === 'aprobar' ? 'aprobada' : 'rechazada' }) }).catch(() => {});
     setResenas(prev => prev.map(r => r.id === modalAccion.resena.id ? {
       ...r,
       estado: modalAccion.accion === 'aprobar' ? 'aprobada' as const : 'rechazada' as const,
@@ -135,6 +101,7 @@ const GestionResenas: React.FC = () => {
       mostrarToast('La respuesta debe tener al menos 5 caracteres', 'error');
       return;
     }
+    fetch(`${API_URL}/api/resenas/${resenaId}/estado`, { method: 'PUT', headers: authHeaders(), body: JSON.stringify({ respuesta_negocio: respuestaTexto.trim() }) }).catch(() => {});
     setResenas(prev => prev.map(r => r.id === resenaId ? { ...r, respuesta_negocio: respuestaTexto.trim() } : r));
     mostrarToast('Respuesta publicada exitosamente', 'exito');
     setRespuestaAbierta(null);

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard, Users, Settings, Plug, BarChart3, Gift, Palette,
-  ChevronLeft, ChevronRight, Store, Crown, ChefHat
+  ChevronLeft, ChevronRight, Store, Crown, ChefHat, Shield
 } from 'lucide-react';
  
 import Logo from '../../cliente/assets/PierLogo.jpg';
@@ -22,7 +22,9 @@ const SidebarDireccion: React.FC = () => {
     { name: 'Sorteos', path: '/direccion/sorteos', icon: Gift },
     { name: 'Personalización', path: '/direccion/personalizacion', icon: Palette },
     { name: 'Simulador', path: '/direccion/simulador', icon: ChefHat },
-    { name: 'Backups', path: '/direccion/backups', icon: Store },
+    { name: 'Respaldos', path: '/direccion/backups', icon: Store },
+    { name: 'Seguridad BD', path: '/direccion/seguridad-bd', icon: Shield },
+    { name: 'Monitoreo BD', path: '/direccion/monitoreo', icon: BarChart3 },
   ];
 
   const isActive = (path: string) => location.pathname === path;

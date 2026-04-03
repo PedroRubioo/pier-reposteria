@@ -1,65 +1,78 @@
-﻿import React from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import {
-  Package,
-  ClipboardList,
-  Clock,
-  Check,
-  TrendingUp,
-  Star,
-  RotateCcw,
-  MessageSquareWarning,
-  Bell,
-  ArrowRight,
-  DollarSign,
-  Users,
-  Tags,
-  AlertTriangle,
-  Megaphone,
-  Zap,
-  Leaf,
-  Sparkles,
-  Gift,
-  Timer
+  Package, ClipboardList, Clock, Check, TrendingUp, Star,
+  RotateCcw, MessageSquareWarning, ArrowRight, DollarSign,
+  Tags, Megaphone, Zap, Leaf, Sparkles, Gift, Timer, Loader2
 } from 'lucide-react';
 
-// Datos mock del dashboard (resumen de todos los módulos)
-const estadisticas = {
-  pedidosPendientes: 5,
-  pedidosEnPreparacion: 3,
-  pedidosListos: 2,
-  pedidosCompletadosHoy: 12,
-  ventasHoy: 4850,
-  ventasSemana: 23840,
-  reembolsosPendientes: 2,
-  quejasPendientes: 1,
-  resenasPendientes: 2,
-  productosActivos: 29,
-  categoriasActivas: 5,
-  promocionesActivas: 2,
+const API_URL = import.meta.env.VITE_API_URL ||
+  (window.location.hostname === 'localhost'
+    ? 'http://localhost:5000/api'
+    : 'https://pier-reposteria-backend.onrender.com/api');
+
+const getHeaders = () => ({
+  'Authorization': `Bearer ${localStorage.getItem('pierreposteria_token')}`,
+  'Content-Type': 'application/json',
+});
+
+interface Pedido {
+  id: number;
+  numero: string;
+  total: string;
+  estado: string;
+  created_at: string;
+  cliente_nombre: string;
+  cliente_apellido: string;
+}
+
+interface Promocion {
+  id: number;
+  tipo: string;
+  producto_nombre: string | null;
+  descuento_porcentaje: number | null;
+  fecha_fin: string | null;
+  nombre_temporada: string | null;
+  titulo_banner: string | null;
+  codigo_descuento: string | null;
+}
+
+interface Estadisticas {
+  pedidosPendientes: number;
+  pedidosEnPreparacion: number;
+  pedidosListos: number;
+  pedidosCompletadosHoy: number;
+  ventasHoy: number;
+  ventasSemana: number;
+  reembolsosPendientes: number;
+  quejasPendientes: number;
+  resenasPendientes: number;
+  productosActivos: number;
+  categoriasActivas: number;
+  promocionesActivas: number;
+}
+
+const isToday = (dateStr: string) => new Date(dateStr).toDateString() === new Date().toDateString();
+
+const isThisWeek = (dateStr: string) => {
+  const d = new Date(dateStr);
+  const today = new Date();
+  const monday = new Date(today);
+  monday.setDate(today.getDate() - ((today.getDay() + 6) % 7));
+  monday.setHours(0, 0, 0, 0);
+  return d >= monday && d <= today;
 };
 
-const promocionesActivas = [
-  { tipo: 'relampago', nombre: 'Cheesecake Oreo', detalle: '25% OFF', badge: 'bg-orange-50 text-orange-600', icon: Zap, tiempoRestante: '18h 45m' },
-  { tipo: 'temporada', nombre: 'Rosca de Reyes', detalle: 'Temporada', badge: 'bg-green-50 text-green-600', icon: Leaf, tiempoRestante: null },
-  { tipo: 'nuevo', nombre: 'Cheesecake Maracuyá', detalle: 'Nuevo', badge: 'bg-purple-50 text-purple-600', icon: Sparkles, tiempoRestante: '11 días' },
-  { tipo: 'banner', nombre: 'Semana del Tres Leches', detalle: 'TRESLECHES20', badge: 'bg-pier-dorado/10 text-pier-dorado', icon: Gift, tiempoRestante: '5 días' },
-];
-
-const pedidosRecientes = [
-  { numero: 'PIER-0058', cliente: 'María García', total: 460, estado: 'pendiente', hora: '2:30 PM' },
-  { numero: 'PIER-0057', cliente: 'Carlos Hernández', total: 430, estado: 'en_preparacion', hora: '12:00 PM' },
-  { numero: 'PIER-0056', cliente: 'Ana Martínez', total: 430, estado: 'listo', hora: '9:00 AM' },
-  { numero: 'PIER-0055', cliente: 'Roberto Sánchez', total: 245, estado: 'completado', hora: '10:00 AM' },
-];
-
-const productosMasVendidos = [
-  { nombre: 'Cheesecake Oreo', vendidos: 8, categoria: 'Cheesecakes' },
-  { nombre: 'Tres Leches Durazno', vendidos: 7, categoria: 'Pasteles' },
-  { nombre: 'Chocoflan', vendidos: 6, categoria: 'Postres' },
-  { nombre: 'Frappe Moka', vendidos: 12, categoria: 'Cafetería' },
-];
+const getPromoStyle = (tipo: string) => {
+  switch (tipo) {
+    case 'relampago': return { Icon: Zap, badge: 'bg-orange-50 text-orange-600' };
+    case 'temporada': return { Icon: Leaf, badge: 'bg-green-50 text-green-600' };
+    case 'nuevo': return { Icon: Sparkles, badge: 'bg-purple-50 text-purple-600' };
+    case 'banner': return { Icon: Gift, badge: 'bg-pier-dorado/10 text-pier-dorado' };
+    default: return { Icon: Megaphone, badge: 'bg-blue-50 text-blue-600' };
+  }
+};
 
 const getEstadoStyle = (estado: string) => {
   switch (estado) {
@@ -73,6 +86,86 @@ const getEstadoStyle = (estado: string) => {
 
 export default function DashboardEmpleado() {
   const { user } = useAuth();
+  const [loading, setLoading] = useState(true);
+  const [stats, setStats] = useState<Estadisticas>({
+    pedidosPendientes: 0, pedidosEnPreparacion: 0, pedidosListos: 0,
+    pedidosCompletadosHoy: 0, ventasHoy: 0, ventasSemana: 0,
+    reembolsosPendientes: 0, quejasPendientes: 0, resenasPendientes: 0,
+    productosActivos: 0, categoriasActivas: 0, promocionesActivas: 0,
+  });
+  const [promos, setPromos] = useState<Promocion[]>([]);
+  const [recientes, setRecientes] = useState<Pedido[]>([]);
+
+  const cargarDatos = useCallback(async () => {
+    try {
+      setLoading(true);
+      const h = getHeaders();
+      const [pedidosR, reembolsosR, quejasR, resenasR, promosR, productosR, categoriasR] = await Promise.all([
+        fetch(`${API_URL}/pedidos?limite=200`, { headers: h }).then(r => r.json()),
+        fetch(`${API_URL}/reembolsos`, { headers: h }).then(r => r.json()),
+        fetch(`${API_URL}/quejas`, { headers: h }).then(r => r.json()),
+        fetch(`${API_URL}/resenas?estado=pendiente`, { headers: h }).then(r => r.json()),
+        fetch(`${API_URL}/promociones/activas`).then(r => r.json()),
+        fetch(`${API_URL}/productos`).then(r => r.json()),
+        fetch(`${API_URL}/categorias`).then(r => r.json()),
+      ]);
+
+      const pedidos: Pedido[] = pedidosR.pedidos || [];
+      const reembolsos = reembolsosR.reembolsos || [];
+      const quejas = quejasR.quejas || [];
+      const resenas = resenasR.resenas || [];
+      const promociones: Promocion[] = promosR.promociones || [];
+      const productos = productosR.productos || [];
+      const categorias = categoriasR.categorias || [];
+
+      setStats({
+        pedidosPendientes: pedidos.filter(p => p.estado === 'pendiente').length,
+        pedidosEnPreparacion: pedidos.filter(p => p.estado === 'en_preparacion').length,
+        pedidosListos: pedidos.filter(p => p.estado === 'listo').length,
+        pedidosCompletadosHoy: pedidos.filter(p => p.estado === 'completado' && isToday(p.created_at)).length,
+        ventasHoy: pedidos.filter(p => isToday(p.created_at) && p.estado !== 'cancelado').reduce((s, p) => s + parseFloat(p.total), 0),
+        ventasSemana: pedidos.filter(p => isThisWeek(p.created_at) && p.estado !== 'cancelado').reduce((s, p) => s + parseFloat(p.total), 0),
+        reembolsosPendientes: reembolsos.filter((r: { estado: string }) => r.estado === 'pendiente').length,
+        quejasPendientes: quejas.filter((q: { estado: string }) => q.estado === 'pendiente').length,
+        resenasPendientes: resenas.length,
+        productosActivos: productos.filter((p: { activo: boolean }) => p.activo).length,
+        categoriasActivas: categorias.filter((c: { activo: boolean }) => c.activo).length,
+        promocionesActivas: promociones.length,
+      });
+      setPromos(promociones.slice(0, 4));
+      setRecientes(pedidos.slice(0, 4));
+    } catch (error) {
+      console.error('Error cargando dashboard:', error);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { cargarDatos(); }, [cargarDatos]);
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-[60vh]">
+        <Loader2 className="w-8 h-8 animate-spin text-pier-verde mx-auto" />
+      </div>
+    );
+  }
+
+  const getPromoDetail = (promo: Promocion) => {
+    if (promo.descuento_porcentaje) return `${promo.descuento_porcentaje}% OFF`;
+    if (promo.codigo_descuento) return promo.codigo_descuento;
+    if (promo.nombre_temporada) return promo.nombre_temporada;
+    return promo.tipo;
+  };
+
+  const getTimeLeft = (promo: Promocion) => {
+    if (!promo.fecha_fin) return null;
+    const diff = new Date(promo.fecha_fin).getTime() - Date.now();
+    if (diff <= 0) return 'Expirada';
+    const days = Math.floor(diff / 86400000);
+    if (days > 0) return `${days} día${days > 1 ? 's' : ''}`;
+    return `${Math.floor(diff / 3600000)}h`;
+  };
 
   return (
     <div className="space-y-6">
@@ -82,7 +175,7 @@ export default function DashboardEmpleado() {
           Buen día, {user?.nombre?.split(' ')[0] || 'Empleado'}
         </h2>
         <p className="text-white/80 text-sm">
-          Tienes {estadisticas.pedidosPendientes} pedidos pendientes y {estadisticas.reembolsosPendientes} reembolsos por revisar hoy.
+          Tienes {stats.pedidosPendientes} pedido{stats.pedidosPendientes !== 1 ? 's' : ''} pendiente{stats.pedidosPendientes !== 1 ? 's' : ''} y {stats.reembolsosPendientes} reembolso{stats.reembolsosPendientes !== 1 ? 's' : ''} por revisar hoy.
         </p>
       </div>
 
@@ -90,77 +183,64 @@ export default function DashboardEmpleado() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <Link to="/empleado/pedidos" className="bg-white rounded-xl p-4 border border-gray-100 shadow-sm hover:shadow-md hover:border-pier-verde/30 transition-all group">
           <div className="flex items-center justify-between mb-3">
-            <div className="w-10 h-10 bg-yellow-50 rounded-lg flex items-center justify-center">
-              <Clock size={20} className="text-yellow-600" />
-            </div>
+            <div className="w-10 h-10 bg-yellow-50 rounded-lg flex items-center justify-center"><Clock size={20} className="text-yellow-600" /></div>
             <ArrowRight size={16} className="text-gray-300 group-hover:text-pier-verde transition-colors" />
           </div>
-          <p className="text-2xl font-bold text-gray-800">{estadisticas.pedidosPendientes}</p>
+          <p className="text-2xl font-bold text-gray-800">{stats.pedidosPendientes}</p>
           <p className="text-xs text-gray-500">Pedidos pendientes</p>
         </Link>
-
         <Link to="/empleado/pedidos" className="bg-white rounded-xl p-4 border border-gray-100 shadow-sm hover:shadow-md hover:border-pier-verde/30 transition-all group">
           <div className="flex items-center justify-between mb-3">
-            <div className="w-10 h-10 bg-blue-50 rounded-lg flex items-center justify-center">
-              <Package size={20} className="text-blue-600" />
-            </div>
+            <div className="w-10 h-10 bg-blue-50 rounded-lg flex items-center justify-center"><Package size={20} className="text-blue-600" /></div>
             <ArrowRight size={16} className="text-gray-300 group-hover:text-pier-verde transition-colors" />
           </div>
-          <p className="text-2xl font-bold text-gray-800">{estadisticas.pedidosEnPreparacion}</p>
+          <p className="text-2xl font-bold text-gray-800">{stats.pedidosEnPreparacion}</p>
           <p className="text-xs text-gray-500">En preparación</p>
         </Link>
-
         <Link to="/empleado/pedidos" className="bg-white rounded-xl p-4 border border-gray-100 shadow-sm hover:shadow-md hover:border-pier-verde/30 transition-all group">
           <div className="flex items-center justify-between mb-3">
-            <div className="w-10 h-10 bg-green-50 rounded-lg flex items-center justify-center">
-              <Check size={20} className="text-green-600" />
-            </div>
+            <div className="w-10 h-10 bg-green-50 rounded-lg flex items-center justify-center"><Check size={20} className="text-green-600" /></div>
             <ArrowRight size={16} className="text-gray-300 group-hover:text-pier-verde transition-colors" />
           </div>
-          <p className="text-2xl font-bold text-gray-800">{estadisticas.pedidosListos}</p>
+          <p className="text-2xl font-bold text-gray-800">{stats.pedidosListos}</p>
           <p className="text-xs text-gray-500">Listos para recoger</p>
         </Link>
-
         <div className="bg-white rounded-xl p-4 border border-gray-100 shadow-sm">
           <div className="flex items-center justify-between mb-3">
-            <div className="w-10 h-10 bg-pier-verde/10 rounded-lg flex items-center justify-center">
-              <DollarSign size={20} className="text-pier-verde" />
-            </div>
-            <span className="text-xs text-green-600 font-medium flex items-center gap-0.5">
-              <TrendingUp size={12} /> +12%
-            </span>
+            <div className="w-10 h-10 bg-pier-verde/10 rounded-lg flex items-center justify-center"><DollarSign size={20} className="text-pier-verde" /></div>
+            <span className="text-xs text-green-600 font-medium flex items-center gap-0.5"><TrendingUp size={12} /> Hoy</span>
           </div>
-          <p className="text-2xl font-bold text-gray-800">${estadisticas.ventasHoy.toLocaleString('es-MX')}</p>
+          <p className="text-2xl font-bold text-gray-800">${stats.ventasHoy.toLocaleString('es-MX', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</p>
           <p className="text-xs text-gray-500">Ventas hoy</p>
         </div>
       </div>
 
       {/* Alertas rápidas */}
-      {(estadisticas.reembolsosPendientes > 0 || estadisticas.quejasPendientes > 0 || estadisticas.resenasPendientes > 0) && (
+      {(stats.reembolsosPendientes > 0 || stats.quejasPendientes > 0 || stats.resenasPendientes > 0) && (
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          {estadisticas.reembolsosPendientes > 0 && (
+          {stats.reembolsosPendientes > 0 && (
             <Link to="/empleado/reembolsos" className="flex items-center gap-3 bg-amber-50 border border-amber-100 rounded-xl p-3 hover:bg-amber-100 transition-colors">
               <RotateCcw size={18} className="text-amber-600" />
               <div>
-                <p className="text-sm font-semibold text-amber-800">{estadisticas.reembolsosPendientes} reembolso{estadisticas.reembolsosPendientes > 1 ? 's' : ''}</p>
+                <p className="text-sm font-semibold text-amber-800">{stats.reembolsosPendientes} reembolso{stats.reembolsosPendientes > 1 ? 's' : ''}</p>
                 <p className="text-xs text-amber-600">Pendientes de revisión</p>
               </div>
             </Link>
           )}
-          {estadisticas.quejasPendientes > 0 && (
+          {stats.quejasPendientes > 0 && (
             <Link to="/empleado/quejas" className="flex items-center gap-3 bg-red-50 border border-red-100 rounded-xl p-3 hover:bg-red-100 transition-colors">
               <MessageSquareWarning size={18} className="text-red-600" />
               <div>
-                <p className="text-sm font-semibold text-red-800">{estadisticas.quejasPendientes} queja{estadisticas.quejasPendientes > 1 ? 's' : ''}</p>
+                <p className="text-sm font-semibold text-red-800">{stats.quejasPendientes} queja{stats.quejasPendientes > 1 ? 's' : ''}</p>
                 <p className="text-xs text-red-600">Sin responder</p>
               </div>
             </Link>
           )}
-          {estadisticas.resenasPendientes > 0 && (
+          {stats.resenasPendientes > 0 && (
             <Link to="/empleado/resenas" className="flex items-center gap-3 bg-blue-50 border border-blue-100 rounded-xl p-3 hover:bg-blue-100 transition-colors">
               <Star size={18} className="text-blue-600" />
               <div>
-                <p className="text-sm font-semibold text-blue-800">{estadisticas.resenasPendientes} reseña{estadisticas.resenasPendientes > 1 ? 's' : ''}</p>
+                <p className="text-sm font-semibold text-blue-800">{stats.resenasPendientes} reseña{stats.resenasPendientes > 1 ? 's' : ''}</p>
                 <p className="text-xs text-blue-600">Pendientes de moderación</p>
               </div>
             </Link>
@@ -173,52 +253,60 @@ export default function DashboardEmpleado() {
         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
           <div className="flex items-center gap-2">
             <h3 className="font-bold text-gray-800">Promociones activas</h3>
-            <span className="text-[10px] px-2 py-0.5 rounded-full bg-pier-verde/10 text-pier-verde font-bold">{promocionesActivas.length}</span>
+            <span className="text-[10px] px-2 py-0.5 rounded-full bg-pier-verde/10 text-pier-verde font-bold">{promos.length}</span>
           </div>
           <Link to="/empleado/promociones" className="text-xs text-pier-verde hover:text-pier-verde-oscuro font-medium flex items-center gap-1">
             Gestionar <ArrowRight size={12} />
           </Link>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-gray-100">
-          {promocionesActivas.map((promo, i) => (
-            <div key={i} className="flex items-center gap-3 px-4 py-3">
-              <div className={`w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0 ${promo.badge}`}>
-                <promo.icon size={16} />
-              </div>
-              <div className="min-w-0">
-                <p className="text-sm font-semibold text-gray-800 truncate">{promo.nombre}</p>
-                <div className="flex items-center gap-2">
-                  <span className={`text-[10px] px-1.5 py-0.5 rounded font-semibold ${promo.badge}`}>{promo.detalle}</span>
-                  {promo.tiempoRestante && (
-                    <span className="text-[10px] text-gray-400 flex items-center gap-0.5"><Timer size={9} />{promo.tiempoRestante}</span>
-                  )}
+        {promos.length === 0 ? (
+          <p className="text-sm text-gray-400 text-center py-6">Sin promociones activas</p>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-gray-100">
+            {promos.map(promo => {
+              const style = getPromoStyle(promo.tipo);
+              const timeLeft = getTimeLeft(promo);
+              return (
+                <div key={promo.id} className="flex items-center gap-3 px-4 py-3">
+                  <div className={`w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0 ${style.badge}`}>
+                    <style.Icon size={16} />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-gray-800 truncate">{promo.producto_nombre || promo.titulo_banner || promo.nombre_temporada || 'Promoción'}</p>
+                    <div className="flex items-center gap-2">
+                      <span className={`text-[10px] px-1.5 py-0.5 rounded font-semibold ${style.badge}`}>{getPromoDetail(promo)}</span>
+                      {timeLeft && <span className="text-[10px] text-gray-400 flex items-center gap-0.5"><Timer size={9} />{timeLeft}</span>}
+                    </div>
+                  </div>
                 </div>
-              </div>
-            </div>
-          ))}
-        </div>
+              );
+            })}
+          </div>
+        )}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Pedidos recientes */}
-        <div className="bg-white rounded-xl border border-gray-100 shadow-sm">
-          <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
-            <h3 className="font-bold text-gray-800">Pedidos recientes</h3>
-            <Link to="/empleado/pedidos" className="text-xs text-pier-verde hover:text-pier-verde-oscuro font-medium flex items-center gap-1">
-              Ver todos <ArrowRight size={12} />
-            </Link>
-          </div>
+      {/* Pedidos recientes */}
+      <div className="bg-white rounded-xl border border-gray-100 shadow-sm">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
+          <h3 className="font-bold text-gray-800">Pedidos recientes</h3>
+          <Link to="/empleado/pedidos" className="text-xs text-pier-verde hover:text-pier-verde-oscuro font-medium flex items-center gap-1">
+            Ver todos <ArrowRight size={12} />
+          </Link>
+        </div>
+        {recientes.length === 0 ? (
+          <p className="text-sm text-gray-400 text-center py-6">Sin pedidos recientes</p>
+        ) : (
           <div className="divide-y divide-gray-50">
-            {pedidosRecientes.map((pedido, i) => {
+            {recientes.map(pedido => {
               const est = getEstadoStyle(pedido.estado);
               return (
-                <div key={i} className="flex items-center justify-between px-5 py-3 hover:bg-gray-50 transition-colors">
+                <div key={pedido.id} className="flex items-center justify-between px-5 py-3 hover:bg-gray-50 transition-colors">
                   <div>
                     <p className="text-sm font-semibold text-gray-800">{pedido.numero}</p>
-                    <p className="text-xs text-gray-400">{pedido.cliente} · {pedido.hora}</p>
+                    <p className="text-xs text-gray-400">{pedido.cliente_nombre} {pedido.cliente_apellido} · {new Date(pedido.created_at).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })}</p>
                   </div>
                   <div className="flex items-center gap-3">
-                    <p className="text-sm font-bold text-gray-800">${pedido.total}</p>
+                    <p className="text-sm font-bold text-gray-800">${parseFloat(pedido.total).toLocaleString('es-MX', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</p>
                     <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold ${est.color}`}>
                       <span className={`w-1 h-1 rounded-full ${est.dot}`} />{est.label}
                     </span>
@@ -227,33 +315,7 @@ export default function DashboardEmpleado() {
               );
             })}
           </div>
-        </div>
-
-        {/* Productos más vendidos hoy */}
-        <div className="bg-white rounded-xl border border-gray-100 shadow-sm">
-          <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
-            <h3 className="font-bold text-gray-800">Más vendidos hoy</h3>
-            <Link to="/empleado/reportes" className="text-xs text-pier-verde hover:text-pier-verde-oscuro font-medium flex items-center gap-1">
-              Ver reportes <ArrowRight size={12} />
-            </Link>
-          </div>
-          <div className="divide-y divide-gray-50">
-            {productosMasVendidos.map((prod, i) => (
-              <div key={i} className="flex items-center justify-between px-5 py-3 hover:bg-gray-50 transition-colors">
-                <div className="flex items-center gap-3">
-                  <span className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold ${
-                    i === 0 ? 'bg-pier-dorado/20 text-pier-dorado' : 'bg-gray-100 text-gray-500'
-                  }`}>{i + 1}</span>
-                  <div>
-                    <p className="text-sm font-semibold text-gray-800">{prod.nombre}</p>
-                    <p className="text-xs text-gray-400">{prod.categoria}</p>
-                  </div>
-                </div>
-                <span className="text-sm font-bold text-gray-700">{prod.vendidos} uds.</span>
-              </div>
-            ))}
-          </div>
-        </div>
+        )}
       </div>
 
       {/* Accesos rápidos */}
