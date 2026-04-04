@@ -1,92 +1,185 @@
-﻿import React, { useState } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import {
   DollarSign, ShoppingCart, Users,
-  Clock,AlertTriangle, ArrowRight, ArrowUpRight, ArrowDownRight,
+  Clock, AlertTriangle, ArrowRight, ArrowUpRight, ArrowDownRight,
   BarChart3, Eye, FileText,
-  Zap, Target, UserPlus,Timer
+  Zap, Target, UserPlus, Timer, Loader2
 } from 'lucide-react';
+
+const API_URL = import.meta.env.VITE_API_URL ||
+  (window.location.hostname === 'localhost'
+    ? 'http://localhost:5000/api'
+    : 'https://pier-reposteria-backend.onrender.com/api');
+
+const getHeaders = () => ({
+  'Authorization': `Bearer ${localStorage.getItem('pierreposteria_token')}`,
+  'Content-Type': 'application/json',
+});
 
 type Periodo = 'hoy' | 'semana' | 'mes';
 
-const DATOS: Record<Periodo, {
-  kpis: { ventas: number; ventasCambio: number; pedidos: number; pedidosCambio: number; ticket: number; ticketCambio: number; clientesNuevos: number; clientesCambio: number };
-  ventasGrafica: { label: string; actual: number; anterior: number }[];
-  meta: { actual: number; objetivo: number };
-}> = {
-  hoy: {
-    kpis: { ventas: 4850, ventasCambio: 18.3, pedidos: 15, pedidosCambio: 12.5, ticket: 323, ticketCambio: 5.2, clientesNuevos: 3, clientesCambio: 50 },
-    ventasGrafica: [
-      { label: '8am', actual: 0, anterior: 200 }, { label: '9am', actual: 430, anterior: 0 },
-      { label: '10am', actual: 460, anterior: 530 }, { label: '11am', actual: 245, anterior: 400 },
-      { label: '12pm', actual: 890, anterior: 680 }, { label: '1pm', actual: 560, anterior: 490 },
-      { label: '2pm', actual: 730, anterior: 380 }, { label: '3pm', actual: 490, anterior: 720 },
-      { label: '4pm', actual: 400, anterior: 550 }, { label: '5pm', actual: 645, anterior: 430 },
-    ],
-    meta: { actual: 4850, objetivo: 6000 },
-  },
-  semana: {
-    kpis: { ventas: 23840, ventasCambio: 12.5, pedidos: 79, pedidosCambio: 8.3, ticket: 302, ticketCambio: 3.7, clientesNuevos: 11, clientesCambio: 15.2 },
-    ventasGrafica: [
-      { label: 'Lun', actual: 2450, anterior: 2100 }, { label: 'Mar', actual: 1890, anterior: 2300 },
-      { label: 'Mié', actual: 3200, anterior: 2800 }, { label: 'Jue', actual: 2100, anterior: 2500 },
-      { label: 'Vie', actual: 4500, anterior: 3900 }, { label: 'Sáb', actual: 5800, anterior: 4200 },
-      { label: 'Dom', actual: 3900, anterior: 3400 },
-    ],
-    meta: { actual: 23840, objetivo: 25000 },
-  },
-  mes: {
-    kpis: { ventas: 83340, ventasCambio: 9.2, pedidos: 266, pedidosCambio: 6.1, ticket: 313, ticketCambio: 2.8, clientesNuevos: 42, clientesCambio: 10.5 },
-    ventasGrafica: [
-      { label: 'Sem 1', actual: 18500, anterior: 16200 }, { label: 'Sem 2', actual: 21200, anterior: 19500 },
-      { label: 'Sem 3', actual: 19800, anterior: 18900 }, { label: 'Sem 4', actual: 23840, anterior: 21300 },
-    ],
-    meta: { actual: 83340, objetivo: 90000 },
-  },
+interface Pedido {
+  id: number;
+  numero: string;
+  total: string;
+  estado: string;
+  created_at: string;
+  cliente_nombre: string;
+  cliente_apellido: string;
+  cliente_email: string;
+  estado_pago: string;
+}
+
+interface Empleado {
+  id: number;
+  nombre: string;
+  apellido: string;
+  email: string;
+  activo: boolean;
+}
+
+interface Alerta {
+  tipo: 'urgente' | 'aviso' | 'info';
+  mensaje: string;
+  link: string;
+}
+
+interface PeriodRange { start: Date; end: Date; }
+
+const getPeriodRange = (periodo: Periodo): { current: PeriodRange; previous: PeriodRange } => {
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59);
+  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0);
+
+  if (periodo === 'hoy') {
+    const yesterday = new Date(todayStart);
+    yesterday.setDate(yesterday.getDate() - 1);
+    const yesterdayEnd = new Date(yesterday);
+    yesterdayEnd.setHours(23, 59, 59);
+    return { current: { start: todayStart, end: today }, previous: { start: yesterday, end: yesterdayEnd } };
+  }
+  if (periodo === 'semana') {
+    const dayOfWeek = (now.getDay() + 6) % 7;
+    const mondayThis = new Date(today);
+    mondayThis.setDate(today.getDate() - dayOfWeek);
+    mondayThis.setHours(0, 0, 0, 0);
+    const mondayPrev = new Date(mondayThis);
+    mondayPrev.setDate(mondayPrev.getDate() - 7);
+    const sundayPrev = new Date(mondayThis);
+    sundayPrev.setDate(sundayPrev.getDate() - 1);
+    sundayPrev.setHours(23, 59, 59);
+    return { current: { start: mondayThis, end: today }, previous: { start: mondayPrev, end: sundayPrev } };
+  }
+  // mes
+  const startThis = new Date(now.getFullYear(), now.getMonth(), 1);
+  const startPrev = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  const endPrev = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59);
+  return { current: { start: startThis, end: today }, previous: { start: startPrev, end: endPrev } };
 };
 
-const operaciones = {
-  pedidosActivos: 10, enPreparacion: 3, listos: 2, completadosHoy: 12,
-  tiempoPromPrep: 42, canceladosHoy: 1, reembolsosPendientes: 2,
+const inRange = (dateStr: string, range: PeriodRange) => {
+  const d = new Date(dateStr);
+  return d >= range.start && d <= range.end;
 };
 
-const topProductos = [
-  { nombre: 'Cheesecake Oreo', vendidos: 12, ingresos: 5160 },
-  { nombre: 'Tres Leches Durazno', vendidos: 10, ingresos: 4000 },
-  { nombre: 'Chocoflan', vendidos: 9, ingresos: 3420 },
-  { nombre: 'Cheesecake Ferrero', vendidos: 8, ingresos: 3920 },
-  { nombre: 'Frappe Moka', vendidos: 18, ingresos: 1260 },
-];
-
-const satisfaccion = {
-  rating: 4.8, totalResenas: 156, positivas: 89, neutras: 8, negativas: 3,
-  quejasPendientes: 2, tiempoRespuesta: 8, nps: 72,
-};
-
-const finanzas = {
-  ingresosBrutos: 83340, reembolsos: 1065, comisionesStripe: 2500, ingresosNetos: 79775,
-};
-
-const alertas = [
-  { tipo: 'urgente', mensaje: 'Queja TK-005 lleva 5 días sin respuesta', link: '/gerencia/supervision' },
-  { tipo: 'urgente', mensaje: '2 reembolsos pendientes de aprobación', link: '/gerencia/supervision' },
-  { tipo: 'aviso', mensaje: '3 pedidos exceden tiempo promedio de preparación', link: '/gerencia/supervision' },
-  { tipo: 'info', mensaje: 'Promoción "Semana del Tres Leches" vence en 5 días', link: '/gerencia/supervision' },
-];
-
-const empleadosActivos = [
-  { nombre: 'María López', pedidos: 28, eficiencia: 95 },
-  { nombre: 'Carlos Vega', pedidos: 22, eficiencia: 88 },
-  { nombre: 'Alexander Hernández', pedidos: 18, eficiencia: 92 },
-];
+const isToday = (dateStr: string) => new Date(dateStr).toDateString() === new Date().toDateString();
 
 const DashboardGerencia: React.FC = () => {
   const { user } = useAuth();
   const [periodo, setPeriodo] = useState<Periodo>('semana');
-  const datos = DATOS[periodo];
-  const maxVenta = Math.max(...datos.ventasGrafica.map(d => Math.max(d.actual, d.anterior)));
-  const metaPorcentaje = Math.round((datos.meta.actual / datos.meta.objetivo) * 100);
+  const [pedidos, setPedidos] = useState<Pedido[]>([]);
+  const [empleados, setEmpleados] = useState<Empleado[]>([]);
+  const [alertas, setAlertas] = useState<Alerta[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const cargarDatos = useCallback(async () => {
+    try {
+      setLoading(true);
+      const h = getHeaders();
+      const [pedidosR, reembolsosR, quejasR, empleadosR, pagosR] = await Promise.all([
+        fetch(`${API_URL}/pedidos?limite=500`, { headers: h }).then(r => r.json()),
+        fetch(`${API_URL}/reembolsos`, { headers: h }).then(r => r.json()),
+        fetch(`${API_URL}/quejas`, { headers: h }).then(r => r.json()),
+        fetch(`${API_URL}/usuarios?rol=empleado`, { headers: h }).then(r => r.json()),
+        fetch(`${API_URL}/reportes/kpis`, { headers: h }).then(r => r.json()).catch(() => ({ success: false })),
+      ]);
+
+      setPedidos(pedidosR.pedidos || []);
+      setEmpleados((empleadosR.usuarios || []).filter((u: Empleado) => u.activo));
+
+      // Build alerts from real data
+      const newAlertas: Alerta[] = [];
+      const reembolsosPend = (reembolsosR.reembolsos || []).filter((r: { estado: string }) => r.estado === 'pendiente');
+      const quejasPend = (quejasR.quejas || []).filter((q: { estado: string }) => q.estado === 'pendiente');
+      if (reembolsosPend.length > 0) newAlertas.push({ tipo: 'urgente', mensaje: `${reembolsosPend.length} reembolso${reembolsosPend.length > 1 ? 's' : ''} pendiente${reembolsosPend.length > 1 ? 's' : ''} de aprobación`, link: '/gerencia/supervision' });
+      if (quejasPend.length > 0) newAlertas.push({ tipo: 'urgente', mensaje: `${quejasPend.length} queja${quejasPend.length > 1 ? 's' : ''} sin responder`, link: '/gerencia/supervision' });
+      const pedidosLentos = (pedidosR.pedidos || []).filter((p: Pedido) => p.estado === 'en_preparacion');
+      if (pedidosLentos.length > 0) newAlertas.push({ tipo: 'aviso', mensaje: `${pedidosLentos.length} pedido${pedidosLentos.length > 1 ? 's' : ''} en preparación`, link: '/gerencia/supervision' });
+      setAlertas(newAlertas);
+    } catch (error) {
+      console.error('Error cargando dashboard:', error);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { cargarDatos(); }, [cargarDatos]);
+
+  const datos = useMemo(() => {
+    const ranges = getPeriodRange(periodo);
+    const curr = pedidos.filter(p => inRange(p.created_at, ranges.current) && p.estado !== 'cancelado');
+    const prev = pedidos.filter(p => inRange(p.created_at, ranges.previous) && p.estado !== 'cancelado');
+    const ventasC = curr.reduce((s, p) => s + parseFloat(p.total), 0);
+    const ventasP = prev.reduce((s, p) => s + parseFloat(p.total), 0);
+    const ticketC = curr.length > 0 ? Math.round(ventasC / curr.length) : 0;
+    const ticketP = prev.length > 0 ? Math.round(ventasP / prev.length) : 0;
+    const clientesC = new Set(curr.map(p => p.cliente_email)).size;
+    const clientesP = new Set(prev.map(p => p.cliente_email)).size;
+    const cambio = (c: number, p: number) => p > 0 ? Math.round(((c - p) / p) * 1000) / 10 : c > 0 ? 100 : 0;
+
+    // Chart data
+    const groups: Record<string, { actual: number; pedidos: number }> = {};
+    curr.forEach(p => {
+      const d = new Date(p.created_at);
+      let label: string;
+      if (periodo === 'hoy') label = `${d.getHours()}:00`;
+      else if (periodo === 'semana') label = d.toLocaleDateString('es-MX', { weekday: 'short' });
+      else label = `Sem ${Math.ceil(d.getDate() / 7)}`;
+      if (!groups[label]) groups[label] = { actual: 0, pedidos: 0 };
+      groups[label].actual += parseFloat(p.total);
+      groups[label].pedidos += 1;
+    });
+    const ventasGrafica = Object.entries(groups).map(([label, data]) => ({ label, ...data }));
+
+    // Operaciones
+    const enPrep = pedidos.filter(p => p.estado === 'en_preparacion').length;
+    const listos = pedidos.filter(p => p.estado === 'listo').length;
+    const completadosHoy = pedidos.filter(p => p.estado === 'completado' && isToday(p.created_at)).length;
+    const canceladosHoy = pedidos.filter(p => p.estado === 'cancelado' && isToday(p.created_at)).length;
+
+    // Meta (estimated)
+    const metaObjetivo = periodo === 'hoy' ? 6000 : periodo === 'semana' ? 25000 : 90000;
+
+    return {
+      kpis: { ventas: ventasC, ventasCambio: cambio(ventasC, ventasP), pedidos: curr.length, pedidosCambio: cambio(curr.length, prev.length), ticket: ticketC, ticketCambio: cambio(ticketC, ticketP), clientesNuevos: clientesC, clientesCambio: cambio(clientesC, clientesP) },
+      ventasGrafica,
+      operaciones: { enPreparacion: enPrep, listos, completadosHoy, canceladosHoy },
+      meta: { actual: ventasC, objetivo: metaObjetivo },
+    };
+  }, [pedidos, periodo]);
+
+  const maxVenta = datos.ventasGrafica.length > 0 ? Math.max(...datos.ventasGrafica.map(d => d.actual)) : 1;
+  const metaPorcentaje = datos.meta.objetivo > 0 ? Math.round((datos.meta.actual / datos.meta.objetivo) * 100) : 0;
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-[60vh]">
+        <Loader2 className="w-8 h-8 animate-spin text-[#1a2744] mx-auto" />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -111,10 +204,10 @@ const DashboardGerencia: React.FC = () => {
       {/* KPIs */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {[
-          { icon: DollarSign, label: 'Ventas', valor: `$${datos.kpis.ventas.toLocaleString('es-MX')}`, cambio: datos.kpis.ventasCambio, bg: 'bg-green-50', color: 'text-green-600' },
+          { icon: DollarSign, label: 'Ventas', valor: `$${datos.kpis.ventas.toLocaleString('es-MX', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`, cambio: datos.kpis.ventasCambio, bg: 'bg-green-50', color: 'text-green-600' },
           { icon: ShoppingCart, label: 'Pedidos', valor: datos.kpis.pedidos, cambio: datos.kpis.pedidosCambio, bg: 'bg-blue-50', color: 'text-blue-600' },
           { icon: Target, label: 'Ticket promedio', valor: `$${datos.kpis.ticket}`, cambio: datos.kpis.ticketCambio, bg: 'bg-purple-50', color: 'text-purple-600' },
-          { icon: UserPlus, label: 'Clientes nuevos', valor: datos.kpis.clientesNuevos, cambio: datos.kpis.clientesCambio, bg: 'bg-pier-dorado/10', color: 'text-pier-dorado' },
+          { icon: UserPlus, label: 'Clientes', valor: datos.kpis.clientesNuevos, cambio: datos.kpis.clientesCambio, bg: 'bg-pier-dorado/10', color: 'text-pier-dorado' },
         ].map((kpi, i) => (
           <div key={i} className="bg-white rounded-xl p-5 border border-gray-100 shadow-sm">
             <div className="flex items-center justify-between mb-3">
@@ -148,32 +241,28 @@ const DashboardGerencia: React.FC = () => {
         {/* Gráfica de ventas */}
         <div className="lg:col-span-2 bg-white rounded-xl p-6 border border-gray-100 shadow-sm">
           <div className="flex items-center justify-between mb-4">
-            <h3 className="text-lg font-bold text-gray-800">Ventas vs período anterior</h3>
-            <div className="flex items-center gap-4 text-xs">
-              <span className="flex items-center gap-1.5"><span className="w-3 h-1.5 rounded-full bg-blue-500" /> Actual</span>
-              <span className="flex items-center gap-1.5"><span className="w-3 h-1.5 rounded-full bg-gray-300" /> Anterior</span>
-            </div>
+            <h3 className="text-lg font-bold text-gray-800">Ventas del período</h3>
           </div>
-          <div className="flex items-end gap-2 h-48">
-            {datos.ventasGrafica.map((d, i) => (
-              <div key={i} className="flex-1 flex flex-col items-center gap-1">
-                <div className="w-full flex gap-0.5" style={{ height: '160px' }}>
-                  <div className="flex-1 rounded-t relative" style={{ height: '100%' }}>
-                    <div className="absolute bottom-0 w-full bg-gray-300/60 rounded-t transition-all duration-500" style={{ height: `${(d.anterior / maxVenta) * 160}px` }} />
-                  </div>
-                  <div className="flex-1 rounded-t relative" style={{ height: '100%' }}>
+          {datos.ventasGrafica.length === 0 ? (
+            <div className="h-48 flex items-center justify-center"><p className="text-sm text-gray-400">Sin datos para este período</p></div>
+          ) : (
+            <div className="flex items-end gap-2 h-48">
+              {datos.ventasGrafica.map((d, i) => (
+                <div key={i} className="flex-1 flex flex-col items-center gap-1">
+                  <p className="text-[10px] font-bold text-gray-700">{d.actual >= 1000 ? `$${(d.actual / 1000).toFixed(1)}k` : `$${Math.round(d.actual)}`}</p>
+                  <div className="w-full rounded-t relative" style={{ height: '160px' }}>
                     <div className="absolute bottom-0 w-full bg-gradient-to-t from-blue-600 to-blue-400 rounded-t transition-all duration-500" style={{ height: `${(d.actual / maxVenta) * 160}px` }} />
                   </div>
+                  <p className="text-[10px] text-gray-500 font-medium">{d.label}</p>
                 </div>
-                <p className="text-[10px] text-gray-500 font-medium">{d.label}</p>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
           {/* Meta */}
           <div className="mt-4 pt-4 border-t border-gray-100">
             <div className="flex items-center justify-between mb-2">
               <p className="text-sm font-medium text-gray-700">Meta {periodo === 'hoy' ? 'del día' : periodo === 'semana' ? 'semanal' : 'mensual'}</p>
-              <p className="text-sm font-bold text-gray-800">${datos.meta.actual.toLocaleString('es-MX')} / ${datos.meta.objetivo.toLocaleString('es-MX')}</p>
+              <p className="text-sm font-bold text-gray-800">${datos.meta.actual.toLocaleString('es-MX', { maximumFractionDigits: 0 })} / ${datos.meta.objetivo.toLocaleString('es-MX')}</p>
             </div>
             <div className="w-full bg-gray-100 rounded-full h-3">
               <div className={`h-3 rounded-full transition-all duration-700 ${metaPorcentaje >= 100 ? 'bg-green-500' : metaPorcentaje >= 80 ? 'bg-blue-500' : 'bg-yellow-500'}`}
@@ -183,136 +272,82 @@ const DashboardGerencia: React.FC = () => {
           </div>
         </div>
 
-        {/* Panel derecho: Operaciones */}
-        <div className="space-y-6">
-          <div className="bg-white rounded-xl p-5 border border-gray-100 shadow-sm">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="font-bold text-gray-800">Operaciones</h3>
-              <Link to="/gerencia/supervision" className="text-xs text-blue-600 font-medium flex items-center gap-1">Ver <ArrowRight size={12} /></Link>
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              {[
-                { val: operaciones.enPreparacion, label: 'En preparación', color: 'bg-blue-50 text-blue-600' },
-                { val: operaciones.listos, label: 'Listos', color: 'bg-green-50 text-green-600' },
-                { val: operaciones.completadosHoy, label: 'Completados hoy', color: 'bg-gray-100 text-gray-600' },
-                { val: operaciones.canceladosHoy, label: 'Cancelados hoy', color: 'bg-red-50 text-red-600' },
-              ].map((o, i) => (
-                <div key={i} className={`p-3 rounded-xl text-center ${o.color}`}>
-                  <p className="text-xl font-bold">{o.val}</p>
-                  <p className="text-[10px] font-medium">{o.label}</p>
-                </div>
-              ))}
-            </div>
-            <div className="mt-3 flex items-center justify-between p-3 bg-gray-50 rounded-xl">
-              <span className="text-xs text-gray-500 flex items-center gap-1"><Timer size={12} /> Tiempo prom. prep.</span>
-              <span className="text-sm font-bold text-gray-800">{operaciones.tiempoPromPrep} min</span>
-            </div>
+        {/* Operaciones */}
+        <div className="bg-white rounded-xl p-5 border border-gray-100 shadow-sm">
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="font-bold text-gray-800">Operaciones</h3>
+            <Link to="/gerencia/supervision" className="text-xs text-blue-600 font-medium flex items-center gap-1">Ver <ArrowRight size={12} /></Link>
           </div>
-
-          {/* Satisfacción rápida */}
-          <div className="bg-white rounded-xl p-5 border border-gray-100 shadow-sm">
-            <h3 className="font-bold text-gray-800 mb-3">Satisfacción</h3>
-            <div className="flex items-center gap-4 mb-3">
-              <div className="text-center">
-                <p className="text-3xl font-bold text-pier-dorado">{satisfaccion.rating}</p>
-                <p className="text-[10px] text-gray-500">Rating</p>
-              </div>
-              <div className="flex-1 space-y-1.5">
-                {[
-                  { label: 'Positivas', val: satisfaccion.positivas, color: 'bg-green-500', total: 100 },
-                  { label: 'Neutras', val: satisfaccion.neutras, color: 'bg-gray-400', total: 100 },
-                  { label: 'Negativas', val: satisfaccion.negativas, color: 'bg-red-500', total: 100 },
-                ].map((r, i) => (
-                  <div key={i} className="flex items-center gap-2">
-                    <span className="text-[10px] text-gray-500 w-16">{r.label}</span>
-                    <div className="flex-1 bg-gray-100 rounded-full h-1.5">
-                      <div className={`h-1.5 rounded-full ${r.color}`} style={{ width: `${r.val}%` }} />
-                    </div>
-                    <span className="text-[10px] font-bold text-gray-600">{r.val}%</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-            <div className="flex items-center justify-between text-xs">
-              <span className="text-gray-500">NPS Score</span>
-              <span className={`font-bold ${satisfaccion.nps >= 50 ? 'text-green-600' : 'text-yellow-600'}`}>{satisfaccion.nps}</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Top productos */}
-        <div className="bg-white rounded-xl border border-gray-100 shadow-sm">
-          <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
-            <h3 className="font-bold text-gray-800">Top productos</h3>
-            <Link to="/gerencia/reportes" className="text-xs text-blue-600 font-medium flex items-center gap-1">Reportes <ArrowRight size={12} /></Link>
-          </div>
-          <div className="divide-y divide-gray-50">
-            {topProductos.map((p, i) => (
-              <div key={i} className="flex items-center justify-between px-5 py-3">
-                <div className="flex items-center gap-3">
-                  <span className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold ${i === 0 ? 'bg-pier-dorado/20 text-pier-dorado' : 'bg-gray-100 text-gray-500'}`}>{i + 1}</span>
-                  <p className="text-sm font-medium text-gray-800">{p.nombre}</p>
-                </div>
-                <div className="text-right">
-                  <p className="text-sm font-bold text-gray-800">{p.vendidos} uds.</p>
-                  <p className="text-[10px] text-gray-400">${p.ingresos.toLocaleString('es-MX')}</p>
-                </div>
+          <div className="grid grid-cols-2 gap-3">
+            {[
+              { val: datos.operaciones.enPreparacion, label: 'En preparación', color: 'bg-blue-50 text-blue-600' },
+              { val: datos.operaciones.listos, label: 'Listos', color: 'bg-green-50 text-green-600' },
+              { val: datos.operaciones.completadosHoy, label: 'Completados hoy', color: 'bg-gray-100 text-gray-600' },
+              { val: datos.operaciones.canceladosHoy, label: 'Cancelados hoy', color: 'bg-red-50 text-red-600' },
+            ].map((o, i) => (
+              <div key={i} className={`p-3 rounded-xl text-center ${o.color}`}>
+                <p className="text-xl font-bold">{o.val}</p>
+                <p className="text-[10px] font-medium">{o.label}</p>
               </div>
             ))}
           </div>
         </div>
+      </div>
 
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Empleados */}
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm">
           <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
             <h3 className="font-bold text-gray-800">Empleados activos</h3>
             <Link to="/gerencia/usuarios" className="text-xs text-blue-600 font-medium flex items-center gap-1">Gestionar <ArrowRight size={12} /></Link>
           </div>
-          <div className="divide-y divide-gray-50">
-            {empleadosActivos.map((e, i) => (
-              <div key={i} className="flex items-center justify-between px-5 py-3">
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 bg-gradient-to-br from-[#1a2744] to-[#2a4060] rounded-lg flex items-center justify-center text-white text-[10px] font-bold">
-                    {e.nombre.split(' ').map(n => n[0]).join('')}
+          {empleados.length === 0 ? (
+            <p className="text-sm text-gray-400 text-center py-6">Sin empleados registrados</p>
+          ) : (
+            <div className="divide-y divide-gray-50">
+              {empleados.slice(0, 5).map(emp => (
+                <div key={emp.id} className="flex items-center justify-between px-5 py-3">
+                  <div className="flex items-center gap-3">
+                    <div className="w-8 h-8 bg-gradient-to-br from-[#1a2744] to-[#2a4060] rounded-lg flex items-center justify-center text-white text-[10px] font-bold">
+                      {emp.nombre.charAt(0)}{emp.apellido?.charAt(0) || ''}
+                    </div>
+                    <div>
+                      <p className="text-sm font-medium text-gray-800">{emp.nombre} {emp.apellido}</p>
+                      <p className="text-xs text-gray-400">{emp.email}</p>
+                    </div>
                   </div>
-                  <div>
-                    <p className="text-sm font-medium text-gray-800">{e.nombre}</p>
-                    <p className="text-xs text-gray-400">{e.pedidos} pedidos procesados</p>
-                  </div>
+                  <span className="text-xs font-bold px-2 py-1 rounded-lg bg-green-50 text-green-700">Activo</span>
                 </div>
-                <span className={`text-xs font-bold px-2 py-1 rounded-lg ${e.eficiencia >= 90 ? 'bg-green-50 text-green-700' : 'bg-yellow-50 text-yellow-700'}`}>
-                  {e.eficiencia}%
-                </span>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
 
-        {/* Finanzas */}
+        {/* Finanzas del período */}
         <div className="bg-white rounded-xl p-5 border border-gray-100 shadow-sm">
-          <h3 className="font-bold text-gray-800 mb-4">Finanzas del mes</h3>
+          <h3 className="font-bold text-gray-800 mb-4">Resumen financiero</h3>
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <span className="text-sm text-gray-500">Ingresos brutos</span>
-              <span className="text-sm font-bold text-gray-800">${finanzas.ingresosBrutos.toLocaleString('es-MX')}</span>
+              <span className="text-sm text-gray-500">Ingresos del período</span>
+              <span className="text-sm font-bold text-gray-800">${datos.kpis.ventas.toLocaleString('es-MX', { maximumFractionDigits: 0 })}</span>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-sm text-red-500">Reembolsos</span>
-              <span className="text-sm font-medium text-red-600">-${finanzas.reembolsos.toLocaleString('es-MX')}</span>
+              <span className="text-sm text-gray-500">Pedidos totales</span>
+              <span className="text-sm font-medium text-gray-600">{datos.kpis.pedidos}</span>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-sm text-gray-500">Comisiones Stripe</span>
-              <span className="text-sm font-medium text-gray-600">-${finanzas.comisionesStripe.toLocaleString('es-MX')}</span>
+              <span className="text-sm text-gray-500">Ticket promedio</span>
+              <span className="text-sm font-medium text-gray-600">${datos.kpis.ticket}</span>
             </div>
-            <div className="border-t border-gray-100 pt-3 flex items-center justify-between">
-              <span className="text-sm font-bold text-gray-800">Ingresos netos</span>
-              <span className="text-lg font-bold text-green-600">${finanzas.ingresosNetos.toLocaleString('es-MX')}</span>
+            <div className="flex items-center justify-between">
+              <span className="text-sm text-gray-500">Clientes únicos</span>
+              <span className="text-sm font-medium text-gray-600">{datos.kpis.clientesNuevos}</span>
             </div>
-          </div>
-          <div className="mt-4 p-3 bg-green-50 rounded-xl text-center">
-            <p className="text-xs text-green-700">Margen neto: <span className="font-bold">{Math.round((finanzas.ingresosNetos / finanzas.ingresosBrutos) * 100)}%</span></p>
+            <div className="border-t border-gray-100 pt-3">
+              <div className="p-3 bg-green-50 rounded-xl text-center">
+                <p className="text-xs text-green-700">Cambio vs período anterior: <span className={`font-bold ${datos.kpis.ventasCambio >= 0 ? 'text-green-700' : 'text-red-600'}`}>{datos.kpis.ventasCambio >= 0 ? '+' : ''}{datos.kpis.ventasCambio}%</span></p>
+              </div>
+            </div>
           </div>
         </div>
       </div>

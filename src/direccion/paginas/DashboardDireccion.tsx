@@ -1,57 +1,332 @@
-﻿import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import {
   DollarSign, ShoppingCart, Users, Star, ArrowUpRight, ArrowDownRight,
   ArrowRight, Crown, Shield, Settings, Plug, BarChart3, Gift, Palette,
-   AlertTriangle, Clock
+  AlertTriangle, Clock, Loader2
 } from 'lucide-react';
 
 type Periodo = 'mes' | 'trimestre' | 'anual';
 
-const DATOS: Record<Periodo, {
-  kpis: { ingresos: number; cambio: number; pedidos: number; pedCambio: number; clientesTotal: number; cliCambio: number; rating: number; ratCambio: number };
-  grafica: { label: string; ingresos: number }[];
-  proyeccion: { actual: number; proyectado: number; objetivo: number };
-}> = {
-  mes: {
-    kpis: { ingresos: 79775, cambio: 9.2, pedidos: 266, pedCambio: 6.1, clientesTotal: 252, cliCambio: 10.5, rating: 4.8, ratCambio: 0.1 },
-    grafica: [{ label: 'Sem 1', ingresos: 17500 }, { label: 'Sem 2', ingresos: 20100 }, { label: 'Sem 3', ingresos: 18800 }, { label: 'Sem 4', ingresos: 23375 }],
-    proyeccion: { actual: 79775, proyectado: 85000, objetivo: 90000 },
-  },
-  trimestre: {
-    kpis: { ingresos: 237000, cambio: 18.7, pedidos: 781, pedCambio: 14.2, clientesTotal: 401, cliCambio: 22.1, rating: 4.8, ratCambio: 0.2 },
-    grafica: [{ label: 'Dic', ingresos: 90000 }, { label: 'Ene', ingresos: 68000 }, { label: 'Feb', ingresos: 79000 }],
-    proyeccion: { actual: 237000, proyectado: 260000, objetivo: 270000 },
-  },
-  anual: {
-    kpis: { ingresos: 845000, cambio: 0, pedidos: 2780, pedCambio: 0, clientesTotal: 420, cliCambio: 0, rating: 4.8, ratCambio: 0 },
-    grafica: [{ label: 'Sep', ingresos: 42000 }, { label: 'Oct', ingresos: 58000 }, { label: 'Nov', ingresos: 74000 }, { label: 'Dic', ingresos: 90000 }, { label: 'Ene', ingresos: 68000 }, { label: 'Feb', ingresos: 79000 }],
-    proyeccion: { actual: 845000, proyectado: 1200000, objetivo: 1000000 },
-  },
-};
+interface Pedido {
+  id: number;
+  numero: string;
+  total: string;
+  estado: string;
+  created_at: string;
+  cliente_email: string;
+  estado_pago: string;
+}
+
+interface Usuario {
+  id: number;
+  nombre: string;
+  apellido: string;
+  rol: string;
+  activo: boolean;
+}
+
+interface Reembolso {
+  estado: string;
+  monto: number;
+}
+
+interface Queja {
+  estado: string;
+}
+
+interface Resena {
+  calificacion: number;
+}
+
+interface DateRange {
+  start: Date;
+  end: Date;
+}
+
+interface PeriodRange {
+  current: DateRange;
+  previous: DateRange | null;
+}
+
+interface RolResumen {
+  rol: string;
+  total: number;
+  activos: number;
+  color: string;
+}
+
+interface Alerta {
+  tipo: 'urgente' | 'aviso' | 'info';
+  msg: string;
+  link: string;
+}
+
+interface GraficaItem {
+  label: string;
+  ingresos: number;
+}
+
+const API_URL = import.meta.env.VITE_API_URL ||
+  (window.location.hostname === 'localhost'
+    ? 'http://localhost:5000/api'
+    : 'https://pier-reposteria-backend.onrender.com/api');
+
+const getHeaders = (): Record<string, string> => ({
+  'Authorization': `Bearer ${localStorage.getItem('pierreposteria_token')}`,
+  'Content-Type': 'application/json',
+});
 
 const salud = { stripe: 'activo', brevo: 'activo', googleOAuth: 'activo', uptime: '99.8%' };
 
-const alertas = [
-  { tipo: 'urgente', msg: '3 intentos fallidos de login desde IP sospechosa', link: '/direccion/configuracion' },
-  { tipo: 'aviso', msg: 'Certificado SSL vence en 30 días', link: '/direccion/integraciones' },
-  { tipo: 'info', msg: 'Sorteo "Mes del Amor" pendiente de ejecutar', link: '/direccion/sorteos' },
-];
+const getPeriodRange = (periodo: Periodo): PeriodRange => {
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59);
 
-const rolesResumen = [
-  { rol: 'Clientes', total: 420, activos: 312, color: 'bg-green-50 text-green-700' },
-  { rol: 'Empleados', total: 4, activos: 3, color: 'bg-blue-50 text-blue-700' },
-  { rol: 'Gerencia', total: 1, activos: 1, color: 'bg-indigo-50 text-indigo-700' },
-  { rol: 'Dirección', total: 1, activos: 1, color: 'bg-purple-50 text-purple-700' },
-];
+  if (periodo === 'mes') {
+    const startThis = new Date(now.getFullYear(), now.getMonth(), 1);
+    const startPrev = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    const endPrev = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59);
+    return {
+      current: { start: startThis, end: today },
+      previous: { start: startPrev, end: endPrev },
+    };
+  }
+
+  if (periodo === 'trimestre') {
+    const currentQuarter = Math.floor(now.getMonth() / 3);
+    const startThis = new Date(now.getFullYear(), currentQuarter * 3, 1);
+    const prevQuarterStart = new Date(now.getFullYear(), (currentQuarter - 1) * 3, 1);
+    const prevQuarterEnd = new Date(now.getFullYear(), currentQuarter * 3, 0, 23, 59, 59);
+    return {
+      current: { start: startThis, end: today },
+      previous: { start: prevQuarterStart, end: prevQuarterEnd },
+    };
+  }
+
+  // anual
+  const startYear = new Date(now.getFullYear(), 0, 1);
+  return {
+    current: { start: startYear, end: today },
+    previous: null,
+  };
+};
+
+const filterPedidosByRange = (pedidos: Pedido[], range: DateRange): Pedido[] => {
+  return pedidos.filter(p => {
+    const d = new Date(p.created_at);
+    return d >= range.start && d <= range.end;
+  });
+};
+
+const computeIngresos = (pedidos: Pedido[]): number => {
+  return pedidos.reduce((sum, p) => sum + parseFloat(p.total || '0'), 0);
+};
+
+const computePercentChange = (current: number, previous: number): number => {
+  if (previous === 0) return current > 0 ? 100 : 0;
+  return Math.round(((current - previous) / previous) * 1000) / 10;
+};
+
+const buildGraficaData = (pedidos: Pedido[], periodo: Periodo): GraficaItem[] => {
+  if (periodo === 'mes') {
+    const weeks: GraficaItem[] = [];
+    const range = getPeriodRange('mes');
+    const start = range.current.start;
+    for (let w = 0; w < 4; w++) {
+      const wStart = new Date(start.getFullYear(), start.getMonth(), 1 + w * 7);
+      const wEnd = w < 3
+        ? new Date(start.getFullYear(), start.getMonth(), 1 + (w + 1) * 7 - 1, 23, 59, 59)
+        : new Date(start.getFullYear(), start.getMonth() + 1, 0, 23, 59, 59);
+      const weekPedidos = filterPedidosByRange(pedidos, { start: wStart, end: wEnd });
+      weeks.push({ label: `Sem ${w + 1}`, ingresos: computeIngresos(weekPedidos) });
+    }
+    return weeks;
+  }
+
+  if (periodo === 'trimestre') {
+    const range = getPeriodRange('trimestre');
+    const startMonth = range.current.start.getMonth();
+    const year = range.current.start.getFullYear();
+    const months: GraficaItem[] = [];
+    const monthNames = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+    for (let m = 0; m < 3; m++) {
+      const mStart = new Date(year, startMonth + m, 1);
+      const mEnd = new Date(year, startMonth + m + 1, 0, 23, 59, 59);
+      const mPedidos = filterPedidosByRange(pedidos, { start: mStart, end: mEnd });
+      months.push({ label: monthNames[mStart.getMonth()], ingresos: computeIngresos(mPedidos) });
+    }
+    return months;
+  }
+
+  // anual - by month from Jan to current
+  const now = new Date();
+  const monthNames = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+  const months: GraficaItem[] = [];
+  for (let m = 0; m <= now.getMonth(); m++) {
+    const mStart = new Date(now.getFullYear(), m, 1);
+    const mEnd = new Date(now.getFullYear(), m + 1, 0, 23, 59, 59);
+    const mPedidos = filterPedidosByRange(pedidos, { start: mStart, end: mEnd });
+    months.push({ label: monthNames[m], ingresos: computeIngresos(mPedidos) });
+  }
+  return months;
+};
 
 const DashboardDireccion: React.FC = () => {
   const { user } = useAuth();
   const [periodo, setPeriodo] = useState<Periodo>('trimestre');
-  const d = DATOS[periodo];
-  const maxIng = Math.max(...d.grafica.map(g => g.ingresos));
-  const proyPct = Math.round((d.proyeccion.actual / d.proyeccion.objetivo) * 100);
+  const [loading, setLoading] = useState(true);
+
+  const [allPedidos, setAllPedidos] = useState<Pedido[]>([]);
+  const [usuarios, setUsuarios] = useState<Usuario[]>([]);
+  const [reembolsos, setReembolsos] = useState<Reembolso[]>([]);
+  const [quejas, setQuejas] = useState<Queja[]>([]);
+  const [resenas, setResenas] = useState<Resena[]>([]);
+
+  const fetchData = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [pedidosRes, usuariosRes, reembolsosRes, quejasRes, resenasRes] = await Promise.all([
+        fetch(`${API_URL}/pedidos?limite=500`, { headers: getHeaders() }),
+        fetch(`${API_URL}/usuarios`, { headers: getHeaders() }),
+        fetch(`${API_URL}/reembolsos`, { headers: getHeaders() }),
+        fetch(`${API_URL}/quejas`, { headers: getHeaders() }),
+        fetch(`${API_URL}/resenas`, { headers: getHeaders() }),
+      ]);
+
+      const pedidosData = await pedidosRes.json();
+      const usuariosData = await usuariosRes.json();
+      const reembolsosData = await reembolsosRes.json();
+      const quejasData = await quejasRes.json();
+      const resenasData = await resenasRes.json();
+
+      if (pedidosData.success) setAllPedidos(pedidosData.pedidos || []);
+      if (usuariosData.success) setUsuarios(usuariosData.usuarios || []);
+      if (reembolsosData.success) setReembolsos(reembolsosData.reembolsos || []);
+      if (quejasData.success) setQuejas(quejasData.quejas || []);
+      if (resenasData.success) setResenas(resenasData.resenas || []);
+    } catch (err) {
+      console.error('Error fetching dashboard data:', err);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchData();
+  }, [fetchData]);
+
+  // --- Compute KPIs based on period ---
+  const range = getPeriodRange(periodo);
+  const currentPedidos = filterPedidosByRange(allPedidos, range.current);
+  const previousPedidos = range.previous ? filterPedidosByRange(allPedidos, range.previous) : [];
+
+  const ingresosCurrent = computeIngresos(currentPedidos);
+  const ingresosPrev = computeIngresos(previousPedidos);
+  const ingresosChange = range.previous ? computePercentChange(ingresosCurrent, ingresosPrev) : 0;
+
+  const pedidosCurrent = currentPedidos.length;
+  const pedidosPrev = previousPedidos.length;
+  const pedidosChange = range.previous ? computePercentChange(pedidosCurrent, pedidosPrev) : 0;
+
+  // Clientes totales from usuarios
+  const clientesTotal = usuarios.filter(u => u.rol === 'cliente').length;
+  const clientesActivos = usuarios.filter(u => u.rol === 'cliente' && u.activo).length;
+  // For change, we use unique emails in pedidos current vs previous
+  const uniqueEmailsCurrent = new Set(currentPedidos.map(p => p.cliente_email)).size;
+  const uniqueEmailsPrev = range.previous ? new Set(previousPedidos.map(p => p.cliente_email)).size : 0;
+  const clientesChange = range.previous ? computePercentChange(uniqueEmailsCurrent, uniqueEmailsPrev) : 0;
+
+  // Rating
+  const avgRating = resenas.length > 0
+    ? Math.round((resenas.reduce((sum, r) => sum + (r.calificacion || 0), 0) / resenas.length) * 10) / 10
+    : 0;
+
+  const kpis = {
+    ingresos: ingresosCurrent,
+    cambio: ingresosChange,
+    pedidos: pedidosCurrent,
+    pedCambio: pedidosChange,
+    clientesTotal,
+    cliCambio: clientesChange,
+    rating: avgRating,
+    ratCambio: 0,
+  };
+
+  // --- Grafica ---
+  const grafica = buildGraficaData(allPedidos, periodo);
+  const maxIng = Math.max(...grafica.map(g => g.ingresos), 1);
+
+  // --- Proyeccion ---
+  const dayOfYear = Math.floor((new Date().getTime() - new Date(new Date().getFullYear(), 0, 1).getTime()) / 86400000) + 1;
+  const totalDaysInYear = 365;
+  const proyectado = periodo === 'anual'
+    ? Math.round((ingresosCurrent / dayOfYear) * totalDaysInYear)
+    : periodo === 'trimestre'
+      ? Math.round((ingresosCurrent / Math.max(1, Math.floor((new Date().getTime() - range.current.start.getTime()) / 86400000) + 1)) * 90)
+      : Math.round((ingresosCurrent / Math.max(1, new Date().getDate())) * new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).getDate());
+  const objetivo = Math.round(proyectado * 1.1);
+  const proyPct = objetivo > 0 ? Math.round((ingresosCurrent / objetivo) * 100) : 0;
+
+  // --- Roles resumen ---
+  const rolesResumen: RolResumen[] = [
+    {
+      rol: 'Clientes',
+      total: clientesTotal,
+      activos: clientesActivos,
+      color: 'bg-green-50 text-green-700',
+    },
+    {
+      rol: 'Empleados',
+      total: usuarios.filter(u => u.rol === 'empleado').length,
+      activos: usuarios.filter(u => u.rol === 'empleado' && u.activo).length,
+      color: 'bg-blue-50 text-blue-700',
+    },
+    {
+      rol: 'Gerencia',
+      total: usuarios.filter(u => u.rol === 'gerencia').length,
+      activos: usuarios.filter(u => u.rol === 'gerencia' && u.activo).length,
+      color: 'bg-indigo-50 text-indigo-700',
+    },
+    {
+      rol: 'Dirección',
+      total: usuarios.filter(u => u.rol === 'direccion_general').length,
+      activos: usuarios.filter(u => u.rol === 'direccion_general' && u.activo).length,
+      color: 'bg-purple-50 text-purple-700',
+    },
+  ];
+
+  // --- Alertas from real data ---
+  const alertas: Alerta[] = [];
+  const pendingReembolsos = reembolsos.filter(r => r.estado === 'pendiente').length;
+  if (pendingReembolsos > 0) {
+    alertas.push({
+      tipo: 'urgente',
+      msg: `${pendingReembolsos} reembolso${pendingReembolsos > 1 ? 's' : ''} pendiente${pendingReembolsos > 1 ? 's' : ''} de procesar`,
+      link: '/direccion/reportes',
+    });
+  }
+  const pendingQuejas = quejas.filter(q => q.estado === 'pendiente').length;
+  if (pendingQuejas > 0) {
+    alertas.push({
+      tipo: 'aviso',
+      msg: `${pendingQuejas} queja${pendingQuejas > 1 ? 's' : ''} pendiente${pendingQuejas > 1 ? 's' : ''} de atender`,
+      link: '/direccion/reportes',
+    });
+  }
+
+  // --- Loading state ---
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-[60vh]">
+        <div className="flex flex-col items-center gap-3">
+          <Loader2 size={40} className="animate-spin text-purple-600" />
+          <p className="text-gray-500 text-sm">Cargando dashboard ejecutivo...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -79,10 +354,10 @@ const DashboardDireccion: React.FC = () => {
       {/* KPIs */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {[
-          { icon: DollarSign, label: 'Ingresos netos', val: `$${d.kpis.ingresos.toLocaleString('es-MX')}`, cambio: d.kpis.cambio, bg: 'bg-green-50', color: 'text-green-600' },
-          { icon: ShoppingCart, label: 'Pedidos totales', val: d.kpis.pedidos, cambio: d.kpis.pedCambio, bg: 'bg-blue-50', color: 'text-blue-600' },
-          { icon: Users, label: 'Clientes totales', val: d.kpis.clientesTotal, cambio: d.kpis.cliCambio, bg: 'bg-purple-50', color: 'text-purple-600' },
-          { icon: Star, label: 'Rating global', val: d.kpis.rating, cambio: d.kpis.ratCambio, bg: 'bg-pier-dorado/10', color: 'text-pier-dorado' },
+          { icon: DollarSign, label: 'Ingresos netos', val: `$${kpis.ingresos.toLocaleString('es-MX', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`, cambio: kpis.cambio, bg: 'bg-green-50', color: 'text-green-600' },
+          { icon: ShoppingCart, label: 'Pedidos totales', val: String(kpis.pedidos), cambio: kpis.pedCambio, bg: 'bg-blue-50', color: 'text-blue-600' },
+          { icon: Users, label: 'Clientes totales', val: String(kpis.clientesTotal), cambio: kpis.cliCambio, bg: 'bg-purple-50', color: 'text-purple-600' },
+          { icon: Star, label: 'Rating global', val: String(kpis.rating), cambio: kpis.ratCambio, bg: 'bg-pier-dorado/10', color: 'text-pier-dorado' },
         ].map((k, i) => (
           <div key={i} className="bg-white rounded-xl p-5 border border-gray-100 shadow-sm">
             <div className="flex items-center justify-between mb-3">
@@ -103,7 +378,7 @@ const DashboardDireccion: React.FC = () => {
 
       {/* Alertas */}
       {alertas.length > 0 && (
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className={`grid grid-cols-1 ${alertas.length >= 3 ? 'sm:grid-cols-3' : alertas.length === 2 ? 'sm:grid-cols-2' : ''} gap-3`}>
           {alertas.map((a, i) => (
             <Link key={i} to={a.link}
               className={`flex items-center gap-3 p-3 rounded-xl border transition-colors ${a.tipo === 'urgente' ? 'bg-red-50 border-red-100 hover:bg-red-100' : a.tipo === 'aviso' ? 'bg-yellow-50 border-yellow-100 hover:bg-yellow-100' : 'bg-purple-50 border-purple-100 hover:bg-purple-100'}`}>
@@ -115,11 +390,11 @@ const DashboardDireccion: React.FC = () => {
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Gráfica ingresos */}
+        {/* Grafica ingresos */}
         <div className="lg:col-span-2 bg-white rounded-xl p-6 border border-gray-100 shadow-sm">
           <h3 className="text-lg font-bold text-gray-800 mb-4">Ingresos netos</h3>
           <div className="flex items-end gap-3" style={{ height: '200px' }}>
-            {d.grafica.map((g, i) => (
+            {grafica.map((g, i) => (
               <div key={i} className="flex-1 flex flex-col items-center gap-2">
                 <p className="text-xs font-bold text-gray-800">{g.ingresos >= 1000 ? `$${(g.ingresos / 1000).toFixed(0)}k` : `$${g.ingresos}`}</p>
                 <div className="w-full rounded-t-lg relative" style={{ height: '160px' }}>
@@ -129,11 +404,11 @@ const DashboardDireccion: React.FC = () => {
               </div>
             ))}
           </div>
-          {/* Proyección */}
+          {/* Proyeccion */}
           <div className="mt-4 pt-4 border-t border-gray-100">
             <div className="flex items-center justify-between mb-2">
               <p className="text-sm font-medium text-gray-700">Proyección vs objetivo</p>
-              <p className="text-sm font-bold text-gray-800">${d.proyeccion.proyectado.toLocaleString('es-MX')} / ${d.proyeccion.objetivo.toLocaleString('es-MX')}</p>
+              <p className="text-sm font-bold text-gray-800">${proyectado.toLocaleString('es-MX')} / ${objetivo.toLocaleString('es-MX')}</p>
             </div>
             <div className="w-full bg-gray-100 rounded-full h-3">
               <div className={`h-3 rounded-full transition-all duration-700 ${proyPct >= 100 ? 'bg-green-500' : proyPct >= 80 ? 'bg-purple-500' : 'bg-yellow-500'}`} style={{ width: `${Math.min(proyPct, 100)}%` }} />
@@ -191,7 +466,7 @@ const DashboardDireccion: React.FC = () => {
         </div>
       </div>
 
-      {/* Accesos rápidos */}
+      {/* Accesos rapidos */}
       <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
         <h3 className="font-bold text-gray-800 mb-4">Accesos rápidos</h3>
         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">

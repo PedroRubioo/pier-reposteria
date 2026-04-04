@@ -1,13 +1,15 @@
-import React, { useState, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   Search, X, CreditCard, Check, AlertTriangle, Clock, DollarSign,
-  ArrowUpRight, ArrowDownRight, ChevronDown, ChevronUp, ChevronLeft, ChevronRight,
-  ExternalLink, Receipt, Calendar, Eye, Copy, Package
+  ArrowDownRight, ChevronDown, ChevronUp, ChevronLeft, ChevronRight,
+  ExternalLink, Receipt,Copy, Package
 } from 'lucide-react';
 
 // ============================================
 // TIPOS
 // ============================================
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+
 interface ProductoPago {
   nombre: string;
   cantidad: number;
@@ -35,114 +37,6 @@ interface Pago {
 // ============================================
 // DATOS MOCK
 // ============================================
-const pagosMock: Pago[] = [
-  {
-    id: 1, pedido_numero: 'PIER-0058', cliente_nombre: 'María García López', cliente_email: 'maria@email.com',
-    stripe_payment_id: 'pi_3Pxyz123abc', metodo_pago: 'Visa ****4242',
-    monto_subtotal: 460, descuento: 0, monto_total: 460, estado: 'pagado',
-    productos: [
-      { nombre: 'Cheesecake Oreo', cantidad: 1, precio_unitario: 430, subtotal: 430 },
-      { nombre: 'Americano', cantidad: 1, precio_unitario: 30, subtotal: 30 },
-    ],
-    codigo_descuento: null, created_at: '2026-02-28T14:32:00', reembolsado_at: null,
-  },
-  {
-    id: 2, pedido_numero: 'PIER-0057', cliente_nombre: 'Carlos Hernández', cliente_email: 'carlos@email.com',
-    stripe_payment_id: 'pi_3Pxyz456def', metodo_pago: 'Mastercard ****8831',
-    monto_subtotal: 537, descuento: 107, monto_total: 430, estado: 'pagado',
-    productos: [
-      { nombre: 'Cheesecake Ferrero-Nutella', cantidad: 1, precio_unitario: 490, subtotal: 490 },
-      { nombre: 'Capuccino Tradicional', cantidad: 1, precio_unitario: 50, subtotal: 50 },
-    ],
-    codigo_descuento: 'TRESLECHES20', created_at: '2026-02-28T12:05:00', reembolsado_at: null,
-  },
-  {
-    id: 3, pedido_numero: 'PIER-0056', cliente_nombre: 'Ana Martínez', cliente_email: 'ana@email.com',
-    stripe_payment_id: 'pi_3Pxyz789ghi', metodo_pago: 'Visa ****1234',
-    monto_subtotal: 430, descuento: 0, monto_total: 430, estado: 'pagado',
-    productos: [{ nombre: 'Cheesecake Tortuga', cantidad: 1, precio_unitario: 430, subtotal: 430 }],
-    codigo_descuento: null, created_at: '2026-02-28T09:02:00', reembolsado_at: null,
-  },
-  {
-    id: 4, pedido_numero: 'PIER-0055', cliente_nombre: 'Roberto Sánchez', cliente_email: 'roberto@email.com',
-    stripe_payment_id: 'pi_3Pxyz012jkl', metodo_pago: 'Visa ****4242',
-    monto_subtotal: 245, descuento: 0, monto_total: 245, estado: 'pagado',
-    productos: [{ nombre: 'Pastel Doble Chocolate', cantidad: 1, precio_unitario: 245, subtotal: 245 }],
-    codigo_descuento: null, created_at: '2026-02-27T10:03:00', reembolsado_at: null,
-  },
-  {
-    id: 5, pedido_numero: 'PIER-0054', cliente_nombre: 'Laura Pérez', cliente_email: 'laura@email.com',
-    stripe_payment_id: 'pi_3Pxyz345mno', metodo_pago: 'Mastercard ****5567',
-    monto_subtotal: 400, descuento: 0, monto_total: 400, estado: 'reembolsado',
-    productos: [
-      { nombre: 'Tres Leches con Durazno y Nuez', cantidad: 1, precio_unitario: 235, subtotal: 235 },
-      { nombre: 'Flan Napolitano', cantidad: 1, precio_unitario: 225, subtotal: 225 },
-    ],
-    codigo_descuento: null, created_at: '2026-02-26T18:05:00', reembolsado_at: '2026-02-27T09:30:00',
-  },
-  {
-    id: 6, pedido_numero: 'PIER-0053', cliente_nombre: 'Pedro Rubio', cliente_email: 'pedro@email.com',
-    stripe_payment_id: 'pi_3Pxyz678pqr', metodo_pago: 'Visa ****9012',
-    monto_subtotal: 235, descuento: 0, monto_total: 235, estado: 'fallido',
-    productos: [{ nombre: 'Tres Leches con Fresas', cantidad: 1, precio_unitario: 235, subtotal: 235 }],
-    codigo_descuento: null, created_at: '2026-02-26T15:00:00', reembolsado_at: null,
-  },
-  {
-    id: 7, pedido_numero: 'PIER-0052', cliente_nombre: 'Sofía Méndez', cliente_email: 'sofia@email.com',
-    stripe_payment_id: 'pi_3Pxyz901stu', metodo_pago: 'Visa ****4242',
-    monto_subtotal: 490, descuento: 0, monto_total: 490, estado: 'pagado',
-    productos: [{ nombre: 'Cheesecake Ferrero-Nutella', cantidad: 1, precio_unitario: 490, subtotal: 490 }],
-    codigo_descuento: null, created_at: '2026-02-25T11:30:00', reembolsado_at: null,
-  },
-  {
-    id: 8, pedido_numero: 'PIER-0051', cliente_nombre: 'Diana Torres', cliente_email: 'diana@email.com',
-    stripe_payment_id: 'pi_3Pxyz234vwx', metodo_pago: 'Mastercard ****3344',
-    monto_subtotal: 280, descuento: 0, monto_total: 280, estado: 'pagado',
-    productos: [
-      { nombre: 'Pastel Choco Avellana', cantidad: 1, precio_unitario: 280, subtotal: 280 },
-    ],
-    codigo_descuento: null, created_at: '2026-02-24T16:20:00', reembolsado_at: null,
-  },
-  {
-    id: 9, pedido_numero: 'PIER-0050', cliente_nombre: 'Jorge Ramírez', cliente_email: 'jorge@email.com',
-    stripe_payment_id: 'pi_3Pxyz567yza', metodo_pago: 'Visa ****7788',
-    monto_subtotal: 710, descuento: 0, monto_total: 710, estado: 'pagado',
-    productos: [
-      { nombre: 'Pastel Alemán', cantidad: 1, precio_unitario: 430, subtotal: 430 },
-      { nombre: 'Pastel de Zanahoria', cantidad: 1, precio_unitario: 225, subtotal: 225 },
-      { nombre: 'Frappe Moka', cantidad: 1, precio_unitario: 70, subtotal: 70 },
-    ],
-    codigo_descuento: null, created_at: '2026-02-23T10:45:00', reembolsado_at: null,
-  },
-  {
-    id: 10, pedido_numero: 'PIER-0049', cliente_nombre: 'Miguel Cruz', cliente_email: 'miguel@email.com',
-    stripe_payment_id: 'pi_3Pxyz890bcd', metodo_pago: 'Visa ****4242',
-    monto_subtotal: 460, descuento: 0, monto_total: 460, estado: 'pagado',
-    productos: [
-      { nombre: 'Mostachón Fresa y Durazno', cantidad: 1, precio_unitario: 430, subtotal: 430 },
-      { nombre: 'Americano', cantidad: 1, precio_unitario: 30, subtotal: 30 },
-    ],
-    codigo_descuento: null, created_at: '2026-02-22T13:10:00', reembolsado_at: null,
-  },
-  {
-    id: 11, pedido_numero: 'PIER-0048', cliente_nombre: 'Fernanda López', cliente_email: 'fernanda@email.com',
-    stripe_payment_id: 'pi_3Pxyz123efg', metodo_pago: 'Mastercard ****2211',
-    monto_subtotal: 400, descuento: 0, monto_total: 400, estado: 'pagado',
-    productos: [{ nombre: 'Pay de Queso con Piña y Nuez', cantidad: 1, precio_unitario: 400, subtotal: 400 }],
-    codigo_descuento: null, created_at: '2026-02-21T09:00:00', reembolsado_at: null,
-  },
-  {
-    id: 12, pedido_numero: 'PIER-0047', cliente_nombre: 'Ricardo Vega', cliente_email: 'ricardo@email.com',
-    stripe_payment_id: 'pi_3Pxyz456hij', metodo_pago: 'Visa ****6655',
-    monto_subtotal: 155, descuento: 0, monto_total: 155, estado: 'pendiente',
-    productos: [
-      { nombre: 'Frappe Oreo', cantidad: 1, precio_unitario: 70, subtotal: 70 },
-      { nombre: 'Latte Vainilla', cantidad: 1, precio_unitario: 60, subtotal: 60 },
-      { nombre: 'Americano', cantidad: 1, precio_unitario: 30, subtotal: 30 },
-    ],
-    codigo_descuento: null, created_at: '2026-02-20T17:30:00', reembolsado_at: null,
-  },
-];
 
 const ESTADOS_PAGO = [
   { value: 'pagado', label: 'Pagado', color: 'bg-green-50 text-green-700', dot: 'bg-green-500' },
@@ -156,7 +50,34 @@ const PAGOS_POR_PAGINA = 8;
 // ============================================
 // COMPONENTE
 // ============================================
-const GestionPagos: React.FC = () => {
+const GestionPagos = () => {
+  const [pagos, setPagos] = useState<Pago[]>([]);
+  const [cargando, setCargando] = useState(true);
+
+  const getToken = () => localStorage.getItem('pierreposteria_token');
+  const authHeaders = () => ({ 'Authorization': `Bearer ${getToken()}`, 'Content-Type': 'application/json' });
+
+  useEffect(() => {
+    const cargar = async () => {
+      try {
+        const res = await fetch(`${API_URL}/api/pedidos`, { headers: authHeaders() });
+        const data = await res.json();
+        if (data.success) {
+          // Map pedidos to pagos format
+          setPagos(data.pedidos.map((p: Record<string, string | number | null>) => ({
+            id: p.id, pedido_numero: p.numero || '', cliente_nombre: `${p.cliente_nombre || ''} ${p.cliente_apellido || ''}`.trim(),
+            cliente_email: p.cliente_email || '', monto_subtotal: parseFloat(String(p.total || 0)),
+            monto_total: parseFloat(String(p.total || 0)), estado: p.estado_pago || 'pendiente',
+            metodo_pago: String(p.metodo_pago || 'tarjeta'), stripe_payment_id: null,
+            created_at: String(p.created_at || ''), updated_at: String(p.updated_at || ''), productos: [],
+          })));
+        }
+      } catch { console.error('Error cargando pagos'); }
+      finally { setCargando(false); }
+    };
+    cargar();
+  }, []);
+
   const [busqueda, setBusqueda] = useState('');
   const [filtroEstado, setFiltroEstado] = useState('todos');
   const [expandido, setExpandido] = useState<number | null>(null);
@@ -173,7 +94,7 @@ const GestionPagos: React.FC = () => {
   };
 
   const pagosFiltrados = useMemo(() => {
-    return pagosMock.filter(p => {
+    return pagos.filter(p => {
       const matchBusqueda = p.pedido_numero.toLowerCase().includes(busqueda.toLowerCase()) ||
                             p.cliente_nombre.toLowerCase().includes(busqueda.toLowerCase()) ||
                             p.stripe_payment_id.toLowerCase().includes(busqueda.toLowerCase()) ||
@@ -190,12 +111,12 @@ const GestionPagos: React.FC = () => {
   }, [pagosFiltrados, paginaActual]);
 
   const stats = useMemo(() => ({
-    totalIngresos: pagosMock.filter(p => p.estado === 'pagado').reduce((s, p) => s + p.monto_total, 0),
-    pagados: pagosMock.filter(p => p.estado === 'pagado').length,
-    pendientes: pagosMock.filter(p => p.estado === 'pendiente').length,
-    reembolsados: pagosMock.filter(p => p.estado === 'reembolsado').length,
-    fallidos: pagosMock.filter(p => p.estado === 'fallido').length,
-    totalDescuentos: pagosMock.reduce((s, p) => s + p.descuento, 0),
+    totalIngresos: pagos.filter(p => p.estado === 'pagado').reduce((s, p) => s + p.monto_total, 0),
+    pagados: pagos.filter(p => p.estado === 'pagado').length,
+    pendientes: pagos.filter(p => p.estado === 'pendiente').length,
+    reembolsados: pagos.filter(p => p.estado === 'reembolsado').length,
+    fallidos: pagos.filter(p => p.estado === 'fallido').length,
+    totalDescuentos: pagos.reduce((s, p) => s + p.descuento, 0),
   }), []);
 
   const formatFecha = (f: string) => new Date(f).toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' });

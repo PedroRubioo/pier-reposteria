@@ -1,7 +1,7 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import {
   Palette, Check, AlertTriangle, Image, Eye, X, Sparkles,
-  Sun, Snowflake, Heart, Leaf, Star, Moon, Gift, ArrowUp, ArrowDown
+  Sun, Snowflake, Heart, Leaf, Star, Moon, Gift, ArrowUp, ArrowDown, Loader2
 } from 'lucide-react';
 
 type Seccion = 'carrusel' | 'temas' | 'banners';
@@ -9,6 +9,16 @@ type Seccion = 'carrusel' | 'temas' | 'banners';
 interface SlideCarrusel { id: number; titulo: string; subtitulo: string; cta: string; imagen: string; activo: boolean; orden: number; }
 interface Tema { id: string; nombre: string; descripcion: string; icono: typeof Sun; colores: { primario: string; secundario: string; acento: string }; preview: string; activo: boolean; }
 interface BannerPromo { id: number; titulo: string; texto: string; tipo: 'hero' | 'lateral' | 'footer'; activo: boolean; }
+
+const API_URL = import.meta.env.VITE_API_URL ||
+  (window.location.hostname === 'localhost'
+    ? 'http://localhost:5000/api'
+    : 'https://pier-reposteria-backend.onrender.com/api');
+
+const getHeaders = () => ({
+  'Authorization': `Bearer ${localStorage.getItem('pierreposteria_token')}`,
+  'Content-Type': 'application/json',
+});
 
 const slidesInicial: SlideCarrusel[] = [
   { id: 1, titulo: 'Endulzando momentos', subtitulo: 'Repostería artesanal hecha con amor en Huejutla', cta: 'Ver catálogo', imagen: '/images/hero-1.jpg', activo: true, orden: 1 },
@@ -42,44 +52,184 @@ const bannersInicial: BannerPromo[] = [
   { id: 3, titulo: 'Recoge en sucursal', texto: 'Haz tu pedido online y recoge cuando quieras.', tipo: 'footer', activo: true },
 ];
 
+interface ConfiguracionResponse {
+  success: boolean;
+  seccion: string;
+  configuracion: {
+    slides?: string;
+    banners?: string;
+    tema_activo?: string;
+  };
+}
+
+const guardarConfiguracion = async (clave: string, valor: SlideCarrusel[] | BannerPromo[] | string): Promise<boolean> => {
+  try {
+    const res = await fetch(`${API_URL}/configuracion`, {
+      method: 'PUT',
+      headers: getHeaders(),
+      body: JSON.stringify({ seccion: 'personalizacion', clave, valor }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+};
+
 const PersonalizacionSitio: React.FC = () => {
   const [seccion, setSeccion] = useState<Seccion>('carrusel');
-  const [slides, setSlides] = useState(slidesInicial);
-  const [temas, setTemas] = useState(temasInicial);
-  const [banners, setBanners] = useState(bannersInicial);
+  const [slides, setSlides] = useState<SlideCarrusel[]>(slidesInicial);
+  const [temas, setTemas] = useState<Tema[]>(temasInicial);
+  const [banners, setBanners] = useState<BannerPromo[]>(bannersInicial);
   const [editandoSlide, setEditandoSlide] = useState<SlideCarrusel | null>(null);
   const [previewTema, setPreviewTema] = useState<Tema | null>(null);
   const [toast, setToast] = useState<{ msg: string; tipo: 'exito' | 'error' } | null>(null);
+  const [cargando, setCargando] = useState(true);
 
   const mostrarToast = useCallback((m: string, t: 'exito' | 'error') => { setToast({ msg: m, tipo: t }); setTimeout(() => setToast(null), 3000); }, []);
 
+  // Fetch initial configuration from API
+  useEffect(() => {
+    const cargarConfiguracion = async () => {
+      try {
+        const res = await fetch(`${API_URL}/configuracion/personalizacion`, {
+          headers: getHeaders(),
+        });
+        if (!res.ok) throw new Error('Error al cargar configuración');
+
+        const data: ConfiguracionResponse = await res.json();
+        if (data.success && data.configuracion) {
+          const config = data.configuracion;
+
+          // Parse slides
+          if (config.slides) {
+            try {
+              const parsedSlides: SlideCarrusel[] = typeof config.slides === 'string'
+                ? JSON.parse(config.slides)
+                : config.slides;
+              if (Array.isArray(parsedSlides) && parsedSlides.length > 0) {
+                setSlides(parsedSlides);
+              }
+            } catch {
+              // Use defaults on parse error
+            }
+          }
+
+          // Parse banners
+          if (config.banners) {
+            try {
+              const parsedBanners: BannerPromo[] = typeof config.banners === 'string'
+                ? JSON.parse(config.banners)
+                : config.banners;
+              if (Array.isArray(parsedBanners) && parsedBanners.length > 0) {
+                setBanners(parsedBanners);
+              }
+            } catch {
+              // Use defaults on parse error
+            }
+          }
+
+          // Set active theme
+          if (config.tema_activo) {
+            const temaActivoId = typeof config.tema_activo === 'string'
+              ? config.tema_activo
+              : String(config.tema_activo);
+            setTemas(prev => prev.map(t => ({ ...t, activo: t.id === temaActivoId })));
+          }
+        }
+      } catch {
+        // Silently use defaults if API fails
+      } finally {
+        setCargando(false);
+      }
+    };
+
+    cargarConfiguracion();
+  }, []);
+
   const temaActivo = temas.find(t => t.activo);
 
-  const activarTema = (id: string) => {
+  const activarTema = async (id: string) => {
     setTemas(prev => prev.map(t => ({ ...t, activo: t.id === id })));
-    const tema = temas.find(t => t.id === id);
-    mostrarToast(`Tema "${tema?.nombre}" activado`, 'exito');
+    const tema = temasInicial.find(t => t.id === id);
+
+    const ok = await guardarConfiguracion('tema_activo', id);
+    if (ok) {
+      mostrarToast(`Tema "${tema?.nombre}" activado`, 'exito');
+    } else {
+      mostrarToast('Error al guardar el tema', 'error');
+    }
   };
 
-  const moverSlide = (id: number, dir: 'up' | 'down') => {
+  const moverSlide = async (id: number, dir: 'up' | 'down') => {
+    let nuevosSlides: SlideCarrusel[] = [];
     setSlides(prev => {
       const sorted = [...prev].sort((a, b) => a.orden - b.orden);
       const idx = sorted.findIndex(s => s.id === id);
       if ((dir === 'up' && idx === 0) || (dir === 'down' && idx === sorted.length - 1)) return prev;
       const swapIdx = dir === 'up' ? idx - 1 : idx + 1;
-      const temp = sorted[idx].orden;
-      sorted[idx].orden = sorted[swapIdx].orden;
-      sorted[swapIdx].orden = temp;
-      return sorted;
+      const updated = sorted.map((s, i) => {
+        if (i === idx) return { ...s, orden: sorted[swapIdx].orden };
+        if (i === swapIdx) return { ...s, orden: sorted[idx].orden };
+        return s;
+      });
+      nuevosSlides = updated;
+      return updated;
     });
+
+    if (nuevosSlides.length > 0) {
+      const ok = await guardarConfiguracion('slides', nuevosSlides);
+      if (!ok) mostrarToast('Error al guardar orden de slides', 'error');
+    }
   };
 
-  const guardarSlide = () => {
-    if (!editandoSlide) return;
-    setSlides(prev => prev.map(s => s.id === editandoSlide.id ? editandoSlide : s));
-    mostrarToast('Slide actualizado', 'exito');
-    setEditandoSlide(null);
+  const toggleSlide = async (id: number) => {
+    let nuevosSlides: SlideCarrusel[] = [];
+    setSlides(prev => {
+      const updated = prev.map(x => x.id === id ? { ...x, activo: !x.activo } : x);
+      nuevosSlides = updated;
+      return updated;
+    });
+
+    const ok = await guardarConfiguracion('slides', nuevosSlides);
+    if (!ok) mostrarToast('Error al guardar cambios del slide', 'error');
   };
+
+  const guardarSlide = async () => {
+    if (!editandoSlide) return;
+    const nuevosSlides = slides.map(s => s.id === editandoSlide.id ? editandoSlide : s);
+    setSlides(nuevosSlides);
+    setEditandoSlide(null);
+
+    const ok = await guardarConfiguracion('slides', nuevosSlides);
+    if (ok) {
+      mostrarToast('Slide actualizado', 'exito');
+    } else {
+      mostrarToast('Error al guardar el slide', 'error');
+    }
+  };
+
+  const toggleBanner = async (id: number) => {
+    let nuevosBanners: BannerPromo[] = [];
+    setBanners(prev => {
+      const updated = prev.map(x => x.id === id ? { ...x, activo: !x.activo } : x);
+      nuevosBanners = updated;
+      return updated;
+    });
+
+    const ok = await guardarConfiguracion('banners', nuevosBanners);
+    if (!ok) mostrarToast('Error al guardar cambios del banner', 'error');
+  };
+
+  if (cargando) {
+    return (
+      <div className="flex items-center justify-center min-h-[400px]">
+        <div className="flex flex-col items-center gap-3">
+          <Loader2 size={36} className="text-[#2d1b4e] animate-spin" />
+          <p className="text-sm text-gray-500">Cargando configuración...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -136,7 +286,7 @@ const PersonalizacionSitio: React.FC = () => {
                 </div>
                 <div className="flex items-center gap-2">
                   <button onClick={() => setEditandoSlide({...s})} className="text-xs text-purple-600 hover:bg-purple-50 px-3 py-1.5 rounded-lg font-medium">Editar</button>
-                  <button onClick={() => setSlides(p => p.map(x => x.id === s.id ? { ...x, activo: !x.activo } : x))}
+                  <button onClick={() => toggleSlide(s.id)}
                     className={`text-xs px-3 py-1.5 rounded-lg font-medium ${s.activo ? 'bg-green-50 text-green-700' : 'bg-gray-100 text-gray-500'}`}>
                     {s.activo ? 'Activo' : 'Inactivo'}
                   </button>
@@ -193,7 +343,7 @@ const PersonalizacionSitio: React.FC = () => {
                   <span className={`text-[10px] px-2 py-0.5 rounded-full font-semibold ${b.tipo === 'hero' ? 'bg-blue-50 text-blue-700' : b.tipo === 'lateral' ? 'bg-green-50 text-green-700' : 'bg-gray-100 text-gray-600'}`}>{b.tipo}</span>
                   <div><p className="text-sm font-semibold text-gray-800">{b.titulo}</p><p className="text-xs text-gray-400">{b.texto}</p></div>
                 </div>
-                <button onClick={() => setBanners(p => p.map(x => x.id === b.id ? { ...x, activo: !x.activo } : x))}
+                <button onClick={() => toggleBanner(b.id)}
                   className={`text-xs px-3 py-1.5 rounded-lg font-medium ${b.activo ? 'bg-green-50 text-green-700' : 'bg-gray-100 text-gray-500'}`}>
                   {b.activo ? 'Activo' : 'Inactivo'}
                 </button>

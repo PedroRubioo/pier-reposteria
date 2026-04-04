@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   Search, Plus, X, Check, AlertTriangle, Trash2, Eye, EyeOff,
   Sparkles, TrendingUp, Gift, Clock, Tag,
@@ -12,6 +12,8 @@ type TipoPromocion = 'nuevo' | 'relampago' | 'temporada' | 'destacado' | 'banner
 type EstadoPromocion = 'activa' | 'programada' | 'vencida' | 'pausada';
 type BadgeDestacado = 'mas_vendido' | 'popular' | 'favorito' | 'premium';
 
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+
 interface Promocion {
   id: number;
   tipo: TipoPromocion;
@@ -20,23 +22,17 @@ interface Promocion {
   producto_imagen: string;
   estado: EstadoPromocion;
   created_at: string;
-  fecha_expiracion_nuevo?: string;
   descuento_porcentaje?: number;
   precio_original?: number;
   precio_oferta?: number;
-  fecha_inicio_relampago?: string;
-  fecha_fin_relampago?: string;
+  fecha_inicio?: string;
+  fecha_fin?: string;
   nombre_temporada?: string;
-  fecha_inicio_temporada?: string;
-  fecha_fin_temporada?: string;
   badge_destacado?: BadgeDestacado;
   titulo_banner?: string;
   subtitulo_banner?: string;
   descripcion_banner?: string;
   codigo_descuento?: string;
-  descuento_porcentaje_banner?: number;
-  fecha_inicio_banner?: string;
-  fecha_fin_banner?: string;
 }
 
 // ============================================
@@ -82,61 +78,7 @@ const TEMPORADAS = [
   'San Valentín', 'Día de las Madres', 'Día de Muertos', 'Navidad', 'Año Nuevo',
 ];
 
-const PRODUCTOS_DISPONIBLES = [
-  { id: 1, nombre: 'Pastel Tres Leches con Durazno', precio: 400, imagen: 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=400' },
-  { id: 2, nombre: 'Cheesecake Oreo', precio: 430, imagen: 'https://images.unsplash.com/photo-1533134242443-d4fd215305ad?w=400' },
-  { id: 3, nombre: 'Chocoflan Especial', precio: 350, imagen: 'https://images.unsplash.com/photo-1606313564200-e75d5e30476c?w=400' },
-  { id: 4, nombre: 'Red Velvet', precio: 480, imagen: 'https://images.unsplash.com/photo-1586788680434-30d324b2d46f?w=400' },
-  { id: 5, nombre: 'Tiramisú Artesanal', precio: 320, imagen: 'https://images.unsplash.com/photo-1571877227200-a0d98ea607e9?w=400' },
-  { id: 6, nombre: 'Pastel de Fresas', precio: 400, imagen: 'https://images.unsplash.com/photo-1565958011703-44f9829ba187?w=400' },
-  { id: 7, nombre: 'Pastel Doble Chocolate', precio: 245, imagen: 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=400' },
-  { id: 8, nombre: 'Brownies x6', precio: 180, imagen: 'https://images.unsplash.com/photo-1606313564200-e75d5e30476c?w=400' },
-  { id: 9, nombre: 'Mini Cupcakes x12', precio: 240, imagen: 'https://images.unsplash.com/photo-1587668178277-295251f900ce?w=400' },
-  { id: 10, nombre: 'Carlota de Limón', precio: 280, imagen: 'https://images.unsplash.com/photo-1519915028121-7d3463d20b13?w=400' },
-  { id: 11, nombre: 'Pay de Queso con Zarzamora', precio: 400, imagen: 'https://images.unsplash.com/photo-1565958011703-44f9829ba187?w=400' },
-  { id: 12, nombre: 'Frappe Moka', precio: 75, imagen: 'https://images.unsplash.com/photo-1461023058943-07fcbe16d735?w=400' },
-];
 
-const promocionesMock: Promocion[] = [
-  {
-    id: 1, tipo: 'nuevo', producto_id: 5, producto_nombre: 'Tiramisú Artesanal',
-    producto_imagen: 'https://images.unsplash.com/photo-1571877227200-a0d98ea607e9?w=400',
-    estado: 'activa', created_at: '2026-02-20T10:00:00',
-    fecha_expiracion_nuevo: '2026-03-06T10:00:00',
-  },
-  {
-    id: 2, tipo: 'relampago', producto_id: 8, producto_nombre: 'Brownies x6',
-    producto_imagen: 'https://images.unsplash.com/photo-1606313564200-e75d5e30476c?w=400',
-    estado: 'activa', created_at: '2026-02-28T08:00:00',
-    descuento_porcentaje: 33, precio_original: 180, precio_oferta: 120,
-    fecha_inicio_relampago: '2026-02-28T08:00:00', fecha_fin_relampago: '2026-03-01T08:00:00',
-  },
-  {
-    id: 3, tipo: 'temporada', producto_id: 6, producto_nombre: 'Pastel de Fresas',
-    producto_imagen: 'https://images.unsplash.com/photo-1565958011703-44f9829ba187?w=400',
-    estado: 'activa', created_at: '2026-02-15T10:00:00',
-    nombre_temporada: 'Primavera 2026',
-    fecha_inicio_temporada: '2026-02-15T00:00:00', fecha_fin_temporada: '2026-05-31T23:59:59',
-  },
-  {
-    id: 4, tipo: 'destacado', producto_id: 1, producto_nombre: 'Pastel Tres Leches con Durazno',
-    producto_imagen: 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=400',
-    estado: 'activa', created_at: '2026-01-10T10:00:00', badge_destacado: 'mas_vendido',
-  },
-  {
-    id: 5, tipo: 'destacado', producto_id: 2, producto_nombre: 'Cheesecake Oreo',
-    producto_imagen: 'https://images.unsplash.com/photo-1533134242443-d4fd215305ad?w=400',
-    estado: 'activa', created_at: '2026-01-15T10:00:00', badge_destacado: 'popular',
-  },
-  {
-    id: 6, tipo: 'banner', producto_id: 1, producto_nombre: 'Pastel Tres Leches con Durazno',
-    producto_imagen: 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=400',
-    estado: 'activa', created_at: '2026-02-01T10:00:00',
-    titulo_banner: 'Semana del Tres Leches', subtitulo_banner: '20% de descuento',
-    descripcion_banner: 'En todos los pasteles de tres leches', codigo_descuento: 'TRESLECHES20', descuento_porcentaje_banner: 20,
-    fecha_inicio_banner: '2026-02-01T00:00:00', fecha_fin_banner: '2026-03-15T23:59:59',
-  },
-];
 
 const generarCodigoAleatorio = (): string => {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -148,8 +90,25 @@ const generarCodigoAleatorio = (): string => {
 // ============================================
 // COMPONENTE
 // ============================================
-const GestionPromociones: React.FC = () => {
-  const [promociones, setPromociones] = useState<Promocion[]>(promocionesMock);
+const GestionPromociones = () => {
+  const [promociones, setPromociones] = useState<Promocion[]>([]);
+  const [productosDisponibles, setProductosDisponibles] = useState<{id: number; nombre: string; precio_chico: string; imagen_url: string | null}[]>([]);
+  
+  
+
+  const cargarPromociones = async () => {
+    try {
+      const [promoRes, prodRes] = await Promise.all([
+        fetch(`${API_URL}/api/promociones`, { headers: { 'Authorization': `Bearer ${localStorage.getItem('pierreposteria_token')}` } }),
+        fetch(`${API_URL}/api/productos`)
+      ]);
+      const promoData = await promoRes.json();
+      const prodData = await prodRes.json();
+      if (promoData.success) setPromociones(promoData.promociones);
+      if (prodData.success) setProductosDisponibles(prodData.productos);
+    } catch { console.error('Error cargando promociones'); }
+  };
+  useEffect(() => { cargarPromociones(); }, []);
   const [busqueda, setBusqueda] = useState('');
   const [filtroTipo, setFiltroTipo] = useState('todos');
   const [modalCrear, setModalCrear] = useState(false);
@@ -184,7 +143,7 @@ const GestionPromociones: React.FC = () => {
 
   const promosFiltradas = useMemo(() => {
     return promociones.filter(p => {
-      const matchBusqueda = p.producto_nombre.toLowerCase().includes(busqueda.toLowerCase());
+      const matchBusqueda = (p.producto_nombre || p.titulo_banner || '').toLowerCase().includes(busqueda.toLowerCase());
       const matchTipo = filtroTipo === 'todos' || p.tipo === filtroTipo;
       return matchBusqueda && matchTipo;
     }).sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
@@ -199,11 +158,11 @@ const GestionPromociones: React.FC = () => {
   }), [promociones]);
 
   const productosFiltrados = useMemo(() => {
-    if (!busquedaProducto) return PRODUCTOS_DISPONIBLES;
-    return PRODUCTOS_DISPONIBLES.filter(p => p.nombre.toLowerCase().includes(busquedaProducto.toLowerCase()));
+    if (!busquedaProducto) return productosDisponibles;
+    return productosDisponibles.filter(p => (p.nombre || '').toLowerCase().includes(busquedaProducto.toLowerCase()));
   }, [busquedaProducto]);
 
-  const productoSeleccionado = PRODUCTOS_DISPONIBLES.find(p => p.id === formProductoId);
+  const productoSeleccionado = productosDisponibles.find(p => p.id === formProductoId) as {id: number; nombre: string; precio_chico: string; imagen_url: string | null} | undefined;
 
   const validarCreacion = (): string | null => {
     if (!formTipo) return 'Selecciona un tipo de promoción';
@@ -234,59 +193,80 @@ const GestionPromociones: React.FC = () => {
     return null;
   };
 
-  const crearPromocion = () => {
+  const crearPromocion = async () => {
     const error = validarCreacion();
     if (error) { mostrarToast(error, 'error'); return; }
-    const producto = PRODUCTOS_DISPONIBLES.find(p => p.id === formProductoId)!;
-    const nuevaPromo: Promocion = {
-      id: Date.now(), tipo: formTipo as TipoPromocion, producto_id: producto.id,
-      producto_nombre: producto.nombre, producto_imagen: producto.imagen,
-      estado: 'activa', created_at: new Date().toISOString(),
+    const producto = productosDisponibles.find(p => p.id === formProductoId);
+    if (!producto) { mostrarToast('Selecciona un producto', 'error'); return; }
+    const body: Record<string, string | number | null> = {
+      tipo: formTipo, producto_id: producto.id, estado: 'activa',
     };
-    if (formTipo === 'nuevo') {
-      const exp = new Date(); exp.setDate(exp.getDate() + 14);
-      nuevaPromo.fecha_expiracion_nuevo = exp.toISOString();
-    }
     if (formTipo === 'relampago') {
       const d = Number(formDescuento);
-      nuevaPromo.descuento_porcentaje = d; nuevaPromo.precio_original = producto.precio;
-      nuevaPromo.precio_oferta = Math.round(producto.precio * (1 - d / 100));
-      nuevaPromo.fecha_inicio_relampago = new Date(formFechaInicio).toISOString();
-      nuevaPromo.fecha_fin_relampago = new Date(formFechaFin).toISOString();
+      body.descuento_porcentaje = d;
+      body.precio_original = parseFloat(producto.precio_chico);
+      body.precio_oferta = Math.round(parseFloat(producto.precio_chico) * (1 - d / 100));
+      body.fecha_inicio = new Date(formFechaInicio).toISOString();
+      body.fecha_fin = new Date(formFechaFin).toISOString();
     }
     if (formTipo === 'temporada') {
-      nuevaPromo.nombre_temporada = formTemporada;
-      nuevaPromo.fecha_inicio_temporada = new Date(formFechaInicio).toISOString();
-      nuevaPromo.fecha_fin_temporada = new Date(formFechaFin).toISOString();
+      body.nombre_temporada = formTemporada;
+      body.fecha_inicio = new Date(formFechaInicio).toISOString();
+      body.fecha_fin = new Date(formFechaFin).toISOString();
     }
-    if (formTipo === 'destacado') { nuevaPromo.badge_destacado = formBadge as BadgeDestacado; }
+    if (formTipo === 'destacado') { body.badge_destacado = formBadge as string; }
     if (formTipo === 'banner') {
-      nuevaPromo.titulo_banner = formTituloBanner; nuevaPromo.subtitulo_banner = formSubtituloBanner;
-      nuevaPromo.descripcion_banner = formDescripcionBanner; nuevaPromo.codigo_descuento = formCodigoDescuento;
-      if (formDescuentoBanner) nuevaPromo.descuento_porcentaje_banner = Number(formDescuentoBanner);
-      nuevaPromo.fecha_inicio_banner = new Date(formFechaInicio).toISOString();
-      nuevaPromo.fecha_fin_banner = new Date(formFechaFin).toISOString();
+      body.titulo_banner = formTituloBanner; body.subtitulo_banner = formSubtituloBanner;
+      body.descripcion_banner = formDescripcionBanner; body.codigo_descuento = formCodigoDescuento || null;
+      if (formDescuentoBanner) body.descuento_porcentaje = Number(formDescuentoBanner);
+      body.fecha_inicio = new Date(formFechaInicio).toISOString();
+      body.fecha_fin = new Date(formFechaFin).toISOString();
     }
-    setPromociones(prev => [nuevaPromo, ...prev]);
-    mostrarToast('Promoción creada exitosamente', 'exito');
-    resetForm(); setModalCrear(false);
+    try {
+      const res = await fetch(`${API_URL}/api/promociones`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${localStorage.getItem('pierreposteria_token')}` },
+        body: JSON.stringify(body)
+      });
+      const data = await res.json();
+      if (data.success) { mostrarToast('Promoción creada', 'exito'); }
+      else mostrarToast(data.message || 'Error al crear', 'error');
+    } catch { mostrarToast('Error de conexión', 'error'); }
+    resetForm(); setModalCrear(false); cargarPromociones();
   };
 
-  const toggleEstado = (id: number) => {
-    setPromociones(prev => prev.map(p => p.id === id ? { ...p, estado: p.estado === 'activa' ? 'pausada' as const : 'activa' as const } : p));
-    mostrarToast('Estado actualizado', 'exito');
+  const toggleEstado = async (id: number) => {
+    const promo = promociones.find(p => p.id === id);
+    if (!promo) return;
+    try {
+      const res = await fetch(`${API_URL}/api/promociones/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${localStorage.getItem('pierreposteria_token')}` },
+        body: JSON.stringify({ estado: promo.estado === 'activa' ? 'pausada' : 'activa' })
+      });
+      const data = await res.json();
+      if (data.success) { mostrarToast('Estado actualizado', 'exito'); cargarPromociones(); }
+      else mostrarToast(data.message || 'Error', 'error');
+    } catch { mostrarToast('Error de conexión', 'error'); }
   };
 
-  const eliminarPromocion = () => {
+  const eliminarPromocion = async () => {
     if (!modalEliminar) return;
-    setPromociones(prev => prev.filter(p => p.id !== modalEliminar.id));
-    mostrarToast('Promoción eliminada', 'exito');
+    try {
+      const res = await fetch(`${API_URL}/api/promociones/${modalEliminar.id}`, {
+        method: 'DELETE',
+        headers: { 'Authorization': `Bearer ${localStorage.getItem('pierreposteria_token')}` }
+      });
+      const data = await res.json();
+      if (data.success) { mostrarToast('Promoción eliminada', 'exito'); cargarPromociones(); }
+      else mostrarToast(data.message || 'Error', 'error');
+    } catch { mostrarToast('Error de conexión', 'error'); }
     setModalEliminar(null);
   };
 
   const getTipoConfig = (tipo: TipoPromocion) => TIPOS_PROMO.find(t => t.value === tipo)!;
-  const formatFecha = (f: string) => new Date(f).toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' });
-  const formatFechaHora = (f: string) => new Date(f).toLocaleDateString('es-MX', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const formatFecha = (f: string | null | undefined) => { if (!f) return 'Sin definir'; const d = new Date(f); return isNaN(d.getTime()) ? 'Sin definir' : d.toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' }); };
+  const formatFechaHora = (f: string | null | undefined) => { if (!f) return 'Sin definir'; const d = new Date(f); return isNaN(d.getTime()) ? 'Sin definir' : d.toLocaleDateString('es-MX', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }); };
   const diasRestantesNuevo = (exp: string) => Math.max(0, Math.ceil((new Date(exp).getTime() - Date.now()) / (1000 * 60 * 60 * 24)));
   const tiempoRestanteRelampago = (fin: string) => {
     const diff = new Date(fin).getTime() - Date.now();
@@ -358,7 +338,7 @@ const GestionPromociones: React.FC = () => {
             <div key={promo.id} className={`bg-white rounded-xl border shadow-sm overflow-hidden ${promo.estado === 'pausada' ? 'border-gray-200 opacity-60' : 'border-gray-100'}`}>
               <div className="flex items-center justify-between p-4 cursor-pointer hover:bg-gray-50" onClick={() => setExpandido(isExp ? null : promo.id)}>
                 <div className="flex items-center gap-3">
-                  <img src={promo.producto_imagen} alt="" className="w-12 h-12 rounded-lg object-cover" />
+                  <img src={promo.producto_imagen || "https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=100"} alt="" className="w-12 h-12 rounded-lg object-cover" />
                   <div>
                     <div className="flex items-center gap-2 flex-wrap">
                       <p className="font-semibold text-gray-800">{promo.producto_nombre}</p>
@@ -367,7 +347,7 @@ const GestionPromociones: React.FC = () => {
                     </div>
                     <p className="text-xs text-gray-400 mt-0.5">
                       {promo.tipo === 'nuevo' && promo.fecha_expiracion_nuevo && `${diasRestantesNuevo(promo.fecha_expiracion_nuevo)} días restantes`}
-                      {promo.tipo === 'relampago' && promo.fecha_fin_relampago && tiempoRestanteRelampago(promo.fecha_fin_relampago)}
+                      {promo.tipo === 'relampago' && promo.fecha_fin && tiempoRestanteRelampago(promo.fecha_fin)}
                       {promo.tipo === 'temporada' && promo.nombre_temporada}
                       {promo.tipo === 'destacado' && promo.badge_destacado && BADGES_DESTACADO.find(b => b.value === promo.badge_destacado)?.label}
                       {promo.tipo === 'banner' && promo.titulo_banner}
@@ -402,18 +382,18 @@ const GestionPromociones: React.FC = () => {
                       </div>
                       <div className="p-3 bg-white rounded-lg border border-gray-100">
                         <p className="text-xs text-gray-500">Inicio</p>
-                        <p className="text-sm font-medium">{formatFechaHora(promo.fecha_inicio_relampago!)}</p>
+                        <p className="text-sm font-medium">{formatFechaHora(promo.fecha_inicio)}</p>
                       </div>
                       <div className="p-3 bg-white rounded-lg border border-gray-100">
                         <p className="text-xs text-gray-500">Fin</p>
-                        <p className="text-sm font-medium">{formatFechaHora(promo.fecha_fin_relampago!)}</p>
+                        <p className="text-sm font-medium">{formatFechaHora(promo.fecha_fin)}</p>
                       </div>
                     </div>
                   )}
                   {promo.tipo === 'temporada' && (
                     <div className="p-3 bg-orange-50 rounded-xl">
                       <p className="text-sm font-semibold text-orange-700">{promo.nombre_temporada}</p>
-                      <p className="text-xs text-orange-600">{formatFecha(promo.fecha_inicio_temporada!)} — {formatFecha(promo.fecha_fin_temporada!)}</p>
+                      <p className="text-xs text-orange-600">{formatFecha(promo.fecha_inicio)} — {formatFecha(promo.fecha_fin)}</p>
                     </div>
                   )}
                   {promo.tipo === 'destacado' && promo.badge_destacado && (
@@ -438,7 +418,7 @@ const GestionPromociones: React.FC = () => {
                           {promo.descuento_porcentaje_banner && <span className="text-xs text-white/70">= {promo.descuento_porcentaje_banner}% desc.</span>}
                         </div>
                       )}
-                      <p className="text-white/60 text-xs mt-2">{formatFecha(promo.fecha_inicio_banner!)} — {formatFecha(promo.fecha_fin_banner!)}</p>
+                      <p className="text-white/60 text-xs mt-2">{formatFecha(promo.fecha_inicio)} — {formatFecha(promo.fecha_fin)}</p>
                     </div>
                   )}
                   <div className="flex items-center justify-between pt-2 border-t border-gray-100">
@@ -506,8 +486,8 @@ const GestionPromociones: React.FC = () => {
                         className={`flex items-center gap-3 w-full p-2 rounded-lg text-left transition-colors ${
                           formProductoId === p.id ? 'bg-pier-verde/10 border border-pier-verde/30' : 'hover:bg-gray-50'
                         }`}>
-                        <img src={p.imagen} alt="" className="w-10 h-10 rounded-lg object-cover" />
-                        <div><p className="text-sm font-medium text-gray-800">{p.nombre}</p><p className="text-xs text-gray-400">${p.precio}</p></div>
+                        <img src={p.imagen_url || 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=100'} alt="" className="w-10 h-10 rounded-lg object-cover" />
+                        <div><p className="text-sm font-medium text-gray-800">{p.nombre}</p><p className="text-xs text-gray-400">${parseFloat(p.precio_chico).toLocaleString('es-MX')}</p></div>
                         {formProductoId === p.id && <Check size={16} className="ml-auto text-pier-verde" />}
                       </button>
                     ))}
@@ -537,8 +517,8 @@ const GestionPromociones: React.FC = () => {
                           placeholder="Ej: 25" className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-pier-verde" />
                         {productoSeleccionado && formDescuento && (
                           <p className="text-xs text-gray-500 mt-1">
-                            Precio final: <span className="font-bold text-red-500">${Math.round(productoSeleccionado.precio * (1 - Number(formDescuento) / 100))}</span>
-                            {' '}<span className="line-through text-gray-400">${productoSeleccionado.precio}</span>
+                            Precio final: <span className="font-bold text-red-500">${Math.round(parseFloat(productoSeleccionado.precio_chico) * (1 - Number(formDescuento) / 100))}</span>
+                            {" "}<span className="line-through text-gray-400">${parseFloat(productoSeleccionado.precio_chico).toLocaleString("es-MX")}</span>
                           </p>
                         )}
                       </div>
@@ -627,7 +607,7 @@ const GestionPromociones: React.FC = () => {
                           <div className="flex gap-2">
                             <div className="relative flex-1">
                               <input type="text" value={formCodigoDescuento} maxLength={20} minLength={5}
-                                onChange={(e) => setFormCodigoDescuento(e.target.value.toUpperCase().replace(/[^A-Z0-9\-]/g, ''))}
+                                onChange={(e) => setFormCodigoDescuento(e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, ''))}
                                 placeholder="Ej: TRESLECHES20"
                                 className={`w-full px-4 py-2.5 border rounded-xl text-sm focus:outline-none font-mono tracking-wider ${
                                   formCodigoDescuento && formCodigoDescuento.length < 5

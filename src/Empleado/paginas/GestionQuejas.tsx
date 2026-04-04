@@ -1,6 +1,8 @@
-import React, { useState, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import { Search, X, Check, AlertTriangle, MessageSquareWarning, Clock, Send, User, ChevronDown, ChevronUp, Filter, ExternalLink } from 'lucide-react';
+import { Search, Check, AlertTriangle, MessageSquareWarning, Clock, Send,  ChevronDown, ChevronUp,  ExternalLink } from 'lucide-react';
+
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
 interface Queja {
   id: number; ticket: string; tipo: 'queja' | 'sugerencia' | 'comentario';
@@ -12,15 +14,6 @@ interface Queja {
   respuesta: string; created_at: string; updated_at: string;
 }
 
-const quejasMock: Queja[] = [
-  { id: 1, ticket: 'TK-001', tipo: 'queja', categoria: 'producto', cliente_nombre: 'María García López', cliente_email: 'maria@email.com', asunto: 'Pastel no tenía el sabor esperado', descripcion: 'Pedí un pastel de tres leches y el sabor era diferente al que probé la vez pasada en la tienda. Me gustaría saber si cambiaron la receta.', pedido_numero: 'PIER-0050', prioridad: 'media', estado: 'pendiente', respuesta: '', created_at: '2026-02-28T10:00:00', updated_at: '2026-02-28T10:00:00' },
-  { id: 2, ticket: 'TK-002', tipo: 'sugerencia', categoria: 'plataforma', cliente_nombre: 'Carlos Hernández', cliente_email: 'carlos@email.com', asunto: 'Agregar opción de dedicatoria personalizada', descripcion: 'Sería increíble poder escribir una dedicatoria personalizada al momento de pedir un pastel para cumpleaños. Actualmente solo puedo escribirlo en las notas.', pedido_numero: null, prioridad: 'baja', estado: 'pendiente', respuesta: '', created_at: '2026-02-27T15:30:00', updated_at: '2026-02-27T15:30:00' },
-  { id: 3, ticket: 'TK-003', tipo: 'queja', categoria: 'servicio', cliente_nombre: 'Ana Martínez', cliente_email: 'ana@email.com', asunto: 'Tardanza en la preparación del pedido', descripcion: 'Llegué a recoger mi pedido a las 5pm como me indicaron y tuve que esperar 40 minutos más porque aún no estaba listo.', pedido_numero: 'PIER-0047', prioridad: 'alta', estado: 'en_proceso', respuesta: '', created_at: '2026-02-26T18:00:00', updated_at: '2026-02-27T09:00:00' },
-  { id: 4, ticket: 'TK-004', tipo: 'comentario', categoria: 'producto', cliente_nombre: 'Roberto Sánchez', cliente_email: 'roberto@email.com', asunto: 'Excelente cheesecake de Ferrero', descripcion: 'Solo quería felicitarlos, el cheesecake Ferrero-Nutella es lo mejor que he probado. Mis hijos lo piden cada fin de semana.', pedido_numero: 'PIER-0044', prioridad: 'baja', estado: 'resuelto', respuesta: '¡Muchas gracias Roberto! Nos alegra mucho saber que tu familia disfruta nuestro cheesecake. Les esperamos pronto.', created_at: '2026-02-25T11:00:00', updated_at: '2026-02-25T14:00:00' },
-  { id: 5, ticket: 'TK-005', tipo: 'queja', categoria: 'producto', cliente_nombre: 'Sofía Méndez', cliente_email: 'sofia@email.com', asunto: 'Pastel llegó con decoración diferente', descripcion: 'Pedí un pastel con decoración de flores rosas y me entregaron uno con flores blancas. Era para un evento importante y no se veía como lo esperaba.', pedido_numero: 'PIER-0049', prioridad: 'alta', estado: 'pendiente', respuesta: '', created_at: '2026-02-25T08:00:00', updated_at: '2026-02-25T08:00:00' },
-  { id: 6, ticket: 'TK-006', tipo: 'sugerencia', categoria: 'servicio', cliente_nombre: 'Miguel Cruz', cliente_email: 'miguel@email.com', asunto: 'Implementar sistema de puntos o lealtad', descripcion: 'Compro pasteles casi cada semana y sería genial tener un programa de puntos o una tarjeta de lealtad para clientes frecuentes.', pedido_numero: null, prioridad: 'baja', estado: 'resuelto', respuesta: '¡Excelente idea Miguel! Estamos evaluando implementar un programa de lealtad. Te mantendremos informado.', created_at: '2026-02-24T09:00:00', updated_at: '2026-02-24T15:00:00' },
-  { id: 7, ticket: 'TK-007', tipo: 'comentario', categoria: 'servicio', cliente_nombre: 'Diana Torres', cliente_email: 'diana@email.com', asunto: 'Atención excelente del personal', descripcion: 'Quiero reconocer la amabilidad del personal que me atendió al recoger mi pedido. Fueron muy atentos y me ayudaron a cargarlo al carro.', pedido_numero: 'PIER-0046', prioridad: 'baja', estado: 'resuelto', respuesta: '¡Muchas gracias Diana! Tu comentario nos motiva a seguir dando lo mejor. Compartiremos tus palabras con el equipo.', created_at: '2026-02-23T16:00:00', updated_at: '2026-02-23T17:00:00' },
-];
 
 const TIPOS = { queja: { label: 'Queja', color: 'bg-red-50 text-red-600' }, sugerencia: { label: 'Sugerencia', color: 'bg-blue-50 text-blue-600' }, comentario: { label: 'Comentario', color: 'bg-green-50 text-green-600' } };
 const CATEGORIAS = { producto: 'Producto', servicio: 'Servicio', plataforma: 'Plataforma', otro: 'Otro' };
@@ -45,8 +38,21 @@ const RESPUESTAS_RAPIDAS: Record<string, string[]> = {
   ],
 };
 
-const GestionQuejas: React.FC = () => {
-  const [quejas, setQuejas] = useState<Queja[]>(quejasMock);
+const GestionQuejas = () => {
+  const [quejas, setQuejas] = useState<Queja[]>([]);
+  
+  const getToken = () => localStorage.getItem('pierreposteria_token');
+  const authHeaders = () => ({ 'Authorization': `Bearer ${getToken()}`, 'Content-Type': 'application/json' });
+
+  const cargarQuejas = async () => {
+    try {
+      const res = await fetch(`${API_URL}/api/quejas`, { headers: authHeaders() });
+      const data = await res.json();
+      if (data.success) setQuejas(data.quejas);
+    } catch { console.error('Error cargando quejas'); }
+    
+  };
+  useEffect(() => { cargarQuejas(); }, []);
   const [busqueda, setBusqueda] = useState('');
   const [filtroEstado, setFiltroEstado] = useState('todos');
   const [filtroTipo, setFiltroTipo] = useState('todos');
@@ -75,12 +81,14 @@ const GestionQuejas: React.FC = () => {
       mostrarToast('La respuesta debe tener al menos 10 caracteres', 'error');
       return;
     }
+    fetch(`${API_URL}/api/quejas/${quejaId}`, { method: 'PUT', headers: authHeaders(), body: JSON.stringify({ estado: 'resuelto', respuesta: respuestaTexto.trim() }) }).catch(() => {});
     setQuejas(prev => prev.map(q => q.id === quejaId ? { ...q, respuesta: respuestaTexto.trim(), estado: 'resuelto' as const, updated_at: new Date().toISOString() } : q));
     mostrarToast('Respuesta enviada y ticket resuelto', 'exito');
     setRespuestaTexto('');
   };
 
   const marcarEnProceso = (quejaId: number) => {
+    fetch(`${API_URL}/api/quejas/${quejaId}`, { method: 'PUT', headers: authHeaders(), body: JSON.stringify({ estado: 'en_proceso' }) }).catch(() => {});
     setQuejas(prev => prev.map(q => q.id === quejaId ? { ...q, estado: 'en_proceso' as const, updated_at: new Date().toISOString() } : q));
     mostrarToast('Ticket marcado en proceso', 'exito');
   };

@@ -1,20 +1,26 @@
 export type UserRole = 'cliente' | 'empleado' | 'gerencia' | 'direccion_general';
 
 export interface User {
+  id?: number;
   _id?: string;
   nombre: string;
   apellido: string;
   email: string;
   password: string;
-  telefono: string;
+  telefono?: string;
   rol: UserRole;
   activo: boolean;
-  fechaRegistro: Date;
-  ultimoAcceso?: Date;
+  email_verificado?: boolean;
   emailVerificado?: boolean;
+  google_id?: string;
   googleId?: string;
+  avatar_url?: string;
+  puesto?: string;
+  fechaRegistro?: Date;
+  created_at?: string;
+  ultimo_acceso?: string;
+  ultimoAcceso?: Date;
 }
-
 export interface AuthResponse {
   success: boolean;
   message: string;
