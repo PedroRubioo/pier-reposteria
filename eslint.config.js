@@ -19,5 +19,11 @@ export default defineConfig([
       ecmaVersion: 2020,
       globals: globals.browser,
     },
+    rules: {
+      // 🔒 SEGURIDAD: detect-object-injection desactivado en frontend.
+      // Los accesos a propiedades por índice calculado provienen de datos
+      // de la API validados en el servidor — riesgo bajo aceptado.
+      'security/detect-object-injection': 'off',
+    },
   },
 ])
