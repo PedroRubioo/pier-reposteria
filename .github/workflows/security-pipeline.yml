@@ -78,12 +78,17 @@ jobs:
 
       - name: "SAST [2/3] ESLint Security Plugin - Frontend React"
         run: |
-          npm install --save-dev eslint-plugin-security 2>/dev/null || true
+          npm install --save-dev eslint-plugin-security @typescript-eslint/parser 2>/dev/null || true
           cat > eslint.security.config.mjs << 'ESLINTEOF'
           import security from "eslint-plugin-security";
+          import tsParser from "@typescript-eslint/parser";
           export default [
             {
               plugins: { security },
+              languageOptions: {
+                parser: tsParser,
+                parserOptions: { ecmaVersion: 2021, sourceType: "module", ecmaFeatures: { jsx: true } }
+              },
               rules: {
                 "security/detect-object-injection": "warn",
                 "security/detect-non-literal-regexp": "warn",
