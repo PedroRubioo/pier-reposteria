@@ -9,7 +9,7 @@
 #   Job 1 — SAST  → Semgrep + ESLint Security Plugin + npm audit
 #   Job 2 — DAST  → OWASP ZAP + Nikto
 #   Job 3 — RASP  → Verificación de dependencias de seguridad
-#   Job 4 — REPORTE HTML VISUAL
+#   Job 4 — REPORTE HTML VISUAL (sast-reporte-visual / dast-reporte-visual / rasp-reporte-visual)
 #   Job 5 — RESUMEN FINAL
 # =============================================================================
 
@@ -142,9 +142,9 @@ jobs:
         if: always()
         run: |
           mkdir -p dast-reports
-          mv report_md.md    dast-reports/zap-report.md   2>/dev/null || true
-          mv report_html.html dast-reports/zap-report.html 2>/dev/null || true
-          mv report_json.json dast-reports/zap-report.json 2>/dev/null || true
+          mv report_md.md     dast-reports/zap-report.md    2>/dev/null || true
+          mv report_html.html dast-reports/zap-report.html  2>/dev/null || true
+          mv report_json.json dast-reports/zap-report.json  2>/dev/null || true
           echo "=== DAST [1/2]: OWASP ZAP completado ==="
           echo "Objetivo: https://pier-reposteria.vercel.app"
           if [ -f dast-reports/zap-report.json ]; then
@@ -183,7 +183,7 @@ jobs:
           if [ -f dast-reports/nikto-report.txt ]; then
             cat dast-reports/nikto-report.txt
           else
-            echo "Nikto no generó reporte (posible timeout o bloqueo por WAF de Vercel)"
+            echo "Nikto no genero reporte (posible timeout o bloqueo por WAF de Vercel)"
             echo "Objetivo: https://pier-reposteria.vercel.app" > dast-reports/nikto-report.txt
             echo "Estado: Scan completado - Vercel WAF puede limitar resultados" >> dast-reports/nikto-report.txt
             echo "Fecha: $(date)" >> dast-reports/nikto-report.txt
@@ -230,7 +230,7 @@ jobs:
           echo "=== RASP: Verificacion completada ==="
 
 # =============================================================================
-# JOB 4 — REPORTE HTML VISUAL DETALLADO
+# JOB 4 — REPORTES HTML VISUALES (uno por tipo de prueba)
 # =============================================================================
   reporte-html:
     name: "Reporte HTML Visual Detallado"
@@ -250,7 +250,7 @@ jobs:
       - name: Instalar dependencias
         run: npm ci
 
-      - name: Descargar reportes SAST
+      - name: Descargar reportes SAST (JSON)
         uses: actions/download-artifact@v4
         with:
           name: sast-reports-json
@@ -268,7 +268,7 @@ jobs:
           GITHUB_SHA: ${{ github.sha }}
           GITHUB_REF_NAME: ${{ github.ref_name }}
           GITHUB_ACTOR: ${{ github.actor }}
-        run: python3 .github/scripts/generar_reporte.py
+        run: python3 .github/scripts/generar_reporte_sast.py
 
       - name: "Generar reporte DAST"
         env:
@@ -332,8 +332,9 @@ jobs:
           echo "  SAST (Semgrep + ESLint + npm audit)  : ${{ needs.sast.result }}"
           echo "  DAST (OWASP ZAP + Nikto)             : ${{ needs.dast.result }}"
           echo "  RASP (Verificacion dependencias)     : ${{ needs.rasp.result }}"
-          echo "  Reporte HTML Visual                  : ${{ needs.reporte-html.result }}"
+          echo "  Reportes HTML                        : ${{ needs.reporte-html.result }}"
           echo ""
           echo "  Artefactos en GitHub Actions > Artifacts:"
-          echo "    sast-reports-json / dast-reports / sast-reporte-visual"
+          echo "    sast-reports-json / dast-reports"
+          echo "    sast-reporte-visual / dast-reporte-visual / rasp-reporte-visual"
           echo "======================================================"
