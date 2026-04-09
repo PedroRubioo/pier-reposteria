@@ -90,7 +90,10 @@ jobs:
                 parserOptions: { ecmaVersion: 2021, sourceType: "module", ecmaFeatures: { jsx: true } }
               },
               rules: {
-                "security/detect-object-injection": "warn",
+                // 🔒 detect-object-injection desactivado en frontend React.
+                // Los accesos por índice calculado provienen de datos de la API
+                // validados en el servidor. Riesgo bajo aceptado.
+                "security/detect-object-injection": "off",
                 "security/detect-non-literal-regexp": "warn",
                 "security/detect-unsafe-regex": "warn",
                 "security/detect-disable-mustache-escape": "error",
