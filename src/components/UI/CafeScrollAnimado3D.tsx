@@ -20,7 +20,29 @@ const ModeloCafe = ({ rotationRef, scaleRef, opacityRef }: ModeloProps) => {
   const { scene } = useGLTF('/assets/iconos/cafe hunyuan demo.glb');
   const meshRef = useRef<THREE.Group>(null);
 
-  const clonedScene = useMemo(() => scene.clone(), [scene]);
+  const clonedScene = useMemo(() => {
+    const clone = scene.clone(true);
+    clone.traverse((child) => {
+      if ((child as THREE.Mesh).isMesh) {
+        const mesh = child as THREE.Mesh;
+        if (mesh.material) {
+          const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+          mesh.material = mats.map((mat) => {
+            const cloned = mat.clone();
+            if ((cloned as THREE.MeshStandardMaterial).map) {
+              (cloned as THREE.MeshStandardMaterial).map = (mat as THREE.MeshStandardMaterial).map;
+            }
+            cloned.transparent = true;
+            return cloned;
+          });
+          if (!Array.isArray(mesh.material) && Array.isArray(mesh.material)) {
+            mesh.material = (mesh.material as THREE.Material[])[0];
+          }
+        }
+      }
+    });
+    return clone;
+  }, [scene]);
 
   // ✅ Cachear materiales UNA VEZ — elimina traverse() en cada frame
   const materialsRef = useRef<THREE.Material[]>([]);
@@ -34,7 +56,6 @@ const ModeloCafe = ({ rotationRef, scaleRef, opacityRef }: ModeloProps) => {
         if (mesh.material) {
           const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
           materials.forEach((mat) => {
-            mat.transparent = true;
             mats.push(mat);
           });
         }

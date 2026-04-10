@@ -24,8 +24,43 @@ const Perfil = () => {
   const [passwordData, setPasswordData] = useState({ actual: '', nueva: '', confirmar: '' });
   const [errores, setErrores] = useState<Record<string, string>>({});
 
+  const [subiendoAvatar, setSubiendoAvatar] = useState(false);
+
   const getToken = () => localStorage.getItem('pierreposteria_token');
   const authHeaders = () => ({ 'Authorization': `Bearer ${getToken()}`, 'Content-Type': 'application/json' });
+
+  const subirAvatar = async (file: File) => {
+    setSubiendoAvatar(true);
+    try {
+      const formData = new FormData();
+      formData.append('imagen', file);
+      formData.append('tipo', 'perfil');
+      const res = await fetch(`${API_URL}/api/upload/imagen`, {
+        method: 'POST', headers: { 'Authorization': `Bearer ${getToken()}` }, body: formData
+      });
+      const data = await res.json();
+      if (data.success) {
+        const avatarUrl = data.imagen.url;
+        setDatosUsuario(prev => ({ ...prev, avatar: avatarUrl }));
+        const resUpdate = await fetch(`${API_URL}/api/usuarios/perfil/actualizar`, {
+          method: 'PUT', headers: authHeaders(),
+          body: JSON.stringify({ avatar_url: avatarUrl })
+        });
+        const updateData = await resUpdate.json();
+        if (updateData.success) {
+          const stored = localStorage.getItem('pierreposteria_current_user');
+          if (stored) {
+            const parsed = JSON.parse(stored);
+            localStorage.setItem('pierreposteria_current_user', JSON.stringify({ ...parsed, avatar_url: avatarUrl }));
+          }
+          setGuardadoExitoso(true);
+          setTimeout(() => setGuardadoExitoso(false), 3000);
+        }
+      }
+    } catch {
+      setErrores({ general: 'Error al subir avatar' });
+    } finally { setSubiendoAvatar(false); }
+  };
 
   // Cargar datos del usuario autenticado
 useEffect(() => {
@@ -137,7 +172,11 @@ useEffect(() => {
                   {datosUsuario.avatar ? <img src={datosUsuario.avatar} alt="Avatar" className="w-full h-full rounded-full object-cover" /> : getInitials(`${datosUsuario.nombre} ${datosUsuario.apellido}`)}
                 </div>
                 {editando && (
-                  <button className="absolute bottom-0 right-0 w-10 h-10 bg-pier-verde text-white rounded-full flex items-center justify-center shadow-lg hover:bg-pier-verde-oscuro transition-colors"><Camera size={18} /></button>
+                  <label className="absolute bottom-0 right-0 w-10 h-10 bg-pier-verde text-white rounded-full flex items-center justify-center shadow-lg hover:bg-pier-verde-oscuro transition-colors cursor-pointer">
+                    {subiendoAvatar ? <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div> : <Camera size={18} />}
+                    <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" disabled={subiendoAvatar}
+                      onChange={(e) => { const f = e.target.files?.[0]; if (f) subirAvatar(f); }} />
+                  </label>
                 )}
               </div>
               <h2 className="text-2xl font-bold text-pier-verde-oscuro mt-4">{datosUsuario.nombre} {datosUsuario.apellido}</h2>
