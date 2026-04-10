@@ -175,30 +175,10 @@ const Checkout = () => {
     setProcesando(true);
     setErrorGeneral('');
     try {
-      // 1. Crear el pedido
-      const horarioRecogida = `${datosRecoleccion.fecha}T${datosRecoleccion.hora}:00`;
-      const resPedido = await fetch(`${API_URL}/api/pedidos`, {
-        method: 'POST', headers: authHeaders(),
-        body: JSON.stringify({
-          notas: datosRecoleccion.notas || null,
-          horario_recogida: horarioRecogida,
-          metodo_pago: 'tarjeta'
-        })
-      });
-      const dataPedido = await resPedido.json();
-      if (!dataPedido.success) {
-        setErrorGeneral(dataPedido.message || 'Error al crear pedido');
-        setProcesando(false);
-        return;
-      }
-
-      const pedido = dataPedido.pedido;
-      setPedidoIdPago(pedido.id);
-
-      // 2. Crear Payment Intent con Stripe
+      // Crear Payment Intent desde el carrito (NO crea pedido aún)
       const resIntent = await fetch(`${API_URL}/api/pagos/crear-intent`, {
         method: 'POST', headers: authHeaders(),
-        body: JSON.stringify({ pedido_id: pedido.id })
+        body: JSON.stringify({})
       });
       const dataIntent = await resIntent.json();
       if (!dataIntent.success) {
@@ -207,10 +187,8 @@ const Checkout = () => {
         return;
       }
 
-      // 3. Cargar Stripe y mostrar formulario de pago
       setClientSecret(dataIntent.clientSecret);
       setStripePromise(loadStripe(dataIntent.publishableKey));
-      setPedidoCreado(pedido);
       setPaso(2);
     } catch {
       setErrorGeneral('Error de conexión');
@@ -220,15 +198,32 @@ const Checkout = () => {
   };
 
   const handlePagoExitoso = async () => {
-    if (!pedidoIdPago) return;
+    setProcesando(true);
     try {
-      // Confirmar pago en el backend
-      await fetch(`${API_URL}/api/pagos/confirmar`, {
+      const paymentIntentId = clientSecret.split('_secret_')[0];
+      const horarioRecogida = `${datosRecoleccion.fecha}T${datosRecoleccion.hora}:00`;
+
+      // Confirmar pago Y crear pedido en el backend
+      const res = await fetch(`${API_URL}/api/pagos/confirmar`, {
         method: 'POST', headers: authHeaders(),
-        body: JSON.stringify({ pedido_id: pedidoIdPago, payment_intent_id: clientSecret.split('_secret_')[0] })
+        body: JSON.stringify({
+          payment_intent_id: paymentIntentId,
+          notas: datosRecoleccion.notas || null,
+          horario_recogida: horarioRecogida
+        })
       });
-    } catch { /* el pago ya se procesó en Stripe */ }
-    setPaso(3); // Mostrar confirmación
+      const data = await res.json();
+      if (data.success) {
+        setPedidoCreado(data.pedido);
+        setPaso(3);
+      } else {
+        setErrorGeneral(data.message || 'Error al confirmar pedido');
+      }
+    } catch {
+      setErrorGeneral('Error de conexión al confirmar pedido');
+    } finally {
+      setProcesando(false);
+    }
   };
 
   // Helper para mostrar error debajo de campo
