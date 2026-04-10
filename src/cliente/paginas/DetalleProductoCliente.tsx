@@ -174,9 +174,11 @@ const DetalleProductoCliente = () => {
         if (data.success && data.producto) {
           const p = data.producto;
           const fallbackImg = 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=600';
-          const imagenes: string[] = p.imagenes
-            ? (Array.isArray(p.imagenes) ? p.imagenes.map((img: { url?: string }) => img.url || String(img)) : [p.imagen_url || fallbackImg])
-            : [p.imagen_url || fallbackImg];
+          const galeriaImgs: string[] = p.imagenes && Array.isArray(p.imagenes)
+            ? p.imagenes.map((img: { url?: string }) => img.url || String(img))
+            : [];
+          const principal = p.imagen_url || fallbackImg;
+          const imagenes: string[] = [principal, ...galeriaImgs.filter(url => url !== principal)];
 
           const prod: ProductoDetalle = {
             id: p.id, nombre: p.nombre, categoria: p.categoria, descripcion: p.descripcion || '', imagenes,
