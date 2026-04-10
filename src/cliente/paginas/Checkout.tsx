@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { MapPin, Clock, CreditCard, Check, ChevronLeft, ShieldCheck, AlertCircle, RefreshCw } from 'lucide-react';
+import { loadStripe } from '@stripe/stripe-js';
+import { Elements, PaymentElement, useStripe, useElements } from '@stripe/react-stripe-js';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
@@ -36,12 +38,49 @@ interface ErroresRecoleccion {
   telefono?: string;
 }
 
-interface ErroresPago {
-  numeroTarjeta?: string;
-  expiracion?: string;
-  cvv?: string;
-  nombreTarjeta?: string;
-}
+// Componente interno del formulario de pago con Stripe
+const FormularioPagoStripe = ({ onPagoExitoso, onError, total, procesando, setProcesando }: {
+  onPagoExitoso: () => void;
+  onError: (msg: string) => void;
+  total: number;
+  procesando: boolean;
+  setProcesando: (v: boolean) => void;
+}) => {
+  const stripe = useStripe();
+  const elements = useElements();
+
+  const handleSubmit = async () => {
+    if (!stripe || !elements) return;
+    setProcesando(true);
+    onError('');
+    const { error } = await stripe.confirmPayment({
+      elements,
+      redirect: 'if_required'
+    });
+    if (error) {
+      onError(error.message || 'Error al procesar el pago');
+      setProcesando(false);
+    } else {
+      onPagoExitoso();
+    }
+  };
+
+  return (
+    <>
+      <div className="mb-6">
+        <PaymentElement options={{ layout: 'tabs' }} />
+      </div>
+      <div className="flex items-center gap-2 text-sm text-gray-500 mb-6">
+        <ShieldCheck size={20} className="text-green-500" />
+        <span>Pago seguro procesado por Stripe. No almacenamos datos de tu tarjeta.</span>
+      </div>
+      <button onClick={handleSubmit} disabled={procesando || !stripe}
+        className="w-full bg-gradient-to-r from-pier-verde to-pier-verde-oscuro text-white py-4 rounded-full font-bold text-lg hover:shadow-xl hover:scale-[1.02] transition-all disabled:opacity-50 flex items-center justify-center gap-2">
+        {procesando ? (<><div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>Procesando...</>) : (<>Pagar ${total.toLocaleString('es-MX')}</>)}
+      </button>
+    </>
+  );
+};
 
 const Checkout = () => {
   const navigate = useNavigate();
@@ -52,6 +91,10 @@ const Checkout = () => {
   const [pedidoCreado, setPedidoCreado] = useState<PedidoCreado | null>(null);
   const [errorGeneral, setErrorGeneral] = useState('');
 
+  const [stripePromise, setStripePromise] = useState<ReturnType<typeof loadStripe> | null>(null);
+  const [clientSecret, setClientSecret] = useState('');
+  const [pedidoIdPago, setPedidoIdPago] = useState<number | null>(null);
+
   const [datosRecoleccion, setDatosRecoleccion] = useState({
     fecha: '',
     hora: '',
@@ -60,14 +103,6 @@ const Checkout = () => {
     notas: ''
   });
   const [erroresRecoleccion, setErroresRecoleccion] = useState<ErroresRecoleccion>({});
-
-  const [datosPago, setDatosPago] = useState({
-    numeroTarjeta: '',
-    expiracion: '',
-    cvv: '',
-    nombreTarjeta: ''
-  });
-  const [erroresPago, setErroresPago] = useState<ErroresPago>({});
 
   const getToken = () => localStorage.getItem('pierreposteria_token');
   const authHeaders = () => ({ 'Authorization': `Bearer ${getToken()}`, 'Content-Type': 'application/json' });
@@ -109,35 +144,6 @@ const Checkout = () => {
     return fecha.toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' });
   };
 
-  // ── Formateo automático de tarjeta ──
-  const formatearNumeroTarjeta = (valor: string) => {
-    const soloNumeros = valor.replace(/\D/g, '').slice(0, 16);
-    return soloNumeros.replace(/(\d{4})(?=\d)/g, '$1 ').trim();
-  };
-
-  const formatearExpiracion = (valor: string) => {
-    const soloNumeros = valor.replace(/\D/g, '').slice(0, 4);
-    if (soloNumeros.length >= 3) return soloNumeros.slice(0, 2) + '/' + soloNumeros.slice(2);
-    return soloNumeros;
-  };
-
-  const formatearCVV = (valor: string) => {
-    return valor.replace(/\D/g, '').slice(0, 4);
-  };
-
-  const handlePagoChange = (campo: string, valor: string) => {
-    let valorFormateado = valor;
-    if (campo === 'numeroTarjeta') valorFormateado = formatearNumeroTarjeta(valor);
-    else if (campo === 'expiracion') valorFormateado = formatearExpiracion(valor);
-    else if (campo === 'cvv') valorFormateado = formatearCVV(valor);
-    else if (campo === 'nombreTarjeta') valorFormateado = valor.toUpperCase();
-
-    setDatosPago(prev => ({ ...prev, [campo]: valorFormateado }));
-    if (erroresPago[campo as keyof ErroresPago]) {
-      setErroresPago(prev => ({ ...prev, [campo]: undefined }));
-    }
-  };
-
   // ── Validación Paso 1 ──
   const validarRecoleccion = (): boolean => {
     const errores: ErroresRecoleccion = {};
@@ -163,23 +169,15 @@ const Checkout = () => {
     return Object.keys(errores).length === 0;
   };
 
-  // ── Validación Paso 2 (deshabilitada temporalmente) ──
-  const validarPago = (): boolean => {
-    return true;
-  };
-
-  const handleContinuarPago = () => {
-    if (validarRecoleccion()) setPaso(2);
-  };
-
-  const handlePagar = async () => {
-    if (!validarPago()) return;
+  const handleContinuarPago = async () => {
+    if (!validarRecoleccion()) return;
 
     setProcesando(true);
     setErrorGeneral('');
     try {
+      // 1. Crear el pedido
       const horarioRecogida = `${datosRecoleccion.fecha}T${datosRecoleccion.hora}:00`;
-      const res = await fetch(`${API_URL}/api/pedidos`, {
+      const resPedido = await fetch(`${API_URL}/api/pedidos`, {
         method: 'POST', headers: authHeaders(),
         body: JSON.stringify({
           notas: datosRecoleccion.notas || null,
@@ -187,29 +185,51 @@ const Checkout = () => {
           metodo_pago: 'tarjeta'
         })
       });
-      const data = await res.json();
-      if (data.success) {
-        setPedidoCreado(data.pedido);
-      } else {
-        setErrorGeneral(data.message || 'Error al crear pedido');
+      const dataPedido = await resPedido.json();
+      if (!dataPedido.success) {
+        setErrorGeneral(dataPedido.message || 'Error al crear pedido');
         setProcesando(false);
+        return;
       }
+
+      const pedido = dataPedido.pedido;
+      setPedidoIdPago(pedido.id);
+
+      // 2. Crear Payment Intent con Stripe
+      const resIntent = await fetch(`${API_URL}/api/pagos/crear-intent`, {
+        method: 'POST', headers: authHeaders(),
+        body: JSON.stringify({ pedido_id: pedido.id })
+      });
+      const dataIntent = await resIntent.json();
+      if (!dataIntent.success) {
+        setErrorGeneral(dataIntent.message || 'Error al iniciar pago');
+        setProcesando(false);
+        return;
+      }
+
+      // 3. Cargar Stripe y mostrar formulario de pago
+      setClientSecret(dataIntent.clientSecret);
+      setStripePromise(loadStripe(dataIntent.publishableKey));
+      setPedidoCreado(pedido);
+      setPaso(2);
     } catch {
-      setErrorGeneral('Error de conexión al procesar el pedido');
+      setErrorGeneral('Error de conexión');
+    } finally {
       setProcesando(false);
     }
   };
 
-  // Detectar tipo de tarjeta
-  const detectarTipoTarjeta = (numero: string): string | null => {
-    const limpio = numero.replace(/\s/g, '');
-    if (/^4/.test(limpio)) return 'Visa';
-    if (/^5[1-5]/.test(limpio)) return 'Mastercard';
-    if (/^3[47]/.test(limpio)) return 'Amex';
-    return null;
+  const handlePagoExitoso = async () => {
+    if (!pedidoIdPago) return;
+    try {
+      // Confirmar pago en el backend
+      await fetch(`${API_URL}/api/pagos/confirmar`, {
+        method: 'POST', headers: authHeaders(),
+        body: JSON.stringify({ pedido_id: pedidoIdPago, payment_intent_id: clientSecret.split('_secret_')[0] })
+      });
+    } catch { /* el pago ya se procesó en Stripe */ }
+    setPaso(3); // Mostrar confirmación
   };
-
-  const tipoTarjeta = detectarTipoTarjeta(datosPago.numeroTarjeta);
 
   // Helper para mostrar error debajo de campo
   const CampoError = ({ mensaje }: { mensaje?: string }) => {
@@ -221,7 +241,7 @@ const Checkout = () => {
     return (<div className="min-h-screen bg-gradient-to-b from-pier-arena/30 to-white pt-32 flex items-center justify-center"><RefreshCw size={32} className="animate-spin text-pier-verde" /></div>);
   }
 
-  if (pedidoCreado) {
+  if (paso === 3 && pedidoCreado) {
     return (
       <div className="min-h-screen bg-gradient-to-b from-pier-arena/30 to-white pt-32 flex items-center justify-center">
         <div className="max-w-lg mx-auto px-4 text-center">
@@ -229,7 +249,7 @@ const Checkout = () => {
             <div className="w-24 h-24 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-6 animate-bounce">
               <Check size={48} className="text-green-500" />
             </div>
-            <h1 className="text-3xl font-heading font-bold text-pier-verde-oscuro mb-4">¡Pedido Confirmado!</h1>
+            <h1 className="text-3xl font-heading font-bold text-pier-verde-oscuro mb-4">¡Pago Exitoso!</h1>
             <p className="text-gray-600 mb-2">Tu número de pedido es:</p>
             <p className="text-2xl font-bold text-pier-verde mb-6">#{pedidoCreado.numero}</p>
             <div className="bg-pier-arena/50 rounded-xl p-4 mb-6 text-left">
@@ -240,7 +260,7 @@ const Checkout = () => {
               <p className="text-gray-600"><strong>Recoge:</strong> {datosRecoleccion.nombreRecoge}</p>
             </div>
             <div className="bg-pier-verde/10 rounded-xl p-4 mb-6">
-              <p className="text-pier-verde-oscuro font-bold text-lg">Total: ${parseFloat(pedidoCreado.total).toLocaleString('es-MX')}</p>
+              <p className="text-pier-verde-oscuro font-bold text-lg">Total pagado: ${parseFloat(pedidoCreado.total).toLocaleString('es-MX')}</p>
             </div>
             <p className="text-sm text-gray-500 mb-8">Presenta tu número de pedido al recoger.</p>
             <button onClick={() => navigate('/cliente/pedidos')} className="w-full bg-gradient-to-r from-pier-verde to-pier-verde-oscuro text-white py-4 rounded-full font-bold hover:shadow-xl transition-all">Ver Mis Pedidos</button>
@@ -356,8 +376,8 @@ const Checkout = () => {
               </div>
             )}
 
-            {/* ── Paso 2: Pago ── */}
-            {paso === 2 && (
+            {/* ── Paso 2: Pago con Stripe ── */}
+            {paso === 2 && clientSecret && stripePromise && (
               <div className="bg-white rounded-2xl shadow-xl p-8">
                 <div className="flex items-center gap-3 mb-6">
                   <div className="w-12 h-12 bg-pier-verde/10 rounded-xl flex items-center justify-center"><CreditCard className="text-pier-verde" size={24} /></div>
@@ -368,71 +388,17 @@ const Checkout = () => {
                   <h3 className="font-bold text-pier-verde-oscuro mb-2">Recolección programada:</h3>
                   <p className="text-gray-600">📅 {formatearFecha(datosRecoleccion.fecha)} a las {datosRecoleccion.hora} hrs</p>
                   <p className="text-gray-600">👤 {datosRecoleccion.nombreRecoge} · 📞 {datosRecoleccion.telefono}</p>
-                  <button onClick={() => setPaso(1)} className="text-pier-verde text-sm font-medium mt-2 hover:underline">Editar datos</button>
                 </div>
 
-                <div className="space-y-4 mb-6">
-                  {/* Número de tarjeta */}
-                  <div>
-                    <label className="block text-sm font-semibold text-gray-700 mb-2">Número de tarjeta *</label>
-                    <div className="relative">
-                      <input type="text" value={datosPago.numeroTarjeta}
-                        onChange={(e) => handlePagoChange('numeroTarjeta', e.target.value)}
-                        className={`w-full px-4 py-3 border-2 rounded-lg focus:outline-none transition-all pr-20 ${erroresPago.numeroTarjeta ? 'border-red-400 focus:border-red-500' : 'border-gray-200 focus:border-pier-verde'}`}
-                        placeholder="1234 5678 9012 3456" inputMode="numeric" />
-                      {tipoTarjeta && (
-                        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-pier-verde bg-pier-verde/10 px-2 py-1 rounded">
-                          {tipoTarjeta}
-                        </span>
-                      )}
-                    </div>
-                    <CampoError mensaje={erroresPago.numeroTarjeta} />
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-4">
-                    {/* Expiración */}
-                    <div>
-                      <label className="block text-sm font-semibold text-gray-700 mb-2">Expiración *</label>
-                      <input type="text" value={datosPago.expiracion}
-                        onChange={(e) => handlePagoChange('expiracion', e.target.value)}
-                        className={`w-full px-4 py-3 border-2 rounded-lg focus:outline-none transition-all ${erroresPago.expiracion ? 'border-red-400 focus:border-red-500' : 'border-gray-200 focus:border-pier-verde'}`}
-                        placeholder="MM/AA" inputMode="numeric" />
-                      <CampoError mensaje={erroresPago.expiracion} />
-                    </div>
-                    {/* CVV */}
-                    <div>
-                      <label className="block text-sm font-semibold text-gray-700 mb-2">CVV *</label>
-                      <input type="password" value={datosPago.cvv}
-                        onChange={(e) => handlePagoChange('cvv', e.target.value)}
-                        className={`w-full px-4 py-3 border-2 rounded-lg focus:outline-none transition-all ${erroresPago.cvv ? 'border-red-400 focus:border-red-500' : 'border-gray-200 focus:border-pier-verde'}`}
-                        placeholder="•••" inputMode="numeric" />
-                      <CampoError mensaje={erroresPago.cvv} />
-                    </div>
-                  </div>
-
-                  {/* Nombre en tarjeta */}
-                  <div>
-                    <label className="block text-sm font-semibold text-gray-700 mb-2">Nombre en la tarjeta *</label>
-                    <input type="text" value={datosPago.nombreTarjeta}
-                      onChange={(e) => handlePagoChange('nombreTarjeta', e.target.value)}
-                      className={`w-full px-4 py-3 border-2 rounded-lg focus:outline-none transition-all ${erroresPago.nombreTarjeta ? 'border-red-400 focus:border-red-500' : 'border-gray-200 focus:border-pier-verde'}`}
-                      placeholder="NOMBRE APELLIDO" maxLength={50} />
-                    <CampoError mensaje={erroresPago.nombreTarjeta} />
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2 text-sm text-gray-500 mb-6">
-                  <ShieldCheck size={20} className="text-green-500" />
-                  <span>Pago seguro con encriptación SSL. No almacenamos datos de tu tarjeta.</span>
-                </div>
-
-                <div className="flex gap-4">
-                  <button onClick={() => setPaso(1)} className="px-6 py-4 border-2 border-gray-200 rounded-full font-bold hover:bg-gray-50 transition-all">Atrás</button>
-                  <button onClick={handlePagar} disabled={procesando}
-                    className="flex-1 bg-gradient-to-r from-pier-verde to-pier-verde-oscuro text-white py-4 rounded-full font-bold text-lg hover:shadow-xl hover:scale-[1.02] transition-all disabled:opacity-50 flex items-center justify-center gap-2">
-                    {procesando ? (<><div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>Procesando...</>) : (<>Pagar ${carrito.total.toLocaleString('es-MX')}</>)}
-                  </button>
-                </div>
+                <Elements stripe={stripePromise} options={{ clientSecret, appearance: { theme: 'stripe', variables: { colorPrimary: '#6b7c3e' } } }}>
+                  <FormularioPagoStripe
+                    onPagoExitoso={handlePagoExitoso}
+                    onError={(msg) => setErrorGeneral(msg)}
+                    total={carrito.total}
+                    procesando={procesando}
+                    setProcesando={setProcesando}
+                  />
+                </Elements>
               </div>
             )}
           </div>
