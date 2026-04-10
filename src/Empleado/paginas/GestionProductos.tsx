@@ -39,6 +39,11 @@ interface PromoActiva {
   detalle: string;
 }
 
+interface ImagenGaleria {
+  url: string;
+  public_id: string;
+}
+
 interface FormProducto {
   nombre: string;
   descripcion: string;
@@ -46,6 +51,7 @@ interface FormProducto {
   precio_chico: number;
   precio_grande: number | null;
   imagen_url: string;
+  imagenes: ImagenGaleria[];
   sabor: string;
   tamano: string;
   tipo: string;
@@ -84,7 +90,7 @@ const PROMO_COLOR: Record<string, string> = {
 
 const formVacio: FormProducto = {
   nombre: '', descripcion: '', categoria_id: 0, precio_chico: 0, precio_grande: null,
-  imagen_url: '', sabor: '', tamano: '', tipo: '', popular: false, activo: true, marcar_nuevo: true,
+  imagen_url: '', imagenes: [], sabor: '', tamano: '', tipo: '', popular: false, activo: true, marcar_nuevo: true,
 };
 
 const PRODUCTOS_POR_PAGINA = 10;
@@ -102,6 +108,7 @@ const GestionProductos = () => {
   const authHeaders = () => ({ 'Authorization': `Bearer ${getToken()}`, 'Content-Type': 'application/json' });
 
   const [subiendoImagen, setSubiendoImagen] = useState(false);
+  const [subiendoGaleria, setSubiendoGaleria] = useState(false);
 
   const subirImagen = async (file: File): Promise<string | null> => {
     setSubiendoImagen(true);
@@ -121,6 +128,38 @@ const GestionProductos = () => {
     finally { setSubiendoImagen(false); }
   };
 
+  const subirImagenGaleria = async (file: File): Promise<ImagenGaleria | null> => {
+    setSubiendoGaleria(true);
+    try {
+      const formData = new FormData();
+      formData.append('imagen', file);
+      formData.append('tipo', 'producto');
+      const res = await fetch(`${API_URL}/api/upload/imagen`, {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${getToken()}` },
+        body: formData
+      });
+      const data = await res.json();
+      if (data.success) return { url: data.imagen.url, public_id: data.imagen.public_id };
+      return null;
+    } catch { return null; }
+    finally { setSubiendoGaleria(false); }
+  };
+
+  const eliminarImagenGaleria = async (index: number) => {
+    const img = form.imagenes[index];
+    if (img.public_id) {
+      try {
+        await fetch(`${API_URL}/api/upload/imagen`, {
+          method: 'DELETE',
+          headers: authHeaders(),
+          body: JSON.stringify({ public_id: img.public_id })
+        });
+      } catch { /* silenciar error de eliminación en Cloudinary */ }
+    }
+    setForm(p => ({ ...p, imagenes: p.imagenes.filter((_, i) => i !== index) }));
+  };
+
   const cargarProductos = async () => {
     try {
       const [prodRes, catRes, filtrosRes] = await Promise.all([
@@ -136,7 +175,7 @@ const GestionProductos = () => {
           id: p.id, nombre: p.nombre, descripcion: p.descripcion || '',
           categoria_id: p.categoria_id || 0, categoria: p.categoria || '',
           precio_chico: parseFloat(String(p.precio_chico)), precio_grande: p.precio_grande ? parseFloat(String(p.precio_grande)) : null,
-          imagen_url: p.imagen_url || '', sabor: p.sabor || '', tamano: p.tamano || '', tipo: p.tipo || '',
+          imagen_url: p.imagen_url || '', imagenes: p.imagenes || null, sabor: p.sabor || '', tamano: p.tamano || '', tipo: p.tipo || '',
           popular: Boolean(p.popular), activo: Boolean(p.activo), es_nuevo: Boolean(p.es_nuevo),
           fecha_nuevo_expira: p.fecha_nuevo_expira ? String(p.fecha_nuevo_expira) : null,
           created_at: String(p.created_at), updated_at: String(p.updated_at),
@@ -225,9 +264,21 @@ const GestionProductos = () => {
   };
 
   const abrirEditar = (p: Producto) => {
+    // Parsear imagenes del producto (viene como JSONB del backend)
+    let imagenesProducto: ImagenGaleria[] = [];
+    const prod = productos.find(pr => pr.id === p.id);
+    if (prod && (prod as Record<string, unknown>).imagenes) {
+      const raw = (prod as Record<string, unknown>).imagenes;
+      if (typeof raw === 'string') {
+        try { imagenesProducto = JSON.parse(raw); } catch { imagenesProducto = []; }
+      } else if (Array.isArray(raw)) {
+        imagenesProducto = raw as ImagenGaleria[];
+      }
+    }
     setForm({
       nombre: p.nombre, descripcion: p.descripcion, categoria_id: p.categoria_id,
       precio_chico: p.precio_chico, precio_grande: p.precio_grande, imagen_url: p.imagen_url,
+      imagenes: imagenesProducto,
       sabor: p.sabor, tamano: p.tamano, tipo: p.tipo, popular: p.popular, activo: p.activo,
       marcar_nuevo: false,
     });
@@ -240,6 +291,7 @@ const GestionProductos = () => {
       const body = {
         nombre: form.nombre.trim(), descripcion: form.descripcion.trim(), categoria_id: form.categoria_id,
         precio_chico: form.precio_chico, precio_grande: form.precio_grande, imagen_url: form.imagen_url,
+        imagenes: form.imagenes.length > 0 ? form.imagenes : null,
         sabor: form.sabor, tamano: form.tamano, tipo: form.tipo, popular: form.popular, activo: form.activo,
         es_nuevo: !modoEdicion && form.marcar_nuevo,
       };
@@ -602,6 +654,45 @@ const GestionProductos = () => {
                     </label>
                     {form.imagen_url && <p className="text-[11px] text-green-600 mt-1 flex items-center gap-1"><Check size={10} /> Imagen cargada en Cloudinary</p>}
                   </div>
+                </div>
+              </div>
+
+              {/* Galería de imágenes */}
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-1.5">
+                  Galería de imágenes <span className="text-gray-400 font-normal">({form.imagenes.length}/7 — opcional)</span>
+                </label>
+                <div className="grid grid-cols-4 gap-2">
+                  {form.imagenes.map((img, idx) => (
+                    <div key={idx} className="relative w-full aspect-square rounded-xl overflow-hidden bg-gray-100 border-2 border-gray-200 group">
+                      <img src={img.url} alt={`Galería ${idx + 1}`} className="w-full h-full object-cover" />
+                      <button type="button" onClick={() => eliminarImagenGaleria(idx)}
+                        className="absolute top-1 right-1 w-6 h-6 bg-red-500 text-white rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity shadow-lg">
+                        <X size={12} />
+                      </button>
+                    </div>
+                  ))}
+                  {form.imagenes.length < 7 && (
+                    <label className="w-full aspect-square rounded-xl border-2 border-dashed border-gray-300 flex flex-col items-center justify-center cursor-pointer hover:border-pier-verde hover:bg-pier-verde/5 transition-colors">
+                      {subiendoGaleria ? (
+                        <div className="w-5 h-5 border-2 border-pier-verde border-t-transparent rounded-full animate-spin"></div>
+                      ) : (
+                        <>
+                          <Plus size={20} className="text-gray-400" />
+                          <span className="text-[10px] text-gray-400 mt-1">Agregar</span>
+                        </>
+                      )}
+                      <input type="file" accept="image/*" className="hidden" disabled={subiendoGaleria}
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+                          const img = await subirImagenGaleria(file);
+                          if (img) setForm(p => ({ ...p, imagenes: [...p.imagenes, img] }));
+                          else mostrarToast('Error al subir imagen', 'error');
+                          e.target.value = '';
+                        }} />
+                    </label>
+                  )}
                 </div>
               </div>
 
