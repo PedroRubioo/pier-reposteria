@@ -163,7 +163,7 @@ const GestionProductos = () => {
   const cargarProductos = async () => {
     try {
       const [prodRes, catRes, filtrosRes] = await Promise.all([
-        fetch(`${API_URL}/api/productos`),
+        fetch(`${API_URL}/api/productos?limite=500`),
         fetch(`${API_URL}/api/categorias`),
         fetch(`${API_URL}/api/filtros`)
       ]);
