@@ -387,7 +387,9 @@ function Registro() {
       if (response.success && response.token && response.user) {
         localStorage.setItem('pierreposteria_token', response.token);
         localStorage.setItem('pierreposteria_current_user', JSON.stringify(response.user));
-        navigate('/cliente/dashboard');
+        setSuccessMessage('¡Cuenta verificada exitosamente! Redirigiendo...');
+        setError('');
+        setTimeout(() => navigate('/cliente/dashboard'), 1500);
       } else {
         setError(response.message || 'Código de verificación inválido o expirado');
       }
