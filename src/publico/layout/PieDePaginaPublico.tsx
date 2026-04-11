@@ -6,7 +6,7 @@ const PieDePaginaPublico: React.FC = () => {
   const currentYear = new Date().getFullYear();
 
   return (
-    <footer className="bg-pier-verde text-pier-arena relative overflow-hidden">
+    <footer className="bg-pier-verde text-pier-arena relative overflow-hidden" style={{ zIndex: 56 }}>
       {/* Decorative Pattern */}
       <div className="absolute inset-0 opacity-10">
         <div className="absolute top-10 left-10 w-32 h-32 bg-pier-dorado rounded-full blur-3xl" />
