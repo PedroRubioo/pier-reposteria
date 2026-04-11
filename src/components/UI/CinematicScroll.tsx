@@ -262,7 +262,7 @@ const CinematicScroll: React.FC<CinematicScrollProps> = ({
       // Renderer optimizado
       const renderer = new THREE.WebGLRenderer({
         canvas: canvasRef.current!,
-        alpha: true,
+        alpha: false,
         antialias: false,
         powerPreference: 'high-performance',
         stencil: false,
@@ -271,7 +271,7 @@ const CinematicScroll: React.FC<CinematicScrollProps> = ({
 
       renderer.setSize(width, height);
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
-      renderer.setClearColor(0x000000, 0);
+      renderer.setClearColor(0x000000, 1);
       renderer.sortObjects = false; // Desactivar ordenamiento
       rendererRef.current = renderer;
 
@@ -331,11 +331,10 @@ const CinematicScroll: React.FC<CinematicScrollProps> = ({
           void main() {
             vec4 texColor = texture2D(tMap, vUv);
             float darkness = mix(uDarkness, 1.0, vFacing);
-            gl_FragColor = vec4(texColor.rgb * darkness, 0.85);
+            gl_FragColor = vec4(texColor.rgb * darkness, 1.0);
           }
         `,
         side: THREE.DoubleSide,
-        transparent: true,
       });
 
       // Mesh del cilindro

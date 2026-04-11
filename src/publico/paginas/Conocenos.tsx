@@ -34,8 +34,8 @@ const Conocenos: React.FC = () => {
           perspectives={perspectivas}
           height="500vh"
         />
-        {/* FloatingLines overlay con lineas verdes */}
-        <div className="fixed inset-0 z-40 pointer-events-none opacity-25">
+        {/* FloatingLines encima del canvas */}
+        <div className="fixed inset-0 pointer-events-none opacity-50" style={{ zIndex: 55, mixBlendMode: 'screen' }}>
           <FloatingLines
             linesGradient={['#6b7c3e', '#8a9b5e', '#556332', '#6b7c3e']}
             enabledWaves={['top', 'middle', 'bottom']}
