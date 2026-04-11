@@ -34,8 +34,8 @@ const Conocenos: React.FC = () => {
           perspectives={perspectivas}
           height="500vh"
         />
-        {/* FloatingLines encima del canvas */}
-        <div className="fixed inset-0 pointer-events-none opacity-80" style={{ zIndex: 55, mixBlendMode: 'screen' }}>
+        {/* FloatingLines encima del canvas, solo en esta seccion */}
+        <div className="fixed inset-0 pointer-events-none opacity-80" style={{ zIndex: 55, mixBlendMode: 'screen' }} id="floating-lines-container">
           <FloatingLines
             linesGradient={['#8fff60', '#b8ff8a', '#6b7c3e', '#a0ff70']}
             enabledWaves={['top', 'middle', 'bottom']}
@@ -47,7 +47,7 @@ const Conocenos: React.FC = () => {
       </div>
 
       {/* Parte 2: Tour del Local (placeholder) */}
-      <section className="relative z-30 py-20 px-4 overflow-hidden bg-gradient-to-b from-pier-verde-oscuro via-[#3a4423] to-pier-verde-oscuro">
+      <section className="relative py-20 px-4 overflow-hidden bg-gradient-to-b from-pier-verde-oscuro via-[#3a4423] to-pier-verde-oscuro" style={{ zIndex: 56 }}>
         <div className="max-w-4xl mx-auto relative z-10">
 
           {/* Header de sección */}
