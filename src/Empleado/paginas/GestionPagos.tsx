@@ -96,10 +96,10 @@ const GestionPagos = () => {
   const pagosFiltrados = useMemo(() => {
     return pagos.filter(p => {
       const q = busqueda.toLowerCase();
-      const matchBusqueda = !q || p.pedido_numero.toLowerCase().includes(q) ||
-                            p.cliente_nombre.toLowerCase().includes(q) ||
+      const matchBusqueda = !q || (p.pedido_numero || '').toLowerCase().includes(q) ||
+                            (p.cliente_nombre || '').toLowerCase().includes(q) ||
                             (p.stripe_payment_id || '').toLowerCase().includes(q) ||
-                            p.metodo_pago.toLowerCase().includes(q);
+                            (p.metodo_pago || '').toLowerCase().includes(q);
       const matchEstado = filtroEstado === 'todos' || p.estado === filtroEstado;
       return matchBusqueda && matchEstado;
     }).sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
