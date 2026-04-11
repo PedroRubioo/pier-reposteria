@@ -348,12 +348,16 @@ const DetalleProductoCliente = () => {
               {tieneTamanos && <p className="text-sm text-gray-500 mt-2">{tamanoSeleccionado === 'chico' ? 'Chico' : 'Grande'} × {cantidad}</p>}
             </div>
 
-            <div className="flex gap-4">
+            <div className="flex gap-3">
               <button onClick={handleAgregarCarrito} disabled={agregadoAlCarrito}
-                className={`flex-1 py-4 rounded-full font-bold text-lg flex items-center justify-center gap-2 transition-all ${agregadoAlCarrito ? 'bg-green-500 text-white' : 'bg-gradient-to-r from-pier-verde to-pier-verde-oscuro text-white hover:shadow-xl hover:scale-[1.02]'}`}>
+                className={`flex-1 py-4 rounded-full font-bold text-lg flex items-center justify-center gap-2 transition-all ${agregadoAlCarrito ? 'bg-green-500 text-white' : 'bg-white border-2 border-pier-verde text-pier-verde hover:bg-pier-verde/5'}`}>
                 {agregadoAlCarrito ? <><Check size={24} /> ¡Agregado!</> : <><ShoppingCart size={24} /> Agregar al Carrito</>}
               </button>
-              <button className="w-14 h-14 rounded-full border-2 border-gray-200 flex items-center justify-center hover:bg-gray-50 transition-colors"><Share2 size={20} className="text-gray-600" /></button>
+              <button onClick={async () => { if (!agregadoAlCarrito) await handleAgregarCarrito(); navigate('/cliente/checkout'); }}
+                className="flex-1 py-4 rounded-full font-bold text-lg flex items-center justify-center gap-2 bg-gradient-to-r from-pier-verde to-pier-verde-oscuro text-white hover:shadow-xl hover:scale-[1.02] transition-all">
+                Comprar Ahora
+              </button>
+              <button className="w-14 h-14 rounded-full border-2 border-gray-200 flex items-center justify-center hover:bg-gray-50 transition-colors flex-shrink-0"><Share2 size={20} className="text-gray-600" /></button>
             </div>
 
             <div className="mt-8 pt-8 border-t border-gray-200">

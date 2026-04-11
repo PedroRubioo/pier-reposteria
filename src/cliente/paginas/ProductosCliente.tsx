@@ -64,6 +64,8 @@ const ProductosCliente: React.FC = () => {
   const [filtroTipo, setFiltroTipo] = useState('Todos');
   const [rangoPrecios, setRangoPrecios] = useState<[number, number]>([PRECIO_MIN, PRECIO_MAX]);
   const [ordenarPor, setOrdenarPor] = useState('popular');
+  const [paginaActual, setPaginaActual] = useState(1);
+  const PRODUCTOS_POR_PAGINA = 12;
 
   // ── DATOS DESDE LA BD ──
   const [productos, setProductos] = useState<Producto[]>([]);
@@ -189,8 +191,8 @@ const ProductosCliente: React.FC = () => {
         body: JSON.stringify({ producto_id: productoId, cantidad: 1, tamano: 'chico' })
       });
       const data = await res.json();
-      if (data.success) mostrarToast(data.message, 'exito');
-      else mostrarToast(data.message, 'error');
+      if (data.success) mostrarToast(data.message || `"${nombre}" agregado al carrito`, 'exito');
+      else mostrarToast(data.message || 'No se pudo agregar al carrito', 'error');
     } catch {
       mostrarToast('Error al agregar al carrito', 'error');
     }
@@ -230,6 +232,14 @@ const ProductosCliente: React.FC = () => {
     }
     return filtered;
   }, [productos, busqueda, categoriaActiva, filtroSabor, filtroTamano, filtroTipo, rangoPrecios, ordenarPor]);
+
+  useEffect(() => { setPaginaActual(1); }, [busqueda, categoriaActiva, filtroSabor, filtroTamano, filtroTipo, rangoPrecios, ordenarPor]);
+
+  const totalPaginas = Math.ceil(productosFiltrados.length / PRODUCTOS_POR_PAGINA);
+  const productosPaginados = useMemo(() => {
+    const inicio = (paginaActual - 1) * PRODUCTOS_POR_PAGINA;
+    return productosFiltrados.slice(inicio, inicio + PRODUCTOS_POR_PAGINA);
+  }, [productosFiltrados, paginaActual]);
 
   const getSliderBackground = () => {
     const minPercent = ((rangoPrecios[0] - PRECIO_MIN) / (PRECIO_MAX - PRECIO_MIN)) * 100;
@@ -338,7 +348,7 @@ const ProductosCliente: React.FC = () => {
       </section>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-        <p className="text-sm text-gray-600"><span className="font-bold text-pier-verde">{productosFiltrados.length}</span> productos encontrados</p>
+        <p className="text-sm text-gray-600"><span className="font-bold text-pier-verde">{productosFiltrados.length}</span> productos encontrados — Página {paginaActual} de {totalPaginas || 1}</p>
       </div>
 
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-16">
@@ -352,7 +362,7 @@ const ProductosCliente: React.FC = () => {
           </div>
         ) : vistaGrid ? (
           <div data-section="productos" className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-6">
-            {productosFiltrados.map((producto, index) => (
+            {productosPaginados.map((producto, index) => (
               <div key={producto.id}
                className="group bg-white rounded-2xl shadow-md overflow-hidden hover:shadow-xl transition-all duration-300 hover:-translate-y-1"
                 style={{ transitionDelay: `${Math.min(index * 30, 300)}ms` }}>
@@ -394,7 +404,7 @@ const ProductosCliente: React.FC = () => {
           </div>
         ) : (
           <div data-section="productos" className="space-y-3">
-            {productosFiltrados.map((producto, index) => (
+            {productosPaginados.map((producto, index) => (
               <div key={producto.id}
                 className="group bg-white rounded-xl shadow-md overflow-hidden hover:shadow-lg transition-all duration-300"
                 style={{ transitionDelay: `${Math.min(index * 30, 300)}ms` }}>
@@ -438,6 +448,33 @@ const ProductosCliente: React.FC = () => {
                 </div>
               </div>
             ))}
+          </div>
+        )}
+
+        {/* Paginación */}
+        {totalPaginas > 1 && (
+          <div className="flex items-center justify-center gap-2 mt-10">
+            <button onClick={() => { setPaginaActual(p => Math.max(1, p - 1)); window.scrollTo({ top: 300, behavior: 'smooth' }); }}
+              disabled={paginaActual === 1}
+              className="px-4 py-2 rounded-lg border border-gray-200 text-sm font-medium hover:bg-pier-verde hover:text-white transition-all disabled:opacity-40 disabled:cursor-not-allowed">
+              Anterior
+            </button>
+            {Array.from({ length: totalPaginas }, (_, i) => i + 1)
+              .filter(p => p === 1 || p === totalPaginas || Math.abs(p - paginaActual) <= 1)
+              .map((p, idx, arr) => (
+                <React.Fragment key={p}>
+                  {idx > 0 && arr[idx - 1] !== p - 1 && <span className="text-gray-400">...</span>}
+                  <button onClick={() => { setPaginaActual(p); window.scrollTo({ top: 300, behavior: 'smooth' }); }}
+                    className={`w-10 h-10 rounded-lg text-sm font-bold transition-all ${paginaActual === p ? 'bg-pier-verde text-white shadow-lg' : 'border border-gray-200 hover:bg-pier-verde/10'}`}>
+                    {p}
+                  </button>
+                </React.Fragment>
+              ))}
+            <button onClick={() => { setPaginaActual(p => Math.min(totalPaginas, p + 1)); window.scrollTo({ top: 300, behavior: 'smooth' }); }}
+              disabled={paginaActual === totalPaginas}
+              className="px-4 py-2 rounded-lg border border-gray-200 text-sm font-medium hover:bg-pier-verde hover:text-white transition-all disabled:opacity-40 disabled:cursor-not-allowed">
+              Siguiente
+            </button>
           </div>
         )}
       </section>

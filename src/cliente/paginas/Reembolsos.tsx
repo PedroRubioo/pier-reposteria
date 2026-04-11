@@ -55,7 +55,13 @@ const Reembolsos = () => {
         const reembData = await reembRes.json();
         const pedidosData = await pedidosRes.json();
         if (reembData.success) setReembolsos(reembData.reembolsos);
-        if (pedidosData.success) setPedidos(pedidosData.pedidos.filter((p: PedidoParaReembolso & { estado: string }) => p.estado === 'completado'));
+        if (pedidosData.success) {
+          const reembolsosExistentes = reembData.success ? reembData.reembolsos : [];
+          const pedidosConReembolso = new Set(reembolsosExistentes.map((r: { pedido_id: number }) => r.pedido_id));
+          setPedidos(pedidosData.pedidos.filter((p: PedidoParaReembolso & { estado: string }) =>
+            p.estado === 'completado' && !pedidosConReembolso.has(p.id)
+          ));
+        }
       } catch { /* silencio */ }
       finally { setCargando(false); }
     };

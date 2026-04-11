@@ -25,10 +25,10 @@ const Legales: React.FC = () => {
           <div className="absolute bottom-0 left-0 w-48 h-48 bg-pier-dorado rounded-full blur-3xl opacity-20 translate-y-1/2 -translate-x-1/2"></div>
           
           <div className="max-w-4xl mx-auto relative z-10 text-center">
-            <Link to="/login" className="inline-flex items-center text-pier-arena hover:text-white mb-6 transition-colors">
+            <button onClick={() => window.history.back()} className="inline-flex items-center text-pier-arena hover:text-white mb-6 transition-colors">
               <ChevronLeft size={20} className="mr-1" />
-              Volver al Inicio de Sesión
-            </Link>
+              Volver
+            </button>
             <h1 className="text-3xl md:text-5xl font-heading font-bold mb-4">
               Marco Legal y Normativo
             </h1>

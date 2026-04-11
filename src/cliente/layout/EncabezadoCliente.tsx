@@ -98,6 +98,7 @@ const EncabezadoCliente = () => {
     { name: 'Productos', path: '/cliente/productos', icon: ShoppingBag },
     { name: 'Mis Pedidos', path: '/cliente/pedidos', icon: Package },
     { name: 'Favoritos', path: '/cliente/favoritos', icon: Heart },
+    { name: 'Mis Reseñas', path: '/cliente/resenas', icon: Star },
   ];
 
   const handleLogout = () => { logout(); navigate('/'); };

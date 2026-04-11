@@ -70,9 +70,9 @@ const CATEGORIAS = [
   { id: 4, nombre: 'Postres' },
   { id: 5, nombre: 'Cafetería' },
 ];
-const SABORES = ['Chocolate', 'Vainilla', 'Frutas', 'Café', 'Nuez'];
+const SABORES = ['Chocolate', 'Vainilla', 'Frutas', 'Café', 'Nuez', 'Caramelo', 'Fresa', 'Otro'];
 const TAMANOS = ['Chico', 'Grande', 'Único'];
-const TIPOS = ['Tres Leches', 'Tradicional', 'Especial'];
+const TIPOS = ['Tres Leches', 'Tradicional', 'Especial', 'Bebida', 'Café', 'Otro'];
 
 
 
@@ -609,7 +609,7 @@ const GestionProductos = () => {
               {/* Tamaño + Tipo */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-1.5">Tamaño <span className="text-red-500">*</span></label>
+                  <label className="block text-sm font-semibold text-gray-700 mb-1.5">Tamaño disponible <span className="text-red-500">*</span></label>
                   <select value={form.tamano} onChange={(e) => { setForm(p => ({ ...p, tamano: e.target.value })); if (erroresForm.tamano) setErroresForm(p => ({ ...p, tamano: undefined })); }}
                     className={`w-full px-4 py-2.5 border rounded-xl text-sm focus:outline-none cursor-pointer ${erroresForm.tamano ? 'border-red-300' : 'border-gray-200 focus:border-pier-verde'}`}>
                     <option value="">Seleccionar</option>
@@ -618,7 +618,7 @@ const GestionProductos = () => {
                   {erroresForm.tamano && <p className="text-xs text-red-500 mt-1 flex items-center gap-1"><AlertTriangle size={12} /> {erroresForm.tamano}</p>}
                 </div>
                 <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-1.5">Tipo <span className="text-red-500">*</span></label>
+                  <label className="block text-sm font-semibold text-gray-700 mb-1.5">Tipo de producto <span className="text-red-500">*</span></label>
                   <select value={form.tipo} onChange={(e) => { setForm(p => ({ ...p, tipo: e.target.value })); if (erroresForm.tipo) setErroresForm(p => ({ ...p, tipo: undefined })); }}
                     className={`w-full px-4 py-2.5 border rounded-xl text-sm focus:outline-none cursor-pointer ${erroresForm.tipo ? 'border-red-300' : 'border-gray-200 focus:border-pier-verde'}`}>
                     <option value="">Seleccionar</option>
