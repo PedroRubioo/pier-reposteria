@@ -453,7 +453,7 @@ const DetalleProductoCliente = () => {
                 {resenasProducto.length > 3 && <button onClick={abrirModal} className="w-full mt-6 py-3.5 border border-gray-200 rounded-xl text-pier-verde font-semibold hover:bg-pier-verde/5 transition-all flex items-center justify-center gap-2">Mostrar todas ({resenasProducto.length})</button>}
                 <div className="mt-6 pt-6 border-t border-gray-100">
                   {resenaEnviada ? <div className="flex items-center justify-center gap-3 py-4 bg-green-50 rounded-xl"><Check size={20} className="text-green-600" /><p className="text-green-700 font-semibold">¡Gracias por tu opinión!</p></div>
-                  : mostrarFormResena ? {formResenaJSX()}
+                  : mostrarFormResena ? formResenaJSX()
                   : !yaReseno ? <div className="text-center"><button onClick={abrirFormConScroll} className="inline-flex items-center gap-2 bg-pier-verde text-white px-6 py-3 rounded-full font-semibold hover:bg-pier-verde-oscuro transition-all shadow-md hover:shadow-lg"><Star size={18} /> Escribir una opinión</button></div>
                   : null}
                 </div>
