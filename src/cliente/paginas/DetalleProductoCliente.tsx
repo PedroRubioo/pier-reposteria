@@ -483,7 +483,7 @@ const DetalleProductoCliente = () => {
             <div id="resenas-producto" data-section="resenas" className={`mt-16 bg-white rounded-3xl shadow-xl p-8 transition-all duration-1000 ${visibleSections.has('resenas') ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-10'}`}>
               <h2 className="text-2xl font-heading font-bold text-pier-verde-oscuro mb-6">Opiniones del producto</h2>
               {resenaEnviada ? <div className="flex items-center justify-center gap-3 py-6 bg-green-50 rounded-xl"><Check size={20} className="text-green-600" /><p className="text-green-700 font-semibold">¡Gracias! Tu reseña fue enviada.</p></div>
-              : mostrarFormResena ? {formResenaJSX(true)}
+              : mostrarFormResena ? formResenaJSX(true)
               : <div className="text-center py-10"><Star size={48} className="mx-auto text-gray-300 mb-4" /><p className="text-gray-500 mb-4">Sin reseñas aún. ¡Sé el primero!</p><button onClick={abrirFormConScroll} className="inline-flex items-center gap-2 bg-pier-verde text-white px-6 py-3 rounded-full font-semibold hover:bg-pier-verde-oscuro transition-all shadow-md hover:shadow-lg"><Star size={18} /> Escribir la primera opinión</button></div>}
             </div>
           );
