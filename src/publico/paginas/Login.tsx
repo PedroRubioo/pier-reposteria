@@ -187,7 +187,7 @@ function Login() {
             navigate('/');
         }
       } else {
-        if (result.message?.includes('verifica tu correo')) {
+        if (result.needsVerification || result.message?.toLowerCase().includes('verifica tu correo')) {
           setNeedsVerification(true);
           setError('Por favor verifica tu correo electrónico antes de iniciar sesión.');
         } else {
