@@ -45,6 +45,8 @@ const DetalleProductoCliente = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
 
+  useEffect(() => { window.scrollTo({ top: 0, behavior: 'smooth' }); }, [id]);
+
   const [producto, setProducto] = useState<ProductoDetalle | null>(null);
   const [tamanoSeleccionado, setTamanoSeleccionado] = useState<'chico' | 'grande' | 'unico'>('chico');
   const [cantidad, setCantidad] = useState(1);
@@ -430,8 +432,8 @@ const DetalleProductoCliente = () => {
             </div>
           );
 
-          // Form de reseña reutilizable
-          const FormResena = ({ esPrimera = false }: { esPrimera?: boolean }) => (
+          // Form de reseña inline (no como componente para evitar re-mount y perder focus)
+          const formResenaJSX = (esPrimera = false) => (
             <div id="form-resena-inline" className="bg-pier-arena/30 rounded-2xl p-6 space-y-4">
               <div className="flex items-center justify-between"><h3 className="text-lg font-bold text-pier-verde-oscuro">{editandoResena ? 'Editar tu reseña' : esPrimera ? `Sé el primero en opinar sobre ${producto.nombre}` : `Tu opinión sobre ${producto.nombre}`}</h3><button onClick={() => { setMostrarFormResena(false); setResenaError(''); }} className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg"><X size={18} /></button></div>
               <div><p className="text-sm font-semibold text-gray-700 mb-2">Calificación</p><div className="flex items-center gap-1">{[1,2,3,4,5].map(s => <button key={s} onMouseEnter={() => setResenaHover(s)} onMouseLeave={() => setResenaHover(0)} onClick={() => setResenaCalificacion(s)} className="transition-transform hover:scale-125"><Star size={28} className={`${(resenaHover||resenaCalificacion)>=s?'fill-yellow-400 text-yellow-400':'text-gray-300'} transition-colors`} /></button>)}{resenaCalificacion > 0 && <span className="ml-2 text-sm text-gray-500">{resenaCalificacion === 5 ? 'Excelente' : resenaCalificacion === 4 ? 'Muy bueno' : resenaCalificacion === 3 ? 'Bueno' : resenaCalificacion === 2 ? 'Regular' : 'Malo'}</span>}</div></div>
@@ -451,7 +453,7 @@ const DetalleProductoCliente = () => {
                 {resenasProducto.length > 3 && <button onClick={abrirModal} className="w-full mt-6 py-3.5 border border-gray-200 rounded-xl text-pier-verde font-semibold hover:bg-pier-verde/5 transition-all flex items-center justify-center gap-2">Mostrar todas ({resenasProducto.length})</button>}
                 <div className="mt-6 pt-6 border-t border-gray-100">
                   {resenaEnviada ? <div className="flex items-center justify-center gap-3 py-4 bg-green-50 rounded-xl"><Check size={20} className="text-green-600" /><p className="text-green-700 font-semibold">¡Gracias por tu opinión!</p></div>
-                  : mostrarFormResena ? <FormResena />
+                  : mostrarFormResena ? {formResenaJSX()}
                   : !yaReseno ? <div className="text-center"><button onClick={abrirFormConScroll} className="inline-flex items-center gap-2 bg-pier-verde text-white px-6 py-3 rounded-full font-semibold hover:bg-pier-verde-oscuro transition-all shadow-md hover:shadow-lg"><Star size={18} /> Escribir una opinión</button></div>
                   : null}
                 </div>
@@ -481,7 +483,7 @@ const DetalleProductoCliente = () => {
             <div id="resenas-producto" data-section="resenas" className={`mt-16 bg-white rounded-3xl shadow-xl p-8 transition-all duration-1000 ${visibleSections.has('resenas') ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-10'}`}>
               <h2 className="text-2xl font-heading font-bold text-pier-verde-oscuro mb-6">Opiniones del producto</h2>
               {resenaEnviada ? <div className="flex items-center justify-center gap-3 py-6 bg-green-50 rounded-xl"><Check size={20} className="text-green-600" /><p className="text-green-700 font-semibold">¡Gracias! Tu reseña fue enviada.</p></div>
-              : mostrarFormResena ? <FormResena esPrimera />
+              : mostrarFormResena ? {formResenaJSX(true)}
               : <div className="text-center py-10"><Star size={48} className="mx-auto text-gray-300 mb-4" /><p className="text-gray-500 mb-4">Sin reseñas aún. ¡Sé el primero!</p><button onClick={abrirFormConScroll} className="inline-flex items-center gap-2 bg-pier-verde text-white px-6 py-3 rounded-full font-semibold hover:bg-pier-verde-oscuro transition-all shadow-md hover:shadow-lg"><Star size={18} /> Escribir la primera opinión</button></div>}
             </div>
           );

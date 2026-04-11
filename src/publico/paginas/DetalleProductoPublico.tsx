@@ -60,6 +60,10 @@ interface RelacionadoAPIRaw {
 const DetalleProductoPublico = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+
+  // Scroll arriba al cambiar de producto
+  useEffect(() => { window.scrollTo({ top: 0, behavior: 'smooth' }); }, [id]);
+
   const [producto, setProducto] = useState<ProductoDetalle | null>(null);
   const [tamanoSeleccionado, setTamanoSeleccionado] = useState<'chico' | 'grande' | 'unico'>('chico');
   const [cantidad, setCantidad] = useState(1);
