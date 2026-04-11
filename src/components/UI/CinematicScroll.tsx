@@ -437,6 +437,16 @@ const CinematicScroll: React.FC<CinematicScrollProps> = ({
       
       if (!renderer || !camera || !scene || !cylinder) return;
 
+      // Degradado dinámico del fondo basado en scroll
+      const scrollY = window.scrollY || 0;
+      const maxScroll = document.body.scrollHeight - window.innerHeight;
+      const progress = maxScroll > 0 ? Math.min(scrollY / maxScroll, 1) : 0;
+      // Verde oscuro (#556332) → verde más claro (#6b7c3e) → verde oscuro (#3a4423)
+      const r = Math.round(0x55 + (0x6b - 0x55) * Math.sin(progress * Math.PI));
+      const g = Math.round(0x63 + (0x7c - 0x63) * Math.sin(progress * Math.PI));
+      const b = Math.round(0x32 + (0x3e - 0x32) * Math.sin(progress * Math.PI));
+      renderer.setClearColor((r << 16) | (g << 8) | b, 1);
+
       // Actualizar cámara
       camera.position.set(cameraAnim.x, cameraAnim.y, cameraAnim.z);
       camera.lookAt(0, 0, 0);
