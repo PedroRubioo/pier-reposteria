@@ -67,7 +67,7 @@ const GestionPagos = () => {
           setPagos(data.pedidos.map((p: Record<string, string | number | null>) => ({
             id: p.id, pedido_numero: p.numero || '', cliente_nombre: `${p.cliente_nombre || ''} ${p.cliente_apellido || ''}`.trim(),
             cliente_email: p.cliente_email || '', monto_subtotal: parseFloat(String(p.total || 0)),
-            monto_total: parseFloat(String(p.monto_pago || p.total || 0)), estado: p.estado_pago || 'pendiente',
+            monto_total: Number(p.monto_pago || p.total) || 0, estado: p.estado_pago || 'pendiente',
             metodo_pago: String(p.metodo_pago || 'tarjeta'), stripe_payment_id: p.stripe_payment_id || null,
             created_at: String(p.created_at || ''), updated_at: String(p.updated_at || ''), productos: [],
           })));
@@ -112,7 +112,7 @@ const GestionPagos = () => {
   }, [pagosFiltrados, paginaActual]);
 
   const stats = useMemo(() => ({
-    totalIngresos: pagos.filter(p => p.estado === 'pagado').reduce((s, p) => s + p.monto_total, 0),
+    totalIngresos: pagos.filter(p => p.estado === 'pagado').reduce((s, p) => s + Number(p.monto_total), 0),
     pagados: pagos.filter(p => p.estado === 'pagado').length,
     pendientes: pagos.filter(p => p.estado === 'pendiente').length,
     reembolsados: pagos.filter(p => p.estado === 'reembolsado').length,
