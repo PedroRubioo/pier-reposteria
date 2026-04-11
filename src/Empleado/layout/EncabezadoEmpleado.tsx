@@ -275,13 +275,12 @@ const EncabezadoEmpleado: React.FC = () => {
                 )}
               </div>
 
-              <Link
-                to="/empleado/notificaciones"
-                onClick={() => setIsNotificacionesOpen(false)}
-                className="block px-4 py-2.5 text-center text-xs font-medium text-pier-verde hover:bg-pier-verde/5 border-t border-gray-100 transition-colors"
+              <button
+                onClick={() => { marcarTodasComoLeidas(); setIsNotificacionesOpen(false); }}
+                className="block w-full px-4 py-2.5 text-center text-xs font-medium text-pier-verde hover:bg-pier-verde/5 border-t border-gray-100 transition-colors"
               >
-                Ver todas las notificaciones
-              </Link>
+                Marcar todas como leídas
+              </button>
             </div>
           )}
         </div>

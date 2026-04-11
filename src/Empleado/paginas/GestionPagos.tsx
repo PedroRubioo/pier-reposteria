@@ -95,14 +95,15 @@ const GestionPagos = () => {
 
   const pagosFiltrados = useMemo(() => {
     return pagos.filter(p => {
-      const matchBusqueda = p.pedido_numero.toLowerCase().includes(busqueda.toLowerCase()) ||
-                            p.cliente_nombre.toLowerCase().includes(busqueda.toLowerCase()) ||
-                            p.stripe_payment_id.toLowerCase().includes(busqueda.toLowerCase()) ||
-                            p.metodo_pago.toLowerCase().includes(busqueda.toLowerCase());
+      const q = busqueda.toLowerCase();
+      const matchBusqueda = !q || p.pedido_numero.toLowerCase().includes(q) ||
+                            p.cliente_nombre.toLowerCase().includes(q) ||
+                            (p.stripe_payment_id || '').toLowerCase().includes(q) ||
+                            p.metodo_pago.toLowerCase().includes(q);
       const matchEstado = filtroEstado === 'todos' || p.estado === filtroEstado;
       return matchBusqueda && matchEstado;
     }).sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
-  }, [busqueda, filtroEstado]);
+  }, [pagos, busqueda, filtroEstado]);
 
   const totalPaginas = Math.ceil(pagosFiltrados.length / PAGOS_POR_PAGINA);
   const pagosPaginados = useMemo(() => {
@@ -116,8 +117,8 @@ const GestionPagos = () => {
     pendientes: pagos.filter(p => p.estado === 'pendiente').length,
     reembolsados: pagos.filter(p => p.estado === 'reembolsado').length,
     fallidos: pagos.filter(p => p.estado === 'fallido').length,
-    totalDescuentos: pagos.reduce((s, p) => s + p.descuento, 0),
-  }), []);
+    totalDescuentos: pagos.reduce((s, p) => s + (p.descuento || 0), 0),
+  }), [pagos]);
 
   const formatFecha = (f: string) => new Date(f).toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' });
   const formatFechaHora = (f: string) => new Date(f).toLocaleDateString('es-MX', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
