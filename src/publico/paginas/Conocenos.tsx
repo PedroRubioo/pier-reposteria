@@ -35,12 +35,12 @@ const Conocenos: React.FC = () => {
           height="500vh"
         />
         {/* FloatingLines encima del canvas */}
-        <div className="fixed inset-0 pointer-events-none opacity-50" style={{ zIndex: 55, mixBlendMode: 'screen' }}>
+        <div className="fixed inset-0 pointer-events-none opacity-80" style={{ zIndex: 55, mixBlendMode: 'screen' }}>
           <FloatingLines
-            linesGradient={['#6b7c3e', '#8a9b5e', '#556332', '#6b7c3e']}
+            linesGradient={['#8fff60', '#b8ff8a', '#6b7c3e', '#a0ff70']}
             enabledWaves={['top', 'middle', 'bottom']}
-            lineCount={[4, 3, 4]}
-            animationSpeed={0.25}
+            lineCount={[5, 4, 5]}
+            animationSpeed={0.3}
             interactive={false}
           />
         </div>
