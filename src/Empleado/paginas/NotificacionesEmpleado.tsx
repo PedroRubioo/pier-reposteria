@@ -81,7 +81,7 @@ const NotificacionesEmpleado: React.FC = () => {
   const cargarEnvios = useCallback(async () => {
     try {
       setLoading(true);
-      const res = await fetch(`${API_URL}/notificaciones/envios`, { headers: getHeaders() });
+      const res = await fetch(`${API_URL}/api/notificaciones/envios`, { headers: getHeaders() });
       const data = await res.json();
       if (data.success) setNotificaciones(data.envios || []);
     } catch (error) {
@@ -123,7 +123,7 @@ const NotificacionesEmpleado: React.FC = () => {
     if (!validarForm()) return;
     try {
       setEnviando(true);
-      const res = await fetch(`${API_URL}/notificaciones/enviar`, {
+      const res = await fetch(`${API_URL}/api/notificaciones/enviar`, {
         method: 'POST',
         headers: getHeaders(),
         body: JSON.stringify({

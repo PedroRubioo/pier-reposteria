@@ -239,9 +239,9 @@ const ReportesAuditoria: React.FC = () => {
       setErrorReportes(null);
       try {
         const [resPedidos, resReembolsos, resUsuarios] = await Promise.all([
-          fetch(`${API_URL}/pedidos?limite=500`, { headers: getHeaders() }),
-          fetch(`${API_URL}/reembolsos`, { headers: getHeaders() }),
-          fetch(`${API_URL}/usuarios`, { headers: getHeaders() }),
+          fetch(`${API_URL}/api/pedidos`, { headers: getHeaders() }),
+          fetch(`${API_URL}/api/reembolsos`, { headers: getHeaders() }),
+          fetch(`${API_URL}/api/usuarios`, { headers: getHeaders() }),
         ]);
 
         if (!resPedidos.ok) throw new Error('Error al cargar pedidos');
@@ -277,7 +277,7 @@ const ReportesAuditoria: React.FC = () => {
       setCargandoAuditoria(true);
       setErrorAuditoria(null);
       try {
-        const res = await fetch(`${API_URL}/reportes/auditoria?limite=50`, { headers: getHeaders() });
+        const res = await fetch(`${API_URL}/api/reportes/auditoria`, { headers: getHeaders() });
         if (!res.ok) throw new Error('Error al cargar auditoria');
         const data = await res.json();
         const lista: AuditoriaEntry[] = data.auditoria || [];

@@ -96,11 +96,11 @@ const DashboardGerencia: React.FC = () => {
       setLoading(true);
       const h = getHeaders();
       const [pedidosR, reembolsosR, quejasR, empleadosR, pagosR] = await Promise.all([
-        fetch(`${API_URL}/pedidos?limite=500`, { headers: h }).then(r => r.json()),
-        fetch(`${API_URL}/reembolsos`, { headers: h }).then(r => r.json()),
-        fetch(`${API_URL}/quejas`, { headers: h }).then(r => r.json()),
-        fetch(`${API_URL}/usuarios?rol=empleado`, { headers: h }).then(r => r.json()),
-        fetch(`${API_URL}/reportes/kpis`, { headers: h }).then(r => r.json()).catch(() => ({ success: false })),
+        fetch(`${API_URL}/api/pedidos`, { headers: h }).then(r => r.json()),
+        fetch(`${API_URL}/api/reembolsos`, { headers: h }).then(r => r.json()),
+        fetch(`${API_URL}/api/quejas`, { headers: h }).then(r => r.json()),
+        fetch(`${API_URL}/api/usuarios?rol=empleado`, { headers: h }).then(r => r.json()),
+        fetch(`${API_URL}/api/reportes/kpis`, { headers: h }).then(r => r.json()).catch(() => ({ success: false })),
       ]);
 
       setPedidos(pedidosR.pedidos || []);

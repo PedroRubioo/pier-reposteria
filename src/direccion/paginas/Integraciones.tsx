@@ -43,7 +43,7 @@ const Integraciones: React.FC = () => {
     setProbando(true);
     setToast(null);
     try {
-      const res = await fetch(`${API_URL}/health`, { headers: getHeaders() });
+      const res = await fetch(`${API_URL}/api/health`, { headers: getHeaders() });
       if (res.ok) {
         const data: Record<string, string> = await res.json();
         const dbStatus = data.database === 'connected' ? ' · BD conectada' : '';

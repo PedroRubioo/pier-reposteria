@@ -103,7 +103,7 @@ const ConfiguracionSistema: React.FC = () => {
     const cargarConfiguracion = async () => {
       try {
         setCargando(true);
-        const res = await fetch(`${API_URL}/configuracion`, { headers: getHeaders() });
+        const res = await fetch(`${API_URL}/api/configuracion`, { headers: getHeaders() });
         if (!res.ok) throw new Error('Error al cargar configuración');
         const data: ConfiguracionResponse = await res.json();
         if (data.success && data.configuracion) {
@@ -128,7 +128,7 @@ const ConfiguracionSistema: React.FC = () => {
     try {
       const entries = Object.entries(datos);
       for (const [clave, valor] of entries) {
-        const res = await fetch(`${API_URL}/configuracion`, {
+        const res = await fetch(`${API_URL}/api/configuracion`, {
           method: 'PUT',
           headers: getHeaders(),
           body: JSON.stringify({ seccion: seccionNombre, clave, valor }),

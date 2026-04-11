@@ -70,7 +70,7 @@ const GestionUsuariosRoles: React.FC = () => {
   const fetchUsuarios = useCallback(async () => {
     setCargandoUsuarios(true);
     try {
-      const res = await fetch(`${API_URL}/usuarios`, { headers: getHeaders() });
+      const res = await fetch(`${API_URL}/api/usuarios`, { headers: getHeaders() });
       const data: { success: boolean; usuarios: Usuario[] } = await res.json();
       if (data.success) {
         setUsuarios(data.usuarios);
@@ -87,7 +87,7 @@ const GestionUsuariosRoles: React.FC = () => {
   const fetchLogs = useCallback(async () => {
     setCargandoLogs(true);
     try {
-      const res = await fetch(`${API_URL}/reportes/auditoria?limite=20`, { headers: getHeaders() });
+      const res = await fetch(`${API_URL}/api/reportes/auditoria`, { headers: getHeaders() });
       const data: { success: boolean; auditoria: LogAuditoria[] } = await res.json();
       if (data.success) {
         setLogs(data.auditoria);
@@ -134,7 +134,7 @@ const GestionUsuariosRoles: React.FC = () => {
     if (!modalCambiarRol || !nuevoRol) return;
     setGuardando(true);
     try {
-      const res = await fetch(`${API_URL}/usuarios/${modalCambiarRol.id}/rol`, {
+      const res = await fetch(`${API_URL}/api/usuarios/${modalCambiarRol.id}/rol`, {
         method: 'PUT',
         headers: getHeaders(),
         body: JSON.stringify({ rol: nuevoRol }),
@@ -160,7 +160,7 @@ const GestionUsuariosRoles: React.FC = () => {
     const nuevoActivo = !confirmarToggle.activo;
     setGuardando(true);
     try {
-      const res = await fetch(`${API_URL}/usuarios/${confirmarToggle.id}/estado`, {
+      const res = await fetch(`${API_URL}/api/usuarios/${confirmarToggle.id}/estado`, {
         method: 'PUT',
         headers: getHeaders(),
         body: JSON.stringify({ activo: nuevoActivo }),

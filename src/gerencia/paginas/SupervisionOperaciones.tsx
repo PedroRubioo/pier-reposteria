@@ -72,9 +72,9 @@ const SupervisionOperaciones: React.FC = () => {
       setLoading(true);
       const h = getHeaders();
       const [pedidosR, reembolsosR, quejasR] = await Promise.all([
-        fetch(`${API_URL}/pedidos?limite=100`, { headers: h }).then(r => r.json()),
-        fetch(`${API_URL}/reembolsos`, { headers: h }).then(r => r.json()),
-        fetch(`${API_URL}/quejas`, { headers: h }).then(r => r.json()),
+        fetch(`${API_URL}/api/pedidos`, { headers: h }).then(r => r.json()),
+        fetch(`${API_URL}/api/reembolsos`, { headers: h }).then(r => r.json()),
+        fetch(`${API_URL}/api/quejas`, { headers: h }).then(r => r.json()),
       ]);
 
       const allItems: ItemSupervision[] = [];

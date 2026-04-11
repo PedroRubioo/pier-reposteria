@@ -98,13 +98,13 @@ export default function DashboardEmpleado() {
       setLoading(true);
       const h = getHeaders();
       const [pedidosR, reembolsosR, quejasR, resenasR, promosR, productosR, categoriasR] = await Promise.all([
-        fetch(`${API_URL}/pedidos?limite=200`, { headers: h }).then(r => r.json()),
-        fetch(`${API_URL}/reembolsos`, { headers: h }).then(r => r.json()),
-        fetch(`${API_URL}/quejas`, { headers: h }).then(r => r.json()),
-        fetch(`${API_URL}/resenas?estado=pendiente`, { headers: h }).then(r => r.json()),
-        fetch(`${API_URL}/promociones/activas`).then(r => r.json()),
-        fetch(`${API_URL}/productos`).then(r => r.json()),
-        fetch(`${API_URL}/categorias`).then(r => r.json()),
+        fetch(`${API_URL}/api/pedidos`, { headers: h }).then(r => r.json()),
+        fetch(`${API_URL}/api/reembolsos`, { headers: h }).then(r => r.json()),
+        fetch(`${API_URL}/api/quejas`, { headers: h }).then(r => r.json()),
+        fetch(`${API_URL}/api/resenas?estado=pendiente`, { headers: h }).then(r => r.json()),
+        fetch(`${API_URL}/api/promociones/activas`).then(r => r.json()),
+        fetch(`${API_URL}/api/productos`).then(r => r.json()),
+        fetch(`${API_URL}/api/categorias`).then(r => r.json()),
       ]);
 
       const pedidos: Pedido[] = pedidosR.pedidos || [];

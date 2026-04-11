@@ -88,7 +88,7 @@ const paginasData = [
 
 const guardarConfig = async (clave: string, valor: InfoNegocio | Horario[] | Banner[] | RedSocial[]): Promise<boolean> => {
   try {
-    const res = await fetch(`${API_URL}/configuracion`, {
+    const res = await fetch(`${API_URL}/api/configuracion`, {
       method: 'PUT',
       headers: getHeaders(),
       body: JSON.stringify({ seccion: 'contenido', clave, valor }),
@@ -115,7 +115,7 @@ const GestionContenido: React.FC = () => {
   useEffect(() => {
     const cargar = async () => {
       try {
-        const res = await fetch(`${API_URL}/configuracion/contenido`, { headers: getHeaders() });
+        const res = await fetch(`${API_URL}/api/configuracion/contenido`, { headers: getHeaders() });
         if (res.ok) {
           const data = await res.json();
           if (data.success && data.configuracion) {

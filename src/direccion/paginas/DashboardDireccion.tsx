@@ -185,11 +185,11 @@ const DashboardDireccion: React.FC = () => {
     setLoading(true);
     try {
       const [pedidosRes, usuariosRes, reembolsosRes, quejasRes, resenasRes] = await Promise.all([
-        fetch(`${API_URL}/pedidos?limite=500`, { headers: getHeaders() }),
-        fetch(`${API_URL}/usuarios`, { headers: getHeaders() }),
-        fetch(`${API_URL}/reembolsos`, { headers: getHeaders() }),
-        fetch(`${API_URL}/quejas`, { headers: getHeaders() }),
-        fetch(`${API_URL}/resenas`, { headers: getHeaders() }),
+        fetch(`${API_URL}/api/pedidos`, { headers: getHeaders() }),
+        fetch(`${API_URL}/api/usuarios`, { headers: getHeaders() }),
+        fetch(`${API_URL}/api/reembolsos`, { headers: getHeaders() }),
+        fetch(`${API_URL}/api/quejas`, { headers: getHeaders() }),
+        fetch(`${API_URL}/api/resenas`, { headers: getHeaders() }),
       ]);
 
       const pedidosData = await pedidosRes.json();

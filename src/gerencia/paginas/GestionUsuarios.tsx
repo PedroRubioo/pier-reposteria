@@ -59,7 +59,7 @@ const GestionUsuarios: React.FC = () => {
   const cargarEmpleados = useCallback(async () => {
     try {
       setLoading(true);
-      const res = await fetch(`${API_URL}/usuarios?rol=empleado`, { headers: getHeaders() });
+      const res = await fetch(`${API_URL}/api/usuarios?rol=empleado`, { headers: getHeaders() });
       const data = await res.json();
       if (data.success) setEmpleados(data.usuarios || []);
     } catch (error) {
@@ -74,7 +74,7 @@ const GestionUsuarios: React.FC = () => {
   const cargarPermisos = async (userId: number) => {
     if (detallePermisos[userId]) return;
     try {
-      const res = await fetch(`${API_URL}/usuarios/${userId}`, { headers: getHeaders() });
+      const res = await fetch(`${API_URL}/api/usuarios/${userId}`, { headers: getHeaders() });
       const data = await res.json();
       if (data.success && data.usuario) {
         setDetallePermisos(prev => ({ ...prev, [userId]: data.usuario.permisos || [] }));
@@ -106,7 +106,7 @@ const GestionUsuarios: React.FC = () => {
     try {
       setToggling(true);
       const nuevoEstado = !confirmarToggle.activo;
-      const res = await fetch(`${API_URL}/usuarios/${confirmarToggle.id}/estado`, {
+      const res = await fetch(`${API_URL}/api/usuarios/${confirmarToggle.id}/estado`, {
         method: 'PUT',
         headers: getHeaders(),
         body: JSON.stringify({ activo: nuevoEstado }),

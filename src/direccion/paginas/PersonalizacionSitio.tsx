@@ -61,7 +61,7 @@ interface ConfiguracionResponse {
 
 const guardarConfiguracion = async (clave: string, valor: SlideCarrusel[] | BannerPromo[] | string): Promise<boolean> => {
   try {
-    const res = await fetch(`${API_URL}/configuracion`, {
+    const res = await fetch(`${API_URL}/api/configuracion`, {
       method: 'PUT',
       headers: getHeaders(),
       body: JSON.stringify({ seccion: 'personalizacion', clave, valor }),
@@ -88,7 +88,7 @@ const PersonalizacionSitio: React.FC = () => {
   useEffect(() => {
     const cargarConfiguracion = async () => {
       try {
-        const res = await fetch(`${API_URL}/configuracion/personalizacion`, {
+        const res = await fetch(`${API_URL}/api/configuracion/personalizacion`, {
           headers: getHeaders(),
         });
         if (!res.ok) throw new Error('Error al cargar configuración');

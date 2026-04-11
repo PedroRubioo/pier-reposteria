@@ -52,7 +52,7 @@ const SorteosRifas: React.FC = () => {
   const cargarHistorial = useCallback(async () => {
     setCargandoHistorial(true);
     try {
-      const res = await fetch(`${API_URL}/sorteos`, { headers: getHeaders() });
+      const res = await fetch(`${API_URL}/api/sorteos`, { headers: getHeaders() });
       const data: { success: boolean; sorteos: Sorteo[] } = await res.json();
       if (data.success) {
         setHistorial(data.sorteos);
@@ -83,7 +83,7 @@ const SorteosRifas: React.FC = () => {
     // Step 1: Create the sorteo record
     let sorteoId: number;
     try {
-      const res = await fetch(`${API_URL}/sorteos`, {
+      const res = await fetch(`${API_URL}/api/sorteos`, {
         method: 'POST',
         headers: getHeaders(),
         body: JSON.stringify({ nombre: nombre.trim(), premio: premio.trim(), min_pedidos: minPedidos }),
@@ -110,7 +110,7 @@ const SorteosRifas: React.FC = () => {
 
     // Step 3: Execute the sorteo on the backend
     try {
-      const res = await fetch(`${API_URL}/sorteos/${sorteoId}/ejecutar`, {
+      const res = await fetch(`${API_URL}/api/sorteos/${sorteoId}/ejecutar`, {
         method: 'POST',
         headers: getHeaders(),
       });

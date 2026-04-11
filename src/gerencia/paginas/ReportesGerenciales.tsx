@@ -69,7 +69,7 @@ const ReportesGerenciales: React.FC = () => {
   const cargarDatos = useCallback(async () => {
     try {
       setLoading(true);
-      const res = await fetch(`${API_URL}/pedidos?limite=500`, { headers: getHeaders() });
+      const res = await fetch(`${API_URL}/api/pedidos`, { headers: getHeaders() });
       const data = await res.json();
       setPedidos(data.pedidos || []);
     } catch (error) {
