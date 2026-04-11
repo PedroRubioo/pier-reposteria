@@ -105,8 +105,8 @@ useEffect(() => {
     if (cambiarPassword) {
       if (!passwordData.actual) nuevosErrores.actual = 'Ingresa tu contraseña actual';
       if (!passwordData.nueva) nuevosErrores.nueva = 'Ingresa la nueva contraseña';
-      else if (passwordData.nueva.length < 8) nuevosErrores.nueva = 'Mínimo 8 caracteres';
-      else if (!/(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])/.test(passwordData.nueva)) nuevosErrores.nueva = 'Debe incluir mayúscula, minúscula, número y símbolo';
+      else if (passwordData.nueva.length < 6) nuevosErrores.nueva = 'Mínimo 6 caracteres';
+      else if (!/[a-zA-Z]/.test(passwordData.nueva) || !/\d/.test(passwordData.nueva)) nuevosErrores.nueva = 'Debe incluir letras y números';
       if (passwordData.nueva !== passwordData.confirmar) nuevosErrores.confirmar = 'Las contraseñas no coinciden';
     }
     setErrores(nuevosErrores);
