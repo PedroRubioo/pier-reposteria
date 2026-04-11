@@ -10,10 +10,7 @@ interface SlideCarrusel { id: number; titulo: string; subtitulo: string; cta: st
 interface Tema { id: string; nombre: string; descripcion: string; icono: typeof Sun; colores: { primario: string; secundario: string; acento: string }; preview: string; activo: boolean; }
 interface BannerPromo { id: number; titulo: string; texto: string; tipo: 'hero' | 'lateral' | 'footer'; activo: boolean; }
 
-const API_URL = import.meta.env.VITE_API_URL ||
-  (window.location.hostname === 'localhost'
-    ? 'http://localhost:5000/api'
-    : 'https://pier-reposteria-backend.onrender.com/api');
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
 const getHeaders = () => ({
   'Authorization': `Bearer ${localStorage.getItem('pierreposteria_token')}`,

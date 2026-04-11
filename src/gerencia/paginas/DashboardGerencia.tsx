@@ -4,14 +4,11 @@ import { useAuth } from '../../context/AuthContext';
 import {
   DollarSign, ShoppingCart, Users,
   Clock, AlertTriangle, ArrowRight, ArrowUpRight, ArrowDownRight,
-  BarChart3, Eye, FileText,
+  BarChart3, Eye,
   Zap, Target, UserPlus, Timer, Loader2
 } from 'lucide-react';
 
-const API_URL = import.meta.env.VITE_API_URL ||
-  (window.location.hostname === 'localhost'
-    ? 'http://localhost:5000/api'
-    : 'https://pier-reposteria-backend.onrender.com/api');
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
 const getHeaders = () => ({
   'Authorization': `Bearer ${localStorage.getItem('pierreposteria_token')}`,
@@ -355,12 +352,11 @@ const DashboardGerencia: React.FC = () => {
       {/* Accesos rápidos */}
       <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
         <h3 className="font-bold text-gray-800 mb-4">Accesos rápidos</h3>
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           {[
             { to: '/gerencia/usuarios', icon: Users, label: 'Usuarios', color: 'bg-blue-50 text-blue-600' },
             { to: '/gerencia/supervision', icon: Eye, label: 'Supervisión', color: 'bg-purple-50 text-purple-600' },
             { to: '/gerencia/reportes', icon: BarChart3, label: 'Reportes', color: 'bg-green-50 text-green-600' },
-            { to: '/gerencia/contenido', icon: FileText, label: 'Contenido', color: 'bg-pier-dorado/10 text-pier-dorado' },
             { to: '/gerencia/supervision', icon: AlertTriangle, label: 'Alertas', color: 'bg-red-50 text-red-600' },
           ].map((item, i) => (
             <Link key={i} to={item.to}

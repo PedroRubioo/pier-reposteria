@@ -70,10 +70,7 @@ interface AuditoriaDisplay {
   icono: React.FC<{ size?: number; className?: string }>;
 }
 
-const API_URL = import.meta.env.VITE_API_URL ||
-  (window.location.hostname === 'localhost'
-    ? 'http://localhost:5000/api'
-    : 'https://pier-reposteria-backend.onrender.com/api');
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
 const getHeaders = (): Record<string, string> => ({
   'Authorization': `Bearer ${localStorage.getItem('pierreposteria_token')}`,

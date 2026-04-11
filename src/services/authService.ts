@@ -1,10 +1,11 @@
 import type { LoginCredentials, RegisterData, AuthResponse, User, VerifyEmailData } from '../types/user';
 
 // 🔥 CONFIGURACIÓN DINÁMICA: Detecta automáticamente si es local o producción
-const API_URL = import.meta.env.VITE_API_URL || 
-                (window.location.hostname === 'localhost' 
-                  ? 'http://localhost:5000/api' 
-                  : 'https://pier-reposteria-backend.onrender.com/api');
+const BASE_URL = import.meta.env.VITE_API_URL ||
+                (window.location.hostname === 'localhost'
+                  ? 'http://localhost:5000'
+                  : 'https://pier-reposteria-backend.onrender.com');
+const API_URL = BASE_URL.endsWith('/api') ? BASE_URL : `${BASE_URL}/api`;
 
 const TOKEN_KEY = 'pierreposteria_token';
 const CURRENT_USER_KEY = 'pierreposteria_current_user';
