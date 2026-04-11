@@ -28,11 +28,23 @@ const Conocenos: React.FC = () => {
   return (
     <div className="bg-pier-verde-oscuro">
       {/* Parte 1: Cinematic Scroll Experience */}
-      <CinematicScroll
-        images={imagenesLocal}
-        perspectives={perspectivas}
-        height="500vh"
-      />
+      <div className="relative">
+        <CinematicScroll
+          images={imagenesLocal}
+          perspectives={perspectivas}
+          height="500vh"
+        />
+        {/* FloatingLines overlay */}
+        <div className="fixed inset-0 z-40 pointer-events-none opacity-20">
+          <FloatingLines
+            linesGradient={['#6b7c3e', '#8a9b5e', '#d4a574', '#556332']}
+            enabledWaves={['top', 'bottom']}
+            lineCount={[3, 3]}
+            animationSpeed={0.2}
+            interactive={false}
+          />
+        </div>
+      </div>
 
       {/* Parte 2: Tour del Local (placeholder) */}
       <section className="relative z-30 py-20 px-4 overflow-hidden" style={{ background: 'linear-gradient(to bottom, #3a4423, #556332, #3a4423)' }}>
