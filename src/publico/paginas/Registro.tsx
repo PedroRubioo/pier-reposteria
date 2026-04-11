@@ -343,7 +343,8 @@ function Registro() {
         expiresAt.setHours(expiresAt.getHours() + 24);
         setCodeExpiresAt(expiresAt);
       } else {
-        setError(response.message || 'Error al registrar usuario. El email puede estar en uso.');
+        const errores = response.errors?.length ? response.errors.join('. ') : '';
+        setError(errores || response.message || 'Error al registrar usuario. El email puede estar en uso.');
       }
     } catch (err: any) {
       setError(err.message || 'Error al registrar usuario. Intenta de nuevo.');
