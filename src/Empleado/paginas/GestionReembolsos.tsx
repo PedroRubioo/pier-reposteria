@@ -78,7 +78,7 @@ const GestionReembolsos = () => {
     pendientes: reembolsos.filter(r => r.estado === 'pendiente').length,
     aprobados: reembolsos.filter(r => r.estado === 'aprobado').length,
     rechazados: reembolsos.filter(r => r.estado === 'rechazado').length,
-    totalReembolsado: reembolsos.filter(r => r.estado === 'aprobado').reduce((s, r) => s + r.monto, 0),
+    totalReembolsado: reembolsos.filter(r => r.estado === 'aprobado').reduce((s, r) => s + Number(r.monto), 0),
   }), [reembolsos]);
 
   const getEstadoStyle = (estado: string) => {
