@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import { Search, Star, Heart, ShoppingCart, SlidersHorizontal, X, Grid3X3, LayoutList, RefreshCw, Check } from 'lucide-react';
+import { Search, Star, Heart, ShoppingCart, SlidersHorizontal, X, Grid3X3, LayoutList, RefreshCw, Check, Zap, Tag } from 'lucide-react';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
@@ -23,6 +23,17 @@ interface ProductoAPI {
 interface CategoriaAPI {
   id: number;
   nombre: string;
+}
+
+interface PromocionActiva {
+  id: number;
+  tipo: string;
+  producto_id: number | null;
+  descuento_porcentaje: number | null;
+  precio_oferta: number | null;
+  fecha_fin: string | null;
+  badge_destacado: string | null;
+  codigo_descuento: string | null;
 }
 
 interface Producto {
@@ -74,6 +85,7 @@ const ProductosCliente: React.FC = () => {
   const [tamanos, setTamanos] = useState<string[]>(['Todos']);
   const [tipos, setTipos] = useState<string[]>(['Todos']);
   const [cargando, setCargando] = useState(true);
+  const [promociones, setPromociones] = useState<PromocionActiva[]>([]);
 
   // ── FAVORITOS DESDE LA BD ──
   const [favoritos, setFavoritos] = useState<number[]>([]);
@@ -96,17 +108,19 @@ const ProductosCliente: React.FC = () => {
     const cargarDatos = async () => {
       setCargando(true);
       try {
-        const [prodRes, catRes, filtrosRes, favRes] = await Promise.all([
+        const [prodRes, catRes, filtrosRes, favRes, promoRes] = await Promise.all([
           fetch(`${API_URL}/api/productos`),
           fetch(`${API_URL}/api/categorias`),
           fetch(`${API_URL}/api/filtros`),
-          fetch(`${API_URL}/api/favoritos/ids`, { headers: authHeaders() })
+          fetch(`${API_URL}/api/favoritos/ids`, { headers: authHeaders() }),
+          fetch(`${API_URL}/api/promociones/activas`)
         ]);
-        
+
         const prodData = await prodRes.json();
         const catData = await catRes.json();
         const filtrosData = await filtrosRes.json();
         const favData = await favRes.json();
+        const promoData = await promoRes.json();
 
         if (prodData.success) {
           setProductos(prodData.productos.map((p: ProductoAPI) => ({
@@ -132,6 +146,7 @@ const ProductosCliente: React.FC = () => {
           setTipos(filtrosData.filtros.tipos);
         }
         if (favData.success) setFavoritos(favData.ids);
+        if (promoData.success) setPromociones(promoData.promociones);
       } catch (error) {
         console.error('Error cargando productos:', error);
       } finally {
@@ -202,6 +217,14 @@ const ProductosCliente: React.FC = () => {
     setFiltroSabor('Todos'); setFiltroTamano('Todos'); setFiltroTipo('Todos');
     setRangoPrecios([PRECIO_MIN, PRECIO_MAX]); setOrdenarPor('popular');
   }, []);
+
+  const getPromocion = useCallback((productoId: number) => promociones.find(p => p.producto_id === productoId), [promociones]);
+
+  const calcularPrecioPromo = (precio: number, promo: PromocionActiva): number => {
+    if (promo.precio_oferta) return promo.precio_oferta;
+    if (promo.descuento_porcentaje) return Math.round(precio * (1 - promo.descuento_porcentaje / 100) * 100) / 100;
+    return precio;
+  };
 
   const filtrosActivos = useMemo(() => {
     let count = 0;
@@ -369,9 +392,25 @@ const ProductosCliente: React.FC = () => {
                 <div className="relative aspect-square overflow-hidden">
                   <img src={producto.imagen} alt={producto.nombre} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                     onError={(e) => { (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=400'; }} />
-                  {producto.popular && (
-                    <div className="absolute top-2 left-2 z-20 bg-pier-dorado text-white text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1"><Star size={10} className="fill-white" /> Popular</div>
-                  )}
+                  <div className="absolute top-2 left-2 z-20 flex flex-col gap-1">
+                    {producto.popular && (
+                      <div className="bg-pier-dorado text-white text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1"><Star size={10} className="fill-white" /> Popular</div>
+                    )}
+                    {(() => { const promo = getPromocion(producto.id); if (!promo) return null; return (<>
+                      {promo.descuento_porcentaje && (
+                        <div className="bg-red-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1"><Tag size={10} /> -{promo.descuento_porcentaje}%</div>
+                      )}
+                      {promo.tipo === 'relampago' && (
+                        <div className="bg-orange-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1"><Zap size={10} className="fill-white" /> Flash</div>
+                      )}
+                      {promo.tipo === 'nuevo' && (
+                        <div className="bg-blue-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1">Nuevo</div>
+                      )}
+                      {promo.tipo === 'destacado' && promo.badge_destacado && (
+                        <div className="bg-purple-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1">{promo.badge_destacado}</div>
+                      )}
+                    </>); })()}
+                  </div>
                   <button onClick={(e) => { e.preventDefault(); e.stopPropagation(); toggleFavorito(producto.id); }}
                     className="absolute top-2 right-2 z-20 w-8 h-8 bg-white/90 hover:bg-white rounded-full flex items-center justify-center shadow hover:scale-110 transition-all cursor-pointer">
                     <Heart size={16} className={favoritos.includes(producto.id) ? 'fill-red-500 text-red-500' : 'text-gray-400'} />
@@ -390,7 +429,12 @@ const ProductosCliente: React.FC = () => {
                   </div>
                   <div className="flex items-center justify-between mt-2">
                     <div>
-                      <p className="text-lg font-bold text-pier-verde">${producto.precio}</p>
+                      {(() => { const promo = getPromocion(producto.id); if (promo && (promo.descuento_porcentaje || promo.precio_oferta)) { const precioFinal = calcularPrecioPromo(producto.precio, promo); return (<>
+                        <div className="flex items-center gap-1.5">
+                          <p className="text-lg font-bold text-red-500">${precioFinal}</p>
+                          <p className="text-xs text-gray-400 line-through">${producto.precio}</p>
+                        </div>
+                      </>); } return <p className="text-lg font-bold text-pier-verde">${producto.precio}</p>; })()}
                       {producto.precioGrande && <p className="text-[10px] text-gray-400">Grande: ${producto.precioGrande}</p>}
                     </div>
                     <button className="w-8 h-8 bg-pier-verde rounded-full flex items-center justify-center text-white hover:bg-pier-verde-oscuro hover:scale-110 transition-all"
@@ -412,9 +456,25 @@ const ProductosCliente: React.FC = () => {
                   <Link to={`/cliente/producto/${producto.id}`} className="relative w-28 h-28 md:w-36 md:h-36 flex-shrink-0">
                     <img src={producto.imagen} alt={producto.nombre} className="w-full h-full object-cover"
                       onError={(e) => { (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=400'; }} />
-                    {producto.popular && (
-                      <div className="absolute top-2 left-2 bg-pier-dorado text-white text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1"><Star size={10} className="fill-white" /> Popular</div>
-                    )}
+                    <div className="absolute top-2 left-2 flex flex-col gap-1">
+                      {producto.popular && (
+                        <div className="bg-pier-dorado text-white text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1"><Star size={10} className="fill-white" /> Popular</div>
+                      )}
+                      {(() => { const promo = getPromocion(producto.id); if (!promo) return null; return (<>
+                        {promo.descuento_porcentaje && (
+                          <div className="bg-red-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1"><Tag size={10} /> -{promo.descuento_porcentaje}%</div>
+                        )}
+                        {promo.tipo === 'relampago' && (
+                          <div className="bg-orange-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1"><Zap size={10} className="fill-white" /> Flash</div>
+                        )}
+                        {promo.tipo === 'nuevo' && (
+                          <div className="bg-blue-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1">Nuevo</div>
+                        )}
+                        {promo.tipo === 'destacado' && promo.badge_destacado && (
+                          <div className="bg-purple-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1">{promo.badge_destacado}</div>
+                        )}
+                      </>); })()}
+                    </div>
                   </Link>
                   <div className="flex-1 p-3 md:p-4 flex flex-col justify-between">
                     <div>
@@ -430,7 +490,10 @@ const ProductosCliente: React.FC = () => {
                     </div>
                     <div className="flex items-center justify-between mt-2">
                       <div className="flex items-center gap-3">
-                        <p className="text-xl font-bold text-pier-verde">${producto.precio}</p>
+                        {(() => { const promo = getPromocion(producto.id); if (promo && (promo.descuento_porcentaje || promo.precio_oferta)) { const precioFinal = calcularPrecioPromo(producto.precio, promo); return (<>
+                          <p className="text-xl font-bold text-red-500">${precioFinal}</p>
+                          <p className="text-sm text-gray-400 line-through">${producto.precio}</p>
+                        </>); } return <p className="text-xl font-bold text-pier-verde">${producto.precio}</p>; })()}
                         {producto.precioGrande && <p className="text-xs text-gray-400">Grande: ${producto.precioGrande}</p>}
                       </div>
                       <div className="flex items-center gap-2">

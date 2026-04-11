@@ -99,6 +99,7 @@ const EncabezadoCliente = () => {
     { name: 'Mis Pedidos', path: '/cliente/pedidos', icon: Package },
     { name: 'Favoritos', path: '/cliente/favoritos', icon: Heart },
     { name: 'Mis Reseñas', path: '/cliente/resenas', icon: Star },
+    { name: 'Quejas', path: '/cliente/quejas', icon: MessageSquare },
   ];
 
   const handleLogout = () => { logout(); navigate('/'); };

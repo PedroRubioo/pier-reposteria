@@ -39,7 +39,7 @@ import Favoritos from './cliente/paginas/Favoritos';
 import Notificaciones from './cliente/paginas/Notificaciones';
 import Reembolsos from './cliente/paginas/Reembolsos';
 import Resenas from './cliente/paginas/Resenas';
-
+import Quejas from './cliente/paginas/Quejas';
 
 // Páginas de Empleado
 import DashboardEmpleado from './Empleado/paginas/DashboardEmpleado';
@@ -59,7 +59,7 @@ import DashboardGerencia from './gerencia/paginas/DashboardGerencia';
 import GestionUsuarios from './gerencia/paginas/GestionUsuarios';
 import SupervisionOperaciones from './gerencia/paginas/SupervisionOperaciones';
 import ReportesGerenciales from './gerencia/paginas/ReportesGerenciales';
-import GestionContenido from './gerencia/paginas/GestionContenido';
+import GestionContenido from './direccion/paginas/GestionContenido';
 
 // Páginas de Dirección General
 import DashboardDireccion from './direccion/paginas/DashboardDireccion';
@@ -147,6 +147,7 @@ function AppRoutes() {
         <Route path="/cliente/notificaciones" element={<Notificaciones />} />
         <Route path="/cliente/reembolsos" element={<Reembolsos />} />
         <Route path="/cliente/resenas" element={<Resenas />} />
+        <Route path="/cliente/quejas" element={<Quejas />} />
       </Route>
 
       {/* ============================================ */}
@@ -186,7 +187,6 @@ function AppRoutes() {
         <Route path="/gerencia/usuarios" element={<GestionUsuarios />} />
         <Route path="/gerencia/supervision" element={<SupervisionOperaciones />} />
         <Route path="/gerencia/reportes" element={<ReportesGerenciales />} />
-        <Route path="/gerencia/contenido" element={<GestionContenido />} />
       </Route>
 
       {/* ============================================ */}
@@ -210,7 +210,7 @@ function AppRoutes() {
         <Route path="/direccion/backups" element={<Backups />} />
         <Route path="/direccion/seguridad-bd" element={<SeguridadBD />} />
         <Route path="/direccion/monitoreo" element={<MonitoreoBD />} />
-        
+        <Route path="/direccion/contenido" element={<GestionContenido />} />
       </Route>
 
       {/* Ruta 404 - Catch all */}
