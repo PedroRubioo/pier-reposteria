@@ -25,7 +25,7 @@ const perspectivas = [
 
 const Conocenos: React.FC = () => {
   return (
-    <div className="bg-gradient-to-b from-[#2D1B4E] to-pier-verde-oscuro">
+    <div className="bg-pier-verde-oscuro">
       {/* Parte 1: Cinematic Scroll Experience */}
       <CinematicScroll
         images={imagenesLocal}

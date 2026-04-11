@@ -271,7 +271,7 @@ const CinematicScroll: React.FC<CinematicScrollProps> = ({
       
       renderer.setSize(width, height);
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5)); // Limitar DPR
-      renderer.setClearColor(0x2D1B4E, 1);
+      renderer.setClearColor(0x556332, 1);
       renderer.sortObjects = false; // Desactivar ordenamiento
       rendererRef.current = renderer;
 
