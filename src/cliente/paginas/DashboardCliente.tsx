@@ -24,6 +24,7 @@ interface CategoriaConConteo {
   id: number;
   nombre: string;
   total: number;
+  imagen_url: string | null;
 }
 
 interface PedidoActivo {
@@ -133,7 +134,7 @@ export default function DashboardCliente() {
           if (conteosData.success) {
             const conteos: Record<string, number> = {};
             conteosData.productos.forEach((p: { categoria: string }) => { conteos[p.categoria] = (conteos[p.categoria] || 0) + 1; });
-            setCategorias(cats.map((c: { id: number; nombre: string }) => ({ id: c.id, nombre: c.nombre, total: conteos[c.nombre] || 0 })));
+            setCategorias(cats.map((c: { id: number; nombre: string; imagen_url?: string | null }) => ({ id: c.id, nombre: c.nombre, total: conteos[c.nombre] || 0, imagen_url: c.imagen_url || null })));
           }
         }
 
@@ -218,29 +219,60 @@ export default function DashboardCliente() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-pier-arena/30 to-white pt-24 pb-12">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-gradient-to-b from-pier-arena/40 via-white to-pier-arena/20 pt-24 pb-12">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-0">
 
         {/* Saludo + Pedido Activo */}
         <div data-section="hero" className={`mb-8 transition-all duration-700 ${visibleSections.has('hero') ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-10'}`}>
-          <div className="flex flex-col lg:flex-row gap-6">
-            <div className="flex-1">
-              <h1 className="text-2xl md:text-3xl font-bold text-gray-800 mb-2">Hola, {user?.nombre?.split(' ')[0] || 'Cliente'}</h1>
-              <p className="text-gray-500">¿Qué antojo dulce tienes hoy? Descubre nuestras deliciosas creaciones.</p>
-            </div>
-            {pedidosActivos.length > 0 && (
-              <Link to="/cliente/pedidos" className="lg:w-96 bg-white rounded-2xl p-4 shadow-lg border-l-4 border-pier-verde hover:shadow-xl transition-shadow">
-                <div className="flex items-center justify-between mb-2">
-                  <div className="flex items-center gap-2">
-                    <div className="w-10 h-10 bg-pier-verde/10 rounded-xl flex items-center justify-center"><Package className="text-pier-verde" size={20} /></div>
-                    <div><p className="text-xs text-gray-500">Pedido en curso</p><p className="font-semibold text-gray-800">#{pedidosActivos[0].numero}</p></div>
+          <div className="bg-gradient-to-r from-pier-verde-oscuro via-pier-verde to-pier-verde-oscuro rounded-3xl p-6 md:p-10 shadow-xl">
+            <div className="flex flex-col lg:flex-row gap-6 items-start">
+              <div className="flex-1">
+                <p className="text-white/70 text-sm font-medium mb-1">Bienvenido de vuelta</p>
+                <h1 className="text-3xl md:text-4xl font-bold text-white mb-3">Hola, {user?.nombre?.split(' ')[0] || 'Cliente'}</h1>
+                <p className="text-white/80 text-lg mb-6">¿Qué antojo dulce tienes hoy? Descubre nuestras deliciosas creaciones.</p>
+                <div className="flex flex-wrap gap-4">
+                  <div className="bg-white/15 backdrop-blur-sm rounded-2xl px-5 py-3 flex items-center gap-3">
+                    <div className="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center"><Package className="text-white" size={20} /></div>
+                    <div>
+                      <p className="text-2xl font-bold text-white">{pedidosActivos.length}</p>
+                      <p className="text-white/70 text-xs">Pedidos activos</p>
+                    </div>
                   </div>
-                  <span className={`px-3 py-1 rounded-full text-xs font-semibold ${getEstadoLabel(pedidosActivos[0].estado).color}`}>{getEstadoLabel(pedidosActivos[0].estado).label}</span>
+                  <div className="bg-white/15 backdrop-blur-sm rounded-2xl px-5 py-3 flex items-center gap-3">
+                    <div className="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center"><Heart className="text-white" size={20} /></div>
+                    <div>
+                      <p className="text-2xl font-bold text-white">{productosComprados.length}</p>
+                      <p className="text-white/70 text-xs">Productos favoritos</p>
+                    </div>
+                  </div>
+                  <div className="bg-white/15 backdrop-blur-sm rounded-2xl px-5 py-3 flex items-center gap-3">
+                    <div className="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center"><Star className="text-pier-dorado" size={20} /></div>
+                    <div>
+                      <p className="text-2xl font-bold text-white">{categorias.length}</p>
+                      <p className="text-white/70 text-xs">Categorías</p>
+                    </div>
+                  </div>
                 </div>
-                <p className="text-sm text-gray-600">{pedidosActivos[0].items?.[0]?.nombre || 'Pedido'} {(pedidosActivos[0].items?.length ?? 0) > 1 ? `y ${(pedidosActivos[0].items?.length ?? 0) - 1} más` : ''}</p>
-                <p className="text-pier-verde font-bold text-sm mt-1">${parseFloat(pedidosActivos[0].total).toLocaleString('es-MX')}</p>
-              </Link>
-            )}
+              </div>
+              {pedidosActivos.length > 0 && (
+                <Link to="/cliente/pedidos" className="lg:w-96 bg-white rounded-2xl p-5 shadow-2xl hover:shadow-xl transition-all hover:scale-[1.02] border border-white/50">
+                  <div className="flex items-center justify-between mb-3">
+                    <div className="flex items-center gap-3">
+                      <div className="w-12 h-12 bg-pier-verde/10 rounded-xl flex items-center justify-center"><Package className="text-pier-verde" size={22} /></div>
+                      <div><p className="text-xs text-gray-500 font-medium">Pedido en curso</p><p className="font-bold text-gray-800 text-lg">#{pedidosActivos[0].numero}</p></div>
+                    </div>
+                    <span className={`px-3 py-1.5 rounded-full text-xs font-bold ${getEstadoLabel(pedidosActivos[0].estado).color}`}>{getEstadoLabel(pedidosActivos[0].estado).label}</span>
+                  </div>
+                  <div className="bg-gray-50 rounded-xl p-3">
+                    <p className="text-sm text-gray-600">{pedidosActivos[0].items?.[0]?.nombre || 'Pedido'} {(pedidosActivos[0].items?.length ?? 0) > 1 ? `y ${(pedidosActivos[0].items?.length ?? 0) - 1} más` : ''}</p>
+                    <p className="text-pier-verde font-bold text-lg mt-1">${parseFloat(pedidosActivos[0].total).toLocaleString('es-MX')}</p>
+                  </div>
+                  <div className="flex items-center justify-end mt-3 text-pier-verde text-sm font-medium">
+                    <span>Ver detalle</span><ChevronRight size={16} />
+                  </div>
+                </Link>
+              )}
+            </div>
           </div>
         </div>
 
@@ -270,20 +302,36 @@ export default function DashboardCliente() {
 
         {/* Categorías */}
         {categorias.length > 0 && (
-          <div data-section="categorias" className={`mb-10 transition-all duration-700 ${visibleSections.has('categorias') ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-10'}`}>
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-xl font-bold text-gray-800">Explora por categoría</h2>
+          <div data-section="categorias" className={`mb-10 bg-gradient-to-r from-pier-arena/20 via-transparent to-pier-arena/20 rounded-3xl p-6 -mx-2 transition-all duration-700 ${visibleSections.has('categorias') ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-10'}`}>
+            <div className="flex items-center justify-between mb-6">
+              <div>
+                <h2 className="text-xl font-bold text-gray-800">Explora por categoria</h2>
+                <div className="w-12 h-1 bg-pier-verde rounded-full mt-2" />
+              </div>
               <Link to="/cliente/productos" className="text-pier-verde hover:text-pier-verde-oscuro text-sm font-medium flex items-center gap-1">Ver todo <ChevronRight size={16} /></Link>
             </div>
-            <div className="grid grid-cols-3 md:grid-cols-6 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-4">
               {categorias.map((cat) => {
                 const IconComponent = iconosCategorias[cat.nombre] || Cake;
                 const color = coloresCategorias[cat.nombre] || 'from-gray-400 to-gray-500';
                 return (
-                  <Link key={cat.id} to="/cliente/productos" className="group bg-white rounded-2xl p-4 text-center shadow-md hover:shadow-xl transition-all hover:-translate-y-1">
-                    <div className={`w-14 h-14 mx-auto mb-2 bg-gradient-to-br ${color} rounded-2xl flex items-center justify-center group-hover:scale-110 transition-transform`}><IconComponent size={26} className="text-white" /></div>
-                    <p className="font-semibold text-gray-800 text-sm">{cat.nombre}</p>
-                    <p className="text-xs text-gray-400">{cat.total} productos</p>
+                  <Link key={cat.id} to="/cliente/productos" className="group bg-white rounded-2xl overflow-hidden shadow-md hover:shadow-xl transition-all hover:-translate-y-1">
+                    {cat.imagen_url ? (
+                      <div className="relative h-24 overflow-hidden">
+                        <img src={cat.imagen_url} alt={cat.nombre} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
+                          onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }} />
+                        <div className={`absolute inset-0 bg-gradient-to-t ${color} opacity-40`} />
+                        <div className="absolute bottom-2 left-2 w-8 h-8 bg-white/90 rounded-lg flex items-center justify-center shadow-sm"><IconComponent size={16} className="text-gray-700" /></div>
+                      </div>
+                    ) : (
+                      <div className={`h-24 bg-gradient-to-br ${color} flex items-center justify-center group-hover:scale-105 transition-transform`}>
+                        <IconComponent size={36} className="text-white drop-shadow-lg" />
+                      </div>
+                    )}
+                    <div className="p-3 text-center">
+                      <p className="font-semibold text-gray-800 text-sm">{cat.nombre}</p>
+                      <p className="text-xs text-gray-400 mt-0.5">{cat.total} productos</p>
+                    </div>
                   </Link>
                 );
               })}
@@ -294,9 +342,13 @@ export default function DashboardCliente() {
         {/* Ofertas Relámpago */}
         {ofertasRelampago.length > 0 && (
           <div data-section="ofertas" className={`mb-10 transition-all duration-700 ${visibleSections.has('ofertas') ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-10'}`}>
-            <div className="flex items-center gap-2 mb-4">
+            <div className="flex items-center gap-2 mb-6">
               <div className="w-10 h-10 bg-red-500 rounded-xl flex items-center justify-center animate-pulse"><Timer className="text-white" size={20} /></div>
-              <div><h2 className="text-xl font-bold text-gray-800">Ofertas Relámpago</h2><p className="text-xs text-gray-500">Por tiempo limitado</p></div>
+              <div>
+                <h2 className="text-xl font-bold text-gray-800">Ofertas Relampago</h2>
+                <div className="w-12 h-1 bg-red-500 rounded-full mt-1" />
+                <p className="text-xs text-gray-500 mt-1">Por tiempo limitado</p>
+              </div>
             </div>
             <div className="grid md:grid-cols-2 gap-4">
               {ofertasRelampago.map((oferta) => (
@@ -325,10 +377,13 @@ export default function DashboardCliente() {
 
         {/* Productos Destacados */}
         {productosDestacados.length > 0 && (
-          <div data-section="destacados" className={`mb-10 transition-all duration-700 ${visibleSections.has('destacados') ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-10'}`}>
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center gap-2"><TrendingUp className="text-pier-dorado" size={24} /><h2 className="text-xl font-bold text-gray-800">Los más vendidos</h2></div>
-              <Link to="/cliente/productos" className="text-pier-verde hover:text-pier-verde-oscuro text-sm font-medium flex items-center gap-1">Ver más <ChevronRight size={16} /></Link>
+          <div data-section="destacados" className={`mb-10 bg-gradient-to-b from-pier-dorado/5 to-transparent rounded-3xl p-6 -mx-2 transition-all duration-700 ${visibleSections.has('destacados') ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-10'}`}>
+            <div className="flex items-center justify-between mb-6">
+              <div>
+                <div className="flex items-center gap-2"><TrendingUp className="text-pier-dorado" size={24} /><h2 className="text-xl font-bold text-gray-800">Los mas vendidos</h2></div>
+                <div className="w-12 h-1 bg-pier-dorado rounded-full mt-2 ml-8" />
+              </div>
+              <Link to="/cliente/productos" className="bg-pier-verde/10 text-pier-verde hover:bg-pier-verde hover:text-white px-5 py-2.5 rounded-full text-sm font-semibold flex items-center gap-1.5 transition-all">Ver todos <ChevronRight size={16} /></Link>
             </div>
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
               {productosDestacados.map((producto, index) => (
@@ -370,7 +425,10 @@ export default function DashboardCliente() {
           {/* Novedades */}
           {productosNuevos.length > 0 && (
             <div data-section="nuevos" className={`lg:col-span-2 transition-all duration-700 ${visibleSections.has('nuevos') ? 'opacity-100 translate-x-0' : 'opacity-0 -translate-x-10'}`}>
-              <div className="flex items-center gap-2 mb-4"><Sparkles className="text-purple-500" size={24} /><h2 className="text-xl font-bold text-gray-800">Novedades</h2></div>
+              <div className="mb-6">
+                <div className="flex items-center gap-2"><Sparkles className="text-purple-500" size={24} /><h2 className="text-xl font-bold text-gray-800">Novedades</h2></div>
+                <div className="w-12 h-1 bg-purple-500 rounded-full mt-2 ml-8" />
+              </div>
               <div className="grid sm:grid-cols-3 gap-4">
                 {productosNuevos.map((producto) => (
                   <Link key={producto.id} to={`/cliente/producto/${producto.id}`} className="group bg-white rounded-2xl overflow-hidden shadow-lg hover:shadow-xl transition-all">
@@ -392,21 +450,26 @@ export default function DashboardCliente() {
 
           {/* Pide de nuevo (productos comprados anteriormente) */}
           <div data-section="pide-de-nuevo" className={`transition-all duration-700 ${visibleSections.has('pide-de-nuevo') ? 'opacity-100 translate-x-0' : 'opacity-0 translate-x-10'}`}>
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center gap-2"><Package className="text-pier-verde" size={24} /><h2 className="text-xl font-bold text-gray-800">Pide de nuevo</h2></div>
+            <div className="flex items-center justify-between mb-6">
+              <div>
+                <div className="flex items-center gap-2"><Package className="text-pier-verde" size={24} /><h2 className="text-xl font-bold text-gray-800">Pide de nuevo</h2></div>
+                <div className="w-12 h-1 bg-pier-verde rounded-full mt-2 ml-8" />
+              </div>
               <Link to="/cliente/pedidos" className="text-pier-verde hover:text-pier-verde-oscuro text-sm font-medium">Ver pedidos</Link>
             </div>
             <div className="bg-white rounded-2xl shadow-lg p-4 space-y-3">
               {productosComprados.length > 0 ? productosComprados.map((producto) => (
-                <div key={producto.id} className="flex items-center gap-3 p-2 rounded-xl hover:bg-gray-50 transition-colors group">
-                  <img src={producto.imagen_url || fallbackImg} alt={producto.nombre} className="w-16 h-16 object-cover rounded-xl"
-                    onError={(e) => { (e.target as HTMLImageElement).src = fallbackImg; }} />
-                  <div className="flex-1">
-                    <h3 className="font-semibold text-gray-800 group-hover:text-pier-verde transition-colors">{producto.nombre}</h3>
-                    <p className="text-xs text-gray-400">{producto.categoria}</p>
-                    <p className="text-pier-verde font-bold text-sm">${parseFloat(producto.precio_chico || producto.precio_unitario).toLocaleString('es-MX')}</p>
+                <div key={producto.id} className="flex items-center gap-4 p-3 rounded-xl hover:bg-gray-50 transition-colors group">
+                  <div className="relative w-20 h-20 flex-shrink-0 rounded-xl overflow-hidden shadow-md">
+                    <img src={producto.imagen_url || fallbackImg} alt={producto.nombre} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-300"
+                      onError={(e) => { (e.target as HTMLImageElement).src = fallbackImg; }} />
                   </div>
-                  <button onClick={() => agregarAlCarrito(producto.id)} className="w-10 h-10 bg-pier-verde/10 text-pier-verde rounded-xl flex items-center justify-center hover:bg-pier-verde hover:text-white transition-colors"><Plus size={18} /></button>
+                  <div className="flex-1 min-w-0">
+                    <h3 className="font-semibold text-gray-800 group-hover:text-pier-verde transition-colors truncate">{producto.nombre}</h3>
+                    <p className="text-xs text-gray-400 mt-0.5">{producto.categoria}</p>
+                    <p className="text-pier-verde font-bold mt-1">${parseFloat(producto.precio_chico || producto.precio_unitario).toLocaleString('es-MX')}</p>
+                  </div>
+                  <button onClick={() => agregarAlCarrito(producto.id)} className="w-11 h-11 bg-pier-verde/10 text-pier-verde rounded-xl flex items-center justify-center hover:bg-pier-verde hover:text-white transition-all hover:scale-105 flex-shrink-0"><Plus size={18} /></button>
                 </div>
               )) : (
                 <div className="text-center py-6">

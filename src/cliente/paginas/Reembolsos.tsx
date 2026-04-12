@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react';;
-import { RotateCcw, Clock, Check, X, AlertCircle, ChevronDown, ChevronUp, Package, MessageSquare,Info, RefreshCw, Send } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { RotateCcw, Clock, Check, X, AlertCircle, ChevronDown, ChevronUp, Package, MessageSquare, Info, RefreshCw, Send, Camera, Trash2, Loader2 } from 'lucide-react';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
@@ -41,9 +41,35 @@ const Reembolsos = () => {
   const [formErrores, setFormErrores] = useState<Record<string, string>>({});
   const [enviando, setEnviando] = useState(false);
   const [enviado, setEnviado] = useState(false);
+  const [fotosEvidencia, setFotosEvidencia] = useState<string[]>([]);
+  const [subiendoFoto, setSubiendoFoto] = useState(false);
 
   const getToken = () => localStorage.getItem('pierreposteria_token');
   const authHeaders = () => ({ 'Authorization': `Bearer ${getToken()}`, 'Content-Type': 'application/json' });
+
+  const subirFotoEvidencia = async (file: File) => {
+    if (fotosEvidencia.length >= 3) return;
+    setSubiendoFoto(true);
+    try {
+      const formDataUpload = new FormData();
+      formDataUpload.append('imagen', file);
+      formDataUpload.append('tipo', 'reembolso');
+      const res = await fetch(`${API_URL}/api/upload/imagen`, {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${getToken()}` },
+        body: formDataUpload
+      });
+      const data: { success: boolean; imagen: { url: string; public_id: string } } = await res.json();
+      if (data.success) {
+        setFotosEvidencia(prev => [...prev, data.imagen.url]);
+      }
+    } catch { /* silencio */ }
+    finally { setSubiendoFoto(false); }
+  };
+
+  const eliminarFotoEvidencia = (index: number) => {
+    setFotosEvidencia(prev => prev.filter((_, i) => i !== index));
+  };
 
   useEffect(() => {
     const cargar = async () => {
@@ -116,13 +142,15 @@ const Reembolsos = () => {
           pedido_id: Number(formData.pedido_id),
           monto: pedidoSeleccionado ? parseFloat(pedidoSeleccionado.total) : 0,
           motivo: formData.motivo,
-          descripcion: formData.descripcion
+          descripcion: formData.descripcion,
+          fotos_evidencia: fotosEvidencia.length > 0 ? fotosEvidencia : null
         })
       });
       const data = await res.json();
       if (data.success) {
         setEnviado(true);
         setFormData({ pedido_id: '', motivo: '', descripcion: '' });
+        setFotosEvidencia([]);
         // Recargar reembolsos
         const reembRes = await fetch(`${API_URL}/api/reembolsos/mis-reembolsos`, { headers: authHeaders() });
         const reembData = await reembRes.json();
@@ -277,6 +305,31 @@ const Reembolsos = () => {
                         {formErrores.descripcion ? <p className="text-red-500 text-xs flex items-center gap-1"><AlertCircle size={12} />{formErrores.descripcion}</p> : <span />}
                         <p className="text-xs text-gray-400">{formData.descripcion.length}/500</p>
                       </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-semibold text-gray-700 mb-2">Evidencia fotográfica <span className="text-gray-400 font-normal">(opcional, máx. 3)</span></label>
+                      {fotosEvidencia.length > 0 && (
+                        <div className="flex flex-wrap gap-3 mb-3">
+                          {fotosEvidencia.map((foto, i) => (
+                            <div key={i} className="relative group">
+                              <img src={foto} alt={`Evidencia ${i + 1}`} className="w-20 h-20 rounded-xl object-cover border-2 border-gray-200" />
+                              <button type="button" onClick={() => eliminarFotoEvidencia(i)}
+                                className="absolute -top-2 -right-2 w-6 h-6 bg-red-500 text-white rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity shadow-md">
+                                <Trash2 size={12} />
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      {fotosEvidencia.length < 3 && (
+                        <label className={`flex items-center gap-3 px-4 py-3 border-2 border-dashed rounded-xl cursor-pointer transition-all ${subiendoFoto ? 'border-pier-verde bg-pier-verde/5' : 'border-gray-200 hover:border-pier-verde hover:bg-gray-50'}`}>
+                          {subiendoFoto ? <Loader2 size={20} className="text-pier-verde animate-spin" /> : <Camera size={20} className="text-gray-400" />}
+                          <span className="text-sm text-gray-500">{subiendoFoto ? 'Subiendo foto...' : 'Agregar foto de evidencia'}</span>
+                          <input type="file" accept="image/*" className="hidden" disabled={subiendoFoto}
+                            onChange={(e) => { const file = e.target.files?.[0]; if (file) subirFotoEvidencia(file); e.target.value = ''; }} />
+                        </label>
+                      )}
                     </div>
 
                     <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 flex items-start gap-3">

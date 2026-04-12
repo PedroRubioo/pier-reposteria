@@ -85,7 +85,7 @@ const GestionResenas = () => {
       mostrarToast('El motivo debe tener al menos 10 caracteres', 'error');
       return;
     }
-    fetch(`${API_URL}/api/resenas/${modalAccion.resena.id}/estado`, { method: 'PUT', headers: authHeaders(), body: JSON.stringify({ estado: modalAccion.accion === 'aprobar' ? 'aprobada' : 'rechazada' }) }).catch(() => {});
+    fetch(`${API_URL}/api/resenas/${modalAccion.resena.id}/estado`, { method: 'PUT', headers: authHeaders(), body: JSON.stringify({ estado: modalAccion.accion === 'aprobar' ? 'aprobada' : 'rechazada', motivo_rechazo: modalAccion.accion === 'rechazar' ? motivoRechazo : undefined }) }).catch(() => {});
     setResenas(prev => prev.map(r => r.id === modalAccion.resena.id ? {
       ...r,
       estado: modalAccion.accion === 'aprobar' ? 'aprobada' as const : 'rechazada' as const,

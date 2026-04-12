@@ -217,7 +217,9 @@ const GestionReembolsos = () => {
                   <p className="text-xs text-gray-500 mb-2 flex items-center gap-1"><Camera size={12} /> Evidencia fotográfica ({(modalDetalle.fotos_evidencia || []).length})</p>
                   <div className="flex gap-2">
                     {(modalDetalle.fotos_evidencia || []).map((foto, i) => (
-                      <div key={i} className="w-20 h-20 bg-gray-100 rounded-xl overflow-hidden border-2 border-dashed border-gray-200 flex items-center justify-center text-gray-400"><Camera size={20} /></div>
+                      <a key={i} href={foto} target="_blank" rel="noopener noreferrer" className="block">
+                        <img src={foto} alt={`Evidencia ${i + 1}`} className="w-20 h-20 rounded-xl object-cover border-2 border-gray-200 hover:border-pier-verde transition-colors cursor-pointer" />
+                      </a>
                     ))}
                   </div>
                 </div>
