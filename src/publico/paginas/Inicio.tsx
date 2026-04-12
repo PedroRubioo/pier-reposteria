@@ -321,6 +321,7 @@ const Inicio: React.FC = () => {
   const [heroConfig, setHeroConfig] = useState<HeroConfig | null>(null);
   const [apiTestimonials, setApiTestimonials] = useState<Testimonial[] | null>(null);
   const [testimonialsLoading, setTestimonialsLoading] = useState(true);
+  const [apiSucursales, setApiSucursales] = useState<Sucursal[] | null>(null);
 
   const testimonialsRef = useRef<HTMLDivElement>(null);
   const sucursalesRef = useRef<HTMLDivElement>(null);
@@ -340,6 +341,27 @@ const Inicio: React.FC = () => {
               // keep defaults
             }
           }
+        }
+      })
+      .catch(() => { /* keep defaults */ });
+
+    // Fetch sucursales from contacto config
+    fetch(`${API_URL}/api/configuracion/contacto`)
+      .then(res => res.json())
+      .then((data: { success: boolean; config: { horarios?: Array<{ sucursal: string; horario: string; descripcion?: string }>, direccion?: { calle: string; ciudad: string } } }) => {
+        if (data.success && data.config?.horarios && data.config.horarios.length >= 2) {
+          const h = data.config.horarios;
+          const dir = data.config.direccion;
+          const mapped: Sucursal[] = h.slice(0, 2).map((s, i) => ({
+            emoji: s.sucursal.toLowerCase().includes('café') || s.sucursal.toLowerCase().includes('cafetería') ? '☕' : '🍰',
+            title: s.sucursal,
+            subtitle: s.descripcion || '',
+            address: dir ? `${dir.calle}, ${dir.ciudad}` : 'Huejutla de Reyes, Hidalgo',
+            hours: s.horario,
+            bgColor: i === 0 ? 'bg-pier-arena' : 'bg-pier-verde',
+            textAccent: i === 0 ? 'text-gray-600' : 'text-pier-arena-oscuro',
+          }));
+          setApiSucursales(mapped);
         }
       })
       .catch(() => { /* keep defaults */ });
@@ -688,7 +710,7 @@ const Inicio: React.FC = () => {
               data-sucursales-section 
               ref={sucursalesRef}
             >
-              {sucursales.map((sucursal, index) => (
+              {(apiSucursales ?? sucursales).map((sucursal, index) => (
                 <SucursalCard key={index} sucursal={sucursal} index={index} isVisible={sucursalesVisible} />
               ))}
             </div>
