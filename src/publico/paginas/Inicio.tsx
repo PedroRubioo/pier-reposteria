@@ -359,7 +359,7 @@ const Inicio: React.FC = () => {
             address: dir ? `${dir.calle}, ${dir.ciudad}` : 'Huejutla de Reyes, Hidalgo',
             hours: s.horario,
             bgColor: i === 0 ? 'bg-pier-arena' : 'bg-pier-verde',
-            textAccent: i === 0 ? 'text-gray-600' : 'text-pier-arena-oscuro',
+            textAccent: i === 0 ? 'text-gray-700' : 'text-pier-arena-oscuro',
           }));
           setApiSucursales(mapped);
         }
