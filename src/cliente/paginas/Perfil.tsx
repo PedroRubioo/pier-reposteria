@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { User, Mail, Phone, Lock, Camera, Save, Check, Eye, EyeOff, AlertCircle } from 'lucide-react';
+import { User, Mail, Phone, Lock, Camera, Save, Check, Eye, EyeOff, AlertCircle, Shield, Calendar } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
@@ -146,16 +146,16 @@ useEffect(() => {
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-pier-arena/30 to-white pt-24">
-      <section className="bg-gradient-to-br from-pier-verde-oscuro via-pier-verde to-pier-verde-oscuro text-white pt-12 pb-24">
+      <section className="bg-gradient-to-br from-pier-verde-oscuro via-pier-verde to-pier-verde-oscuro text-white pt-8 pb-32">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center gap-4">
-            <div className="w-16 h-16 bg-white/20 rounded-2xl flex items-center justify-center backdrop-blur-sm"><User size={32} className="text-white" /></div>
-            <div><h1 className="text-4xl font-heading font-bold">Mi Perfil</h1><p className="text-pier-arena">Administra tu información personal</p></div>
+            <div className="w-14 h-14 bg-white/15 rounded-2xl flex items-center justify-center backdrop-blur-sm"><User size={28} className="text-white" /></div>
+            <div><h1 className="text-3xl md:text-4xl font-heading font-bold">Mi Perfil</h1><p className="text-pier-arena/80 text-sm">Administra tu información personal y seguridad</p></div>
           </div>
         </div>
       </section>
 
-      <section className="py-8 -mt-16 relative z-10">
+      <section className="py-8 -mt-24 relative z-10">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
           {guardadoExitoso && (
             <div className="mb-6 flex items-center gap-3 bg-green-50 border border-green-200 text-green-800 px-5 py-3 rounded-xl"><Check size={18} className="text-green-600" /><p className="text-sm font-medium">Perfil actualizado correctamente</p></div>
@@ -164,23 +164,35 @@ useEffect(() => {
             <div className="mb-6 flex items-center gap-3 bg-red-50 border border-red-200 text-red-800 px-5 py-3 rounded-xl"><AlertCircle size={18} /><p className="text-sm font-medium">{errores.general}</p></div>
           )}
 
-          <div data-section="perfil" className={`bg-white rounded-3xl shadow-xl overflow-hidden transition-all duration-700 ${visibleSections.has('perfil') ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-10'}`}>
-            {/* Avatar */}
-            <div className="bg-gradient-to-r from-pier-verde/5 to-pier-dorado/5 p-8 flex flex-col items-center">
+          <div data-section="perfil" className={`bg-white rounded-3xl shadow-2xl overflow-hidden transition-all duration-700 ${visibleSections.has('perfil') ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-10'}`}>
+            {/* Avatar + Info principal */}
+            <div className="bg-gradient-to-br from-pier-verde-oscuro via-pier-verde to-pier-verde-oscuro p-8 flex flex-col items-center relative overflow-hidden">
+              <div className="absolute inset-0 opacity-10">
+                <div className="absolute top-5 left-10 w-32 h-32 bg-pier-dorado rounded-full blur-3xl" />
+                <div className="absolute bottom-5 right-10 w-40 h-40 bg-pier-dorado-claro rounded-full blur-3xl" />
+              </div>
               <div className="relative">
-                <div className="w-28 h-28 bg-gradient-to-br from-pier-verde to-pier-verde-oscuro rounded-full flex items-center justify-center text-white text-3xl font-bold shadow-xl">
+                <div className="w-32 h-32 bg-gradient-to-br from-pier-dorado to-pier-dorado-oscuro rounded-full flex items-center justify-center text-white text-4xl font-bold shadow-2xl ring-4 ring-white/20">
                   {datosUsuario.avatar ? <img src={datosUsuario.avatar} alt="Avatar" className="w-full h-full rounded-full object-cover" /> : getInitials(`${datosUsuario.nombre} ${datosUsuario.apellido}`)}
                 </div>
                 {editando && (
-                  <label className="absolute bottom-0 right-0 w-10 h-10 bg-pier-verde text-white rounded-full flex items-center justify-center shadow-lg hover:bg-pier-verde-oscuro transition-colors cursor-pointer">
-                    {subiendoAvatar ? <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div> : <Camera size={18} />}
+                  <label className="absolute bottom-1 right-1 w-10 h-10 bg-white text-pier-verde rounded-full flex items-center justify-center shadow-lg hover:bg-pier-arena transition-colors cursor-pointer">
+                    {subiendoAvatar ? <div className="w-4 h-4 border-2 border-pier-verde border-t-transparent rounded-full animate-spin"></div> : <Camera size={18} />}
                     <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" disabled={subiendoAvatar}
                       onChange={(e) => { const f = e.target.files?.[0]; if (f) subirAvatar(f); }} />
                   </label>
                 )}
               </div>
-              <h2 className="text-2xl font-bold text-pier-verde-oscuro mt-4">{datosUsuario.nombre} {datosUsuario.apellido}</h2>
-              <p className="text-gray-500">{datosUsuario.email}</p>
+              <h2 className="text-2xl font-bold text-white mt-4 relative">{datosUsuario.nombre} {datosUsuario.apellido}</h2>
+              <p className="text-pier-arena/70 text-sm relative">{datosUsuario.email}</p>
+              <div className="flex items-center gap-4 mt-4 relative">
+                <div className="flex items-center gap-1.5 bg-white/10 backdrop-blur-sm px-3 py-1.5 rounded-full text-xs text-white/80">
+                  <Shield size={12} /> Cliente verificado
+                </div>
+                <div className="flex items-center gap-1.5 bg-white/10 backdrop-blur-sm px-3 py-1.5 rounded-full text-xs text-white/80">
+                  <Calendar size={12} /> Desde {new Date(user?.created_at || Date.now()).getFullYear()}
+                </div>
+              </div>
             </div>
 
             {/* Formulario */}
