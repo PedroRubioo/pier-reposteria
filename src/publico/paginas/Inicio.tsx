@@ -1,4 +1,4 @@
-﻿import { Award, ChevronRight, Clock, Heart, Star, MapPin } from 'lucide-react';
+﻿import { Award, ChevronRight, Clock, Heart, Star, MapPin, Loader2 } from 'lucide-react';
 import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 
@@ -11,6 +11,8 @@ import producto6 from '../assets/imgStatic/productos/producto6.jpg';
 import CarouselExpandido from '../../components/UI/CarouselExpandido';
 import { CafeScrollAnimado3D } from '../../components/UI/CafeScrollAnimado3D';
 import ScrollStack, { ScrollStackItem } from '../../components/UI/ScrollStack';
+
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
 // ============================================
 // TIPOS
@@ -48,6 +50,22 @@ interface Sucursal {
   hours: string;
   bgColor: string;
   textAccent: string;
+}
+
+interface HeroConfig {
+  titulo: string;
+  subtitulo: string;
+}
+
+interface ApiResena {
+  id: number;
+  rating: number;
+  titulo: string | null;
+  comentario: string;
+  verificada: boolean;
+  created_at: string;
+  autor_nombre: string;
+  autor_apellido: string;
 }
 
 // ============================================
@@ -285,9 +303,66 @@ const Inicio: React.FC = () => {
   const [visibleCTA, setVisibleCTA] = useState(false);
   const [testimonialsVisible, setTestimonialsVisible] = useState(false);
   const [sucursalesVisible, setSucursalesVisible] = useState(false);
-  
+
+  const [heroConfig, setHeroConfig] = useState<HeroConfig | null>(null);
+  const [apiTestimonials, setApiTestimonials] = useState<Testimonial[] | null>(null);
+  const [testimonialsLoading, setTestimonialsLoading] = useState(true);
+
   const testimonialsRef = useRef<HTMLDivElement>(null);
   const sucursalesRef = useRef<HTMLDivElement>(null);
+
+  // Fetch hero config from API
+  useEffect(() => {
+    fetch(`${API_URL}/api/configuracion/inicio`)
+      .then(res => res.json())
+      .then((data: { success: boolean; config: Record<string, string> }) => {
+        if (data.success && data.config) {
+          const heroRaw = data.config.hero;
+          if (heroRaw) {
+            try {
+              const parsed = typeof heroRaw === 'string' ? JSON.parse(heroRaw) as HeroConfig : heroRaw as unknown as HeroConfig;
+              setHeroConfig(parsed);
+            } catch {
+              // keep defaults
+            }
+          }
+        }
+      })
+      .catch(() => { /* keep defaults */ });
+  }, []);
+
+  // Fetch featured reviews from API
+  useEffect(() => {
+    setTestimonialsLoading(true);
+    fetch(`${API_URL}/api/resenas/destacadas?limite=3&min_rating=5`)
+      .then(res => res.json())
+      .then((data: { success: boolean; resenas: ApiResena[] }) => {
+        if (data.success && data.resenas.length > 0) {
+          const mapped: Testimonial[] = data.resenas.map(r => {
+            const fecha = new Date(r.created_at);
+            const ahora = new Date();
+            const diffMs = ahora.getTime() - fecha.getTime();
+            const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+            let dateLabel: string;
+            if (diffDays === 0) dateLabel = 'Hoy';
+            else if (diffDays === 1) dateLabel = 'Ayer';
+            else if (diffDays < 7) dateLabel = `Hace ${diffDays} días`;
+            else if (diffDays < 30) dateLabel = `Hace ${Math.floor(diffDays / 7)} semana${Math.floor(diffDays / 7) > 1 ? 's' : ''}`;
+            else dateLabel = `Hace ${Math.floor(diffDays / 30)} mes${Math.floor(diffDays / 30) > 1 ? 'es' : ''}`;
+
+            return {
+              name: `${r.autor_nombre} ${r.autor_apellido}`.trim(),
+              rating: r.rating,
+              comment: r.comentario,
+              date: dateLabel,
+            };
+          });
+          setApiTestimonials(mapped);
+        }
+      })
+      .catch(() => { /* keep hardcoded fallback */ })
+      .finally(() => setTestimonialsLoading(false));
+  }, []);
 
   // ============================================
   // DATOS
@@ -300,12 +375,12 @@ const Inicio: React.FC = () => {
     { image: producto5, title: 'Cafetería Artesanal', subtitle: 'Sodas italianas y bebidas especiales' },
   ], []);
 
-  const slideData = useMemo(() => slides.map(slide => ({
-    title: slide.title,
+  const slideData = useMemo(() => slides.map((slide, i) => ({
+    title: i === 0 && heroConfig?.titulo ? heroConfig.titulo : slide.title,
     button: "Ver Productos",
     src: slide.image,
-    subtitle: slide.subtitle
-  })), [slides]);
+    subtitle: i === 0 && heroConfig?.subtitulo ? heroConfig.subtitulo : slide.subtitle
+  })), [slides, heroConfig]);
 
   const features: Feature[] = useMemo(() => [
     {
@@ -525,14 +600,20 @@ const Inicio: React.FC = () => {
               title="Lo que dicen nuestros clientes"
               subtitle="Testimonios reales de personas que aman nuestros productos."
             />
-            <div 
-              className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6 lg:gap-8" 
-              data-testimonials-section 
+            <div
+              className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6 lg:gap-8"
+              data-testimonials-section
               ref={testimonialsRef}
             >
-              {testimonials.map((testimonial, index) => (
-                <TestimonialCard key={index} testimonial={testimonial} index={index} isVisible={testimonialsVisible} />
-              ))}
+              {testimonialsLoading ? (
+                <div className="col-span-full flex justify-center py-12">
+                  <Loader2 className="w-8 h-8 text-pier-verde animate-spin" />
+                </div>
+              ) : (
+                (apiTestimonials ?? testimonials).map((testimonial, index) => (
+                  <TestimonialCard key={index} testimonial={testimonial} index={index} isVisible={testimonialsVisible} />
+                ))
+              )}
             </div>
           </div>
         </section>

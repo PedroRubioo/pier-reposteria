@@ -1,8 +1,9 @@
 import { useState, useEffect, useCallback } from 'react';
 import {
   Save, Plus, Trash2, X, Check, AlertTriangle, Phone, Mail, MapPin,
-  Clock, Globe, HelpCircle, FileText, Users, Home, MessageSquare, Edit3, Loader2
+  Clock, Globe, HelpCircle, FileText, Users, Home, MessageSquare, Edit3, Loader2, Palette
 } from 'lucide-react';
+import PersonalizacionSitio from './PersonalizacionSitio';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
@@ -15,7 +16,7 @@ const authHeaders = (): Record<string, string> => ({
 
 // ── Tipos ──────────────────────────────────────────────
 
-type TabKey = 'contacto' | 'faq' | 'legales' | 'nosotros' | 'inicio';
+type TabKey = 'contacto' | 'faq' | 'legales' | 'nosotros' | 'inicio' | 'personalizacion';
 
 interface Direccion {
   calle: string;
@@ -133,6 +134,7 @@ const TABS: TabDef[] = [
   { key: 'legales', label: 'Legales', icon: FileText },
   { key: 'nosotros', label: 'Nosotros', icon: Users },
   { key: 'inicio', label: 'Inicio', icon: Home },
+  { key: 'personalizacion', label: 'Personalización', icon: Palette },
 ];
 
 // ── Helpers ────────────────────────────────────────────
@@ -199,6 +201,7 @@ const GestionContenido = () => {
 
   const cargarSeccion = useCallback(async (seccion: TabKey) => {
     if (loaded.has(seccion)) return;
+    if (seccion === 'personalizacion') { setLoaded(prev => new Set([...prev, seccion])); return; }
     setCargando(true);
     const config = await fetchSeccion(seccion);
 
@@ -948,6 +951,11 @@ const GestionContenido = () => {
             </div>
           </div>
         </div>
+      )}
+
+      {/* ═══ PERSONALIZACIÓN ═══ */}
+      {tab === 'personalizacion' && (
+        <PersonalizacionSitio />
       )}
 
       {/* Toast */}

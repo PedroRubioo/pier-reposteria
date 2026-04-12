@@ -21,7 +21,6 @@ const SidebarDireccion: React.FC = () => {
     { name: 'Reportes', path: '/direccion/reportes', icon: BarChart3 },
     { name: 'Sorteos', path: '/direccion/sorteos', icon: Gift },
     { name: 'Contenido', path: '/direccion/contenido', icon: FileText },
-    { name: 'Personalización', path: '/direccion/personalizacion', icon: Palette },
     { name: 'Simulador', path: '/direccion/simulador', icon: ChefHat },
     { name: 'Respaldos', path: '/direccion/backups', icon: Store },
     { name: 'Seguridad BD', path: '/direccion/seguridad-bd', icon: Shield },
