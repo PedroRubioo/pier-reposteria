@@ -40,6 +40,7 @@ const GestionReembolsos = () => {
   const [modalAccion, setModalAccion] = useState<{ reembolso: Reembolso; accion: 'aprobar' | 'rechazar' } | null>(null);
   const [justificacion, setJustificacion] = useState('');
   const [toast, setToast] = useState<{ mensaje: string; tipo: 'exito' | 'error' } | null>(null);
+  const [fotoAmpliada, setFotoAmpliada] = useState<string | null>(null);
 
   const mostrarToast = useCallback((mensaje: string, tipo: 'exito' | 'error') => {
     setToast({ mensaje, tipo });
@@ -217,9 +218,9 @@ const GestionReembolsos = () => {
                   <p className="text-xs text-gray-500 mb-2 flex items-center gap-1"><Camera size={12} /> Evidencia fotográfica ({(modalDetalle.fotos_evidencia || []).length})</p>
                   <div className="flex gap-2">
                     {(modalDetalle.fotos_evidencia || []).map((foto, i) => (
-                      <a key={i} href={foto} target="_blank" rel="noopener noreferrer" className="block">
+                      <button key={i} type="button" onClick={() => setFotoAmpliada(foto)} className="block">
                         <img src={foto} alt={`Evidencia ${i + 1}`} className="w-20 h-20 rounded-xl object-cover border-2 border-gray-200 hover:border-pier-verde transition-colors cursor-pointer" />
-                      </a>
+                      </button>
                     ))}
                   </div>
                 </div>
@@ -279,6 +280,19 @@ const GestionReembolsos = () => {
                 {modalAccion.accion === 'aprobar' ? 'Aprobar' : 'Rechazar'}
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal foto ampliada */}
+      {fotoAmpliada && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center p-4" onClick={() => setFotoAmpliada(null)}>
+          <div className="absolute inset-0 bg-black/80" />
+          <div className="relative max-w-3xl max-h-[85vh]">
+            <button onClick={() => setFotoAmpliada(null)} className="absolute -top-3 -right-3 w-8 h-8 bg-white rounded-full flex items-center justify-center shadow-lg hover:bg-gray-100 z-10">
+              <X size={16} />
+            </button>
+            <img src={fotoAmpliada} alt="Evidencia ampliada" className="max-w-full max-h-[85vh] rounded-xl object-contain shadow-2xl" onClick={(e) => e.stopPropagation()} />
           </div>
         </div>
       )}

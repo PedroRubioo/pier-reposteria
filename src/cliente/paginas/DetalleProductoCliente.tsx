@@ -79,6 +79,7 @@ const DetalleProductoCliente = () => {
   const [resenaTitulo, setResenaTitulo] = useState('');
   const [resenaComentario, setResenaComentario] = useState('');
   const [resenaEnviada, setResenaEnviada] = useState(false);
+  const [resenaEnRevision, setResenaEnRevision] = useState(false);
   const [resenaError, setResenaError] = useState('');
   const [resenasLocales, setResenasLocales] = useState<Resena[]>([]);
   const yaReseno = resenaEnviada || resenasLocales.length > 0;
@@ -144,8 +145,10 @@ const DetalleProductoCliente = () => {
           verificada: data.resena.verificada,
           util: 0
         };
-        setResenasLocales([nueva]);
+        const enRevision = data.message?.includes('validación manual') || data.resena?.estado === 'pendiente';
+        if (!enRevision) setResenasLocales([nueva]);
         setResenaEnviada(true);
+        setResenaEnRevision(enRevision);
         setMostrarFormResena(false);
         setEditandoResena(false);
         setResenaTitulo(''); setResenaComentario(''); setResenaCalificacion(0);
@@ -463,7 +466,7 @@ const DetalleProductoCliente = () => {
                 <div className="space-y-6">{resenasProducto.slice(0, 3).map((r, i) => <ResenaItem key={i} resena={r} />)}</div>
                 {resenasProducto.length > 3 && <button onClick={abrirModal} className="w-full mt-6 py-3.5 border border-gray-200 rounded-xl text-pier-verde font-semibold hover:bg-pier-verde/5 transition-all flex items-center justify-center gap-2">Mostrar todas ({resenasProducto.length})</button>}
                 <div className="mt-6 pt-6 border-t border-gray-100">
-                  {resenaEnviada ? <div className="flex items-center justify-center gap-3 py-4 bg-green-50 rounded-xl"><Check size={20} className="text-green-600" /><p className="text-green-700 font-semibold">¡Gracias por tu opinión!</p></div>
+                  {resenaEnviada ? <div className={`flex items-center justify-center gap-3 py-4 rounded-xl ${resenaEnRevision ? 'bg-yellow-50' : 'bg-green-50'}`}>{resenaEnRevision ? <AlertCircle size={20} className="text-yellow-600" /> : <Check size={20} className="text-green-600" />}<p className={`font-semibold ${resenaEnRevision ? 'text-yellow-700' : 'text-green-700'}`}>{resenaEnRevision ? 'Tu reseña está en revisión antes de publicarse' : '¡Gracias por tu opinión!'}</p></div>
                   : mostrarFormResena ? formResenaJSX()
                   : !yaReseno ? <div className="text-center"><button onClick={abrirFormConScroll} className="inline-flex items-center gap-2 bg-pier-verde text-white px-6 py-3 rounded-full font-semibold hover:bg-pier-verde-oscuro transition-all shadow-md hover:shadow-lg"><Star size={18} /> Escribir una opinión</button></div>
                   : null}
@@ -493,7 +496,7 @@ const DetalleProductoCliente = () => {
           ) : (
             <div id="resenas-producto" data-section="resenas" className={`mt-16 bg-white rounded-3xl shadow-xl p-8 transition-all duration-1000 ${visibleSections.has('resenas') ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-10'}`}>
               <h2 className="text-2xl font-heading font-bold text-pier-verde-oscuro mb-6">Opiniones del producto</h2>
-              {resenaEnviada ? <div className="flex items-center justify-center gap-3 py-6 bg-green-50 rounded-xl"><Check size={20} className="text-green-600" /><p className="text-green-700 font-semibold">¡Gracias! Tu reseña fue enviada.</p></div>
+              {resenaEnviada ? <div className={`flex items-center justify-center gap-3 py-6 rounded-xl ${resenaEnRevision ? 'bg-yellow-50' : 'bg-green-50'}`}>{resenaEnRevision ? <AlertCircle size={20} className="text-yellow-600" /> : <Check size={20} className="text-green-600" />}<p className={`font-semibold ${resenaEnRevision ? 'text-yellow-700' : 'text-green-700'}`}>{resenaEnRevision ? 'Tu reseña está en revisión antes de publicarse' : '¡Gracias! Tu reseña fue enviada.'}</p></div>
               : mostrarFormResena ? formResenaJSX(true)
               : <div className="text-center py-10"><Star size={48} className="mx-auto text-gray-300 mb-4" /><p className="text-gray-500 mb-4">Sin reseñas aún. ¡Sé el primero!</p><button onClick={abrirFormConScroll} className="inline-flex items-center gap-2 bg-pier-verde text-white px-6 py-3 rounded-full font-semibold hover:bg-pier-verde-oscuro transition-all shadow-md hover:shadow-lg"><Star size={18} /> Escribir la primera opinión</button></div>}
             </div>
