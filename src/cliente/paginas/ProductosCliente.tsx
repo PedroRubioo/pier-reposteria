@@ -61,7 +61,7 @@ const RANGOS_PRECIO = [
 ];
 
 const PRECIO_MIN = 0;
-const PRECIO_MAX = 500;
+const PRECIO_MAX = 99999;
 
 const ProductosCliente: React.FC = () => {
   const [busqueda, setBusqueda] = useState('');
