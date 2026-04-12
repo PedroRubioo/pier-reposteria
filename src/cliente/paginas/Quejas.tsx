@@ -25,9 +25,9 @@ interface Queja {
 
 interface Pedido {
   id: number;
-  numero_pedido: string;
+  numero: string;
   estado: string;
-  total: number;
+  total: string | number;
   created_at: string;
 }
 
@@ -266,7 +266,7 @@ const Quejas = () => {
                   <option value="">Sin pedido asociado</option>
                   {pedidos.map(p => (
                     <option key={p.id} value={p.id}>
-                      #{p.numero_pedido} - ${p.total.toFixed(2)} ({p.estado})
+                      #{p.numero} - ${parseFloat(String(p.total)).toFixed(2)} ({p.estado})
                     </option>
                   ))}
                 </select>
