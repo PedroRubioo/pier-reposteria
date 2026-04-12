@@ -52,6 +52,7 @@ interface FormProducto {
   precio_grande: number | null;
   imagen_url: string;
   imagenes: ImagenGaleria[];
+  ingredientes: string[];
   sabor: string;
   tamano: string;
   tipo: string;
@@ -92,7 +93,7 @@ const PROMO_COLOR: Record<string, string> = {
 
 const formVacio: FormProducto = {
   nombre: '', descripcion: '', categoria_id: 0, precio_chico: 0, precio_grande: null,
-  imagen_url: '', imagenes: [], sabor: '', tamano: '', tipo: '', popular: false, activo: true, marcar_nuevo: true,
+  imagen_url: '', imagenes: [], ingredientes: [], sabor: '', tamano: '', tipo: '', popular: false, activo: true, marcar_nuevo: true,
   stock_online: 0,
 };
 
@@ -113,6 +114,7 @@ const GestionProductos = () => {
   const [cargandoOpciones, setCargandoOpciones] = useState(false);
   const [modalAgregarOpcion, setModalAgregarOpcion] = useState<{ tipo: 'tipo' | 'sabor'; editando?: OpcionCategoria } | null>(null);
   const [nombreNuevaOpcion, setNombreNuevaOpcion] = useState('');
+  const [inputIngrediente, setInputIngrediente] = useState('');
 
   const getToken = () => localStorage.getItem('pierreposteria_token');
   const authHeaders = () => ({ 'Authorization': `Bearer ${getToken()}`, 'Content-Type': 'application/json' });
@@ -350,6 +352,12 @@ const GestionProductos = () => {
       nombre: p.nombre, descripcion: p.descripcion, categoria_id: p.categoria_id,
       precio_chico: p.precio_chico, precio_grande: p.precio_grande, imagen_url: p.imagen_url,
       imagenes: imagenesProducto,
+      ingredientes: (() => {
+        const raw = (p as Record<string, unknown>).ingredientes;
+        if (Array.isArray(raw)) return raw as string[];
+        if (typeof raw === 'string') { try { return JSON.parse(raw); } catch { return []; } }
+        return [];
+      })(),
       sabor: p.sabor, tamano: p.tamano, tipo: p.tipo, popular: p.popular, activo: p.activo,
       marcar_nuevo: false,
       stock_online: (p as Record<string, unknown>).stock_online as number || 0,
@@ -366,6 +374,7 @@ const GestionProductos = () => {
         nombre: form.nombre.trim(), descripcion: form.descripcion.trim(), categoria_id: form.categoria_id,
         precio_chico: form.precio_chico, precio_grande: form.precio_grande, imagen_url: form.imagen_url,
         imagenes: form.imagenes.length > 0 ? form.imagenes : null,
+        ingredientes: form.ingredientes.length > 0 ? form.ingredientes : null,
         sabor: form.sabor, tamano: tamanoAuto, tipo: form.tipo, popular: form.popular, activo: form.activo,
         es_nuevo: !modoEdicion && form.marcar_nuevo,
         stock_online: form.stock_online,
@@ -642,6 +651,36 @@ const GestionProductos = () => {
                 <textarea value={form.descripcion} onChange={(e) => { setForm(p => ({ ...p, descripcion: e.target.value })); if (erroresForm.descripcion) setErroresForm(p => ({ ...p, descripcion: undefined })); }}
                   placeholder="Describe el producto..." rows={3} className={`w-full px-4 py-2.5 border rounded-xl text-sm focus:outline-none resize-none ${erroresForm.descripcion ? 'border-red-300 focus:border-red-500 focus:ring-1 focus:ring-red-500' : 'border-gray-200 focus:border-pier-verde focus:ring-1 focus:ring-pier-verde'}`} />
                 {erroresForm.descripcion && <p className="text-xs text-red-500 mt-1 flex items-center gap-1"><AlertTriangle size={12} /> {erroresForm.descripcion}</p>}
+              </div>
+
+              {/* Ingredientes */}
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-1.5">
+                  Ingredientes principales <span className="text-gray-400 font-normal">({form.ingredientes.length} agregados)</span>
+                </label>
+                <div className="flex gap-2 mb-2">
+                  <input type="text" value={inputIngrediente} onChange={(e) => setInputIngrediente(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') { e.preventDefault(); const val = inputIngrediente.trim(); if (val && !form.ingredientes.includes(val)) { setForm(p => ({ ...p, ingredientes: [...p.ingredientes, val] })); setInputIngrediente(''); } }
+                    }}
+                    placeholder="Escribe y presiona Enter..." className="flex-1 px-4 py-2 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-pier-verde focus:ring-1 focus:ring-pier-verde" />
+                  <button type="button" onClick={() => { const val = inputIngrediente.trim(); if (val && !form.ingredientes.includes(val)) { setForm(p => ({ ...p, ingredientes: [...p.ingredientes, val] })); setInputIngrediente(''); } }}
+                    disabled={!inputIngrediente.trim()}
+                    className="px-4 py-2 bg-pier-verde text-white rounded-xl text-sm font-medium hover:bg-pier-verde-oscuro disabled:opacity-40 disabled:cursor-not-allowed">
+                    <Plus size={16} />
+                  </button>
+                </div>
+                {form.ingredientes.length > 0 && (
+                  <div className="flex flex-wrap gap-2">
+                    {form.ingredientes.map((ing, i) => (
+                      <span key={i} className="inline-flex items-center gap-1.5 bg-pier-arena px-3 py-1.5 rounded-lg text-sm text-gray-700">
+                        {ing}
+                        <button type="button" onClick={() => setForm(p => ({ ...p, ingredientes: p.ingredientes.filter((_, idx) => idx !== i) }))}
+                          className="text-gray-400 hover:text-red-500 transition-colors"><X size={14} /></button>
+                      </span>
+                    ))}
+                  </div>
+                )}
               </div>
 
               {/* Categoría */}
