@@ -58,6 +58,7 @@ interface FormProducto {
   popular: boolean;
   activo: boolean;
   marcar_nuevo: boolean;
+  stock_online: number;
 }
 
 // ============================================
@@ -71,8 +72,7 @@ const CATEGORIAS = [
   { id: 5, nombre: 'Cafetería' },
 ];
 const SABORES = ['Chocolate', 'Vainilla', 'Frutas', 'Café', 'Nuez', 'Caramelo', 'Fresa', 'Otro'];
-const TAMANOS = ['Chico', 'Grande', 'Único'];
-const TIPOS = ['Tres Leches', 'Tradicional', 'Especial', 'Bebida', 'Café', 'Otro'];
+const TIPOS = ['Tres Leches', 'Tradicional', 'Especial', 'Bebida', 'Café', 'Postre', 'Pay', 'Otro'];
 
 
 
@@ -91,6 +91,7 @@ const PROMO_COLOR: Record<string, string> = {
 const formVacio: FormProducto = {
   nombre: '', descripcion: '', categoria_id: 0, precio_chico: 0, precio_grande: null,
   imagen_url: '', imagenes: [], sabor: '', tamano: '', tipo: '', popular: false, activo: true, marcar_nuevo: true,
+  stock_online: 0,
 };
 
 const PRODUCTOS_POR_PAGINA = 10;
@@ -254,7 +255,6 @@ const GestionProductos = () => {
     if (form.precio_grande !== null && form.precio_grande <= 0) err.precio_grande = 'Debe ser mayor a $0';
     if (form.precio_grande !== null && form.precio_chico && form.precio_grande <= form.precio_chico) err.precio_grande = 'Debe ser mayor al precio chico';
     if (!form.sabor) err.sabor = 'Selecciona un sabor';
-    if (!form.tamano) err.tamano = 'Selecciona un tamaño';
     if (!form.tipo) err.tipo = 'Selecciona un tipo';
     setErroresForm(err); return Object.keys(err).length === 0;
   };
@@ -281,6 +281,7 @@ const GestionProductos = () => {
       imagenes: imagenesProducto,
       sabor: p.sabor, tamano: p.tamano, tipo: p.tipo, popular: p.popular, activo: p.activo,
       marcar_nuevo: false,
+      stock_online: (p as Record<string, unknown>).stock_online as number || 0,
     });
     setErroresForm({}); setModoEdicion(true); setProductoEditando(p.id); setModalAbierto(true);
   };
@@ -288,12 +289,14 @@ const GestionProductos = () => {
   const guardarProducto = async () => {
     if (!validarForm()) return;
     try {
+      const tamanoAuto = form.precio_grande ? 'Chico y Grande' : 'Único';
       const body = {
         nombre: form.nombre.trim(), descripcion: form.descripcion.trim(), categoria_id: form.categoria_id,
         precio_chico: form.precio_chico, precio_grande: form.precio_grande, imagen_url: form.imagen_url,
         imagenes: form.imagenes.length > 0 ? form.imagenes : null,
-        sabor: form.sabor, tamano: form.tamano, tipo: form.tipo, popular: form.popular, activo: form.activo,
+        sabor: form.sabor, tamano: tamanoAuto, tipo: form.tipo, popular: form.popular, activo: form.activo,
         es_nuevo: !modoEdicion && form.marcar_nuevo,
+        stock_online: form.stock_online,
       };
       const url = modoEdicion ? `${API_URL}/api/productos/${productoEditando}` : `${API_URL}/api/productos`;
       const method = modoEdicion ? 'PUT' : 'POST';
@@ -606,17 +609,8 @@ const GestionProductos = () => {
                 </div>
               </div>
 
-              {/* Tamaño + Tipo */}
+              {/* Tipo + Stock */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-1.5">Tamaño disponible <span className="text-red-500">*</span></label>
-                  <select value={form.tamano} onChange={(e) => { setForm(p => ({ ...p, tamano: e.target.value })); if (erroresForm.tamano) setErroresForm(p => ({ ...p, tamano: undefined })); }}
-                    className={`w-full px-4 py-2.5 border rounded-xl text-sm focus:outline-none cursor-pointer ${erroresForm.tamano ? 'border-red-300' : 'border-gray-200 focus:border-pier-verde'}`}>
-                    <option value="">Seleccionar</option>
-                    {TAMANOS.map(t => <option key={t} value={t}>{t}</option>)}
-                  </select>
-                  {erroresForm.tamano && <p className="text-xs text-red-500 mt-1 flex items-center gap-1"><AlertTriangle size={12} /> {erroresForm.tamano}</p>}
-                </div>
                 <div>
                   <label className="block text-sm font-semibold text-gray-700 mb-1.5">Tipo de producto <span className="text-red-500">*</span></label>
                   <select value={form.tipo} onChange={(e) => { setForm(p => ({ ...p, tipo: e.target.value })); if (erroresForm.tipo) setErroresForm(p => ({ ...p, tipo: undefined })); }}
@@ -626,6 +620,20 @@ const GestionProductos = () => {
                   </select>
                   {erroresForm.tipo && <p className="text-xs text-red-500 mt-1 flex items-center gap-1"><AlertTriangle size={12} /> {erroresForm.tipo}</p>}
                 </div>
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 mb-1.5">Stock disponible (online)</label>
+                  <input type="number" value={form.stock_online} onChange={(e) => setForm(p => ({ ...p, stock_online: parseInt(e.target.value) || 0 }))}
+                    placeholder="0 = sin límite" min={0} className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-pier-verde focus:ring-1 focus:ring-pier-verde" />
+                  <p className="text-[11px] text-gray-400 mt-1">0 = sin límite de stock</p>
+                </div>
+              </div>
+              {/* Tamaño (auto) */}
+              <div className="p-3 bg-gray-50 rounded-xl border border-gray-100">
+                <p className="text-xs text-gray-500">
+                  <span className="font-semibold text-gray-700">Tamaño disponible:</span>{' '}
+                  {form.precio_grande ? 'Chico y Grande' : 'Único (tamaño único)'}
+                  <span className="text-gray-400"> — se determina automáticamente según los precios</span>
+                </p>
               </div>
 
               {/* Imagen */}
