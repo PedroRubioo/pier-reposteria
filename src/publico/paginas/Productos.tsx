@@ -42,15 +42,16 @@ interface Producto {
 }
 
 const RANGOS_PRECIO = [
-  { label: 'Todos', min: 0, max: 999 },
+  { label: 'Todos', min: 0, max: 99999 },
   { label: '$0 - $100', min: 0, max: 100 },
   { label: '$100 - $250', min: 100, max: 250 },
   { label: '$250 - $400', min: 250, max: 400 },
-  { label: '$400+', min: 400, max: 999 },
+  { label: '$400 - $1000', min: 400, max: 1000 },
+  { label: '$1000+', min: 1000, max: 99999 },
 ];
 
 const PRECIO_MIN = 0;
-const PRECIO_MAX = 500;
+const PRECIO_MAX = 99999;
 
 const Productos: React.FC = () => {
   const navigate = useNavigate();
