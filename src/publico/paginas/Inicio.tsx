@@ -29,6 +29,8 @@ interface Testimonial {
   rating: number;
   comment: string;
   date: string;
+  producto_id?: number;
+  producto_nombre?: string;
 }
 
 interface Product {
@@ -59,6 +61,7 @@ interface HeroConfig {
 
 interface ApiResena {
   id: number;
+  producto_id: number;
   rating: number;
   titulo: string | null;
   comentario: string;
@@ -66,6 +69,7 @@ interface ApiResena {
   created_at: string;
   autor_nombre: string;
   autor_apellido: string;
+  producto_nombre: string;
 }
 
 // ============================================
@@ -126,13 +130,14 @@ const TestimonialCard: React.FC<{
   index: number;
   isVisible: boolean;
 }> = ({ testimonial, index, isVisible }) => {
-  return (
+  const content = (
     <article
       className={`
         relative p-6 md:p-8 bg-white rounded-3xl
         border border-gray-100 shadow-lg shadow-gray-200/50
         transition-all duration-500 ease-out
         hover:shadow-2xl hover:-translate-y-2 hover:border-pier-dorado/30
+        ${testimonial.producto_id ? 'cursor-pointer' : ''}
         ${isVisible
           ? 'opacity-100 translate-y-0 scale-100'
           : 'opacity-0 translate-y-16 scale-95'
@@ -145,28 +150,37 @@ const TestimonialCard: React.FC<{
           <Star key={i} className="w-4 h-4 md:w-5 md:h-5 text-yellow-400 fill-yellow-400" />
         ))}
       </div>
-      
+
       <blockquote className="text-gray-700 mb-5 md:mb-6 leading-relaxed text-sm md:text-base">
-        "{testimonial.comment}"
+        &ldquo;{testimonial.comment}&rdquo;
       </blockquote>
-      
+
+      {testimonial.producto_nombre && (
+        <p className="text-xs text-pier-verde font-medium mb-3">Producto: {testimonial.producto_nombre}</p>
+      )}
+
       <footer className="flex items-center justify-between">
         <div>
           <p className="font-bold text-pier-verde-oscuro text-sm md:text-base">{testimonial.name}</p>
           <p className="text-xs md:text-sm text-gray-500">{testimonial.date}</p>
         </div>
-        <div className="w-10 h-10 md:w-12 md:h-12 bg-gradient-to-br from-pier-dorado to-pier-dorado-oscuro 
+        <div className="w-10 h-10 md:w-12 md:h-12 bg-gradient-to-br from-pier-dorado to-pier-dorado-oscuro
                         rounded-full flex items-center justify-center text-white font-bold text-base md:text-lg
                         shadow-lg shadow-pier-dorado/30">
           {testimonial.name.charAt(0)}
         </div>
       </footer>
-      
+
       <div className="absolute top-4 right-4 text-6xl md:text-7xl text-pier-dorado/10 font-serif leading-none">
-        "
+        &ldquo;
       </div>
     </article>
   );
+
+  if (testimonial.producto_id) {
+    return <Link to={`/producto/${testimonial.producto_id}#resenas-producto`}>{content}</Link>;
+  }
+  return content;
 };
 
 // ============================================
@@ -355,6 +369,8 @@ const Inicio: React.FC = () => {
               rating: r.rating,
               comment: r.comentario,
               date: dateLabel,
+              producto_id: r.producto_id,
+              producto_nombre: r.producto_nombre,
             };
           });
           setApiTestimonials(mapped);
