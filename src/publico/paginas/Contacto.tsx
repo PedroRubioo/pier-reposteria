@@ -14,6 +14,9 @@ interface ContactoConfig {
   horarios: Array<{
     sucursal: string;
     horario: string;
+    descripcion?: string;
+    es_tarjeta?: boolean;
+    color?: string;
   }>;
   redes_sociales: {
     facebook: string;
@@ -30,8 +33,8 @@ const DEFAULT_CONFIG: ContactoConfig = {
     ciudad: 'Huejutla de Reyes, Hidalgo'
   },
   horarios: [
-    { sucursal: 'Sucursal Repostería', horario: 'Lun - Dom: 9:00 AM - 8:00 PM' },
-    { sucursal: 'Sucursal Cafetería', horario: 'Lun - Dom: 10:00 AM - 9:00 PM' }
+    { sucursal: 'Sucursal Repostería', descripcion: 'Especializada en pasteles', horario: 'Lun - Dom: 9:00 AM - 8:00 PM', es_tarjeta: true, color: 'arena' },
+    { sucursal: 'Sucursal Cafetería', descripcion: 'Café y sodas italianas', horario: 'Lun - Dom: 10:00 AM - 9:00 PM', es_tarjeta: true, color: 'verde' }
   ],
   redes_sociales: {
     facebook: '',
@@ -151,8 +154,9 @@ const Contacto: React.FC = () => {
     }
   ];
 
-  const sucursalColors = ['bg-pier-verde', 'bg-pier-dorado'];
-  const sucursalEmojis = ['🍰', '☕'];
+  const tarjetas = config.horarios.filter(h => h.es_tarjeta !== false);
+  const getColorClass = (color?: string) => color === 'verde' ? 'bg-pier-verde text-white' : 'bg-pier-arena text-gray-800';
+  const getEmojiSucursal = (nombre: string) => nombre.toLowerCase().includes('café') || nombre.toLowerCase().includes('cafetería') ? '☕' : '🍰';
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-pier-arena/30 to-white">
@@ -374,16 +378,17 @@ const Contacto: React.FC = () => {
                       </div>
                     ))
                   ) : (
-                    config.horarios.map((item, index) => (
+                    tarjetas.map((item, index) => (
                       <div
                         key={index}
-                        className={`${sucursalColors[index % sucursalColors.length]} text-white p-6 rounded-xl transition-all duration-500 hover:-translate-y-1 hover:shadow-lg`}
+                        className={`${getColorClass(item.color)} p-6 rounded-xl transition-all duration-500 hover:-translate-y-1 hover:shadow-lg`}
                         style={{ transitionDelay: `${index * 150}ms` }}
                       >
                         <div className="flex items-start gap-4">
-                          <div className="text-4xl">{sucursalEmojis[index % sucursalEmojis.length]}</div>
+                          <div className="text-4xl">{getEmojiSucursal(item.sucursal)}</div>
                           <div className="flex-1">
-                            <h4 className="font-bold text-xl mb-2">{item.sucursal}</h4>
+                            <h4 className="font-bold text-xl mb-1">{item.sucursal}</h4>
+                            {item.descripcion && <p className="text-sm opacity-80 mb-2">{item.descripcion}</p>}
                             <div className="space-y-2 text-sm">
                               <p className="flex items-start gap-2">
                                 <MapPin size={16} className="mt-1 flex-shrink-0" />
