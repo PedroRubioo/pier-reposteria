@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { Bell, Search, LogOut, ChevronDown, AlertTriangle, Clock, X, Settings, Users, Shield, Crown } from 'lucide-react';
+import { Bell, Search, LogOut, ChevronDown, AlertTriangle, Clock, X, Settings, Users, Shield } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
 interface NotifDireccion { id: number; tipo: 'sistema' | 'seguridad' | 'usuario' | 'alerta'; titulo: string; mensaje: string; fecha: string; leida: boolean; }
@@ -18,6 +18,7 @@ const pageTitles: Record<string, string> = {
   '/direccion/integraciones': 'Integraciones y APIs',
   '/direccion/reportes': 'Reportes y Auditoría',
   '/direccion/sorteos': 'Sorteos y Rifas',
+  '/direccion/contenido': 'Gestión de Contenido',
   '/direccion/personalizacion': 'Personalización del Sitio',
 };
 
