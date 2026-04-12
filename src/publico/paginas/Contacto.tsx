@@ -155,7 +155,7 @@ const Contacto: React.FC = () => {
   ];
 
   const tarjetas = config.horarios.slice(0, 2);
-  const getColorClass = (color?: string) => color === 'verde' ? 'bg-pier-verde text-white' : 'bg-pier-arena text-gray-800';
+  const TARJETA_ESTILOS = ['bg-pier-arena text-gray-800', 'bg-pier-verde text-white'];
   const getEmojiSucursal = (nombre: string) => nombre.toLowerCase().includes('café') || nombre.toLowerCase().includes('cafetería') ? '☕' : '🍰';
 
   return (
@@ -381,7 +381,7 @@ const Contacto: React.FC = () => {
                     tarjetas.map((item, index) => (
                       <div
                         key={index}
-                        className={`${getColorClass(item.color)} p-6 rounded-xl transition-all duration-500 hover:-translate-y-1 hover:shadow-lg`}
+                        className={`${TARJETA_ESTILOS[index % 2]} p-6 rounded-xl transition-all duration-500 hover:-translate-y-1 hover:shadow-lg`}
                         style={{ transitionDelay: `${index * 150}ms` }}
                       >
                         <div className="flex items-start gap-4">

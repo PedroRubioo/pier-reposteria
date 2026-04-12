@@ -526,7 +526,7 @@ const GestionContenido = () => {
               <div className="space-y-3">
                 {contacto.horarios.map((h, i) => (
                   <div key={i} className={`p-3 rounded-xl border ${i < 2 ? 'bg-purple-50/50 border-purple-200' : 'bg-gray-50 border-gray-200'}`}>
-                    {i < 2 && <p className="text-[10px] font-semibold text-purple-600 mb-2">Tarjeta {i + 1} — visible en página de Contacto</p>}
+                    {i < 2 && <p className="text-[10px] font-semibold text-purple-600 mb-2">Tarjeta {i + 1} ({i === 0 ? 'color arena' : 'color verde oliva'}) — visible en página de Contacto</p>}
                     <div className="flex items-center gap-3 mb-2">
                       <input
                         type="text"
@@ -569,19 +569,6 @@ const GestionContenido = () => {
                           className="flex-1 px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-purple-500"
                           placeholder="Descripción (ej: Especializada en pasteles)"
                         />
-                      )}
-                      {i < 2 && (
-                        <select
-                          value={h.color || 'arena'}
-                          onChange={e => setContacto(p => ({
-                            ...p,
-                            horarios: p.horarios.map((x, j) => j === i ? { ...x, color: e.target.value } : x),
-                          }))}
-                          className="px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-purple-500 cursor-pointer"
-                        >
-                          <option value="arena">Arena</option>
-                          <option value="verde">Verde oliva</option>
-                        </select>
                       )}
                     </div>
                   </div>
