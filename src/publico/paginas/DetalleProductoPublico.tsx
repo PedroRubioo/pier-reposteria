@@ -17,6 +17,8 @@ interface ProductoDetalle {
   ingredientes: string[];
   tiempoPreparacion: string;
   popular: boolean;
+  sabor: string | null;
+  tipo: string | null;
 }
 
 interface ResenaDisplay {
@@ -127,7 +129,8 @@ const DetalleProductoPublico = () => {
             rating: Math.round(parseFloat(p.rating_promedio) || 0), reviews: parseInt(p.reviews) || 0,
             precios: p.precio_grande ? { chico: parseFloat(p.precio_chico), grande: parseFloat(p.precio_grande) } : { unico: parseFloat(p.precio_chico) },
             porciones: p.precio_grande ? { chico: '12 porciones aprox.', grande: '20-25 porciones aprox.' } : { unico: '1 porción' },
-            ingredientes: p.ingredientes || [], tiempoPreparacion: '24-48 horas', popular: p.popular
+            ingredientes: p.ingredientes || [], tiempoPreparacion: '24-48 horas', popular: p.popular,
+            sabor: p.sabor || null, tipo: p.tipo || null
           });
           setImagenActiva(0); setCantidad(1);
           if (!p.precio_grande) setTamanoSeleccionado('unico'); else setTamanoSeleccionado('chico');
@@ -282,7 +285,11 @@ const DetalleProductoPublico = () => {
 
           {/* Info */}
           <div className="flex flex-col">
-            <span className="inline-block px-4 py-1 bg-pier-verde/10 text-pier-verde text-sm font-semibold rounded-full w-fit mb-4">{producto.categoria}</span>
+            <div className="flex flex-wrap gap-2 mb-4">
+              <span className="inline-block px-4 py-1 bg-pier-verde/10 text-pier-verde text-sm font-semibold rounded-full">{producto.categoria}</span>
+              {producto.tipo && <span className="inline-block px-3 py-1 bg-pier-dorado/10 text-pier-dorado-oscuro text-sm font-medium rounded-full">{producto.tipo}</span>}
+              {producto.sabor && <span className="inline-block px-3 py-1 bg-purple-50 text-purple-700 text-sm font-medium rounded-full">{producto.sabor}</span>}
+            </div>
             <h1 className="text-4xl font-heading font-bold text-pier-verde-oscuro mb-4">{producto.nombre}</h1>
             <div className="flex items-center gap-2 mb-6">
               <div className="flex">{[...Array(5)].map((_, i) => <Star key={i} size={20} className={i < producto.rating ? 'fill-yellow-400 text-yellow-400' : 'text-gray-300'} />)}</div>
