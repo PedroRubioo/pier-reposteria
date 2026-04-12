@@ -506,13 +506,13 @@ const Inicio: React.FC = () => {
       emoji: '🍰', title: 'Sucursal Repostería', subtitle: 'Especializada en pasteles',
       address: 'Calle Allende, Col. Tahuizán, Huejutla de Reyes',
       hours: 'Lun - Dom: 9:00 AM - 8:00 PM',
-      bgColor: 'bg-pier-verde', textAccent: 'text-pier-arena-oscuro',
+      bgColor: 'bg-pier-arena', textAccent: 'text-gray-700',
     },
     {
       emoji: '☕', title: 'Sucursal Cafetería', subtitle: 'Café y sodas italianas',
       address: 'Huejutla de Reyes, Hidalgo',
       hours: 'Lun - Dom: 10:00 AM - 9:00 PM',
-      bgColor: 'bg-pier-dorado', textAccent: 'text-white/80',
+      bgColor: 'bg-pier-verde', textAccent: 'text-pier-arena-oscuro',
     },
   ], []);
 
