@@ -29,6 +29,7 @@ interface ResenaDisplay {
   comentario: string;
   verificada: boolean;
   util: number;
+  respuesta_negocio?: string;
 }
 
 interface RelacionadoDisplay {
@@ -139,7 +140,8 @@ const DetalleProductoPublico = () => {
             setResenasProducto(data.resenas.map((r: ResenaAPIRaw) => ({
               nombre: `${r.autor_nombre} ${r.autor_apellido?.charAt(0) || ''}.`,
               fecha: r.created_at, rating: r.rating, titulo: r.titulo || '',
-              comentario: r.comentario, verificada: r.verificada, util: r.util_count || 0
+              comentario: r.comentario, verificada: r.verificada, util: r.util_count || 0,
+              respuesta_negocio: r.respuesta_negocio || undefined
             })));
           } else { setResenasProducto([]); }
 
@@ -206,6 +208,12 @@ const DetalleProductoPublico = () => {
       <div className="ml-[48px]">
         {resena.titulo && <p className="font-semibold text-gray-800 mb-1 text-sm">{resena.titulo}</p>}
         <p className="text-gray-600 leading-relaxed text-sm">{resena.comentario}</p>
+        {resena.respuesta_negocio && (
+          <div className="mt-3 p-3 bg-pier-arena/50 rounded-xl border-l-3 border-pier-dorado">
+            <p className="text-xs font-semibold text-pier-dorado-oscuro mb-1">Respuesta de Pier Repostería</p>
+            <p className="text-sm text-gray-700">{resena.respuesta_negocio}</p>
+          </div>
+        )}
         <button className="flex items-center gap-1.5 text-xs text-gray-400 hover:text-pier-verde mt-2 transition-colors"><ThumbsUp size={12} /> Útil ({resena.util})</button>
       </div>
     </div>

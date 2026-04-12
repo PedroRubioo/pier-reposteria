@@ -33,6 +33,7 @@ interface Resena {
   comentario: string;
   verificada: boolean;
   util: number;
+  respuesta_negocio?: string;
 }
 
 interface ProductoRelacionado {
@@ -200,11 +201,12 @@ const DetalleProductoCliente = () => {
           if (!p.precio_grande) setTamanoSeleccionado('unico'); else setTamanoSeleccionado('chico');
 
           if (data.resenas?.length > 0) {
-            setResenasFromAPI(data.resenas.map((r: { id: number; usuario_id: number; rating: number; titulo: string; comentario: string; verificada: boolean; util_count: number; created_at: string; autor_nombre: string; autor_apellido: string }) => ({
+            setResenasFromAPI(data.resenas.map((r: { id: number; usuario_id: number; rating: number; titulo: string; comentario: string; verificada: boolean; util_count: number; created_at: string; autor_nombre: string; autor_apellido: string; respuesta_negocio?: string }) => ({
               id: r.id, usuario_id: r.usuario_id,
               nombre: `${r.autor_nombre} ${r.autor_apellido?.charAt(0) || ''}.`,
               fecha: r.created_at, rating: r.rating, titulo: r.titulo || '',
-              comentario: r.comentario, verificada: r.verificada, util: r.util_count || 0
+              comentario: r.comentario, verificada: r.verificada, util: r.util_count || 0,
+              respuesta_negocio: r.respuesta_negocio || undefined
             })));
           } else { setResenasFromAPI([]); }
 
@@ -421,6 +423,12 @@ const DetalleProductoCliente = () => {
                 <div className="ml-[48px]">
                   {resena.titulo && <p className="font-semibold text-gray-800 mb-1 text-sm">{resena.titulo}</p>}
                   <p className="text-gray-600 leading-relaxed text-sm">{resena.comentario}</p>
+                  {resena.respuesta_negocio && (
+                    <div className="mt-3 p-3 bg-pier-arena/50 rounded-xl border-l-3 border-pier-dorado">
+                      <p className="text-xs font-semibold text-pier-dorado-oscuro mb-1">Respuesta de Pier Repostería</p>
+                      <p className="text-sm text-gray-700">{resena.respuesta_negocio}</p>
+                    </div>
+                  )}
                   {!esPropia && <button onClick={() => toggleLike(likeKey)} className={`flex items-center gap-1.5 text-xs mt-2 transition-all ${liked ? 'text-pier-verde font-semibold' : 'text-gray-400 hover:text-pier-verde'}`}><ThumbsUp size={12} className={`transition-transform ${liked ? 'scale-110 fill-pier-verde' : ''}`} /> Útil ({resena.util + extraLikes})</button>}
                 </div>
               </div>
