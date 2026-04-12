@@ -519,13 +519,14 @@ const GestionContenido = () => {
                   onClick={() => setContacto(p => ({ ...p, horarios: [...p.horarios, { sucursal: '', horario: '', descripcion: '', es_tarjeta: false, color: 'arena' }] }))}
                   className="flex items-center gap-1 text-xs font-medium text-purple-600 hover:bg-purple-50 px-3 py-1.5 rounded-lg"
                 >
-                  <Plus size={14} /> Agregar
+                  <Plus size={14} /> Agregar sucursal al pie de página
                 </button>
               </div>
-              <p className="text-[11px] text-gray-400 mb-2">Las primeras 2 con &quot;Mostrar como tarjeta&quot; activado se muestran como tarjetas en Contacto. Las demás solo aparecen en el pie de página.</p>
+              <p className="text-[11px] text-gray-400 mb-2">Las primeras 2 se muestran como tarjetas en la página de Contacto (no se pueden eliminar). Las demás solo aparecen en el pie de página.</p>
               <div className="space-y-3">
                 {contacto.horarios.map((h, i) => (
-                  <div key={i} className={`p-3 rounded-xl border ${h.es_tarjeta ? 'bg-purple-50/50 border-purple-200' : 'bg-gray-50 border-gray-200'}`}>
+                  <div key={i} className={`p-3 rounded-xl border ${i < 2 ? 'bg-purple-50/50 border-purple-200' : 'bg-gray-50 border-gray-200'}`}>
+                    {i < 2 && <p className="text-[10px] font-semibold text-purple-600 mb-2">Tarjeta {i + 1} — visible en página de Contacto</p>}
                     <div className="flex items-center gap-3 mb-2">
                       <input
                         type="text"
@@ -547,47 +548,41 @@ const GestionContenido = () => {
                         className="flex-1 px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-purple-500"
                         placeholder="Lun-Sáb 9:00-20:00"
                       />
-                      <button
-                        onClick={() => setContacto(p => ({ ...p, horarios: p.horarios.filter((_, j) => j !== i) }))}
-                        className="p-2 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-lg"
-                      >
-                        <Trash2 size={14} />
-                      </button>
+                      {i >= 2 && (
+                        <button
+                          onClick={() => setContacto(p => ({ ...p, horarios: p.horarios.filter((_, j) => j !== i) }))}
+                          className="p-2 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-lg"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      )}
                     </div>
                     <div className="flex items-center gap-3">
-                      <input
-                        type="text"
-                        value={h.descripcion || ''}
-                        onChange={e => setContacto(p => ({
-                          ...p,
-                          horarios: p.horarios.map((x, j) => j === i ? { ...x, descripcion: e.target.value } : x),
-                        }))}
-                        className="flex-1 px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-purple-500"
-                        placeholder="Descripción (ej: Especializada en pasteles)"
-                      />
-                      <select
-                        value={h.color || 'arena'}
-                        onChange={e => setContacto(p => ({
-                          ...p,
-                          horarios: p.horarios.map((x, j) => j === i ? { ...x, color: e.target.value } : x),
-                        }))}
-                        className="px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-purple-500 cursor-pointer"
-                      >
-                        <option value="arena">Arena</option>
-                        <option value="verde">Verde oliva</option>
-                      </select>
-                      <label className="flex items-center gap-1.5 text-xs text-gray-600 cursor-pointer whitespace-nowrap">
+                      {i < 2 && (
                         <input
-                          type="checkbox"
-                          checked={h.es_tarjeta ?? false}
+                          type="text"
+                          value={h.descripcion || ''}
                           onChange={e => setContacto(p => ({
                             ...p,
-                            horarios: p.horarios.map((x, j) => j === i ? { ...x, es_tarjeta: e.target.checked } : x),
+                            horarios: p.horarios.map((x, j) => j === i ? { ...x, descripcion: e.target.value } : x),
                           }))}
-                          className="rounded border-gray-300 text-purple-600 focus:ring-purple-500"
+                          className="flex-1 px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-purple-500"
+                          placeholder="Descripción (ej: Especializada en pasteles)"
                         />
-                        Tarjeta
-                      </label>
+                      )}
+                      {i < 2 && (
+                        <select
+                          value={h.color || 'arena'}
+                          onChange={e => setContacto(p => ({
+                            ...p,
+                            horarios: p.horarios.map((x, j) => j === i ? { ...x, color: e.target.value } : x),
+                          }))}
+                          className="px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-purple-500 cursor-pointer"
+                        >
+                          <option value="arena">Arena</option>
+                          <option value="verde">Verde oliva</option>
+                        </select>
+                      )}
                     </div>
                   </div>
                 ))}

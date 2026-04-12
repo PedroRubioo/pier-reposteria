@@ -154,7 +154,7 @@ const Contacto: React.FC = () => {
     }
   ];
 
-  const tarjetas = config.horarios.filter(h => h.es_tarjeta !== false);
+  const tarjetas = config.horarios.slice(0, 2);
   const getColorClass = (color?: string) => color === 'verde' ? 'bg-pier-verde text-white' : 'bg-pier-arena text-gray-800';
   const getEmojiSucursal = (nombre: string) => nombre.toLowerCase().includes('café') || nombre.toLowerCase().includes('cafetería') ? '☕' : '🍰';
 
