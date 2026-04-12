@@ -358,8 +358,8 @@ const Inicio: React.FC = () => {
             subtitle: s.descripcion || '',
             address: dir ? `${dir.calle}, ${dir.ciudad}` : 'Huejutla de Reyes, Hidalgo',
             hours: s.horario,
-            bgColor: i === 0 ? 'bg-pier-arena' : 'bg-pier-verde',
-            textAccent: i === 0 ? 'text-gray-700' : 'text-pier-arena-oscuro',
+            bgColor: i === 0 ? 'bg-pier-dorado-claro' : 'bg-pier-verde',
+            textAccent: i === 0 ? 'text-gray-800' : 'text-pier-arena-oscuro',
           }));
           setApiSucursales(mapped);
         }
@@ -506,7 +506,7 @@ const Inicio: React.FC = () => {
       emoji: '🍰', title: 'Sucursal Repostería', subtitle: 'Especializada en pasteles',
       address: 'Calle Allende, Col. Tahuizán, Huejutla de Reyes',
       hours: 'Lun - Dom: 9:00 AM - 8:00 PM',
-      bgColor: 'bg-pier-arena', textAccent: 'text-gray-700',
+      bgColor: 'bg-pier-dorado-claro', textAccent: 'text-gray-800',
     },
     {
       emoji: '☕', title: 'Sucursal Cafetería', subtitle: 'Café y sodas italianas',
