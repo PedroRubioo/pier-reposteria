@@ -71,8 +71,10 @@ const CATEGORIAS = [
   { id: 4, nombre: 'Postres' },
   { id: 5, nombre: 'Cafetería' },
 ];
-const SABORES = ['Chocolate', 'Vainilla', 'Frutas', 'Café', 'Nuez', 'Caramelo', 'Fresa', 'Otro'];
-const TIPOS = ['Tres Leches', 'Tradicional', 'Especial', 'Bebida', 'Café', 'Postre', 'Pay', 'Otro'];
+interface OpcionCategoria {
+  id: number;
+  nombre: string;
+}
 
 
 
@@ -105,8 +107,76 @@ const GestionProductos = () => {
   const [categoriasAPI, setCategoriasAPI] = useState<{id:number;nombre:string}[]>([]);
   const [promosPorProducto, setPromosPorProducto] = useState<Record<number, PromoActiva[]>>({});
 
+  // Opciones dinámicas por categoría
+  const [tiposCategoria, setTiposCategoria] = useState<OpcionCategoria[]>([]);
+  const [saboresCategoria, setSaboresCategoria] = useState<OpcionCategoria[]>([]);
+  const [cargandoOpciones, setCargandoOpciones] = useState(false);
+  const [modalAgregarOpcion, setModalAgregarOpcion] = useState<{ tipo: 'tipo' | 'sabor'; editando?: OpcionCategoria } | null>(null);
+  const [nombreNuevaOpcion, setNombreNuevaOpcion] = useState('');
+
   const getToken = () => localStorage.getItem('pierreposteria_token');
   const authHeaders = () => ({ 'Authorization': `Bearer ${getToken()}`, 'Content-Type': 'application/json' });
+
+  // Cargar opciones cuando cambia la categoría del form
+  const cargarOpcionesCategoria = useCallback(async (categoriaId: number) => {
+    if (!categoriaId) { setTiposCategoria([]); setSaboresCategoria([]); return; }
+    setCargandoOpciones(true);
+    try {
+      const res = await fetch(`${API_URL}/api/categoria-opciones/${categoriaId}`);
+      const data = await res.json();
+      if (data.success) { setTiposCategoria(data.tipos); setSaboresCategoria(data.sabores); }
+    } catch { console.error('Error cargando opciones'); }
+    finally { setCargandoOpciones(false); }
+  }, []);
+
+  const agregarOpcion = async () => {
+    if (!modalAgregarOpcion || !nombreNuevaOpcion.trim() || !form.categoria_id) return;
+    try {
+      if (modalAgregarOpcion.editando) {
+        const res = await fetch(`${API_URL}/api/categoria-opciones/${modalAgregarOpcion.editando.id}`, {
+          method: 'PUT', headers: authHeaders(), body: JSON.stringify({ nombre: nombreNuevaOpcion.trim() })
+        });
+        const data = await res.json();
+        if (data.success) {
+          mostrarToast('Opción actualizada', 'exito');
+          cargarOpcionesCategoria(form.categoria_id);
+        } else mostrarToast(data.message, 'error');
+      } else {
+        const res = await fetch(`${API_URL}/api/categoria-opciones`, {
+          method: 'POST', headers: authHeaders(),
+          body: JSON.stringify({ categoria_id: form.categoria_id, tipo_opcion: modalAgregarOpcion.tipo, nombre: nombreNuevaOpcion.trim() })
+        });
+        const data = await res.json();
+        if (data.success) {
+          mostrarToast('Opción creada', 'exito');
+          cargarOpcionesCategoria(form.categoria_id);
+          // Auto-seleccionar la nueva opción
+          if (modalAgregarOpcion.tipo === 'tipo') setForm(p => ({ ...p, tipo: nombreNuevaOpcion.trim() }));
+          else setForm(p => ({ ...p, sabor: nombreNuevaOpcion.trim() }));
+        } else mostrarToast(data.message, 'error');
+      }
+    } catch { mostrarToast('Error de conexión', 'error'); }
+    setModalAgregarOpcion(null); setNombreNuevaOpcion('');
+  };
+
+  const eliminarOpcion = async (id: number, tipo: 'tipo' | 'sabor') => {
+    try {
+      const res = await fetch(`${API_URL}/api/categoria-opciones/${id}`, { method: 'DELETE', headers: authHeaders() });
+      const data = await res.json();
+      if (data.success) {
+        mostrarToast('Opción eliminada', 'exito');
+        cargarOpcionesCategoria(form.categoria_id);
+        // Limpiar selección si era la eliminada
+        if (tipo === 'tipo') {
+          const eliminada = tiposCategoria.find(t => t.id === id);
+          if (eliminada && form.tipo === eliminada.nombre) setForm(p => ({ ...p, tipo: '' }));
+        } else {
+          const eliminada = saboresCategoria.find(s => s.id === id);
+          if (eliminada && form.sabor === eliminada.nombre) setForm(p => ({ ...p, sabor: '' }));
+        }
+      } else mostrarToast(data.message, 'error');
+    } catch { mostrarToast('Error de conexión', 'error'); }
+  };
 
   const [subiendoImagen, setSubiendoImagen] = useState(false);
   const [subiendoGaleria, setSubiendoGaleria] = useState(false);
@@ -261,6 +331,7 @@ const GestionProductos = () => {
 
   const abrirCrear = () => {
     setForm(formVacio); setErroresForm({}); setModoEdicion(false); setProductoEditando(null); setModalAbierto(true);
+    setTiposCategoria([]); setSaboresCategoria([]);
   };
 
   const abrirEditar = (p: Producto) => {
@@ -284,6 +355,7 @@ const GestionProductos = () => {
       stock_online: (p as Record<string, unknown>).stock_online as number || 0,
     });
     setErroresForm({}); setModoEdicion(true); setProductoEditando(p.id); setModalAbierto(true);
+    cargarOpcionesCategoria(p.categoria_id);
   };
 
   const guardarProducto = async () => {
@@ -408,6 +480,7 @@ const GestionProductos = () => {
                     <th className="text-left px-6 py-3.5 text-xs font-semibold text-gray-500 uppercase tracking-wider">Producto</th>
                     <th className="text-left px-6 py-3.5 text-xs font-semibold text-gray-500 uppercase tracking-wider hidden md:table-cell">Categoría</th>
                     <th className="text-right px-6 py-3.5 text-xs font-semibold text-gray-500 uppercase tracking-wider">Precio</th>
+                    <th className="text-center px-6 py-3.5 text-xs font-semibold text-gray-500 uppercase tracking-wider hidden md:table-cell">Stock</th>
                     <th className="text-center px-6 py-3.5 text-xs font-semibold text-gray-500 uppercase tracking-wider hidden lg:table-cell">Promos</th>
                     <th className="text-center px-6 py-3.5 text-xs font-semibold text-gray-500 uppercase tracking-wider">Estado</th>
                     <th className="text-right px-6 py-3.5 text-xs font-semibold text-gray-500 uppercase tracking-wider">Acciones</th>
@@ -446,6 +519,12 @@ const GestionProductos = () => {
                         <td className="px-6 py-4 text-right">
                           <p className="font-bold text-gray-800">{formatearPrecio(producto.precio_chico)}</p>
                           {producto.precio_grande && <p className="text-[11px] text-gray-400">Grande: {formatearPrecio(producto.precio_grande)}</p>}
+                        </td>
+                        <td className="px-6 py-4 text-center hidden md:table-cell">
+                          {(() => { const stock = (producto as Record<string, unknown>).stock_online as number || 0; return stock > 0
+                            ? <span className={`text-xs font-semibold px-2 py-1 rounded-lg ${stock <= 5 ? 'bg-red-50 text-red-600' : stock <= 15 ? 'bg-yellow-50 text-yellow-700' : 'bg-green-50 text-green-700'}`}>{stock}</span>
+                            : <span className="text-xs text-gray-400">∞</span>;
+                          })()}
                         </td>
                         {/* Promos activas */}
                         <td className="px-6 py-4 text-center hidden lg:table-cell">
@@ -517,7 +596,7 @@ const GestionProductos = () => {
       {modalAbierto && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setModalAbierto(false)} />
-          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col">
+          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[92vh] flex flex-col">
             <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
               <div>
                 <h3 className="text-lg font-bold text-gray-800">{modoEdicion ? 'Editar Producto' : 'Nuevo Producto'}</h3>
@@ -565,27 +644,97 @@ const GestionProductos = () => {
                 {erroresForm.descripcion && <p className="text-xs text-red-500 mt-1 flex items-center gap-1"><AlertTriangle size={12} /> {erroresForm.descripcion}</p>}
               </div>
 
-              {/* Categoría + Sabor */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-1.5">Categoría <span className="text-red-500">*</span></label>
-                  <select value={form.categoria_id} onChange={(e) => { setForm(p => ({ ...p, categoria_id: parseInt(e.target.value) })); if (erroresForm.categoria_id) setErroresForm(p => ({ ...p, categoria_id: undefined })); }}
-                    className={`w-full px-4 py-2.5 border rounded-xl text-sm focus:outline-none cursor-pointer ${erroresForm.categoria_id ? 'border-red-300' : 'border-gray-200 focus:border-pier-verde'}`}>
-                    <option value={0}>Seleccionar</option>
-                    {(categoriasAPI.length > 0 ? categoriasAPI : CATEGORIAS).map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
-                  </select>
-                  {erroresForm.categoria_id && <p className="text-xs text-red-500 mt-1 flex items-center gap-1"><AlertTriangle size={12} /> {erroresForm.categoria_id}</p>}
-                </div>
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-1.5">Sabor <span className="text-red-500">*</span></label>
-                  <select value={form.sabor} onChange={(e) => { setForm(p => ({ ...p, sabor: e.target.value })); if (erroresForm.sabor) setErroresForm(p => ({ ...p, sabor: undefined })); }}
-                    className={`w-full px-4 py-2.5 border rounded-xl text-sm focus:outline-none cursor-pointer ${erroresForm.sabor ? 'border-red-300' : 'border-gray-200 focus:border-pier-verde'}`}>
-                    <option value="">Seleccionar</option>
-                    {SABORES.map(s => <option key={s} value={s}>{s}</option>)}
-                  </select>
-                  {erroresForm.sabor && <p className="text-xs text-red-500 mt-1 flex items-center gap-1"><AlertTriangle size={12} /> {erroresForm.sabor}</p>}
-                </div>
+              {/* Categoría */}
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-1.5">Categoría <span className="text-red-500">*</span></label>
+                <select value={form.categoria_id} onChange={(e) => {
+                  const catId = parseInt(e.target.value);
+                  setForm(p => ({ ...p, categoria_id: catId, tipo: '', sabor: '' }));
+                  if (erroresForm.categoria_id) setErroresForm(p => ({ ...p, categoria_id: undefined }));
+                  cargarOpcionesCategoria(catId);
+                }}
+                  className={`w-full px-4 py-2.5 border rounded-xl text-sm focus:outline-none cursor-pointer ${erroresForm.categoria_id ? 'border-red-300' : 'border-gray-200 focus:border-pier-verde'}`}>
+                  <option value={0}>Seleccionar categoría</option>
+                  {(categoriasAPI.length > 0 ? categoriasAPI : CATEGORIAS).map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+                </select>
+                {erroresForm.categoria_id && <p className="text-xs text-red-500 mt-1 flex items-center gap-1"><AlertTriangle size={12} /> {erroresForm.categoria_id}</p>}
               </div>
+
+              {/* Sabor + Tipo (dinámicos por categoría) */}
+              {form.categoria_id > 0 && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {/* Sabor */}
+                  <div>
+                    <label className="block text-sm font-semibold text-gray-700 mb-1.5">Sabor <span className="text-red-500">*</span></label>
+                    {cargandoOpciones ? (
+                      <div className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-400">Cargando...</div>
+                    ) : (
+                      <>
+                        <select value={form.sabor} onChange={(e) => { setForm(p => ({ ...p, sabor: e.target.value })); if (erroresForm.sabor) setErroresForm(p => ({ ...p, sabor: undefined })); }}
+                          className={`w-full px-4 py-2.5 border rounded-xl text-sm focus:outline-none cursor-pointer ${erroresForm.sabor ? 'border-red-300' : 'border-gray-200 focus:border-pier-verde'}`}>
+                          <option value="">Seleccionar sabor</option>
+                          {saboresCategoria.map(s => <option key={s.id} value={s.nombre}>{s.nombre}</option>)}
+                        </select>
+                        <div className="flex items-center gap-1 mt-1.5">
+                          <button type="button" onClick={() => { setModalAgregarOpcion({ tipo: 'sabor' }); setNombreNuevaOpcion(''); }}
+                            className="text-[11px] text-pier-verde hover:text-pier-verde-oscuro font-medium flex items-center gap-1">
+                            <Plus size={12} /> Agregar sabor
+                          </button>
+                          {form.sabor && saboresCategoria.find(s => s.nombre === form.sabor) && (
+                            <>
+                              <span className="text-gray-300 mx-1">|</span>
+                              <button type="button" onClick={() => { const op = saboresCategoria.find(s => s.nombre === form.sabor); if (op) { setModalAgregarOpcion({ tipo: 'sabor', editando: op }); setNombreNuevaOpcion(op.nombre); } }}
+                                className="text-[11px] text-blue-500 hover:text-blue-700 font-medium flex items-center gap-1">
+                                <Edit3 size={10} /> Editar
+                              </button>
+                              <button type="button" onClick={() => { const op = saboresCategoria.find(s => s.nombre === form.sabor); if (op && confirm(`¿Eliminar sabor "${op.nombre}"?`)) eliminarOpcion(op.id, 'sabor'); }}
+                                className="text-[11px] text-red-400 hover:text-red-600 font-medium flex items-center gap-1">
+                                <Trash2 size={10} /> Eliminar
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </>
+                    )}
+                    {erroresForm.sabor && <p className="text-xs text-red-500 mt-1 flex items-center gap-1"><AlertTriangle size={12} /> {erroresForm.sabor}</p>}
+                  </div>
+                  {/* Tipo */}
+                  <div>
+                    <label className="block text-sm font-semibold text-gray-700 mb-1.5">Tipo de producto <span className="text-red-500">*</span></label>
+                    {cargandoOpciones ? (
+                      <div className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-400">Cargando...</div>
+                    ) : (
+                      <>
+                        <select value={form.tipo} onChange={(e) => { setForm(p => ({ ...p, tipo: e.target.value })); if (erroresForm.tipo) setErroresForm(p => ({ ...p, tipo: undefined })); }}
+                          className={`w-full px-4 py-2.5 border rounded-xl text-sm focus:outline-none cursor-pointer ${erroresForm.tipo ? 'border-red-300' : 'border-gray-200 focus:border-pier-verde'}`}>
+                          <option value="">Seleccionar tipo</option>
+                          {tiposCategoria.map(t => <option key={t.id} value={t.nombre}>{t.nombre}</option>)}
+                        </select>
+                        <div className="flex items-center gap-1 mt-1.5">
+                          <button type="button" onClick={() => { setModalAgregarOpcion({ tipo: 'tipo' }); setNombreNuevaOpcion(''); }}
+                            className="text-[11px] text-pier-verde hover:text-pier-verde-oscuro font-medium flex items-center gap-1">
+                            <Plus size={12} /> Agregar tipo
+                          </button>
+                          {form.tipo && tiposCategoria.find(t => t.nombre === form.tipo) && (
+                            <>
+                              <span className="text-gray-300 mx-1">|</span>
+                              <button type="button" onClick={() => { const op = tiposCategoria.find(t => t.nombre === form.tipo); if (op) { setModalAgregarOpcion({ tipo: 'tipo', editando: op }); setNombreNuevaOpcion(op.nombre); } }}
+                                className="text-[11px] text-blue-500 hover:text-blue-700 font-medium flex items-center gap-1">
+                                <Edit3 size={10} /> Editar
+                              </button>
+                              <button type="button" onClick={() => { const op = tiposCategoria.find(t => t.nombre === form.tipo); if (op && confirm(`¿Eliminar tipo "${op.nombre}"?`)) eliminarOpcion(op.id, 'tipo'); }}
+                                className="text-[11px] text-red-400 hover:text-red-600 font-medium flex items-center gap-1">
+                                <Trash2 size={10} /> Eliminar
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </>
+                    )}
+                    {erroresForm.tipo && <p className="text-xs text-red-500 mt-1 flex items-center gap-1"><AlertTriangle size={12} /> {erroresForm.tipo}</p>}
+                  </div>
+                </div>
+              )}
 
               {/* Precios */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -609,31 +758,23 @@ const GestionProductos = () => {
                 </div>
               </div>
 
-              {/* Tipo + Stock */}
+              {/* Stock + Tamaño auto */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-1.5">Tipo de producto <span className="text-red-500">*</span></label>
-                  <select value={form.tipo} onChange={(e) => { setForm(p => ({ ...p, tipo: e.target.value })); if (erroresForm.tipo) setErroresForm(p => ({ ...p, tipo: undefined })); }}
-                    className={`w-full px-4 py-2.5 border rounded-xl text-sm focus:outline-none cursor-pointer ${erroresForm.tipo ? 'border-red-300' : 'border-gray-200 focus:border-pier-verde'}`}>
-                    <option value="">Seleccionar</option>
-                    {TIPOS.map(t => <option key={t} value={t}>{t}</option>)}
-                  </select>
-                  {erroresForm.tipo && <p className="text-xs text-red-500 mt-1 flex items-center gap-1"><AlertTriangle size={12} /> {erroresForm.tipo}</p>}
-                </div>
                 <div>
                   <label className="block text-sm font-semibold text-gray-700 mb-1.5">Stock disponible (online)</label>
                   <input type="number" value={form.stock_online} onChange={(e) => setForm(p => ({ ...p, stock_online: parseInt(e.target.value) || 0 }))}
                     placeholder="0 = sin límite" min={0} className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-pier-verde focus:ring-1 focus:ring-pier-verde" />
                   <p className="text-[11px] text-gray-400 mt-1">0 = sin límite de stock</p>
                 </div>
-              </div>
-              {/* Tamaño (auto) */}
-              <div className="p-3 bg-gray-50 rounded-xl border border-gray-100">
-                <p className="text-xs text-gray-500">
-                  <span className="font-semibold text-gray-700">Tamaño disponible:</span>{' '}
-                  {form.precio_grande ? 'Chico y Grande' : 'Único (tamaño único)'}
-                  <span className="text-gray-400"> — se determina automáticamente según los precios</span>
-                </p>
+                <div className="flex items-end">
+                  <div className="w-full p-3 bg-gray-50 rounded-xl border border-gray-100">
+                    <p className="text-xs text-gray-500">
+                      <span className="font-semibold text-gray-700">Tamaño:</span>{' '}
+                      {form.precio_grande ? 'Chico y Grande' : 'Único'}
+                      <span className="text-gray-400"> — automático según precios</span>
+                    </p>
+                  </div>
+                </div>
               </div>
 
               {/* Imagen */}
@@ -785,6 +926,34 @@ const GestionProductos = () => {
             <div className="flex gap-3 mt-6">
               <button onClick={() => { setModalEliminar(false); setProductoEliminar(null); }} className="flex-1 px-4 py-2.5 text-sm font-medium text-gray-700 bg-gray-100 rounded-xl hover:bg-gray-200">Cancelar</button>
               <button onClick={eliminarProducto} className="flex-1 px-4 py-2.5 text-sm font-medium bg-red-500 text-white rounded-xl hover:bg-red-600">Eliminar</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL AGREGAR/EDITAR OPCIÓN */}
+      {modalAgregarOpcion && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => { setModalAgregarOpcion(null); setNombreNuevaOpcion(''); }} />
+          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6">
+            <h3 className="text-lg font-bold text-gray-800 mb-4">
+              {modalAgregarOpcion.editando ? 'Editar' : 'Agregar'} {modalAgregarOpcion.tipo === 'tipo' ? 'tipo de producto' : 'sabor'}
+            </h3>
+            <p className="text-xs text-gray-500 mb-3">
+              Categoría: <span className="font-semibold">{(categoriasAPI.length > 0 ? categoriasAPI : CATEGORIAS).find(c => c.id === form.categoria_id)?.nombre}</span>
+            </p>
+            <input type="text" value={nombreNuevaOpcion} onChange={(e) => setNombreNuevaOpcion(e.target.value)}
+              placeholder={`Nombre del ${modalAgregarOpcion.tipo === 'tipo' ? 'tipo' : 'sabor'}...`}
+              autoFocus
+              onKeyDown={(e) => { if (e.key === 'Enter') agregarOpcion(); }}
+              className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-pier-verde focus:ring-1 focus:ring-pier-verde mb-4" />
+            <div className="flex gap-3">
+              <button onClick={() => { setModalAgregarOpcion(null); setNombreNuevaOpcion(''); }}
+                className="flex-1 px-4 py-2.5 text-sm font-medium text-gray-700 bg-gray-100 rounded-xl hover:bg-gray-200">Cancelar</button>
+              <button onClick={agregarOpcion} disabled={!nombreNuevaOpcion.trim()}
+                className="flex-1 px-4 py-2.5 text-sm font-medium text-white bg-pier-verde rounded-xl hover:bg-pier-verde-oscuro disabled:opacity-40 disabled:cursor-not-allowed">
+                {modalAgregarOpcion.editando ? 'Guardar' : 'Agregar'}
+              </button>
             </div>
           </div>
         </div>
