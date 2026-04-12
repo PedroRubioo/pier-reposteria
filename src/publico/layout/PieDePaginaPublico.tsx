@@ -1,9 +1,84 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Facebook, Instagram, Phone, Mail, MapPin, Clock } from 'lucide-react';
 
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+
+interface Direccion {
+  calle: string;
+  ciudad: string;
+}
+
+interface Horario {
+  sucursal: string;
+  horario: string;
+}
+
+interface RedesSociales {
+  facebook: string;
+  instagram: string;
+}
+
+interface ContactoData {
+  telefono: string;
+  email: string;
+  whatsapp: string;
+  direccion: Direccion;
+  horarios: Horario[];
+  redes_sociales: RedesSociales;
+}
+
+const DEFAULTS: ContactoData = {
+  telefono: '7898965413',
+  email: 'pierreposteria@gmail.com',
+  whatsapp: '7898965413',
+  direccion: {
+    calle: 'Calle Allende, Col. Tahuizan',
+    ciudad: 'Huejutla de Reyes, Hidalgo',
+  },
+  horarios: [
+    { sucursal: 'Sucursal Repostería', horario: 'Lun - Dom: 9:00 AM - 8:00 PM' },
+    { sucursal: 'Sucursal Cafetería', horario: 'Lun - Dom: 10:00 AM - 9:00 PM' },
+  ],
+  redes_sociales: {
+    facebook: 'https://facebook.com/Pierreposteria',
+    instagram: 'https://instagram.com/pierreposteria',
+  },
+};
+
+const formatPhone = (phone: string): string => {
+  if (phone.length === 10) {
+    return `${phone.slice(0, 3)} ${phone.slice(3, 6)} ${phone.slice(6)}`;
+  }
+  return phone;
+};
+
 const PieDePaginaPublico: React.FC = () => {
   const currentYear = new Date().getFullYear();
+  const [contacto, setContacto] = useState<ContactoData>(DEFAULTS);
+
+  useEffect(() => {
+    const fetchContacto = async () => {
+      try {
+        const response = await fetch(`${API_URL}/api/configuracion/contacto`);
+        if (!response.ok) return;
+        const data: { success: boolean; config: ContactoData } = await response.json();
+        if (data.success && data.config) {
+          setContacto({
+            telefono: data.config.telefono || DEFAULTS.telefono,
+            email: data.config.email || DEFAULTS.email,
+            whatsapp: data.config.whatsapp || DEFAULTS.whatsapp,
+            direccion: data.config.direccion || DEFAULTS.direccion,
+            horarios: data.config.horarios?.length ? data.config.horarios : DEFAULTS.horarios,
+            redes_sociales: data.config.redes_sociales || DEFAULTS.redes_sociales,
+          });
+        }
+      } catch {
+        // Silently keep defaults
+      }
+    };
+    fetchContacto();
+  }, []);
 
   return (
     <footer className="bg-pier-verde text-pier-arena relative overflow-hidden" style={{ zIndex: 56 }}>
@@ -31,7 +106,7 @@ const PieDePaginaPublico: React.FC = () => {
             </p>
             <div className="flex space-x-4">
               <a
-                href="https://facebook.com/Pierreposteria"
+                href={contacto.redes_sociales.facebook}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="w-10 h-10 bg-pier-verde-oscuro hover:bg-pier-dorado rounded-full flex items-center justify-center transition-all duration-300 hover:scale-110"
@@ -39,7 +114,7 @@ const PieDePaginaPublico: React.FC = () => {
                 <Facebook size={20} />
               </a>
               <a
-                href="https://instagram.com/pierreposteria"
+                href={contacto.redes_sociales.instagram}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="w-10 h-10 bg-pier-verde-oscuro hover:bg-pier-dorado rounded-full flex items-center justify-center transition-all duration-300 hover:scale-110"
@@ -47,7 +122,7 @@ const PieDePaginaPublico: React.FC = () => {
                 <Instagram size={20} />
               </a>
               <a
-                href="tel:7898965413"
+                href={`tel:${contacto.telefono}`}
                 className="w-10 h-10 bg-pier-verde-oscuro hover:bg-pier-dorado rounded-full flex items-center justify-center transition-all duration-300 hover:scale-110"
               >
                 <Phone size={20} />
@@ -85,23 +160,23 @@ const PieDePaginaPublico: React.FC = () => {
               <li className="flex items-start space-x-3">
                 <MapPin size={20} className="text-pier-dorado flex-shrink-0 mt-1" />
                 <span className="text-sm">
-                  Calle Allende, Col. Tahuizan<br />
-                  Huejutla de Reyes, Hidalgo
+                  {contacto.direccion.calle}<br />
+                  {contacto.direccion.ciudad}
                 </span>
               </li>
               <li className="flex items-center space-x-3">
                 <Phone size={20} className="text-pier-dorado flex-shrink-0" />
-                <a href="tel:7898965413" className="hover:text-pier-dorado transition-colors">
-                  789 896 5413
+                <a href={`tel:${contacto.telefono}`} className="hover:text-pier-dorado transition-colors">
+                  {formatPhone(contacto.telefono)}
                 </a>
               </li>
               <li className="flex items-center space-x-3">
                 <Mail size={20} className="text-pier-dorado flex-shrink-0" />
                 <a
-                  href="mailto:pierreposteria@gmail.com"
+                  href={`mailto:${contacto.email}`}
                   className="hover:text-pier-dorado transition-colors text-sm"
                 >
-                  pierreposteria@gmail.com
+                  {contacto.email}
                 </a>
               </li>
             </ul>
@@ -113,20 +188,15 @@ const PieDePaginaPublico: React.FC = () => {
               Horarios
             </h4>
             <div className="space-y-4">
-              <div className="bg-pier-verde-oscuro/50 rounded-lg p-4">
-                <div className="flex items-center space-x-2 mb-2">
-                  <Clock size={18} className="text-pier-dorado" />
-                  <h5 className="font-semibold text-white">Sucursal Repostería</h5>
+              {contacto.horarios.map((h) => (
+                <div key={h.sucursal} className="bg-pier-verde-oscuro/50 rounded-lg p-4">
+                  <div className="flex items-center space-x-2 mb-2">
+                    <Clock size={18} className="text-pier-dorado" />
+                    <h5 className="font-semibold text-white">{h.sucursal}</h5>
+                  </div>
+                  <p className="text-sm">{h.horario}</p>
                 </div>
-                <p className="text-sm">Lun - Dom: 9:00 AM - 8:00 PM</p>
-              </div>
-              <div className="bg-pier-verde-oscuro/50 rounded-lg p-4">
-                <div className="flex items-center space-x-2 mb-2">
-                  <Clock size={18} className="text-pier-dorado" />
-                  <h5 className="font-semibold text-white">Sucursal Cafetería</h5>
-                </div>
-                <p className="text-sm">Lun - Dom: 10:00 AM - 9:00 PM</p>
-              </div>
+              ))}
             </div>
           </div>
         </div>

@@ -1,97 +1,162 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import {
-  FileText, Save, Check, AlertTriangle, Clock, MapPin, Phone, Mail,
-  Globe, Instagram, Facebook, Eye, X, Store, Megaphone, Info, MessageSquare, Star, Loader2
+  Save, Plus, Trash2, X, Check, AlertTriangle, Phone, Mail, MapPin,
+  Clock, Globe, HelpCircle, FileText, Users, Home, MessageSquare, Edit3, Loader2
 } from 'lucide-react';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
-const getHeaders = () => ({
-  'Authorization': `Bearer ${localStorage.getItem('pierreposteria_token')}`,
+const getToken = () => localStorage.getItem('pierreposteria_token');
+
+const authHeaders = (): Record<string, string> => ({
+  'Authorization': `Bearer ${getToken()}`,
   'Content-Type': 'application/json',
 });
 
-type Seccion = 'general' | 'horarios' | 'banners' | 'paginas' | 'redes';
+// ── Tipos ──────────────────────────────────────────────
 
-interface InfoNegocio {
-  nombre: string;
-  slogan: string;
-  descripcion: string;
+type TabKey = 'contacto' | 'faq' | 'legales' | 'nosotros' | 'inicio';
+
+interface Direccion {
+  calle: string;
+  ciudad: string;
+}
+
+interface HorarioSucursal {
+  sucursal: string;
+  horario: string;
+}
+
+interface RedesSociales {
+  facebook: string;
+  instagram: string;
+}
+
+interface ContactoData {
   telefono: string;
   email: string;
-  direccion: string;
   whatsapp: string;
+  direccion: Direccion;
+  horarios: HorarioSucursal[];
+  redes_sociales: RedesSociales;
 }
 
-interface Horario {
-  dia: string;
-  apertura: string;
-  cierre: string;
-  cerrado: boolean;
+interface PreguntaFAQ {
+  categoria: string;
+  pregunta: string;
+  respuesta: string;
 }
 
-interface Banner {
-  id: number;
+interface FAQData {
+  preguntas: PreguntaFAQ[];
+}
+
+interface LegalesData {
+  privacidad: string;
+  terminos: string;
+  reembolsos: string;
+}
+
+interface Historia {
+  titulo: string;
+  contenido: string;
+  fundacion: string;
+}
+
+interface NosotrosData {
+  historia: Historia;
+  mision: string;
+  valores: string[];
+}
+
+interface HeroData {
   titulo: string;
   subtitulo: string;
-  activo: boolean;
-  tipo: string;
 }
 
-interface RedSocial {
-  nombre: string;
-  url: string;
-  icono: string;
-  activa: boolean;
+interface TestimoniosConfig {
+  cantidad: number;
+  min_estrellas: number;
 }
 
-const SECCIONES: { key: Seccion; label: string; icon: typeof FileText }[] = [
-  { key: 'general', label: 'Info General', icon: Store },
-  { key: 'horarios', label: 'Horarios', icon: Clock },
-  { key: 'banners', label: 'Banners', icon: Megaphone },
-  { key: 'paginas', label: 'Páginas', icon: FileText },
-  { key: 'redes', label: 'Redes', icon: Globe },
+interface InicioData {
+  hero: HeroData;
+  testimonios_config: TestimoniosConfig;
+}
+
+interface Toast {
+  mensaje: string;
+  tipo: 'exito' | 'error';
+}
+
+interface TabDef {
+  key: TabKey;
+  label: string;
+  icon: typeof Phone;
+}
+
+// ── Defaults ───────────────────────────────────────────
+
+const DEFAULT_CONTACTO: ContactoData = {
+  telefono: '',
+  email: '',
+  whatsapp: '',
+  direccion: { calle: '', ciudad: '' },
+  horarios: [{ sucursal: 'Principal', horario: 'Lun-Sáb 9:00-20:00' }],
+  redes_sociales: { facebook: '', instagram: '' },
+};
+
+const DEFAULT_FAQ: FAQData = {
+  preguntas: [],
+};
+
+const DEFAULT_LEGALES: LegalesData = {
+  privacidad: '',
+  terminos: '',
+  reembolsos: '',
+};
+
+const DEFAULT_NOSOTROS: NosotrosData = {
+  historia: { titulo: '', contenido: '', fundacion: '' },
+  mision: '',
+  valores: [],
+};
+
+const DEFAULT_INICIO: InicioData = {
+  hero: { titulo: '', subtitulo: '' },
+  testimonios_config: { cantidad: 6, min_estrellas: 4 },
+};
+
+const TABS: TabDef[] = [
+  { key: 'contacto', label: 'Contacto', icon: Phone },
+  { key: 'faq', label: 'FAQ', icon: HelpCircle },
+  { key: 'legales', label: 'Legales', icon: FileText },
+  { key: 'nosotros', label: 'Nosotros', icon: Users },
+  { key: 'inicio', label: 'Inicio', icon: Home },
 ];
 
-const DEFAULTS_INFO: InfoNegocio = { nombre: 'Pier Repostería', slogan: 'Endulzando momentos desde Huejutla', descripcion: 'Somos una repostería artesanal ubicada en Huejutla de Reyes, Hidalgo. Nos especializamos en pasteles, cheesecakes, postres y cafetería con los mejores ingredientes.', telefono: '771-775-0043', email: 'contacto@pier-reposteria.com', direccion: 'Calle Principal #45, Centro, Huejutla de Reyes, Hidalgo', whatsapp: '527717750043' };
+// ── Helpers ────────────────────────────────────────────
 
-const DEFAULTS_HORARIOS: Horario[] = [
-  { dia: 'Lunes', apertura: '09:00', cierre: '20:00', cerrado: false },
-  { dia: 'Martes', apertura: '09:00', cierre: '20:00', cerrado: false },
-  { dia: 'Miércoles', apertura: '09:00', cierre: '20:00', cerrado: false },
-  { dia: 'Jueves', apertura: '09:00', cierre: '20:00', cerrado: false },
-  { dia: 'Viernes', apertura: '09:00', cierre: '21:00', cerrado: false },
-  { dia: 'Sábado', apertura: '10:00', cierre: '21:00', cerrado: false },
-  { dia: 'Domingo', apertura: '10:00', cierre: '18:00', cerrado: false },
-];
-
-const DEFAULTS_BANNERS: Banner[] = [
-  { id: 1, titulo: '¡Nuevos sabores de temporada!', subtitulo: 'Descubre nuestra Rosca de Reyes y más', activo: true, tipo: 'hero' },
-  { id: 2, titulo: 'Semana del Tres Leches', subtitulo: '20% OFF con código TRESLECHES20', activo: true, tipo: 'promocion' },
-  { id: 3, titulo: 'Horarios especiales Semana Santa', subtitulo: 'Consulta nuestros horarios actualizados', activo: false, tipo: 'informativo' },
-];
-
-const DEFAULTS_REDES: RedSocial[] = [
-  { nombre: 'Instagram', url: 'https://instagram.com/pierreposteria', icono: 'instagram', activa: true },
-  { nombre: 'Facebook', url: 'https://facebook.com/pierreposteria', icono: 'facebook', activa: true },
-  { nombre: 'TikTok', url: '', icono: 'globe', activa: false },
-  { nombre: 'Sitio Web', url: 'https://pier-reposteria.com', icono: 'globe', activa: true },
-];
-
-const paginasData = [
-  { key: 'inicio', nombre: 'Página de Inicio', desc: 'Hero, productos destacados, testimonios', contenido: 'Sección hero con carrusel 3D, productos destacados del mes, testimonios de clientes y llamada a acción.', editado: '2026-02-25' },
-  { key: 'nosotros', nombre: 'Acerca de Nosotros', desc: 'Historia, misión, visión, equipo', contenido: 'Historia de Pier Repostería, misión de endulzar cada momento, visión a futuro y presentación del equipo.', editado: '2026-02-20' },
-  { key: 'contacto', nombre: 'Contacto', desc: 'Formulario, mapa, información', contenido: 'Formulario de contacto, mapa de ubicación, información de la sucursal y enlaces a redes sociales.', editado: '2026-02-18' },
-  { key: 'faq', nombre: 'Preguntas Frecuentes', desc: 'Dudas sobre pedidos y pagos', contenido: '15 preguntas frecuentes sobre pedidos online, métodos de pago, horarios de recogida y reembolsos.', editado: '2026-02-15' },
-  { key: 'legales', nombre: 'Legales', desc: 'Términos, privacidad, cookies', contenido: 'Términos y condiciones de uso, política de privacidad y aviso de cookies.', editado: '2026-01-10' },
-];
-
-const guardarConfig = async (clave: string, valor: InfoNegocio | Horario[] | Banner[] | RedSocial[]): Promise<boolean> => {
+const fetchSeccion = async (seccion: string): Promise<Record<string, unknown> | null> => {
   try {
-    const res = await fetch(`${API_URL}/api/configuracion`, {
+    const res = await fetch(`${API_URL}/api/configuracion/${seccion}`, {
+      headers: authHeaders(),
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (data.success && data.config) return data.config as Record<string, unknown>;
+    return null;
+  } catch {
+    return null;
+  }
+};
+
+const putClave = async (seccion: string, clave: string, valor: unknown): Promise<boolean> => {
+  try {
+    const res = await fetch(`${API_URL}/api/configuracion/${seccion}/${clave}`, {
       method: 'PUT',
-      headers: getHeaders(),
-      body: JSON.stringify({ seccion: 'contenido', clave, valor }),
+      headers: authHeaders(),
+      body: JSON.stringify({ valor }),
     });
     return res.ok;
   } catch {
@@ -99,202 +164,805 @@ const guardarConfig = async (clave: string, valor: InfoNegocio | Horario[] | Ban
   }
 };
 
-const GestionContenido: React.FC = () => {
-  const [seccion, setSeccion] = useState<Seccion>('general');
-  const [info, setInfo] = useState<InfoNegocio>(DEFAULTS_INFO);
-  const [horarios, setHorarios] = useState<Horario[]>(DEFAULTS_HORARIOS);
-  const [banners, setBanners] = useState<Banner[]>(DEFAULTS_BANNERS);
-  const [redes, setRedes] = useState<RedSocial[]>(DEFAULTS_REDES);
-  const [toast, setToast] = useState<{ mensaje: string; tipo: 'exito' | 'error' } | null>(null);
-  const [viendoPagina, setViendoPagina] = useState<typeof paginasData[0] | null>(null);
+// ── Componente ─────────────────────────────────────────
+
+const GestionContenido = () => {
+  const [tab, setTab] = useState<TabKey>('contacto');
   const [cargando, setCargando] = useState(true);
   const [guardando, setGuardando] = useState(false);
+  const [toast, setToast] = useState<Toast | null>(null);
 
-  const mostrarToast = useCallback((m: string, t: 'exito' | 'error') => { setToast({ mensaje: m, tipo: t }); setTimeout(() => setToast(null), 3000); }, []);
+  // Data states
+  const [contacto, setContacto] = useState<ContactoData>(DEFAULT_CONTACTO);
+  const [faq, setFaq] = useState<FAQData>(DEFAULT_FAQ);
+  const [legales, setLegales] = useState<LegalesData>(DEFAULT_LEGALES);
+  const [nosotros, setNosotros] = useState<NosotrosData>(DEFAULT_NOSOTROS);
+  const [inicio, setInicio] = useState<InicioData>(DEFAULT_INICIO);
 
-  useEffect(() => {
-    const cargar = async () => {
-      try {
-        const res = await fetch(`${API_URL}/api/configuracion/contenido`, { headers: getHeaders() });
-        if (res.ok) {
-          const data = await res.json();
-          if (data.success && data.configuracion) {
-            const c = data.configuracion;
-            if (c.info) {
-              try { setInfo(prev => ({ ...prev, ...(typeof c.info === 'string' ? JSON.parse(c.info) : c.info) })); } catch { /* usar defaults */ }
-            }
-            if (c.horarios) {
-              try { const parsed = typeof c.horarios === 'string' ? JSON.parse(c.horarios) : c.horarios; if (Array.isArray(parsed)) setHorarios(parsed); } catch { /* usar defaults */ }
-            }
-            if (c.banners) {
-              try { const parsed = typeof c.banners === 'string' ? JSON.parse(c.banners) : c.banners; if (Array.isArray(parsed)) setBanners(parsed); } catch { /* usar defaults */ }
-            }
-            if (c.redes) {
-              try { const parsed = typeof c.redes === 'string' ? JSON.parse(c.redes) : c.redes; if (Array.isArray(parsed)) setRedes(parsed); } catch { /* usar defaults */ }
-            }
-          }
-        }
-      } catch { /* usar defaults */ }
-      finally { setCargando(false); }
-    };
-    cargar();
+  // FAQ editing
+  const [faqEditando, setFaqEditando] = useState<number | null>(null);
+  const [faqNueva, setFaqNueva] = useState(false);
+  const [faqDraft, setFaqDraft] = useState<PreguntaFAQ>({ categoria: '', pregunta: '', respuesta: '' });
+
+  // Nosotros - nuevo valor
+  const [nuevoValor, setNuevoValor] = useState('');
+
+  // Loaded tabs cache
+  const [loaded, setLoaded] = useState<Set<TabKey>>(new Set());
+
+  const mostrarToast = useCallback((mensaje: string, tipo: 'exito' | 'error') => {
+    setToast({ mensaje, tipo });
+    setTimeout(() => setToast(null), 3000);
   }, []);
 
-  const guardarSeccion = async (clave: string, valor: InfoNegocio | Horario[] | Banner[] | RedSocial[], label: string) => {
+  // ── Cargar seccin ──
+
+  const cargarSeccion = useCallback(async (seccion: TabKey) => {
+    if (loaded.has(seccion)) return;
+    setCargando(true);
+    const config = await fetchSeccion(seccion);
+
+    if (config) {
+      switch (seccion) {
+        case 'contacto': {
+          const c = config;
+          setContacto(prev => ({
+            telefono: typeof c.telefono === 'string' ? c.telefono : prev.telefono,
+            email: typeof c.email === 'string' ? c.email : prev.email,
+            whatsapp: typeof c.whatsapp === 'string' ? c.whatsapp : prev.whatsapp,
+            direccion: c.direccion && typeof c.direccion === 'object'
+              ? { ...prev.direccion, ...(c.direccion as Partial<Direccion>) }
+              : prev.direccion,
+            horarios: Array.isArray(c.horarios) ? (c.horarios as HorarioSucursal[]) : prev.horarios,
+            redes_sociales: c.redes_sociales && typeof c.redes_sociales === 'object'
+              ? { ...prev.redes_sociales, ...(c.redes_sociales as Partial<RedesSociales>) }
+              : prev.redes_sociales,
+          }));
+          break;
+        }
+        case 'faq': {
+          if (Array.isArray(config.preguntas)) {
+            setFaq({ preguntas: config.preguntas as PreguntaFAQ[] });
+          }
+          break;
+        }
+        case 'legales': {
+          setLegales(prev => ({
+            privacidad: typeof config.privacidad === 'string' ? config.privacidad : prev.privacidad,
+            terminos: typeof config.terminos === 'string' ? config.terminos : prev.terminos,
+            reembolsos: typeof config.reembolsos === 'string' ? config.reembolsos : prev.reembolsos,
+          }));
+          break;
+        }
+        case 'nosotros': {
+          setNosotros(prev => ({
+            historia: config.historia && typeof config.historia === 'object'
+              ? { ...prev.historia, ...(config.historia as Partial<Historia>) }
+              : prev.historia,
+            mision: typeof config.mision === 'string' ? config.mision : prev.mision,
+            valores: Array.isArray(config.valores) ? (config.valores as string[]) : prev.valores,
+          }));
+          break;
+        }
+        case 'inicio': {
+          setInicio(prev => ({
+            hero: config.hero && typeof config.hero === 'object'
+              ? { ...prev.hero, ...(config.hero as Partial<HeroData>) }
+              : prev.hero,
+            testimonios_config: config.testimonios_config && typeof config.testimonios_config === 'object'
+              ? { ...prev.testimonios_config, ...(config.testimonios_config as Partial<TestimoniosConfig>) }
+              : prev.testimonios_config,
+          }));
+          break;
+        }
+      }
+    }
+
+    setLoaded(prev => new Set(prev).add(seccion));
+    setCargando(false);
+  }, [loaded]);
+
+  useEffect(() => {
+    cargarSeccion(tab);
+  }, [tab, cargarSeccion]);
+
+  // ── Guardar funciones ──
+
+  const guardarContacto = async () => {
     setGuardando(true);
-    const ok = await guardarConfig(clave, valor);
-    if (ok) mostrarToast(`${label} actualizado`, 'exito');
-    else mostrarToast(`Error al guardar ${label.toLowerCase()}`, 'error');
+    const campos: { clave: string; valor: unknown }[] = [
+      { clave: 'telefono', valor: contacto.telefono },
+      { clave: 'email', valor: contacto.email },
+      { clave: 'whatsapp', valor: contacto.whatsapp },
+      { clave: 'direccion', valor: contacto.direccion },
+      { clave: 'horarios', valor: contacto.horarios },
+      { clave: 'redes_sociales', valor: contacto.redes_sociales },
+    ];
+    let ok = true;
+    for (const { clave, valor } of campos) {
+      const result = await putClave('contacto', clave, valor);
+      if (!result) ok = false;
+    }
+    mostrarToast(ok ? 'Contacto guardado correctamente' : 'Error al guardar algunos campos', ok ? 'exito' : 'error');
     setGuardando(false);
   };
 
-  if (cargando) {
+  const guardarFaq = async () => {
+    setGuardando(true);
+    const ok = await putClave('faq', 'preguntas', faq.preguntas);
+    mostrarToast(ok ? 'Preguntas frecuentes guardadas' : 'Error al guardar FAQ', ok ? 'exito' : 'error');
+    setGuardando(false);
+  };
+
+  const guardarLegales = async () => {
+    setGuardando(true);
+    const campos: { clave: string; valor: string }[] = [
+      { clave: 'privacidad', valor: legales.privacidad },
+      { clave: 'terminos', valor: legales.terminos },
+      { clave: 'reembolsos', valor: legales.reembolsos },
+    ];
+    let ok = true;
+    for (const { clave, valor } of campos) {
+      const result = await putClave('legales', clave, valor);
+      if (!result) ok = false;
+    }
+    mostrarToast(ok ? 'Documentos legales guardados' : 'Error al guardar legales', ok ? 'exito' : 'error');
+    setGuardando(false);
+  };
+
+  const guardarNosotros = async () => {
+    setGuardando(true);
+    const campos: { clave: string; valor: unknown }[] = [
+      { clave: 'historia', valor: nosotros.historia },
+      { clave: 'mision', valor: nosotros.mision },
+      { clave: 'valores', valor: nosotros.valores },
+    ];
+    let ok = true;
+    for (const { clave, valor } of campos) {
+      const result = await putClave('nosotros', clave, valor);
+      if (!result) ok = false;
+    }
+    mostrarToast(ok ? 'Sección Nosotros guardada' : 'Error al guardar Nosotros', ok ? 'exito' : 'error');
+    setGuardando(false);
+  };
+
+  const guardarInicio = async () => {
+    setGuardando(true);
+    const campos: { clave: string; valor: unknown }[] = [
+      { clave: 'hero', valor: inicio.hero },
+      { clave: 'testimonios_config', valor: inicio.testimonios_config },
+    ];
+    let ok = true;
+    for (const { clave, valor } of campos) {
+      const result = await putClave('inicio', clave, valor);
+      if (!result) ok = false;
+    }
+    mostrarToast(ok ? 'Página de inicio guardada' : 'Error al guardar Inicio', ok ? 'exito' : 'error');
+    setGuardando(false);
+  };
+
+  const handleGuardar = () => {
+    switch (tab) {
+      case 'contacto': guardarContacto(); break;
+      case 'faq': guardarFaq(); break;
+      case 'legales': guardarLegales(); break;
+      case 'nosotros': guardarNosotros(); break;
+      case 'inicio': guardarInicio(); break;
+    }
+  };
+
+  // ── FAQ helpers ──
+
+  const agregarPregunta = () => {
+    if (!faqDraft.pregunta.trim() || !faqDraft.respuesta.trim()) return;
+    setFaq(prev => ({
+      preguntas: [...prev.preguntas, { ...faqDraft, categoria: faqDraft.categoria || 'General' }],
+    }));
+    setFaqDraft({ categoria: '', pregunta: '', respuesta: '' });
+    setFaqNueva(false);
+  };
+
+  const actualizarPregunta = (idx: number) => {
+    setFaq(prev => ({
+      preguntas: prev.preguntas.map((p, i) => i === idx ? { ...faqDraft } : p),
+    }));
+    setFaqEditando(null);
+    setFaqDraft({ categoria: '', pregunta: '', respuesta: '' });
+  };
+
+  const eliminarPregunta = (idx: number) => {
+    setFaq(prev => ({
+      preguntas: prev.preguntas.filter((_, i) => i !== idx),
+    }));
+  };
+
+  const categoriasUnicas = [...new Set(faq.preguntas.map(p => p.categoria || 'General'))];
+
+  // ── Render ──
+
+  if (cargando && !loaded.has(tab)) {
     return (
-      <div className="flex items-center justify-center min-h-[60vh]">
-        <Loader2 className="w-8 h-8 animate-spin text-[#2d1b4e]" />
+      <div className="flex items-center justify-center min-h-[400px]">
+        <div className="flex flex-col items-center gap-3">
+          <Loader2 size={36} className="text-[#2d1b4e] animate-spin" />
+          <p className="text-sm text-gray-500">Cargando contenido...</p>
+        </div>
       </div>
     );
   }
 
   return (
     <div className="space-y-6">
-      <div><h2 className="text-2xl font-bold text-gray-800">Gestión de Contenido</h2><p className="text-sm text-gray-500 mt-1">Administra la información visible en el sitio</p></div>
-
-      <div className="flex items-center gap-1 bg-white border border-gray-200 rounded-xl p-1 shadow-sm overflow-x-auto">
-        {SECCIONES.map(s => { const Icon = s.icon; return (
-          <button key={s.key} onClick={() => setSeccion(s.key)} className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium transition-all whitespace-nowrap ${seccion === s.key ? 'bg-[#2d1b4e] text-white' : 'text-gray-600 hover:bg-gray-100'}`}><Icon size={16} />{s.label}</button>
-        ); })}
+      {/* Header */}
+      <div>
+        <h2 className="text-2xl font-bold text-gray-800">Gestión de Contenido</h2>
+        <p className="text-sm text-gray-500 mt-1">Administra el contenido dinámico del sitio público</p>
       </div>
 
-      {seccion === 'general' && (
-        <div className="bg-white rounded-xl border border-gray-100 shadow-sm">
-          <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
-            <h3 className="font-bold text-gray-800 flex items-center gap-2"><Store size={18} className="text-purple-600" /> Información del negocio</h3>
-            <button disabled={guardando} onClick={() => guardarSeccion('info', info, 'Información')} className="flex items-center gap-2 px-4 py-2 bg-[#2d1b4e] text-white text-sm font-medium rounded-xl hover:bg-[#3a2260] disabled:opacity-50">
-              {guardando ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />} Guardar
+      {/* Tabs */}
+      <div className="flex items-center gap-1 bg-white border border-gray-200 rounded-xl p-1 shadow-sm overflow-x-auto">
+        {TABS.map(t => {
+          const Icon = t.icon;
+          return (
+            <button
+              key={t.key}
+              onClick={() => setTab(t.key)}
+              className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium transition-all whitespace-nowrap ${
+                tab === t.key ? 'bg-[#2d1b4e] text-white' : 'text-gray-600 hover:bg-gray-100'
+              }`}
+            >
+              <Icon size={16} />
+              {t.label}
             </button>
-          </div>
-          <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-5">
-            {([
-              { key: 'nombre' as const, label: 'Nombre del negocio', icon: Store },
-              { key: 'slogan' as const, label: 'Slogan', icon: Star },
-              { key: 'telefono' as const, label: 'Teléfono', icon: Phone },
-              { key: 'email' as const, label: 'Email de contacto', icon: Mail },
-              { key: 'whatsapp' as const, label: 'WhatsApp', icon: MessageSquare },
-              { key: 'direccion' as const, label: 'Dirección', icon: MapPin },
-            ]).map(f => (
-              <div key={f.key}>
-                <label className="block text-sm font-semibold text-gray-700 mb-1.5 flex items-center gap-1.5"><f.icon size={14} className="text-gray-400" />{f.label}</label>
-                <input type="text" value={info[f.key]} onChange={(e) => setInfo(p => ({ ...p, [f.key]: e.target.value }))}
-                  className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500" />
-              </div>
-            ))}
-            <div className="md:col-span-2">
-              <label className="block text-sm font-semibold text-gray-700 mb-1.5 flex items-center gap-1.5"><Info size={14} className="text-gray-400" />Descripción</label>
-              <textarea value={info.descripcion} onChange={(e) => setInfo(p => ({ ...p, descripcion: e.target.value }))} rows={3}
-                className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500 resize-none" />
-              <p className="text-xs text-gray-400 mt-1">{info.descripcion.length}/300</p>
-            </div>
-          </div>
-        </div>
-      )}
+          );
+        })}
+      </div>
 
-      {seccion === 'horarios' && (
+      {/* ════════ TAB: CONTACTO ════════ */}
+      {tab === 'contacto' && (
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm">
           <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
-            <h3 className="font-bold text-gray-800 flex items-center gap-2"><Clock size={18} className="text-purple-600" /> Horarios de atención</h3>
-            <button disabled={guardando} onClick={() => guardarSeccion('horarios', horarios, 'Horarios')} className="flex items-center gap-2 px-4 py-2 bg-[#2d1b4e] text-white text-sm font-medium rounded-xl hover:bg-[#3a2260] disabled:opacity-50">
-              {guardando ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />} Guardar
+            <h3 className="font-bold text-gray-800 flex items-center gap-2">
+              <Phone size={18} className="text-purple-600" /> Información de Contacto
+            </h3>
+            <button
+              disabled={guardando}
+              onClick={handleGuardar}
+              className="flex items-center gap-2 px-4 py-2 bg-[#2d1b4e] text-white text-sm font-medium rounded-xl hover:bg-[#3a2260] disabled:opacity-50"
+            >
+              {guardando ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />} Guardar Cambios
             </button>
           </div>
-          <div className="p-6 space-y-3">
-            {horarios.map((h, i) => (
-              <div key={i} className={`flex items-center gap-4 p-3 rounded-xl border ${h.cerrado ? 'bg-gray-50 border-gray-200' : 'bg-white border-gray-100'}`}>
-                <p className="w-24 text-sm font-semibold text-gray-800">{h.dia}</p>
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <input type="checkbox" checked={!h.cerrado} onChange={() => setHorarios(p => p.map((x, j) => j === i ? { ...x, cerrado: !x.cerrado } : x))} className="w-4 h-4 rounded border-gray-300 text-purple-600" />
-                  <span className="text-xs text-gray-500">{h.cerrado ? 'Cerrado' : 'Abierto'}</span>
+          <div className="p-6 space-y-6">
+            {/* Campos simples */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+              <div>
+                <label className="flex items-center gap-1.5 text-sm font-semibold text-gray-700 mb-1.5">
+                  <Phone size={14} className="text-gray-400" /> Teléfono
                 </label>
-                {!h.cerrado && (<>
-                  <input type="time" value={h.apertura} onChange={(e) => setHorarios(p => p.map((x, j) => j === i ? { ...x, apertura: e.target.value } : x))} className="px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-purple-500" />
-                  <span className="text-gray-400">a</span>
-                  <input type="time" value={h.cierre} onChange={(e) => setHorarios(p => p.map((x, j) => j === i ? { ...x, cierre: e.target.value } : x))} className="px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-purple-500" />
-                </>)}
+                <input
+                  type="text"
+                  value={contacto.telefono}
+                  onChange={e => setContacto(p => ({ ...p, telefono: e.target.value }))}
+                  className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500"
+                  placeholder="771-775-0043"
+                />
               </div>
-            ))}
-          </div>
-        </div>
-      )}
+              <div>
+                <label className="flex items-center gap-1.5 text-sm font-semibold text-gray-700 mb-1.5">
+                  <Mail size={14} className="text-gray-400" /> Email
+                </label>
+                <input
+                  type="email"
+                  value={contacto.email}
+                  onChange={e => setContacto(p => ({ ...p, email: e.target.value }))}
+                  className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500"
+                  placeholder="contacto@pier-reposteria.com"
+                />
+              </div>
+              <div>
+                <label className="flex items-center gap-1.5 text-sm font-semibold text-gray-700 mb-1.5">
+                  <MessageSquare size={14} className="text-gray-400" /> WhatsApp
+                </label>
+                <input
+                  type="text"
+                  value={contacto.whatsapp}
+                  onChange={e => setContacto(p => ({ ...p, whatsapp: e.target.value }))}
+                  className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500"
+                  placeholder="527717750043"
+                />
+              </div>
+            </div>
 
-      {seccion === 'banners' && (
-        <div className="space-y-3">
-          {banners.map(b => (
-            <div key={b.id} className={`bg-white rounded-xl border shadow-sm p-5 ${b.activo ? 'border-gray-100' : 'border-gray-200 opacity-60'}`}>
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <span className={`text-[10px] px-2 py-0.5 rounded-full font-semibold ${b.tipo === 'hero' ? 'bg-blue-50 text-blue-700' : b.tipo === 'promocion' ? 'bg-green-50 text-green-700' : 'bg-gray-100 text-gray-600'}`}>{b.tipo}</span>
-                  <div><p className="text-sm font-semibold text-gray-800">{b.titulo}</p><p className="text-xs text-gray-400">{b.subtitulo}</p></div>
+            {/* Dirección */}
+            <div>
+              <h4 className="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-1.5">
+                <MapPin size={14} className="text-gray-400" /> Dirección
+              </h4>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs text-gray-500 mb-1">Calle</label>
+                  <input
+                    type="text"
+                    value={contacto.direccion.calle}
+                    onChange={e => setContacto(p => ({ ...p, direccion: { ...p.direccion, calle: e.target.value } }))}
+                    className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500"
+                    placeholder="Calle Principal #45, Centro"
+                  />
                 </div>
-                <button onClick={async () => { const updated = banners.map(x => x.id === b.id ? { ...x, activo: !x.activo } : x); setBanners(updated); await guardarConfig('banners', updated); }}
-                  className={`text-xs px-3 py-1.5 rounded-lg font-medium ${b.activo ? 'bg-green-50 text-green-700' : 'bg-gray-100 text-gray-500'}`}>{b.activo ? 'Activo' : 'Inactivo'}</button>
+                <div>
+                  <label className="block text-xs text-gray-500 mb-1">Ciudad</label>
+                  <input
+                    type="text"
+                    value={contacto.direccion.ciudad}
+                    onChange={e => setContacto(p => ({ ...p, direccion: { ...p.direccion, ciudad: e.target.value } }))}
+                    className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500"
+                    placeholder="Huejutla de Reyes, Hidalgo"
+                  />
+                </div>
               </div>
             </div>
-          ))}
-        </div>
-      )}
 
-      {seccion === 'paginas' && (
-        <div className="space-y-3">
-          {paginasData.map(p => (
-            <div key={p.key} className="bg-white rounded-xl border border-gray-100 shadow-sm p-5 flex items-center justify-between">
-              <div><p className="text-sm font-semibold text-gray-800">{p.nombre}</p><p className="text-xs text-gray-400">{p.desc}</p><p className="text-[10px] text-gray-300 mt-1">Editado: {p.editado}</p></div>
-              <button onClick={() => setViendoPagina(p)} className="flex items-center gap-2 text-xs font-medium text-purple-600 hover:bg-purple-50 px-3 py-2 rounded-lg"><Eye size={14} /> Ver</button>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {seccion === 'redes' && (
-        <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-6 space-y-4">
-          {redes.map((r, i) => (
-            <div key={i} className="flex items-center gap-4">
-              <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${r.activa ? 'bg-purple-50' : 'bg-gray-100'}`}>
-                {r.icono === 'instagram' ? <Instagram size={18} className={r.activa ? 'text-pink-600' : 'text-gray-400'} /> :
-                 r.icono === 'facebook' ? <Facebook size={18} className={r.activa ? 'text-blue-600' : 'text-gray-400'} /> :
-                 <Globe size={18} className={r.activa ? 'text-purple-600' : 'text-gray-400'} />}
+            {/* Horarios */}
+            <div>
+              <div className="flex items-center justify-between mb-3">
+                <h4 className="text-sm font-semibold text-gray-700 flex items-center gap-1.5">
+                  <Clock size={14} className="text-gray-400" /> Horarios por Sucursal
+                </h4>
+                <button
+                  onClick={() => setContacto(p => ({ ...p, horarios: [...p.horarios, { sucursal: '', horario: '' }] }))}
+                  className="flex items-center gap-1 text-xs font-medium text-purple-600 hover:bg-purple-50 px-3 py-1.5 rounded-lg"
+                >
+                  <Plus size={14} /> Agregar
+                </button>
               </div>
-              <div className="flex-1"><p className="text-sm font-semibold text-gray-800">{r.nombre}</p>
-                <input type="text" value={r.url} onChange={(e) => setRedes(p => p.map((x, j) => j === i ? { ...x, url: e.target.value } : x))} placeholder={`URL de ${r.nombre}...`}
-                  className="w-full mt-1 px-3 py-2 border border-gray-200 rounded-lg text-xs focus:outline-none focus:border-purple-500" /></div>
-              <button onClick={() => setRedes(p => p.map((x, j) => j === i ? { ...x, activa: !x.activa } : x))}
-                className={`text-xs px-3 py-1.5 rounded-lg font-medium ${r.activa ? 'bg-green-50 text-green-700' : 'bg-gray-100 text-gray-500'}`}>{r.activa ? 'Activa' : 'Inactiva'}</button>
+              <div className="space-y-2">
+                {contacto.horarios.map((h, i) => (
+                  <div key={i} className="flex items-center gap-3 p-3 bg-gray-50 rounded-xl">
+                    <input
+                      type="text"
+                      value={h.sucursal}
+                      onChange={e => setContacto(p => ({
+                        ...p,
+                        horarios: p.horarios.map((x, j) => j === i ? { ...x, sucursal: e.target.value } : x),
+                      }))}
+                      className="flex-1 px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-purple-500"
+                      placeholder="Nombre de sucursal"
+                    />
+                    <input
+                      type="text"
+                      value={h.horario}
+                      onChange={e => setContacto(p => ({
+                        ...p,
+                        horarios: p.horarios.map((x, j) => j === i ? { ...x, horario: e.target.value } : x),
+                      }))}
+                      className="flex-1 px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-purple-500"
+                      placeholder="Lun-Sáb 9:00-20:00"
+                    />
+                    <button
+                      onClick={() => setContacto(p => ({ ...p, horarios: p.horarios.filter((_, j) => j !== i) }))}
+                      className="p-2 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-lg"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                ))}
+              </div>
             </div>
-          ))}
-          <button disabled={guardando} onClick={() => guardarSeccion('redes', redes, 'Redes')} className="flex items-center gap-2 px-4 py-2.5 bg-[#2d1b4e] text-white text-sm font-medium rounded-xl hover:bg-[#3a2260] disabled:opacity-50">
-            {guardando ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />} Guardar
-          </button>
-        </div>
-      )}
 
-      {viendoPagina && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setViendoPagina(null)} />
-          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-lg p-6">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-bold text-gray-800">{viendoPagina.nombre}</h3>
-              <button onClick={() => setViendoPagina(null)} className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg"><X size={18} /></button>
+            {/* Redes Sociales */}
+            <div>
+              <h4 className="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-1.5">
+                <Globe size={14} className="text-gray-400" /> Redes Sociales
+              </h4>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs text-gray-500 mb-1">Facebook</label>
+                  <input
+                    type="text"
+                    value={contacto.redes_sociales.facebook}
+                    onChange={e => setContacto(p => ({ ...p, redes_sociales: { ...p.redes_sociales, facebook: e.target.value } }))}
+                    className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500"
+                    placeholder="https://facebook.com/pierreposteria"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs text-gray-500 mb-1">Instagram</label>
+                  <input
+                    type="text"
+                    value={contacto.redes_sociales.instagram}
+                    onChange={e => setContacto(p => ({ ...p, redes_sociales: { ...p.redes_sociales, instagram: e.target.value } }))}
+                    className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500"
+                    placeholder="https://instagram.com/pierreposteria"
+                  />
+                </div>
+              </div>
             </div>
-            <p className="text-xs text-gray-400 mb-3">{viendoPagina.desc}</p>
-            <div className="p-4 bg-gray-50 rounded-xl border border-gray-100"><p className="text-sm text-gray-700 leading-relaxed">{viendoPagina.contenido}</p></div>
-            <p className="text-[10px] text-gray-400 mt-3">La edición del contenido se realiza directamente en el código fuente del proyecto.</p>
           </div>
         </div>
       )}
 
+      {/* ════════ TAB: FAQ ════════ */}
+      {tab === 'faq' && (
+        <div className="bg-white rounded-xl border border-gray-100 shadow-sm">
+          <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
+            <h3 className="font-bold text-gray-800 flex items-center gap-2">
+              <HelpCircle size={18} className="text-purple-600" /> Preguntas Frecuentes
+              <span className="text-xs font-normal text-gray-400 ml-2">{faq.preguntas.length} preguntas</span>
+            </h3>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => { setFaqNueva(true); setFaqEditando(null); setFaqDraft({ categoria: '', pregunta: '', respuesta: '' }); }}
+                className="flex items-center gap-1 text-xs font-medium text-purple-600 hover:bg-purple-50 px-3 py-2 rounded-lg"
+              >
+                <Plus size={14} /> Nueva Pregunta
+              </button>
+              <button
+                disabled={guardando}
+                onClick={handleGuardar}
+                className="flex items-center gap-2 px-4 py-2 bg-[#2d1b4e] text-white text-sm font-medium rounded-xl hover:bg-[#3a2260] disabled:opacity-50"
+              >
+                {guardando ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />} Guardar Cambios
+              </button>
+            </div>
+          </div>
+          <div className="p-6 space-y-6">
+            {/* Form nueva/editar pregunta */}
+            {(faqNueva || faqEditando !== null) && (
+              <div className="p-4 bg-purple-50 border border-purple-100 rounded-xl space-y-3">
+                <h4 className="text-sm font-semibold text-gray-800">
+                  {faqNueva ? 'Nueva Pregunta' : 'Editar Pregunta'}
+                </h4>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  <input
+                    type="text"
+                    value={faqDraft.categoria}
+                    onChange={e => setFaqDraft(p => ({ ...p, categoria: e.target.value }))}
+                    className="px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-purple-500"
+                    placeholder="Categoría (ej: Pedidos)"
+                  />
+                  <input
+                    type="text"
+                    value={faqDraft.pregunta}
+                    onChange={e => setFaqDraft(p => ({ ...p, pregunta: e.target.value }))}
+                    className="md:col-span-2 px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-purple-500"
+                    placeholder="Pregunta"
+                  />
+                </div>
+                <textarea
+                  value={faqDraft.respuesta}
+                  onChange={e => setFaqDraft(p => ({ ...p, respuesta: e.target.value }))}
+                  rows={3}
+                  className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-purple-500 resize-none"
+                  placeholder="Respuesta"
+                />
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => faqNueva ? agregarPregunta() : (faqEditando !== null && actualizarPregunta(faqEditando))}
+                    className="flex items-center gap-1 px-4 py-2 bg-[#2d1b4e] text-white text-sm font-medium rounded-lg hover:bg-[#3a2260]"
+                  >
+                    <Check size={14} /> {faqNueva ? 'Agregar' : 'Actualizar'}
+                  </button>
+                  <button
+                    onClick={() => { setFaqNueva(false); setFaqEditando(null); }}
+                    className="flex items-center gap-1 px-4 py-2 text-gray-600 text-sm font-medium rounded-lg hover:bg-gray-100"
+                  >
+                    <X size={14} /> Cancelar
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Lista agrupada por categora */}
+            {faq.preguntas.length === 0 ? (
+              <div className="text-center py-12 text-gray-400">
+                <HelpCircle size={40} className="mx-auto mb-3 opacity-30" />
+                <p className="text-sm">No hay preguntas frecuentes registradas</p>
+                <p className="text-xs mt-1">Haz clic en "Nueva Pregunta" para comenzar</p>
+              </div>
+            ) : (
+              categoriasUnicas.map(cat => (
+                <div key={cat}>
+                  <h4 className="text-xs font-bold text-purple-600 uppercase tracking-wide mb-2">{cat}</h4>
+                  <div className="space-y-2">
+                    {faq.preguntas.map((p, idx) => {
+                      if ((p.categoria || 'General') !== cat) return null;
+                      return (
+                        <div key={idx} className="p-4 bg-gray-50 rounded-xl border border-gray-100">
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="flex-1 min-w-0">
+                              <p className="text-sm font-semibold text-gray-800">{p.pregunta}</p>
+                              <p className="text-xs text-gray-500 mt-1 line-clamp-2">{p.respuesta}</p>
+                            </div>
+                            <div className="flex items-center gap-1 flex-shrink-0">
+                              <button
+                                onClick={() => { setFaqEditando(idx); setFaqNueva(false); setFaqDraft({ ...p }); }}
+                                className="p-1.5 text-gray-400 hover:text-purple-600 hover:bg-purple-50 rounded-lg"
+                              >
+                                <Edit3 size={14} />
+                              </button>
+                              <button
+                                onClick={() => eliminarPregunta(idx)}
+                                className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg"
+                              >
+                                <Trash2 size={14} />
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ════════ TAB: LEGALES ════════ */}
+      {tab === 'legales' && (
+        <div className="bg-white rounded-xl border border-gray-100 shadow-sm">
+          <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
+            <h3 className="font-bold text-gray-800 flex items-center gap-2">
+              <FileText size={18} className="text-purple-600" /> Documentos Legales
+            </h3>
+            <button
+              disabled={guardando}
+              onClick={handleGuardar}
+              className="flex items-center gap-2 px-4 py-2 bg-[#2d1b4e] text-white text-sm font-medium rounded-xl hover:bg-[#3a2260] disabled:opacity-50"
+            >
+              {guardando ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />} Guardar Cambios
+            </button>
+          </div>
+          <div className="p-6 space-y-6">
+            <div>
+              <label className="block text-sm font-semibold text-gray-700 mb-1.5">Política de Privacidad</label>
+              <textarea
+                value={legales.privacidad}
+                onChange={e => setLegales(p => ({ ...p, privacidad: e.target.value }))}
+                rows={8}
+                className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500 resize-none font-mono"
+                placeholder="Contenido de la política de privacidad..."
+              />
+              <p className="text-xs text-gray-400 mt-1">{legales.privacidad.length} caracteres</p>
+            </div>
+            <div>
+              <label className="block text-sm font-semibold text-gray-700 mb-1.5">Términos y Condiciones</label>
+              <textarea
+                value={legales.terminos}
+                onChange={e => setLegales(p => ({ ...p, terminos: e.target.value }))}
+                rows={8}
+                className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500 resize-none font-mono"
+                placeholder="Contenido de términos y condiciones..."
+              />
+              <p className="text-xs text-gray-400 mt-1">{legales.terminos.length} caracteres</p>
+            </div>
+            <div>
+              <label className="block text-sm font-semibold text-gray-700 mb-1.5">Política de Reembolsos</label>
+              <textarea
+                value={legales.reembolsos}
+                onChange={e => setLegales(p => ({ ...p, reembolsos: e.target.value }))}
+                rows={8}
+                className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500 resize-none font-mono"
+                placeholder="Contenido de la política de reembolsos..."
+              />
+              <p className="text-xs text-gray-400 mt-1">{legales.reembolsos.length} caracteres</p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ════════ TAB: NOSOTROS ════════ */}
+      {tab === 'nosotros' && (
+        <div className="bg-white rounded-xl border border-gray-100 shadow-sm">
+          <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
+            <h3 className="font-bold text-gray-800 flex items-center gap-2">
+              <Users size={18} className="text-purple-600" /> Acerca de Nosotros
+            </h3>
+            <button
+              disabled={guardando}
+              onClick={handleGuardar}
+              className="flex items-center gap-2 px-4 py-2 bg-[#2d1b4e] text-white text-sm font-medium rounded-xl hover:bg-[#3a2260] disabled:opacity-50"
+            >
+              {guardando ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />} Guardar Cambios
+            </button>
+          </div>
+          <div className="p-6 space-y-6">
+            {/* Historia */}
+            <div>
+              <h4 className="text-sm font-semibold text-gray-700 mb-3">Historia</h4>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-3">
+                <div>
+                  <label className="block text-xs text-gray-500 mb-1">Título</label>
+                  <input
+                    type="text"
+                    value={nosotros.historia.titulo}
+                    onChange={e => setNosotros(p => ({ ...p, historia: { ...p.historia, titulo: e.target.value } }))}
+                    className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500"
+                    placeholder="Nuestra Historia"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs text-gray-500 mb-1">Año de fundación</label>
+                  <input
+                    type="text"
+                    value={nosotros.historia.fundacion}
+                    onChange={e => setNosotros(p => ({ ...p, historia: { ...p.historia, fundacion: e.target.value } }))}
+                    className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500"
+                    placeholder="2020"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs text-gray-500 mb-1">Contenido</label>
+                <textarea
+                  value={nosotros.historia.contenido}
+                  onChange={e => setNosotros(p => ({ ...p, historia: { ...p.historia, contenido: e.target.value } }))}
+                  rows={5}
+                  className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500 resize-none"
+                  placeholder="La historia de Pier Repostería..."
+                />
+              </div>
+            </div>
+
+            {/* Misión */}
+            <div>
+              <label className="block text-sm font-semibold text-gray-700 mb-1.5">Misión</label>
+              <textarea
+                value={nosotros.mision}
+                onChange={e => setNosotros(p => ({ ...p, mision: e.target.value }))}
+                rows={4}
+                className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500 resize-none"
+                placeholder="Nuestra misión es..."
+              />
+            </div>
+
+            {/* Valores */}
+            <div>
+              <h4 className="text-sm font-semibold text-gray-700 mb-3">Valores</h4>
+              <div className="flex flex-wrap gap-2 mb-3">
+                {nosotros.valores.map((v, i) => (
+                  <span key={i} className="flex items-center gap-1.5 px-3 py-1.5 bg-purple-50 text-purple-700 text-sm rounded-lg border border-purple-100">
+                    {v}
+                    <button
+                      onClick={() => setNosotros(p => ({ ...p, valores: p.valores.filter((_, j) => j !== i) }))}
+                      className="p-0.5 text-purple-400 hover:text-red-500"
+                    >
+                      <X size={12} />
+                    </button>
+                  </span>
+                ))}
+                {nosotros.valores.length === 0 && (
+                  <p className="text-xs text-gray-400">No hay valores registrados</p>
+                )}
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  value={nuevoValor}
+                  onChange={e => setNuevoValor(e.target.value)}
+                  onKeyDown={e => {
+                    if (e.key === 'Enter' && nuevoValor.trim()) {
+                      setNosotros(p => ({ ...p, valores: [...p.valores, nuevoValor.trim()] }));
+                      setNuevoValor('');
+                    }
+                  }}
+                  className="flex-1 px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-purple-500"
+                  placeholder="Nuevo valor (Enter para agregar)"
+                />
+                <button
+                  onClick={() => {
+                    if (nuevoValor.trim()) {
+                      setNosotros(p => ({ ...p, valores: [...p.valores, nuevoValor.trim()] }));
+                      setNuevoValor('');
+                    }
+                  }}
+                  className="flex items-center gap-1 px-3 py-2 text-sm font-medium text-purple-600 hover:bg-purple-50 rounded-lg"
+                >
+                  <Plus size={14} /> Agregar
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ════════ TAB: INICIO ════════ */}
+      {tab === 'inicio' && (
+        <div className="bg-white rounded-xl border border-gray-100 shadow-sm">
+          <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
+            <h3 className="font-bold text-gray-800 flex items-center gap-2">
+              <Home size={18} className="text-purple-600" /> Página de Inicio
+            </h3>
+            <button
+              disabled={guardando}
+              onClick={handleGuardar}
+              className="flex items-center gap-2 px-4 py-2 bg-[#2d1b4e] text-white text-sm font-medium rounded-xl hover:bg-[#3a2260] disabled:opacity-50"
+            >
+              {guardando ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />} Guardar Cambios
+            </button>
+          </div>
+          <div className="p-6 space-y-6">
+            {/* Hero */}
+            <div>
+              <h4 className="text-sm font-semibold text-gray-700 mb-3">Sección Hero</h4>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs text-gray-500 mb-1">Título principal</label>
+                  <input
+                    type="text"
+                    value={inicio.hero.titulo}
+                    onChange={e => setInicio(p => ({ ...p, hero: { ...p.hero, titulo: e.target.value } }))}
+                    className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500"
+                    placeholder="Endulzando momentos"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs text-gray-500 mb-1">Subtítulo</label>
+                  <input
+                    type="text"
+                    value={inicio.hero.subtitulo}
+                    onChange={e => setInicio(p => ({ ...p, hero: { ...p.hero, subtitulo: e.target.value } }))}
+                    className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500"
+                    placeholder="Repostería artesanal en Huejutla"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Testimonios Config */}
+            <div>
+              <h4 className="text-sm font-semibold text-gray-700 mb-3">Configuración de Testimonios</h4>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs text-gray-500 mb-1">Cantidad a mostrar</label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={20}
+                    value={inicio.testimonios_config.cantidad}
+                    onChange={e => setInicio(p => ({
+                      ...p,
+                      testimonios_config: { ...p.testimonios_config, cantidad: Number(e.target.value) || 1 },
+                    }))}
+                    className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs text-gray-500 mb-1">Estrellas mínimas</label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={5}
+                    value={inicio.testimonios_config.min_estrellas}
+                    onChange={e => setInicio(p => ({
+                      ...p,
+                      testimonios_config: { ...p.testimonios_config, min_estrellas: Number(e.target.value) || 1 },
+                    }))}
+                    className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500"
+                  />
+                  <p className="text-xs text-gray-400 mt-1">Solo se mostrarán testimonios con al menos esta calificación</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Toast */}
       {toast && (
         <div className="fixed bottom-6 right-6 z-50">
-          <div className={`flex items-center gap-3 px-5 py-3 rounded-xl shadow-lg border ${toast.tipo === 'exito' ? 'bg-green-50 border-green-200 text-green-800' : 'bg-red-50 border-red-200 text-red-800'}`}>
-            {toast.tipo === 'exito' ? <Check size={18} className="text-green-600" /> : <AlertTriangle size={18} className="text-red-600" />}<p className="text-sm font-medium">{toast.mensaje}</p>
+          <div className={`flex items-center gap-3 px-5 py-3 rounded-xl shadow-lg border ${
+            toast.tipo === 'exito'
+              ? 'bg-green-50 border-green-200 text-green-800'
+              : 'bg-red-50 border-red-200 text-red-800'
+          }`}>
+            {toast.tipo === 'exito'
+              ? <Check size={18} className="text-green-600" />
+              : <AlertTriangle size={18} className="text-red-600" />
+            }
+            <p className="text-sm font-medium">{toast.mensaje}</p>
           </div>
         </div>
       )}

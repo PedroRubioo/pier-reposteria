@@ -1,8 +1,56 @@
 import { Mail, Phone, MapPin, Clock, Send, MessageCircle } from 'lucide-react';
 import React, { useState, useEffect } from 'react';
 
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+
+interface ContactoConfig {
+  telefono: string;
+  email: string;
+  whatsapp: string;
+  direccion: {
+    calle: string;
+    ciudad: string;
+  };
+  horarios: Array<{
+    sucursal: string;
+    horario: string;
+  }>;
+  redes_sociales: {
+    facebook: string;
+    instagram: string;
+  };
+}
+
+const DEFAULT_CONFIG: ContactoConfig = {
+  telefono: '7711234567',
+  email: 'contacto@pierreposteria.com',
+  whatsapp: '7711234567',
+  direccion: {
+    calle: 'Calle Allende, Col. Tahuizán',
+    ciudad: 'Huejutla de Reyes, Hidalgo'
+  },
+  horarios: [
+    { sucursal: 'Sucursal Repostería', horario: 'Lun - Dom: 9:00 AM - 8:00 PM' },
+    { sucursal: 'Sucursal Cafetería', horario: 'Lun - Dom: 10:00 AM - 9:00 PM' }
+  ],
+  redes_sociales: {
+    facebook: '',
+    instagram: ''
+  }
+};
+
+function formatPhone(phone: string): string {
+  const digits = phone.replace(/\D/g, '');
+  if (digits.length === 10) {
+    return `${digits.slice(0, 3)} ${digits.slice(3, 6)} ${digits.slice(6)}`;
+  }
+  return phone;
+}
+
 const Contacto: React.FC = () => {
   const [visibleSections, setVisibleSections] = useState<Set<string>>(new Set());
+  const [config, setConfig] = useState<ContactoConfig>(DEFAULT_CONFIG);
+  const [loading, setLoading] = useState(true);
   const [formData, setFormData] = useState({
     nombre: '',
     email: '',
@@ -12,6 +60,23 @@ const Contacto: React.FC = () => {
   });
 
   const [formStatus, setFormStatus] = useState<'idle' | 'sending' | 'success' | 'error'>('idle');
+
+  useEffect(() => {
+    const fetchConfig = async () => {
+      try {
+        const res = await fetch(`${API_URL}/api/configuracion/contacto`);
+        const data = await res.json() as { success: boolean; config: ContactoConfig };
+        if (data.success && data.config) {
+          setConfig(data.config);
+        }
+      } catch {
+        // Fallback to defaults
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchConfig();
+  }, []);
 
   useEffect(() => {
     const observer = new IntersectionObserver(
@@ -44,7 +109,7 @@ const Contacto: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormStatus('sending');
-    
+
     // Simulación de envío
     setTimeout(() => {
       setFormStatus('success');
@@ -55,7 +120,7 @@ const Contacto: React.FC = () => {
         tipoProducto: '',
         mensaje: ''
       });
-      
+
       setTimeout(() => {
         setFormStatus('idle');
       }, 5000);
@@ -66,46 +131,28 @@ const Contacto: React.FC = () => {
     {
       icon: <Phone className="w-6 h-6" />,
       title: 'Teléfono',
-      info: '+52 771 123 4567',
-      link: 'tel:+527711234567',
+      info: `+52 ${formatPhone(config.telefono)}`,
+      link: `tel:+52${config.telefono.replace(/\D/g, '')}`,
       color: 'from-pier-verde to-pier-verde-oscuro'
     },
     {
       icon: <Mail className="w-6 h-6" />,
       title: 'Email',
-      info: 'contacto@pierreposteria.com',
-      link: 'mailto:contacto@pierreposteria.com',
+      info: config.email,
+      link: `mailto:${config.email}`,
       color: 'from-pier-dorado to-pier-dorado-oscuro'
     },
     {
       icon: <MessageCircle className="w-6 h-6" />,
       title: 'WhatsApp',
-      info: '+52 771 123 4567',
-      link: 'https://wa.me/527711234567',
+      info: `+52 ${formatPhone(config.whatsapp)}`,
+      link: `https://wa.me/52${config.whatsapp.replace(/\D/g, '')}`,
       color: 'from-green-500 to-green-600'
     }
   ];
 
-  const sucursales = [
-    {
-      emoji: '🍰',
-      nombre: 'Sucursal Repostería',
-      direccion: 'Calle Allende, Col. Tahuizán',
-      ciudad: 'Huejutla de Reyes, Hidalgo',
-      horario: 'Lun - Dom: 9:00 AM - 8:00 PM',
-      telefono: '+52 771 123 4567',
-      color: 'bg-pier-verde'
-    },
-    {
-      emoji: '☕',
-      nombre: 'Sucursal Cafetería',
-      direccion: 'Centro de Huejutla',
-      ciudad: 'Huejutla de Reyes, Hidalgo',
-      horario: 'Lun - Dom: 10:00 AM - 9:00 PM',
-      telefono: '+52 771 123 4568',
-      color: 'bg-pier-dorado'
-    }
-  ];
+  const sucursalColors = ['bg-pier-verde', 'bg-pier-dorado'];
+  const sucursalEmojis = ['🍰', '☕'];
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-pier-arena/30 to-white">
@@ -115,7 +162,7 @@ const Contacto: React.FC = () => {
           <div className="absolute top-10 right-10 w-64 h-64 bg-white rounded-full blur-3xl"></div>
           <div className="absolute bottom-10 left-10 w-96 h-96 bg-pier-dorado rounded-full blur-3xl"></div>
         </div>
-        
+
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
           <h1 className="text-5xl md:text-6xl font-heading font-bold mb-6">
             Contáctanos
@@ -129,30 +176,40 @@ const Contacto: React.FC = () => {
       {/* Información de Contacto Rápida */}
       <section className="py-12 -mt-8 relative z-10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div 
+          <div
             data-section="contact-info"
             className="grid grid-cols-1 md:grid-cols-3 gap-6"
           >
-            {contactInfo.map((item, index) => (
-              <a
-                key={index}
-                href={item.link}
-                target={item.link.startsWith('http') ? '_blank' : undefined}
-                rel={item.link.startsWith('http') ? 'noopener noreferrer' : undefined}
-                className={`group bg-white rounded-2xl shadow-xl hover:shadow-2xl p-8 transition-all duration-700 hover:-translate-y-2 ${
-                  visibleSections.has('contact-info')
-                    ? 'opacity-100 translate-y-0'
-                    : 'opacity-0 translate-y-10'
-                }`}
-                style={{ transitionDelay: `${index * 100}ms` }}
-              >
-                <div className={`w-16 h-16 bg-gradient-to-br ${item.color} rounded-xl flex items-center justify-center text-white mb-4 group-hover:scale-110 transition-transform`}>
-                  {item.icon}
+            {loading ? (
+              Array.from({ length: 3 }).map((_, index) => (
+                <div key={index} className="bg-white rounded-2xl shadow-xl p-8 animate-pulse">
+                  <div className="w-16 h-16 bg-gray-200 rounded-xl mb-4"></div>
+                  <div className="h-5 bg-gray-200 rounded w-24 mb-2"></div>
+                  <div className="h-4 bg-gray-200 rounded w-40"></div>
                 </div>
-                <h3 className="text-lg font-bold text-pier-verde-oscuro mb-2">{item.title}</h3>
-                <p className="text-gray-600 group-hover:text-pier-verde transition-colors">{item.info}</p>
-              </a>
-            ))}
+              ))
+            ) : (
+              contactInfo.map((item, index) => (
+                <a
+                  key={index}
+                  href={item.link}
+                  target={item.link.startsWith('http') ? '_blank' : undefined}
+                  rel={item.link.startsWith('http') ? 'noopener noreferrer' : undefined}
+                  className={`group bg-white rounded-2xl shadow-xl hover:shadow-2xl p-8 transition-all duration-700 hover:-translate-y-2 ${
+                    visibleSections.has('contact-info')
+                      ? 'opacity-100 translate-y-0'
+                      : 'opacity-0 translate-y-10'
+                  }`}
+                  style={{ transitionDelay: `${index * 100}ms` }}
+                >
+                  <div className={`w-16 h-16 bg-gradient-to-br ${item.color} rounded-xl flex items-center justify-center text-white mb-4 group-hover:scale-110 transition-transform`}>
+                    {item.icon}
+                  </div>
+                  <h3 className="text-lg font-bold text-pier-verde-oscuro mb-2">{item.title}</h3>
+                  <p className="text-gray-600 group-hover:text-pier-verde transition-colors">{item.info}</p>
+                </a>
+              ))
+            )}
           </div>
         </div>
       </section>
@@ -162,7 +219,7 @@ const Contacto: React.FC = () => {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid lg:grid-cols-2 gap-12">
             {/* Formulario */}
-            <div 
+            <div
               data-section="form"
               className={`bg-white rounded-2xl shadow-xl p-8 md:p-12 transition-all duration-1000 ${
                 visibleSections.has('form')
@@ -293,7 +350,7 @@ const Contacto: React.FC = () => {
             </div>
 
             {/* Mapa y ubicación */}
-            <div 
+            <div
               data-section="location"
               className={`space-y-6 transition-all duration-1000 ${
                 visibleSections.has('location')
@@ -308,34 +365,44 @@ const Contacto: React.FC = () => {
                 </h3>
 
                 <div className="space-y-4">
-                  {sucursales.map((sucursal, index) => (
-                    <div 
-                      key={index} 
-                      className={`${sucursal.color} text-white p-6 rounded-xl transition-all duration-500 hover:-translate-y-1 hover:shadow-lg`}
-                      style={{ transitionDelay: `${index * 150}ms` }}
-                    >
-                      <div className="flex items-start gap-4">
-                        <div className="text-4xl">{sucursal.emoji}</div>
-                        <div className="flex-1">
-                          <h4 className="font-bold text-xl mb-2">{sucursal.nombre}</h4>
-                          <div className="space-y-2 text-sm">
-                            <p className="flex items-start gap-2">
-                              <MapPin size={16} className="mt-1 flex-shrink-0" />
-                              <span>{sucursal.direccion}<br />{sucursal.ciudad}</span>
-                            </p>
-                            <p className="flex items-center gap-2">
-                              <Clock size={16} />
-                              {sucursal.horario}
-                            </p>
-                            <p className="flex items-center gap-2">
-                              <Phone size={16} />
-                              {sucursal.telefono}
-                            </p>
+                  {loading ? (
+                    Array.from({ length: 2 }).map((_, index) => (
+                      <div key={index} className="bg-gray-100 p-6 rounded-xl animate-pulse">
+                        <div className="h-6 bg-gray-200 rounded w-48 mb-3"></div>
+                        <div className="h-4 bg-gray-200 rounded w-64 mb-2"></div>
+                        <div className="h-4 bg-gray-200 rounded w-40"></div>
+                      </div>
+                    ))
+                  ) : (
+                    config.horarios.map((item, index) => (
+                      <div
+                        key={index}
+                        className={`${sucursalColors[index % sucursalColors.length]} text-white p-6 rounded-xl transition-all duration-500 hover:-translate-y-1 hover:shadow-lg`}
+                        style={{ transitionDelay: `${index * 150}ms` }}
+                      >
+                        <div className="flex items-start gap-4">
+                          <div className="text-4xl">{sucursalEmojis[index % sucursalEmojis.length]}</div>
+                          <div className="flex-1">
+                            <h4 className="font-bold text-xl mb-2">{item.sucursal}</h4>
+                            <div className="space-y-2 text-sm">
+                              <p className="flex items-start gap-2">
+                                <MapPin size={16} className="mt-1 flex-shrink-0" />
+                                <span>{config.direccion.calle}<br />{config.direccion.ciudad}</span>
+                              </p>
+                              <p className="flex items-center gap-2">
+                                <Clock size={16} />
+                                {item.horario}
+                              </p>
+                              <p className="flex items-center gap-2">
+                                <Phone size={16} />
+                                +52 {formatPhone(config.telefono)}
+                              </p>
+                            </div>
                           </div>
                         </div>
                       </div>
-                    </div>
-                  ))}
+                    ))
+                  )}
                 </div>
               </div>
 

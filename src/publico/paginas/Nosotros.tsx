@@ -6,10 +6,60 @@ import producto1 from '../assets/imgStatic/productos/producto1.jpg';
 import producto2 from '../assets/imgStatic/productos/producto2.jpg';
 import producto3 from '../assets/imgStatic/productos/producto3.jpg';
 
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+
+interface NosotrosConfig {
+  historia: {
+    titulo: string;
+    contenido: string;
+    fundacion: string;
+  };
+  mision: string;
+  valores: string[];
+}
+
+const DEFAULT_CONFIG: NosotrosConfig = {
+  historia: {
+    titulo: 'Nuestra Historia',
+    contenido: 'Más de 15 años endulzando momentos especiales y creando recuerdos inolvidables en cada bocado',
+    fundacion: '2009'
+  },
+  mision: 'En Pier Repostería, nuestra misión es crear experiencias memorables a través de productos artesanales de la más alta calidad. Cada pastel, cada postre y cada bebida son elaborados con dedicación y amor, utilizando los mejores ingredientes.',
+  valores: ['Pasión', 'Calidad', 'Comunidad', 'Innovación']
+};
+
+const VALUE_ICONS = [
+  { icon: <Heart className="w-10 h-10" />, color: 'from-red-500 to-pink-500' },
+  { icon: <Award className="w-10 h-10" />, color: 'from-pier-dorado to-pier-dorado-oscuro' },
+  { icon: <Users className="w-10 h-10" />, color: 'from-pier-verde to-pier-verde-oscuro' },
+  { icon: <Sparkles className="w-10 h-10" />, color: 'from-purple-500 to-indigo-500' },
+];
+
 const Nosotros: React.FC = () => {
   const [visibleSections, setVisibleSections] = useState<Set<string>>(new Set());
+  const [config, setConfig] = useState<NosotrosConfig>(DEFAULT_CONFIG);
+  const [loading, setLoading] = useState(true);
+
   const [currentYear] = useState(new Date().getFullYear());
-  const yearsInBusiness = currentYear - 2009;
+  const fundacionYear = parseInt(config.historia.fundacion) || 2009;
+  const yearsInBusiness = currentYear - fundacionYear;
+
+  useEffect(() => {
+    const fetchConfig = async () => {
+      try {
+        const res = await fetch(`${API_URL}/api/configuracion/nosotros`);
+        const data = await res.json() as { success: boolean; config: NosotrosConfig };
+        if (data.success && data.config) {
+          setConfig(data.config);
+        }
+      } catch {
+        // Fallback to defaults
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchConfig();
+  }, []);
 
   useEffect(() => {
     const observer = new IntersectionObserver(
@@ -39,36 +89,9 @@ const Nosotros: React.FC = () => {
     { icon: <Star className="w-8 h-8" />, number: '2', label: 'Sucursales', color: 'from-yellow-400 to-amber-500' },
   ];
 
-  const values = [
-    {
-      icon: <Heart className="w-10 h-10" />,
-      title: 'Pasión',
-      description: 'Cada producto es elaborado con amor y dedicación, poniendo el corazón en cada detalle.',
-      color: 'from-red-500 to-pink-500'
-    },
-    {
-      icon: <Award className="w-10 h-10" />,
-      title: 'Calidad',
-      description: 'Usamos solo los mejores ingredientes y seguimos altos estándares de calidad en todos nuestros procesos.',
-      color: 'from-pier-dorado to-pier-dorado-oscuro'
-    },
-    {
-      icon: <Users className="w-10 h-10" />,
-      title: 'Comunidad',
-      description: 'Somos parte de Huejutla y nos comprometemos con nuestra comunidad, creando momentos especiales.',
-      color: 'from-pier-verde to-pier-verde-oscuro'
-    },
-    {
-      icon: <Sparkles className="w-10 h-10" />,
-      title: 'Innovación',
-      description: 'Combinamos tradición con creatividad, creando sabores únicos que sorprenden y deleitan.',
-      color: 'from-purple-500 to-indigo-500'
-    },
-  ];
-
   const timeline = [
     {
-      year: '2009',
+      year: config.historia.fundacion || '2009',
       title: 'Nuestros Inicios',
       description: 'Comenzamos como un pequeño taller familiar en Huejutla, con el sueño de llevar alegría a través de nuestros postres.',
       image: producto1
@@ -122,19 +145,28 @@ const Nosotros: React.FC = () => {
           <div className="absolute top-0 left-1/4 w-96 h-96 bg-white rounded-full blur-3xl"></div>
           <div className="absolute bottom-0 right-1/4 w-96 h-96 bg-pier-dorado rounded-full blur-3xl"></div>
         </div>
-        
+
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
           <div className="inline-flex items-center space-x-2 bg-white/20 px-6 py-2 rounded-full mb-8 backdrop-blur-sm">
             <Heart className="text-pier-arena" size={20} />
-            <span className="text-pier-arena font-semibold">Desde 2009</span>
+            <span className="text-pier-arena font-semibold">Desde {config.historia.fundacion || '2009'}</span>
           </div>
-          
-          <h1 className="text-5xl md:text-7xl font-heading font-bold mb-6">
-            Nuestra Historia
-          </h1>
-          <p className="text-xl md:text-2xl text-pier-arena max-w-3xl mx-auto leading-relaxed">
-            Más de {yearsInBusiness} años endulzando momentos especiales y creando recuerdos inolvidables en cada bocado
-          </p>
+
+          {loading ? (
+            <>
+              <div className="h-16 bg-white/20 rounded-lg w-96 mx-auto mb-6 animate-pulse"></div>
+              <div className="h-8 bg-white/10 rounded-lg w-[600px] max-w-full mx-auto animate-pulse"></div>
+            </>
+          ) : (
+            <>
+              <h1 className="text-5xl md:text-7xl font-heading font-bold mb-6">
+                {config.historia.titulo}
+              </h1>
+              <p className="text-xl md:text-2xl text-pier-arena max-w-3xl mx-auto leading-relaxed">
+                {config.historia.contenido}
+              </p>
+            </>
+          )}
         </div>
       </section>
 
@@ -179,18 +211,22 @@ const Nosotros: React.FC = () => {
                 <Target className="text-pier-verde" size={20} />
                 <span className="text-pier-verde font-semibold">Nuestra Misión</span>
               </div>
-              
+
               <h2 className="text-4xl md:text-5xl font-heading font-bold text-pier-verde-oscuro mb-6">
                 Endulzar tu vida, un momento a la vez
               </h2>
-              
-              <p className="text-lg text-gray-700 mb-6 leading-relaxed">
-                En Pier Repostería, nuestra misión es crear experiencias memorables a través de productos artesanales de la más alta calidad. Cada pastel, cada postre y cada bebida son elaborados con dedicación y amor, utilizando los mejores ingredientes.
-              </p>
-              
-              <p className="text-lg text-gray-700 leading-relaxed">
-                Nos enorgullece ser parte de las celebraciones más importantes de nuestros clientes, desde cumpleaños hasta bodas, creando momentos dulces que perduran en la memoria.
-              </p>
+
+              {loading ? (
+                <div className="space-y-3 animate-pulse">
+                  <div className="h-4 bg-gray-200 rounded w-full"></div>
+                  <div className="h-4 bg-gray-200 rounded w-full"></div>
+                  <div className="h-4 bg-gray-200 rounded w-3/4"></div>
+                </div>
+              ) : (
+                <p className="text-lg text-gray-700 mb-6 leading-relaxed">
+                  {config.mision}
+                </p>
+              )}
             </div>
 
             <div className="relative">
@@ -225,25 +261,37 @@ const Nosotros: React.FC = () => {
 
           <div
             data-section="values"
-            className="grid md:grid-cols-2 lg:grid-cols-4 gap-8"
+            className={`grid md:grid-cols-2 lg:grid-cols-${Math.min(config.valores.length, 4)} gap-8`}
           >
-            {values.map((value, index) => (
-              <div
-                key={index}
-                className={`group bg-white p-8 rounded-2xl shadow-lg hover:shadow-2xl transition-all duration-700 ${
-                  visibleSections.has('values')
-                    ? 'opacity-100 translate-y-0'
-                    : 'opacity-0 translate-y-10'
-                }`}
-                style={{ transitionDelay: `${index * 100}ms` }}
-              >
-                <div className={`w-16 h-16 bg-gradient-to-br ${value.color} rounded-xl flex items-center justify-center text-white mb-6 group-hover:scale-110 transition-transform`}>
-                  {value.icon}
+            {loading ? (
+              Array.from({ length: 4 }).map((_, index) => (
+                <div key={index} className="bg-white p-8 rounded-2xl shadow-lg animate-pulse">
+                  <div className="w-16 h-16 bg-gray-200 rounded-xl mb-6"></div>
+                  <div className="h-6 bg-gray-200 rounded w-24 mb-3"></div>
+                  <div className="h-4 bg-gray-200 rounded w-full"></div>
                 </div>
-                <h3 className="text-xl font-bold text-pier-verde-oscuro mb-3">{value.title}</h3>
-                <p className="text-gray-600 leading-relaxed">{value.description}</p>
-              </div>
-            ))}
+              ))
+            ) : (
+              config.valores.map((valor, index) => {
+                const visual = VALUE_ICONS[index % VALUE_ICONS.length];
+                return (
+                  <div
+                    key={index}
+                    className={`group bg-white p-8 rounded-2xl shadow-lg hover:shadow-2xl transition-all duration-700 ${
+                      visibleSections.has('values')
+                        ? 'opacity-100 translate-y-0'
+                        : 'opacity-0 translate-y-10'
+                    }`}
+                    style={{ transitionDelay: `${index * 100}ms` }}
+                  >
+                    <div className={`w-16 h-16 bg-gradient-to-br ${visual.color} rounded-xl flex items-center justify-center text-white mb-6 group-hover:scale-110 transition-transform`}>
+                      {visual.icon}
+                    </div>
+                    <h3 className="text-xl font-bold text-pier-verde-oscuro mb-3">{valor}</h3>
+                  </div>
+                );
+              })
+            )}
           </div>
         </div>
       </section>
