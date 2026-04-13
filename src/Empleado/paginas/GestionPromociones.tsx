@@ -223,8 +223,8 @@ const GestionPromociones = () => {
       body.descuento_porcentaje = d;
       body.precio_original = parseFloat(producto.precio_chico);
       body.precio_oferta = Math.round(parseFloat(producto.precio_chico) * (1 - d / 100));
-      body.fecha_inicio = `${formFechaInicio}T06:00:00.000Z`;
-      body.fecha_fin = `${formFechaFin}T23:59:59.000Z`;
+      body.fecha_inicio = new Date(formFechaInicio).toISOString();
+      body.fecha_fin = new Date(formFechaFin).toISOString();
     }
     if (formTipo === 'temporada') {
       body.nombre_temporada = formTemporada;
@@ -296,7 +296,10 @@ const GestionPromociones = () => {
     if (!editandoPromo) return;
     const body: Record<string, string | number | null> = {};
     if (editDescuento && Number(editDescuento) >= 1) body.descuento_porcentaje = Number(editDescuento);
-    if (editandoPromo.tipo === 'relampago' || editandoPromo.tipo === 'temporada' || editandoPromo.tipo === 'banner') {
+    if (editandoPromo.tipo === 'relampago') {
+      if (editFechaInicio) body.fecha_inicio = new Date(editFechaInicio).toISOString();
+      if (editFechaFin) body.fecha_fin = new Date(editFechaFin).toISOString();
+    } else if (editandoPromo.tipo === 'temporada' || editandoPromo.tipo === 'banner') {
       if (editFechaInicio) body.fecha_inicio = `${editFechaInicio}T06:00:00.000Z`;
       if (editFechaFin) body.fecha_fin = `${editFechaFin}T23:59:59.000Z`;
     }
