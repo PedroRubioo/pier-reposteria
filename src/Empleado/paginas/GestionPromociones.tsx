@@ -25,6 +25,8 @@ interface Promocion {
   descuento_porcentaje?: number;
   precio_original?: number;
   precio_oferta?: number;
+  precio_chico?: number;
+  precio_grande?: number | null;
   fecha_inicio?: string;
   fecha_fin?: string;
   nombre_temporada?: string;
@@ -428,6 +430,7 @@ const GestionPromociones = () => {
               </div>
               {isExp && (
                 <div className="border-t border-gray-100 p-4 bg-gray-50/50 space-y-3">
+                  {/* Info específica del tipo */}
                   {promo.tipo === 'nuevo' && promo.fecha_expiracion_nuevo && (
                     <div className="flex items-start gap-2 p-3 bg-purple-50 rounded-xl">
                       <Info size={16} className="text-purple-500 mt-0.5 flex-shrink-0" />
@@ -437,16 +440,43 @@ const GestionPromociones = () => {
                       </div>
                     </div>
                   )}
-                  {promo.tipo === 'relampago' && (
+                  {promo.tipo === 'temporada' && promo.nombre_temporada && (
+                    <div className="p-3 bg-orange-50 rounded-xl">
+                      <p className="text-sm font-semibold text-orange-700">{promo.nombre_temporada}</p>
+                    </div>
+                  )}
+                  {promo.tipo === 'destacado' && promo.badge_destacado && (
+                    <div className="flex items-center gap-2">
+                      <span className={`${BADGES_DESTACADO.find(b => b.value === promo.badge_destacado)?.color} text-white text-xs font-bold px-3 py-1.5 rounded-full`}>
+                        {BADGES_DESTACADO.find(b => b.value === promo.badge_destacado)?.label}
+                      </span>
+                      <span className="text-xs text-gray-500">Sin fecha de expiración</span>
+                    </div>
+                  )}
+
+                  {/* Precios con descuento (formato unificado) */}
+                  {promo.descuento_porcentaje && promo.precio_chico && (
+                    <div className={`grid ${promo.precio_grande ? 'grid-cols-2' : 'grid-cols-1'} gap-3`}>
+                      <div className="p-3 bg-white rounded-lg border border-gray-100">
+                        <p className="text-xs text-gray-500">{promo.precio_grande ? 'Precio Chico' : 'Precio original'}</p>
+                        <p className="font-bold text-gray-400 line-through">${parseFloat(String(promo.precio_chico)).toLocaleString('es-MX')}</p>
+                        <p className="text-xs text-gray-500 mt-1">Precio oferta</p>
+                        <p className="font-bold text-red-500">${Math.round(parseFloat(String(promo.precio_chico)) * (1 - promo.descuento_porcentaje / 100)).toLocaleString('es-MX')}</p>
+                      </div>
+                      {promo.precio_grande && (
+                        <div className="p-3 bg-white rounded-lg border border-gray-100">
+                          <p className="text-xs text-gray-500">Precio Grande</p>
+                          <p className="font-bold text-gray-400 line-through">${parseFloat(String(promo.precio_grande)).toLocaleString('es-MX')}</p>
+                          <p className="text-xs text-gray-500 mt-1">Precio oferta</p>
+                          <p className="font-bold text-red-500">${Math.round(parseFloat(String(promo.precio_grande)) * (1 - promo.descuento_porcentaje / 100)).toLocaleString('es-MX')}</p>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Fechas (relampago, temporada, banner) */}
+                  {(promo.fecha_inicio || promo.fecha_fin) && (
                     <div className="grid grid-cols-2 gap-3">
-                      <div className="p-3 bg-white rounded-lg border border-gray-100">
-                        <p className="text-xs text-gray-500">Precio original</p>
-                        <p className="font-bold text-gray-400 line-through">${promo.precio_original}</p>
-                      </div>
-                      <div className="p-3 bg-white rounded-lg border border-gray-100">
-                        <p className="text-xs text-gray-500">Precio oferta</p>
-                        <p className="font-bold text-red-500">${promo.precio_oferta}</p>
-                      </div>
                       <div className="p-3 bg-white rounded-lg border border-gray-100">
                         <p className="text-xs text-gray-500">Inicio</p>
                         <p className="text-sm font-medium">{formatFechaHora(promo.fecha_inicio)}</p>
@@ -455,36 +485,6 @@ const GestionPromociones = () => {
                         <p className="text-xs text-gray-500">Fin</p>
                         <p className="text-sm font-medium">{formatFechaHora(promo.fecha_fin)}</p>
                       </div>
-                    </div>
-                  )}
-                  {promo.tipo === 'temporada' && (
-                    <div className="space-y-2">
-                      <div className="p-3 bg-orange-50 rounded-xl">
-                        <p className="text-sm font-semibold text-orange-700">{promo.nombre_temporada}</p>
-                        <p className="text-xs text-orange-600">{formatFecha(promo.fecha_inicio)} — {formatFecha(promo.fecha_fin)}</p>
-                      </div>
-                      {promo.descuento_porcentaje && (
-                        <div className="p-3 bg-red-50 rounded-xl flex items-center gap-3">
-                          <span className="text-red-600 font-bold text-lg">-{promo.descuento_porcentaje}%</span>
-                          <span className="text-xs text-red-500">Descuento aplicado sobre el precio de cada tamaño</span>
-                        </div>
-                      )}
-                    </div>
-                  )}
-                  {promo.tipo === 'destacado' && promo.badge_destacado && (
-                    <div className="space-y-2">
-                      <div className="flex items-center gap-2">
-                        <span className={`${BADGES_DESTACADO.find(b => b.value === promo.badge_destacado)?.color} text-white text-xs font-bold px-3 py-1.5 rounded-full`}>
-                          {BADGES_DESTACADO.find(b => b.value === promo.badge_destacado)?.label}
-                        </span>
-                        <span className="text-xs text-gray-500">Sin fecha de expiración</span>
-                      </div>
-                      {promo.descuento_porcentaje && (
-                        <div className="p-3 bg-red-50 rounded-xl flex items-center gap-3">
-                          <span className="text-red-600 font-bold text-lg">-{promo.descuento_porcentaje}%</span>
-                          <span className="text-xs text-red-500">Descuento aplicado sobre el precio de cada tamaño</span>
-                        </div>
-                      )}
                     </div>
                   )}
                   {promo.tipo === 'banner' && (
