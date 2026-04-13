@@ -201,7 +201,7 @@ const Checkout = () => {
     setProcesando(true);
     try {
       const paymentIntentId = clientSecret.split('_secret_')[0];
-      const horarioRecogida = `${datosRecoleccion.fecha}T${datosRecoleccion.hora}:00`;
+      const horarioRecogida = new Date(`${datosRecoleccion.fecha}T${datosRecoleccion.hora}:00`).toISOString();
 
       // Confirmar pago Y crear pedido en el backend
       const res = await fetch(`${API_URL}/api/pagos/confirmar`, {
