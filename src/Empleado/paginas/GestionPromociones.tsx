@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import {
-  Search, Plus, X, Check, AlertTriangle, Trash2, Eye, EyeOff,
+  Search, Plus, X, Check, AlertTriangle, Trash2, Eye, EyeOff, Edit3, Save,
   Sparkles, TrendingUp, Gift, Clock, Tag,
   ChevronDown, ChevronUp, Info, Timer, Megaphone, Zap, Leaf
 } from 'lucide-react';
@@ -113,6 +113,16 @@ const GestionPromociones = () => {
   const [filtroTipo, setFiltroTipo] = useState('todos');
   const [modalCrear, setModalCrear] = useState(false);
   const [modalEliminar, setModalEliminar] = useState<Promocion | null>(null);
+  const [editandoPromo, setEditandoPromo] = useState<Promocion | null>(null);
+  const [editDescuento, setEditDescuento] = useState('');
+  const [editFechaInicio, setEditFechaInicio] = useState('');
+  const [editFechaFin, setEditFechaFin] = useState('');
+  const [editTemporada, setEditTemporada] = useState('');
+  const [editBadge, setEditBadge] = useState('');
+  const [editTituloBanner, setEditTituloBanner] = useState('');
+  const [editSubtituloBanner, setEditSubtituloBanner] = useState('');
+  const [editDescripcionBanner, setEditDescripcionBanner] = useState('');
+  const [editCodigoDescuento, setEditCodigoDescuento] = useState('');
   const [expandido, setExpandido] = useState<number | null>(null);
   const [toast, setToast] = useState<{ mensaje: string; tipo: 'exito' | 'error' } | null>(null);
 
@@ -264,6 +274,49 @@ const GestionPromociones = () => {
     } catch { mostrarToast('Error de conexión', 'error'); }
   };
 
+  const abrirEdicion = (promo: Promocion) => {
+    setEditandoPromo(promo);
+    setEditDescuento(promo.descuento_porcentaje ? String(promo.descuento_porcentaje) : '');
+    setEditFechaInicio(promo.fecha_inicio ? promo.fecha_inicio.slice(0, 10) : '');
+    setEditFechaFin(promo.fecha_fin ? promo.fecha_fin.slice(0, 10) : '');
+    setEditTemporada(promo.nombre_temporada || '');
+    setEditBadge(promo.badge_destacado || '');
+    setEditTituloBanner(promo.titulo_banner || '');
+    setEditSubtituloBanner(promo.subtitulo_banner || '');
+    setEditDescripcionBanner(promo.descripcion_banner || '');
+    setEditCodigoDescuento(promo.codigo_descuento || '');
+  };
+
+  const guardarEdicion = async () => {
+    if (!editandoPromo) return;
+    const body: Record<string, string | number | null> = {};
+    if (editDescuento) body.descuento_porcentaje = Number(editDescuento);
+    else body.descuento_porcentaje = null;
+    if (editandoPromo.tipo === 'relampago' || editandoPromo.tipo === 'temporada' || editandoPromo.tipo === 'banner') {
+      if (editFechaInicio) body.fecha_inicio = `${editFechaInicio}T06:00:00.000Z`;
+      if (editFechaFin) body.fecha_fin = `${editFechaFin}T23:59:59.000Z`;
+    }
+    if (editandoPromo.tipo === 'temporada') body.nombre_temporada = editTemporada;
+    if (editandoPromo.tipo === 'destacado') body.badge_destacado = editBadge;
+    if (editandoPromo.tipo === 'banner') {
+      body.titulo_banner = editTituloBanner;
+      body.subtitulo_banner = editSubtituloBanner;
+      body.descripcion_banner = editDescripcionBanner;
+      body.codigo_descuento = editCodigoDescuento || null;
+    }
+    try {
+      const res = await fetch(`${API_URL}/api/promociones/${editandoPromo.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${localStorage.getItem('pierreposteria_token')}` },
+        body: JSON.stringify(body)
+      });
+      const data = await res.json();
+      if (data.success) { mostrarToast('Promoción actualizada', 'exito'); cargarPromociones(); }
+      else mostrarToast(data.message || 'Error', 'error');
+    } catch { mostrarToast('Error de conexión', 'error'); }
+    setEditandoPromo(null);
+  };
+
   const eliminarPromocion = async () => {
     if (!modalEliminar) return;
     try {
@@ -369,7 +422,7 @@ const GestionPromociones = () => {
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
-                  {promo.tipo === 'relampago' && promo.descuento_porcentaje && <span className="text-sm font-bold text-red-500">-{promo.descuento_porcentaje}%</span>}
+                  {promo.descuento_porcentaje && <span className="text-sm font-bold text-red-500">-{promo.descuento_porcentaje}%</span>}
                   {isExp ? <ChevronUp size={16} className="text-gray-400" /> : <ChevronDown size={16} className="text-gray-400" />}
                 </div>
               </div>
@@ -405,17 +458,33 @@ const GestionPromociones = () => {
                     </div>
                   )}
                   {promo.tipo === 'temporada' && (
-                    <div className="p-3 bg-orange-50 rounded-xl">
-                      <p className="text-sm font-semibold text-orange-700">{promo.nombre_temporada}</p>
-                      <p className="text-xs text-orange-600">{formatFecha(promo.fecha_inicio)} — {formatFecha(promo.fecha_fin)}</p>
+                    <div className="space-y-2">
+                      <div className="p-3 bg-orange-50 rounded-xl">
+                        <p className="text-sm font-semibold text-orange-700">{promo.nombre_temporada}</p>
+                        <p className="text-xs text-orange-600">{formatFecha(promo.fecha_inicio)} — {formatFecha(promo.fecha_fin)}</p>
+                      </div>
+                      {promo.descuento_porcentaje && (
+                        <div className="p-3 bg-red-50 rounded-xl flex items-center gap-3">
+                          <span className="text-red-600 font-bold text-lg">-{promo.descuento_porcentaje}%</span>
+                          <span className="text-xs text-red-500">Descuento aplicado sobre el precio de cada tamaño</span>
+                        </div>
+                      )}
                     </div>
                   )}
                   {promo.tipo === 'destacado' && promo.badge_destacado && (
-                    <div className="flex items-center gap-2">
-                      <span className={`${BADGES_DESTACADO.find(b => b.value === promo.badge_destacado)?.color} text-white text-xs font-bold px-3 py-1.5 rounded-full`}>
-                        {BADGES_DESTACADO.find(b => b.value === promo.badge_destacado)?.label}
-                      </span>
-                      <span className="text-xs text-gray-500">Sin fecha de expiración — se mantiene hasta que lo retires</span>
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-2">
+                        <span className={`${BADGES_DESTACADO.find(b => b.value === promo.badge_destacado)?.color} text-white text-xs font-bold px-3 py-1.5 rounded-full`}>
+                          {BADGES_DESTACADO.find(b => b.value === promo.badge_destacado)?.label}
+                        </span>
+                        <span className="text-xs text-gray-500">Sin fecha de expiración</span>
+                      </div>
+                      {promo.descuento_porcentaje && (
+                        <div className="p-3 bg-red-50 rounded-xl flex items-center gap-3">
+                          <span className="text-red-600 font-bold text-lg">-{promo.descuento_porcentaje}%</span>
+                          <span className="text-xs text-red-500">Descuento aplicado sobre el precio de cada tamaño</span>
+                        </div>
+                      )}
                     </div>
                   )}
                   {promo.tipo === 'banner' && (
@@ -436,14 +505,25 @@ const GestionPromociones = () => {
                     </div>
                   )}
                   <div className="flex items-center justify-between pt-2 border-t border-gray-100">
-                    <p className="text-xs text-gray-400">Creada: {formatFecha(promo.created_at)}</p>
+                    <p className="text-xs text-gray-400">
+                      Creada: {formatFecha(promo.created_at)}
+                      {promo.estado === 'vencida' && <span className="ml-2 text-red-500 font-semibold">Vencida</span>}
+                    </p>
                     <div className="flex items-center gap-2">
-                      <button onClick={(e) => { e.stopPropagation(); toggleEstado(promo.id); }}
-                        className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${
-                          promo.estado === 'activa' ? 'text-yellow-700 bg-yellow-50 hover:bg-yellow-100' : 'text-green-700 bg-green-50 hover:bg-green-100'
-                        }`}>
-                        {promo.estado === 'activa' ? <><EyeOff size={13} /> Pausar</> : <><Eye size={13} /> Activar</>}
-                      </button>
+                      {promo.estado !== 'vencida' && (
+                        <>
+                          <button onClick={(e) => { e.stopPropagation(); abrirEdicion(promo); }}
+                            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-blue-600 bg-blue-50 rounded-lg hover:bg-blue-100 transition-colors">
+                            <Edit3 size={13} /> Editar
+                          </button>
+                          <button onClick={(e) => { e.stopPropagation(); toggleEstado(promo.id); }}
+                            className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${
+                              promo.estado === 'activa' ? 'text-yellow-700 bg-yellow-50 hover:bg-yellow-100' : 'text-green-700 bg-green-50 hover:bg-green-100'
+                            }`}>
+                            {promo.estado === 'activa' ? <><EyeOff size={13} /> Pausar</> : <><Eye size={13} /> Activar</>}
+                          </button>
+                        </>
+                      )}
                       <button onClick={(e) => { e.stopPropagation(); setModalEliminar(promo); }}
                         className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-red-600 bg-red-50 rounded-lg hover:bg-red-100 transition-colors">
                         <Trash2 size={13} /> Eliminar
@@ -691,6 +771,97 @@ const GestionPromociones = () => {
               <button onClick={() => setModalCrear(false)} className="flex-1 px-4 py-2.5 text-sm font-medium text-gray-700 bg-gray-100 rounded-xl hover:bg-gray-200">Cancelar</button>
               <button onClick={crearPromocion} className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium text-white bg-pier-verde rounded-xl hover:bg-pier-verde-oscuro transition-colors">
                 <Plus size={16} /> Crear promoción
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL EDITAR */}
+      {editandoPromo && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setEditandoPromo(null)} />
+          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[80vh] overflow-y-auto">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
+              <h3 className="text-lg font-bold text-gray-800">Editar Promoción — {editandoPromo.producto_nombre}</h3>
+              <button onClick={() => setEditandoPromo(null)} className="p-2 text-gray-400 hover:text-gray-600 rounded-lg"><X size={18} /></button>
+            </div>
+            <div className="px-6 py-5 space-y-4">
+              {/* Descuento */}
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-1.5">
+                  Descuento (%) {editandoPromo.tipo === 'relampago' ? <span className="text-red-500">*</span> : <span className="text-gray-400 font-normal">— opcional</span>}
+                </label>
+                <input type="number" min="1" max="90" value={editDescuento} onChange={(e) => setEditDescuento(e.target.value)}
+                  placeholder="Ej: 15" className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-pier-verde" />
+              </div>
+
+              {/* Fechas (relampago, temporada, banner) */}
+              {(editandoPromo.tipo === 'relampago' || editandoPromo.tipo === 'temporada' || editandoPromo.tipo === 'banner') && (
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-700 mb-1.5">Inicio</label>
+                    <input type="date" value={editFechaInicio} onChange={(e) => setEditFechaInicio(e.target.value)}
+                      className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-pier-verde" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-700 mb-1.5">Fin</label>
+                    <input type="date" value={editFechaFin} onChange={(e) => setEditFechaFin(e.target.value)}
+                      className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-pier-verde" />
+                  </div>
+                </div>
+              )}
+
+              {/* Temporada */}
+              {editandoPromo.tipo === 'temporada' && (
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-2">Temporada</label>
+                  <div className="flex flex-wrap gap-2">
+                    {TEMPORADAS.map(t => (
+                      <button key={t} onClick={() => setEditTemporada(t)}
+                        className={`px-3 py-1.5 text-xs rounded-lg border transition-all ${editTemporada === t ? 'bg-orange-50 border-orange-300 text-orange-700 font-semibold' : 'bg-white border-gray-200 text-gray-600 hover:bg-gray-50'}`}>{t}</button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Destacado */}
+              {editandoPromo.tipo === 'destacado' && (
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-2">Badge</label>
+                  <div className="grid grid-cols-2 gap-2">
+                    {BADGES_DESTACADO.map(b => (
+                      <button key={b.value} onClick={() => setEditBadge(b.value)}
+                        className={`flex items-center gap-2 p-3 rounded-xl border transition-all ${editBadge === b.value ? 'bg-amber-50 border-amber-300' : 'border-gray-200 hover:bg-gray-50'}`}>
+                        <span className={`${b.color} text-white text-xs font-bold px-2 py-1 rounded-full`}>{b.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Banner */}
+              {editandoPromo.tipo === 'banner' && (
+                <div className="space-y-3">
+                  <div><label className="block text-xs font-semibold text-gray-700 mb-1.5">Título</label>
+                    <input type="text" value={editTituloBanner} onChange={(e) => setEditTituloBanner(e.target.value)}
+                      className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-pier-verde" /></div>
+                  <div><label className="block text-xs font-semibold text-gray-700 mb-1.5">Subtítulo</label>
+                    <input type="text" value={editSubtituloBanner} onChange={(e) => setEditSubtituloBanner(e.target.value)}
+                      className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-pier-verde" /></div>
+                  <div><label className="block text-xs font-semibold text-gray-700 mb-1.5">Descripción</label>
+                    <textarea value={editDescripcionBanner} onChange={(e) => setEditDescripcionBanner(e.target.value)} rows={2}
+                      className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-pier-verde resize-none" /></div>
+                  <div><label className="block text-xs font-semibold text-gray-700 mb-1.5">Código descuento</label>
+                    <input type="text" value={editCodigoDescuento} onChange={(e) => setEditCodigoDescuento(e.target.value.toUpperCase())}
+                      placeholder="Ej: PIER20" className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-pier-verde font-mono" /></div>
+                </div>
+              )}
+            </div>
+            <div className="flex gap-3 px-6 py-4 border-t border-gray-100">
+              <button onClick={() => setEditandoPromo(null)} className="flex-1 px-4 py-2.5 text-sm font-medium text-gray-700 bg-gray-100 rounded-xl hover:bg-gray-200">Cancelar</button>
+              <button onClick={guardarEdicion} className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium text-white bg-pier-verde rounded-xl hover:bg-pier-verde-oscuro">
+                <Save size={16} /> Guardar
               </button>
             </div>
           </div>
