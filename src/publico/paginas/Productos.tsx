@@ -195,7 +195,6 @@ const Productos: React.FC = () => {
 
   const getPromocion = (productoId: number) => promociones.find(p => p.producto_id === productoId);
   const calcularPrecioPromo = (precio: number, promo: PromocionActiva) => {
-    if (promo.precio_oferta) return promo.precio_oferta;
     if (promo.descuento_porcentaje) return Math.round(precio * (1 - promo.descuento_porcentaje / 100));
     return precio;
   };

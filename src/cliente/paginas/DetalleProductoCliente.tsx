@@ -250,13 +250,11 @@ const DetalleProductoCliente = () => {
   const tieneTamanos = producto.precios.chico !== undefined && producto.precios.grande !== undefined;
 
   const calcularPrecioConDescuento = (precio: number) => {
-    if (!promoProducto) return precio;
-    if (promoProducto.precio_oferta) return promoProducto.precio_oferta;
-    if (promoProducto.descuento_porcentaje) return Math.round(precio * (1 - promoProducto.descuento_porcentaje / 100));
-    return precio;
+    if (!promoProducto || !promoProducto.descuento_porcentaje) return precio;
+    return Math.round(precio * (1 - promoProducto.descuento_porcentaje / 100));
   };
 
-  const tieneDescuento = promoProducto && (promoProducto.descuento_porcentaje || promoProducto.precio_oferta);
+  const tieneDescuento = promoProducto && promoProducto.descuento_porcentaje;
   const precioConDescuento = calcularPrecioConDescuento(precioActual);
 
   const PromoBadge = () => {

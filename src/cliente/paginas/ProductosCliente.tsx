@@ -221,8 +221,7 @@ const ProductosCliente: React.FC = () => {
   const getPromocion = useCallback((productoId: number) => promociones.find(p => p.producto_id === productoId), [promociones]);
 
   const calcularPrecioPromo = (precio: number, promo: PromocionActiva): number => {
-    if (promo.precio_oferta) return promo.precio_oferta;
-    if (promo.descuento_porcentaje) return Math.round(precio * (1 - promo.descuento_porcentaje / 100) * 100) / 100;
+    if (promo.descuento_porcentaje) return Math.round(precio * (1 - promo.descuento_porcentaje / 100));
     return precio;
   };
 
