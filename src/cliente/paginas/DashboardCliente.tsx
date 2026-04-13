@@ -2,7 +2,7 @@
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import {
-  Package, Heart, Clock, Star, ChevronRight, Plus, Calendar, MapPin,
+  Package, Heart, Clock, Star, ChevronRight, Plus, Calendar, MapPin, ShoppingCart, Zap,
   Timer, TrendingUp, Flame, Sparkles, Gift, Cake, Coffee, Cookie, IceCream, Cherry, Croissant, RefreshCw
 } from 'lucide-react';
 
@@ -382,23 +382,31 @@ export default function DashboardCliente() {
                 <p className="text-xs text-gray-500 mt-1">Por tiempo limitado</p>
               </div>
             </div>
-            <div className="grid md:grid-cols-2 gap-4">
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {ofertasRelampago.map((oferta) => (
-                <div key={oferta.id} className="bg-white rounded-2xl p-4 shadow-lg flex gap-4 hover:shadow-xl transition-shadow group">
-                  <div className="relative w-24 h-24 flex-shrink-0">
-                    <img src={oferta.producto_imagen || fallbackImg} alt={oferta.producto_nombre} className="w-full h-full object-cover rounded-xl"
-                      onError={(e) => { (e.target as HTMLImageElement).src = fallbackImg; }} />
-                    <span className="absolute -top-2 -right-2 bg-red-500 text-white text-xs font-bold px-2 py-1 rounded-full">-{Math.round(parseFloat(oferta.descuento_porcentaje))}%</span>
-                  </div>
-                  <div className="flex-1">
+                <div key={oferta.id} className="group bg-white rounded-2xl overflow-hidden shadow-lg hover:shadow-xl transition-all hover:-translate-y-1">
+                  <Link to={`/cliente/producto/${oferta.id}`} className="block">
+                    <div className="relative h-40 overflow-hidden">
+                      <img src={oferta.producto_imagen || fallbackImg} alt={oferta.producto_nombre} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
+                        onError={(e) => { (e.target as HTMLImageElement).src = fallbackImg; }} />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent" />
+                      <span className="absolute top-3 left-3 bg-red-500 text-white text-xs font-bold px-3 py-1 rounded-full flex items-center gap-1">
+                        <Zap size={10} className="fill-white" /> Oferta Relámpago
+                      </span>
+                      <span className="absolute top-3 right-3 bg-red-600 text-white text-xs font-bold px-2 py-1 rounded-full">-{Math.round(parseFloat(oferta.descuento_porcentaje))}%</span>
+                    </div>
+                  </Link>
+                  <div className="p-4">
                     <h3 className="font-bold text-gray-800 group-hover:text-pier-verde transition-colors">{oferta.producto_nombre}</h3>
-                    <div className="flex items-center gap-2 mt-1">
-                      <span className="text-xl font-bold text-pier-verde">${parseFloat(oferta.precio_oferta).toLocaleString('es-MX')}</span>
+                    <div className="flex items-center gap-2 mt-2">
+                      <span className="text-lg font-bold text-red-500">${parseFloat(oferta.precio_oferta).toLocaleString('es-MX')}</span>
                       <span className="text-sm text-gray-400 line-through">${parseFloat(oferta.precio_original).toLocaleString('es-MX')}</span>
                     </div>
                     <div className="flex items-center justify-between mt-3">
-                      <span className="text-xs text-red-500 font-medium flex items-center gap-1"><Clock size={12} /> Termina en {tiempoRestante(oferta.fecha_fin)}</span>
-                      <button onClick={() => agregarAlCarrito(oferta.id)} className="bg-pier-verde text-white px-4 py-1.5 rounded-full text-sm font-medium hover:bg-pier-verde-oscuro transition-colors">Agregar</button>
+                      <span className="text-xs text-red-500 font-medium flex items-center gap-1"><Clock size={12} /> {tiempoRestante(oferta.fecha_fin)}</span>
+                      <button onClick={() => agregarAlCarrito(oferta.id)} className="bg-pier-verde text-white px-4 py-1.5 rounded-full text-sm font-medium hover:bg-pier-verde-oscuro transition-colors flex items-center gap-1">
+                        <ShoppingCart size={14} /> Agregar
+                      </button>
                     </div>
                   </div>
                 </div>
@@ -420,37 +428,44 @@ export default function DashboardCliente() {
             </div>
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {promosTemporada.map((promo) => (
-                <Link key={promo.id} to={`/cliente/producto/${promo.producto_id}`} className="group bg-white rounded-2xl overflow-hidden shadow-lg hover:shadow-xl transition-all hover:-translate-y-1">
-                  <div className="relative h-40 overflow-hidden">
-                    <img src={promo.producto_imagen || fallbackImg} alt={promo.producto_nombre} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
-                      onError={(e) => { (e.target as HTMLImageElement).src = fallbackImg; }} />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent" />
-                    {promo.nombre_temporada && (
-                      <span className="absolute top-3 left-3 bg-gradient-to-r from-orange-400 to-amber-500 text-white text-xs font-bold px-3 py-1 rounded-full flex items-center gap-1">
-                        <Calendar size={10} /> {promo.nombre_temporada}
-                      </span>
-                    )}
-                    {promo.descuento_porcentaje && parseFloat(promo.descuento_porcentaje) > 0 && (
-                      <span className="absolute top-3 right-3 bg-red-500 text-white text-xs font-bold px-2 py-1 rounded-full">-{Math.round(parseFloat(promo.descuento_porcentaje))}%</span>
-                    )}
-                  </div>
+                <div key={promo.id} className="group bg-white rounded-2xl overflow-hidden shadow-lg hover:shadow-xl transition-all hover:-translate-y-1">
+                  <Link to={`/cliente/producto/${promo.producto_id}`} className="block">
+                    <div className="relative h-40 overflow-hidden">
+                      <img src={promo.producto_imagen || fallbackImg} alt={promo.producto_nombre} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
+                        onError={(e) => { (e.target as HTMLImageElement).src = fallbackImg; }} />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent" />
+                      {promo.nombre_temporada && (
+                        <span className="absolute top-3 left-3 bg-gradient-to-r from-orange-400 to-amber-500 text-white text-xs font-bold px-3 py-1 rounded-full flex items-center gap-1">
+                          <Calendar size={10} /> {promo.nombre_temporada}
+                        </span>
+                      )}
+                      {promo.descuento_porcentaje && parseFloat(promo.descuento_porcentaje) > 0 && (
+                        <span className="absolute top-3 right-3 bg-red-500 text-white text-xs font-bold px-2 py-1 rounded-full">-{Math.round(parseFloat(promo.descuento_porcentaje))}%</span>
+                      )}
+                    </div>
+                  </Link>
                   <div className="p-4">
                     <h3 className="font-bold text-gray-800 group-hover:text-pier-verde transition-colors">{promo.producto_nombre}</h3>
                     <div className="flex items-center gap-2 mt-2">
-                      {promo.precio_oferta && parseFloat(promo.precio_oferta) > 0 ? (
+                      {promo.descuento_porcentaje && parseFloat(promo.descuento_porcentaje) > 0 ? (
                         <>
-                          <span className="text-lg font-bold text-orange-500">${parseFloat(promo.precio_oferta).toLocaleString('es-MX')}</span>
-                          <span className="text-sm text-gray-400 line-through">${parseFloat(promo.precio_original || promo.precio_chico).toLocaleString('es-MX')}</span>
+                          <span className="text-lg font-bold text-orange-500">${Math.round(parseFloat(promo.precio_chico) * (1 - parseFloat(promo.descuento_porcentaje) / 100)).toLocaleString('es-MX')}</span>
+                          <span className="text-sm text-gray-400 line-through">${parseFloat(promo.precio_chico).toLocaleString('es-MX')}</span>
                         </>
                       ) : (
                         <span className="text-lg font-bold text-pier-verde">${parseFloat(promo.precio_chico).toLocaleString('es-MX')}</span>
                       )}
                     </div>
-                    {promo.fecha_fin && (
-                      <p className="text-xs text-orange-500 font-medium flex items-center gap-1 mt-2"><Clock size={12} /> Hasta {new Date(promo.fecha_fin).toLocaleDateString('es-MX', { day: 'numeric', month: 'long' })}</p>
-                    )}
+                    <div className="flex items-center justify-between mt-3">
+                      {promo.fecha_fin ? (
+                        <p className="text-xs text-orange-500 font-medium flex items-center gap-1"><Clock size={12} /> Hasta {new Date(promo.fecha_fin).toLocaleDateString('es-MX', { day: 'numeric', month: 'long' })}</p>
+                      ) : <span />}
+                      <button onClick={() => agregarAlCarrito(promo.producto_id)} className="bg-pier-verde text-white px-4 py-1.5 rounded-full text-sm font-medium hover:bg-pier-verde-oscuro transition-colors flex items-center gap-1">
+                        <ShoppingCart size={14} /> Agregar
+                      </button>
+                    </div>
                   </div>
-                </Link>
+                </div>
               ))}
             </div>
           </div>
