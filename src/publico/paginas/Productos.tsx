@@ -1,4 +1,4 @@
-import { Grid3X3, Heart, LayoutList, LogIn, RefreshCw, Search, ShoppingCart, SlidersHorizontal, Star, X } from 'lucide-react';
+import { Grid3X3, Heart, LayoutList, LogIn, RefreshCw, Search, ShoppingCart, SlidersHorizontal, Star, Tag, X, Zap } from 'lucide-react';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 
@@ -23,6 +23,17 @@ interface ProductoAPI {
 interface CategoriaAPI {
   id: number;
   nombre: string;
+}
+
+interface PromocionActiva {
+  id: number;
+  tipo: string;
+  producto_id: number | null;
+  descuento_porcentaje: number | null;
+  precio_oferta: number | null;
+  fecha_fin: string | null;
+  badge_destacado: string | null;
+  codigo_descuento: string | null;
 }
 
 interface Producto {
@@ -79,21 +90,28 @@ const Productos: React.FC = () => {
   const [tamanos, setTamanos] = useState<string[]>(['Todos']);
   const [tipos, setTipos] = useState<string[]>(['Todos']);
   const [cargando, setCargando] = useState(true);
+  const [promociones, setPromociones] = useState<PromocionActiva[]>([]);
 
   // ── Cargar productos desde API ──
   useEffect(() => {
     const cargarDatos = async () => {
       setCargando(true);
       try {
-        const [prodRes, catRes, filtrosRes] = await Promise.all([
+        const [prodRes, catRes, filtrosRes, promoRes] = await Promise.all([
           fetch(`${API_URL}/api/productos`),
           fetch(`${API_URL}/api/categorias`),
-          fetch(`${API_URL}/api/filtros`)
+          fetch(`${API_URL}/api/filtros`),
+          fetch(`${API_URL}/api/promociones/activas`)
         ]);
-        
+
         const prodData = await prodRes.json();
         const catData = await catRes.json();
         const filtrosData = await filtrosRes.json();
+        const promoData = await promoRes.json();
+
+        if (promoData.success && Array.isArray(promoData.promociones)) {
+          setPromociones(promoData.promociones);
+        }
 
         if (prodData.success) {
           // Mapear campos de BD a interfaz del frontend
@@ -174,6 +192,13 @@ const Productos: React.FC = () => {
     setRangoPrecios([PRECIO_MIN, PRECIO_MAX]);
     setOrdenarPor('popular');
   }, []);
+
+  const getPromocion = (productoId: number) => promociones.find(p => p.producto_id === productoId);
+  const calcularPrecioPromo = (precio: number, promo: PromocionActiva) => {
+    if (promo.precio_oferta) return promo.precio_oferta;
+    if (promo.descuento_porcentaje) return Math.round(precio * (1 - promo.descuento_porcentaje / 100));
+    return precio;
+  };
 
   const filtrosActivos = useMemo(() => {
     let count = 0;
@@ -433,6 +458,33 @@ const Productos: React.FC = () => {
                       <Star size={10} className="fill-white" /> Popular
                     </div>
                   )}
+                  {(() => {
+                    const promo = getPromocion(producto.id);
+                    if (!promo) return null;
+                    return (
+                      <div className={`absolute ${producto.popular ? 'top-8' : 'top-2'} left-2 z-20 flex flex-col gap-1`}>
+                        {promo.descuento_porcentaje && (
+                          <span className="bg-red-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1">
+                            <Tag size={10} /> -{promo.descuento_porcentaje}%
+                          </span>
+                        )}
+                        {promo.tipo === 'temporada' && (
+                          <span className="bg-orange-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">De Temporada</span>
+                        )}
+                        {promo.tipo === 'relampago' && (
+                          <span className="bg-orange-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1">
+                            <Zap size={10} /> Flash
+                          </span>
+                        )}
+                        {promo.tipo === 'nuevo' && (
+                          <span className="bg-blue-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">Nuevo</span>
+                        )}
+                        {promo.tipo === 'destacado' && promo.badge_destacado && (
+                          <span className="bg-purple-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">{promo.badge_destacado}</span>
+                        )}
+                      </div>
+                    );
+                  })()}
                   <button onClick={(e) => { e.preventDefault(); e.stopPropagation(); mostrarRequiereLogin('agregar a favoritos'); }}
                     className="absolute top-2 right-2 z-20 w-8 h-8 bg-white/90 hover:bg-white rounded-full flex items-center justify-center shadow hover:scale-110 transition-all cursor-pointer">
                     <Heart size={16} className="text-gray-400 hover:text-red-400" />
@@ -458,7 +510,19 @@ const Productos: React.FC = () => {
                   </div>
                   <div className="flex items-center justify-between mt-2">
                     <div>
-                      <p className="text-lg font-bold text-pier-verde">${producto.precio}</p>
+                      {(() => {
+                        const promo = getPromocion(producto.id);
+                        if (promo && (promo.descuento_porcentaje || promo.precio_oferta)) {
+                          const precioFinal = calcularPrecioPromo(producto.precio, promo);
+                          return (
+                            <>
+                              <p className="text-lg font-bold text-red-500">${precioFinal}</p>
+                              <p className="text-xs text-gray-400 line-through">${producto.precio}</p>
+                            </>
+                          );
+                        }
+                        return <p className="text-lg font-bold text-pier-verde">${producto.precio}</p>;
+                      })()}
                       {producto.precioGrande && <p className="text-[10px] text-gray-400">Grande: ${producto.precioGrande}</p>}
                     </div>
                     <button className="w-8 h-8 bg-pier-verde rounded-full flex items-center justify-center text-white hover:bg-pier-verde-oscuro hover:scale-110 transition-all"
@@ -485,6 +549,33 @@ const Productos: React.FC = () => {
                         <Star size={10} className="fill-white" /> Popular
                       </div>
                     )}
+                    {(() => {
+                      const promo = getPromocion(producto.id);
+                      if (!promo) return null;
+                      return (
+                        <div className={`absolute ${producto.popular ? 'top-8' : 'top-2'} left-2 flex flex-col gap-1`}>
+                          {promo.descuento_porcentaje && (
+                            <span className="bg-red-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1">
+                              <Tag size={10} /> -{promo.descuento_porcentaje}%
+                            </span>
+                          )}
+                          {promo.tipo === 'temporada' && (
+                            <span className="bg-orange-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">De Temporada</span>
+                          )}
+                          {promo.tipo === 'relampago' && (
+                            <span className="bg-orange-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1">
+                              <Zap size={10} /> Flash
+                            </span>
+                          )}
+                          {promo.tipo === 'nuevo' && (
+                            <span className="bg-blue-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">Nuevo</span>
+                          )}
+                          {promo.tipo === 'destacado' && promo.badge_destacado && (
+                            <span className="bg-purple-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">{promo.badge_destacado}</span>
+                          )}
+                        </div>
+                      );
+                    })()}
                   </Link>
                   <div className="flex-1 p-3 md:p-4 flex flex-col justify-between">
                     <div>
@@ -504,7 +595,19 @@ const Productos: React.FC = () => {
                     </div>
                     <div className="flex items-center justify-between mt-2">
                       <div className="flex items-center gap-3">
-                        <p className="text-xl font-bold text-pier-verde">${producto.precio}</p>
+                        {(() => {
+                          const promo = getPromocion(producto.id);
+                          if (promo && (promo.descuento_porcentaje || promo.precio_oferta)) {
+                            const precioFinal = calcularPrecioPromo(producto.precio, promo);
+                            return (
+                              <>
+                                <p className="text-xl font-bold text-red-500">${precioFinal}</p>
+                                <p className="text-sm text-gray-400 line-through">${producto.precio}</p>
+                              </>
+                            );
+                          }
+                          return <p className="text-xl font-bold text-pier-verde">${producto.precio}</p>;
+                        })()}
                         {producto.precioGrande && <p className="text-xs text-gray-400">Grande: ${producto.precioGrande}</p>}
                       </div>
                       <div className="flex items-center gap-2">

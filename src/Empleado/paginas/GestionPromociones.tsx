@@ -177,9 +177,11 @@ const GestionPromociones = () => {
     if (formTipo === 'temporada') {
       if (!formTemporada) return 'Selecciona una temporada';
       if (!formFechaInicio || !formFechaFin) return 'Define las fechas de la temporada';
+      if (formDescuento && (Number(formDescuento) < 1 || Number(formDescuento) > 90)) return 'El descuento debe ser entre 1% y 90%';
     }
     if (formTipo === 'destacado') {
       if (!formBadge) return 'Selecciona un tipo de badge';
+      if (formDescuento && (Number(formDescuento) < 1 || Number(formDescuento) > 90)) return 'El descuento debe ser entre 1% y 90%';
       if (stats.destacados >= 6) return 'Ya hay 6 productos destacados (máximo). Retira uno primero.';
     }
     if (formTipo === 'banner') {
@@ -213,8 +215,20 @@ const GestionPromociones = () => {
       body.nombre_temporada = formTemporada;
       body.fecha_inicio = `${formFechaInicio}T06:00:00.000Z`;
       body.fecha_fin = `${formFechaFin}T23:59:59.000Z`;
+      if (formDescuento && Number(formDescuento) >= 1) {
+        body.descuento_porcentaje = Number(formDescuento);
+        body.precio_original = parseFloat(producto.precio_chico);
+        body.precio_oferta = Math.round(parseFloat(producto.precio_chico) * (1 - Number(formDescuento) / 100));
+      }
     }
-    if (formTipo === 'destacado') { body.badge_destacado = formBadge as string; }
+    if (formTipo === 'destacado') {
+      body.badge_destacado = formBadge as string;
+      if (formDescuento && Number(formDescuento) >= 1) {
+        body.descuento_porcentaje = Number(formDescuento);
+        body.precio_original = parseFloat(producto.precio_chico);
+        body.precio_oferta = Math.round(parseFloat(producto.precio_chico) * (1 - Number(formDescuento) / 100));
+      }
+    }
     if (formTipo === 'banner') {
       body.titulo_banner = formTituloBanner; body.subtitulo_banner = formSubtituloBanner;
       body.descripcion_banner = formDescripcionBanner; body.codigo_descuento = formCodigoDescuento || null;
@@ -556,6 +570,17 @@ const GestionPromociones = () => {
                           <input type="date" value={formFechaFin} onChange={(e) => setFormFechaFin(e.target.value)}
                             className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-pier-verde" /></div>
                       </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-gray-700 mb-1.5">Descuento (%) <span className="text-gray-400 font-normal">— opcional</span></label>
+                        <input type="number" min="1" max="90" value={formDescuento} onChange={(e) => setFormDescuento(e.target.value)}
+                          placeholder="Ej: 15" className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-pier-verde" />
+                        {productoSeleccionado && formDescuento && (
+                          <p className="text-xs text-green-600 mt-1">
+                            Precio final: <span className="font-bold text-red-500">${Math.round(parseFloat(productoSeleccionado.precio_chico) * (1 - Number(formDescuento) / 100))}</span>
+                            <span className="text-gray-400 line-through ml-2">${productoSeleccionado.precio_chico}</span>
+                          </p>
+                        )}
+                      </div>
                       <div className="p-3 bg-orange-50 rounded-xl border border-orange-100">
                         <p className="text-xs text-orange-700">El badge "Temporada" se retirará automáticamente al finalizar las fechas.</p>
                       </div>
@@ -581,6 +606,17 @@ const GestionPromociones = () => {
                           <p className="text-xs text-amber-700 font-medium">{stats.destacados}/6 productos destacados. {stats.destacados >= 6 ? 'Retira uno primero.' : '1 espacio disponible.'}</p>
                         </div>
                       )}
+                      <div>
+                        <label className="block text-xs font-semibold text-gray-700 mb-1.5">Descuento (%) <span className="text-gray-400 font-normal">— opcional</span></label>
+                        <input type="number" min="1" max="90" value={formDescuento} onChange={(e) => setFormDescuento(e.target.value)}
+                          placeholder="Ej: 10" className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-pier-verde" />
+                        {productoSeleccionado && formDescuento && (
+                          <p className="text-xs text-green-600 mt-1">
+                            Precio final: <span className="font-bold text-red-500">${Math.round(parseFloat(productoSeleccionado.precio_chico) * (1 - Number(formDescuento) / 100))}</span>
+                            <span className="text-gray-400 line-through ml-2">${productoSeleccionado.precio_chico}</span>
+                          </p>
+                        )}
+                      </div>
                       <div className="p-3 bg-blue-50 rounded-xl border border-blue-100">
                         <p className="text-xs text-blue-700">Sin fecha de expiración. Se muestra hasta que lo retires manualmente.</p>
                       </div>
