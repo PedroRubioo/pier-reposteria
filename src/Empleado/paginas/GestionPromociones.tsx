@@ -206,21 +206,21 @@ const GestionPromociones = () => {
       body.descuento_porcentaje = d;
       body.precio_original = parseFloat(producto.precio_chico);
       body.precio_oferta = Math.round(parseFloat(producto.precio_chico) * (1 - d / 100));
-      body.fecha_inicio = new Date(formFechaInicio).toISOString();
-      body.fecha_fin = new Date(formFechaFin).toISOString();
+      body.fecha_inicio = `${formFechaInicio}T06:00:00.000Z`;
+      body.fecha_fin = `${formFechaFin}T23:59:59.000Z`;
     }
     if (formTipo === 'temporada') {
       body.nombre_temporada = formTemporada;
-      body.fecha_inicio = new Date(formFechaInicio).toISOString();
-      body.fecha_fin = new Date(formFechaFin).toISOString();
+      body.fecha_inicio = `${formFechaInicio}T06:00:00.000Z`;
+      body.fecha_fin = `${formFechaFin}T23:59:59.000Z`;
     }
     if (formTipo === 'destacado') { body.badge_destacado = formBadge as string; }
     if (formTipo === 'banner') {
       body.titulo_banner = formTituloBanner; body.subtitulo_banner = formSubtituloBanner;
       body.descripcion_banner = formDescripcionBanner; body.codigo_descuento = formCodigoDescuento || null;
       if (formDescuentoBanner) body.descuento_porcentaje = Number(formDescuentoBanner);
-      body.fecha_inicio = new Date(formFechaInicio).toISOString();
-      body.fecha_fin = new Date(formFechaFin).toISOString();
+      body.fecha_inicio = `${formFechaInicio}T06:00:00.000Z`;
+      body.fecha_fin = `${formFechaFin}T23:59:59.000Z`;
     }
     try {
       const res = await fetch(`${API_URL}/api/promociones`, {

@@ -406,6 +406,9 @@ const ProductosCliente: React.FC = () => {
                       {promo.tipo === 'nuevo' && (
                         <div className="bg-blue-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1">Nuevo</div>
                       )}
+                      {promo.tipo === 'temporada' && (
+                        <div className="bg-orange-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1">De Temporada</div>
+                      )}
                       {promo.tipo === 'destacado' && promo.badge_destacado && (
                         <div className="bg-purple-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1">{promo.badge_destacado}</div>
                       )}
