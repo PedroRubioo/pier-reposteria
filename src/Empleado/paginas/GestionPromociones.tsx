@@ -75,11 +75,8 @@ const BADGES_DESTACADO: { value: BadgeDestacado; label: string; color: string }[
   { value: 'premium', label: 'Premium', color: 'bg-purple-500' },
 ];
 
-const anioActual = new Date().getFullYear();
-const TEMPORADAS = [
-  `Primavera ${anioActual}`, `Verano ${anioActual}`, `Otoño ${anioActual}`, `Invierno ${anioActual}`,
-  'San Valentín', 'Día de las Madres', 'Día de Muertos', 'Navidad', 'Año Nuevo',
-];
+const ESTACIONALES = ['Primavera', 'Verano', 'Otoño', 'Invierno'];
+const TEMPORADAS_DEFAULT = ['Primavera', 'Verano', 'Otoño', 'Invierno', 'San Valentín', 'Día de las Madres', 'Día de Muertos', 'Navidad', 'Año Nuevo'];
 
 
 
@@ -96,19 +93,24 @@ const generarCodigoAleatorio = (): string => {
 const GestionPromociones = () => {
   const [promociones, setPromociones] = useState<Promocion[]>([]);
   const [productosDisponibles, setProductosDisponibles] = useState<{id: number; nombre: string; precio_chico: string; imagen_url: string | null}[]>([]);
-  
-  
+  const [temporadasDB, setTemporadasDB] = useState<string[]>(TEMPORADAS_DEFAULT);
+
+  const anioActual = new Date().getFullYear();
+  const temporadasConAnio = temporadasDB.map(t => ESTACIONALES.includes(t) ? `${t} ${anioActual}` : t);
 
   const cargarPromociones = async () => {
     try {
-      const [promoRes, prodRes] = await Promise.all([
+      const [promoRes, prodRes, tempRes] = await Promise.all([
         fetch(`${API_URL}/api/promociones`, { headers: { 'Authorization': `Bearer ${localStorage.getItem('pierreposteria_token')}` } }),
-        fetch(`${API_URL}/api/productos`)
+        fetch(`${API_URL}/api/productos`),
+        fetch(`${API_URL}/api/configuracion/promociones`)
       ]);
       const promoData = await promoRes.json();
       const prodData = await prodRes.json();
+      const tempData = await tempRes.json();
       if (promoData.success) setPromociones(promoData.promociones);
       if (prodData.success) setProductosDisponibles(prodData.productos);
+      if (tempData.success && Array.isArray(tempData.config?.temporadas)) setTemporadasDB(tempData.config.temporadas);
     } catch { console.error('Error cargando promociones'); }
   };
   useEffect(() => { cargarPromociones(); }, []);
@@ -635,7 +637,7 @@ const GestionPromociones = () => {
                       <div>
                         <label className="block text-xs font-semibold text-gray-700 mb-2">Temporada</label>
                         <div className="flex flex-wrap gap-2">
-                          {TEMPORADAS.map(t => (
+                          {temporadasConAnio.map(t => (
                             <button key={t} onClick={() => setFormTemporada(t)}
                               className={`px-3 py-1.5 text-xs rounded-lg border transition-all ${
                                 formTemporada === t ? 'bg-orange-50 border-orange-300 text-orange-700 font-semibold' : 'bg-white border-gray-200 text-gray-600 hover:bg-gray-50'
@@ -818,7 +820,7 @@ const GestionPromociones = () => {
                 <div>
                   <label className="block text-xs font-semibold text-gray-700 mb-2">Temporada</label>
                   <div className="flex flex-wrap gap-2">
-                    {TEMPORADAS.map(t => (
+                    {temporadasConAnio.map(t => (
                       <button key={t} onClick={() => setEditTemporada(t)}
                         className={`px-3 py-1.5 text-xs rounded-lg border transition-all ${editTemporada === t ? 'bg-orange-50 border-orange-300 text-orange-700 font-semibold' : 'bg-white border-gray-200 text-gray-600 hover:bg-gray-50'}`}>{t}</button>
                     ))}

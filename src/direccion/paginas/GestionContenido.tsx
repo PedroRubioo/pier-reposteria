@@ -192,6 +192,12 @@ const GestionContenido = () => {
   // Nosotros - nuevo valor
   const [nuevoValor, setNuevoValor] = useState('');
 
+  // Temporadas
+  const [temporadas, setTemporadas] = useState<string[]>([]);
+  const [nuevaTemporada, setNuevaTemporada] = useState('');
+  const [editandoTempIdx, setEditandoTempIdx] = useState<number | null>(null);
+  const [editTempValor, setEditTempValor] = useState('');
+
   // Loaded tabs cache
   const [loaded, setLoaded] = useState<Set<TabKey>>(new Set());
 
@@ -259,6 +265,12 @@ const GestionContenido = () => {
               ? { ...prev.testimonios_config, ...(config.testimonios_config as Partial<TestimoniosConfig>) }
               : prev.testimonios_config,
           }));
+          // Cargar temporadas desde sección 'promociones'
+          fetchSeccion('promociones').then(promoConfig => {
+            if (promoConfig && Array.isArray(promoConfig.temporadas)) {
+              setTemporadas(promoConfig.temporadas as string[]);
+            }
+          });
           break;
         }
       }
@@ -338,6 +350,8 @@ const GestionContenido = () => {
       { clave: 'hero', valor: inicio.hero },
       { clave: 'testimonios_config', valor: inicio.testimonios_config },
     ];
+    // Guardar temporadas en sección 'promociones'
+    await putClave('promociones', 'temporadas', temporadas);
     let ok = true;
     for (const { clave, valor } of campos) {
       const result = await putClave('inicio', clave, valor);
@@ -970,6 +984,46 @@ const GestionContenido = () => {
                   />
                   <p className="text-xs text-gray-400 mt-1">Solo se mostrarán testimonios con al menos esta calificación</p>
                 </div>
+              </div>
+            </div>
+
+            {/* Temporadas de Promociones */}
+            <div>
+              <h4 className="text-sm font-semibold text-gray-700 mb-3">Temporadas para Promociones</h4>
+              <p className="text-xs text-gray-400 mb-3">Las estacionales (Primavera, Verano, Otoño, Invierno) agregan el año actual automáticamente. Las demás se muestran tal cual.</p>
+              <div className="flex flex-wrap gap-2 mb-3">
+                {temporadas.map((t, i) => (
+                  <div key={i} className="group flex items-center gap-1 bg-gray-100 px-3 py-1.5 rounded-lg text-sm">
+                    {editandoTempIdx === i ? (
+                      <>
+                        <input type="text" value={editTempValor} onChange={e => setEditTempValor(e.target.value)}
+                          onKeyDown={e => { if (e.key === 'Enter') { setTemporadas(p => p.map((v, j) => j === i ? editTempValor.trim() : v)); setEditandoTempIdx(null); } }}
+                          className="px-2 py-0.5 border border-purple-300 rounded text-xs w-32 focus:outline-none" autoFocus />
+                        <button onClick={() => { setTemporadas(p => p.map((v, j) => j === i ? editTempValor.trim() : v)); setEditandoTempIdx(null); }}
+                          className="text-green-500 hover:text-green-700"><Check size={14} /></button>
+                        <button onClick={() => setEditandoTempIdx(null)} className="text-gray-400 hover:text-gray-600"><X size={14} /></button>
+                      </>
+                    ) : (
+                      <>
+                        <span className="text-gray-700">{t}</span>
+                        <button onClick={() => { setEditandoTempIdx(i); setEditTempValor(t); }}
+                          className="text-gray-400 hover:text-blue-500 opacity-0 group-hover:opacity-100 transition-opacity"><Edit3 size={12} /></button>
+                        <button onClick={() => setTemporadas(p => p.filter((_, j) => j !== i))}
+                          className="text-gray-400 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity"><Trash2 size={12} /></button>
+                      </>
+                    )}
+                  </div>
+                ))}
+              </div>
+              <div className="flex gap-2">
+                <input type="text" value={nuevaTemporada} onChange={e => setNuevaTemporada(e.target.value)}
+                  onKeyDown={e => { if (e.key === 'Enter' && nuevaTemporada.trim()) { setTemporadas(p => [...p, nuevaTemporada.trim()]); setNuevaTemporada(''); } }}
+                  placeholder="Nueva temporada..." className="flex-1 px-3 py-2 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-purple-500" />
+                <button onClick={() => { if (nuevaTemporada.trim()) { setTemporadas(p => [...p, nuevaTemporada.trim()]); setNuevaTemporada(''); } }}
+                  disabled={!nuevaTemporada.trim()}
+                  className="px-4 py-2 bg-[#2d1b4e] text-white rounded-xl text-sm font-medium hover:bg-[#3a2260] disabled:opacity-40">
+                  <Plus size={16} />
+                </button>
               </div>
             </div>
           </div>
