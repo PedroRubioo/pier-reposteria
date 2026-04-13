@@ -75,8 +75,9 @@ const BADGES_DESTACADO: { value: BadgeDestacado; label: string; color: string }[
   { value: 'premium', label: 'Premium', color: 'bg-purple-500' },
 ];
 
+const anioActual = new Date().getFullYear();
 const TEMPORADAS = [
-  'Primavera 2026', 'Verano 2026', 'Otoño 2026', 'Invierno 2026',
+  `Primavera ${anioActual}`, `Verano ${anioActual}`, `Otoño ${anioActual}`, `Invierno ${anioActual}`,
   'San Valentín', 'Día de las Madres', 'Día de Muertos', 'Navidad', 'Año Nuevo',
 ];
 
