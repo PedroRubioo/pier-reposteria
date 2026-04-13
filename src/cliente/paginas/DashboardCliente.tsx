@@ -375,7 +375,7 @@ export default function DashboardCliente() {
         {ofertasRelampago.length > 0 && (
           <div data-section="ofertas" className={`mb-10 transition-all duration-700 ${visibleSections.has('ofertas') ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-10'}`}>
             <div className="flex items-center gap-2 mb-6">
-              <div className="w-10 h-10 bg-red-500 rounded-xl flex items-center justify-center animate-pulse"><Timer className="text-white" size={20} /></div>
+              <div className="w-10 h-10 bg-red-500 rounded-xl flex items-center justify-center animate-pulse"><Zap className="text-white fill-white" size={20} /></div>
               <div>
                 <h2 className="text-xl font-bold text-gray-800">Ofertas Relampago</h2>
                 <div className="w-12 h-1 bg-red-500 rounded-full mt-1" />

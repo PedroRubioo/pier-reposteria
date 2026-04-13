@@ -250,7 +250,13 @@ const ProductosCliente: React.FC = () => {
       case 'precio-desc': filtered.sort((a, b) => b.precio - a.precio); break;
       case 'nombre': filtered.sort((a, b) => a.nombre.localeCompare(b.nombre)); break;
       case 'rating': filtered.sort((a, b) => b.reviews - a.reviews); break;
-      default: filtered.sort((a, b) => (b.popular ? 1 : 0) - (a.popular ? 1 : 0)); break;
+      default: filtered.sort((a, b) => {
+        const aPromo = getPromocion(a.id) ? 1 : 0;
+        const bPromo = getPromocion(b.id) ? 1 : 0;
+        if (bPromo !== aPromo) return bPromo - aPromo;
+        if ((b.popular ? 1 : 0) !== (a.popular ? 1 : 0)) return (b.popular ? 1 : 0) - (a.popular ? 1 : 0);
+        return 0;
+      }); break;
     }
     return filtered;
   }, [productos, busqueda, categoriaActiva, filtroSabor, filtroTamano, filtroTipo, rangoPrecios, ordenarPor]);
