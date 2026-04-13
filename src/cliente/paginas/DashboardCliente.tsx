@@ -72,6 +72,32 @@ interface OfertaRelampago {
   fecha_fin: string;
 }
 
+interface PromoTemporada {
+  id: number;
+  producto_id: number;
+  producto_nombre: string;
+  producto_imagen: string | null;
+  precio_chico: string;
+  precio_original: string | null;
+  precio_oferta: string | null;
+  descuento_porcentaje: string | null;
+  nombre_temporada: string | null;
+  fecha_fin: string | null;
+}
+
+interface PromoDestacado {
+  id: number;
+  producto_id: number;
+  producto_nombre: string;
+  producto_imagen: string | null;
+  precio_chico: string;
+  precio_original: string | null;
+  precio_oferta: string | null;
+  descuento_porcentaje: string | null;
+  badge_destacado: string | null;
+  fecha_fin: string | null;
+}
+
 const iconosCategorias: Record<string, typeof Cake> = {
   'Pasteles': Cake,
   'Cheesecakes': Cherry,
@@ -104,6 +130,8 @@ export default function DashboardCliente() {
   const [productosComprados, setProductosComprados] = useState<ProductoComprado[]>([]);
   const [promoBanner, setPromoBanner] = useState<PromocionBanner | null>(null);
   const [ofertasRelampago, setOfertasRelampago] = useState<OfertaRelampago[]>([]);
+  const [promosTemporada, setPromosTemporada] = useState<PromoTemporada[]>([]);
+  const [promosDestacado, setPromosDestacado] = useState<PromoDestacado[]>([]);
 
   const getToken = () => localStorage.getItem('pierreposteria_token');
   const authHeaders = () => ({ 'Authorization': `Bearer ${getToken()}`, 'Content-Type': 'application/json' });
@@ -159,6 +187,10 @@ export default function DashboardCliente() {
           }
           const relampagos = promos.filter((p: { tipo: string; producto_nombre: string }) => p.tipo === 'relampago' && p.producto_nombre);
           setOfertasRelampago(relampagos.slice(0, 2));
+          const temporada = promos.filter((p: { tipo: string; producto_id: number | null }) => p.tipo === 'temporada' && p.producto_id);
+          setPromosTemporada(temporada);
+          const destacado = promos.filter((p: { tipo: string; producto_id: number | null }) => p.tipo === 'destacado' && p.producto_id);
+          setPromosDestacado(destacado);
         }
 
         const nuevosRes = await fetch(`${API_URL}/api/productos?ordenar=recientes`);
@@ -370,6 +402,102 @@ export default function DashboardCliente() {
                     </div>
                   </div>
                 </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Promociones de Temporada */}
+        {promosTemporada.length > 0 && (
+          <div data-section="temporada" className={`mb-10 transition-all duration-700 ${visibleSections.has('temporada') ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-10'}`}>
+            <div className="flex items-center gap-2 mb-6">
+              <div className="w-10 h-10 bg-gradient-to-br from-orange-400 to-amber-500 rounded-xl flex items-center justify-center"><Calendar className="text-white" size={20} /></div>
+              <div>
+                <h2 className="text-xl font-bold text-gray-800">Promociones de Temporada</h2>
+                <div className="w-12 h-1 bg-orange-400 rounded-full mt-1" />
+                <p className="text-xs text-gray-500 mt-1">Sabores de la estacion</p>
+              </div>
+            </div>
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {promosTemporada.map((promo) => (
+                <Link key={promo.id} to={`/cliente/producto/${promo.producto_id}`} className="group bg-white rounded-2xl overflow-hidden shadow-lg hover:shadow-xl transition-all hover:-translate-y-1">
+                  <div className="relative h-40 overflow-hidden">
+                    <img src={promo.producto_imagen || fallbackImg} alt={promo.producto_nombre} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
+                      onError={(e) => { (e.target as HTMLImageElement).src = fallbackImg; }} />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent" />
+                    {promo.nombre_temporada && (
+                      <span className="absolute top-3 left-3 bg-gradient-to-r from-orange-400 to-amber-500 text-white text-xs font-bold px-3 py-1 rounded-full flex items-center gap-1">
+                        <Calendar size={10} /> {promo.nombre_temporada}
+                      </span>
+                    )}
+                    {promo.descuento_porcentaje && parseFloat(promo.descuento_porcentaje) > 0 && (
+                      <span className="absolute top-3 right-3 bg-red-500 text-white text-xs font-bold px-2 py-1 rounded-full">-{Math.round(parseFloat(promo.descuento_porcentaje))}%</span>
+                    )}
+                  </div>
+                  <div className="p-4">
+                    <h3 className="font-bold text-gray-800 group-hover:text-pier-verde transition-colors">{promo.producto_nombre}</h3>
+                    <div className="flex items-center gap-2 mt-2">
+                      {promo.precio_oferta && parseFloat(promo.precio_oferta) > 0 ? (
+                        <>
+                          <span className="text-lg font-bold text-orange-500">${parseFloat(promo.precio_oferta).toLocaleString('es-MX')}</span>
+                          <span className="text-sm text-gray-400 line-through">${parseFloat(promo.precio_original || promo.precio_chico).toLocaleString('es-MX')}</span>
+                        </>
+                      ) : (
+                        <span className="text-lg font-bold text-pier-verde">${parseFloat(promo.precio_chico).toLocaleString('es-MX')}</span>
+                      )}
+                    </div>
+                    {promo.fecha_fin && (
+                      <p className="text-xs text-orange-500 font-medium flex items-center gap-1 mt-2"><Clock size={12} /> Hasta {new Date(promo.fecha_fin).toLocaleDateString('es-MX', { day: 'numeric', month: 'long' })}</p>
+                    )}
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Productos Destacados (Promo) */}
+        {promosDestacado.length > 0 && (
+          <div data-section="promo-destacado" className={`mb-10 bg-gradient-to-b from-pier-dorado/10 to-transparent rounded-3xl p-6 -mx-2 transition-all duration-700 ${visibleSections.has('promo-destacado') ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-10'}`}>
+            <div className="flex items-center gap-2 mb-6">
+              <div className="w-10 h-10 bg-gradient-to-br from-pier-dorado to-amber-600 rounded-xl flex items-center justify-center"><Sparkles className="text-white" size={20} /></div>
+              <div>
+                <h2 className="text-xl font-bold text-gray-800">Productos Destacados</h2>
+                <div className="w-12 h-1 bg-pier-dorado rounded-full mt-1" />
+                <p className="text-xs text-gray-500 mt-1">Seleccionados especialmente para ti</p>
+              </div>
+            </div>
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {promosDestacado.map((promo) => (
+                <Link key={promo.id} to={`/cliente/producto/${promo.producto_id}`} className="group bg-white rounded-2xl overflow-hidden shadow-lg hover:shadow-xl transition-all hover:-translate-y-1">
+                  <div className="relative h-40 overflow-hidden">
+                    <img src={promo.producto_imagen || fallbackImg} alt={promo.producto_nombre} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
+                      onError={(e) => { (e.target as HTMLImageElement).src = fallbackImg; }} />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/30 to-transparent" />
+                    <span className="absolute top-3 left-3 bg-gradient-to-r from-pier-dorado to-amber-600 text-white text-xs font-bold px-3 py-1 rounded-full flex items-center gap-1">
+                      <Sparkles size={10} /> {promo.badge_destacado || 'Destacado'}
+                    </span>
+                    {promo.descuento_porcentaje && parseFloat(promo.descuento_porcentaje) > 0 && (
+                      <span className="absolute top-3 right-3 bg-red-500 text-white text-xs font-bold px-2 py-1 rounded-full">-{Math.round(parseFloat(promo.descuento_porcentaje))}%</span>
+                    )}
+                  </div>
+                  <div className="p-4">
+                    <h3 className="font-bold text-gray-800 group-hover:text-pier-verde transition-colors">{promo.producto_nombre}</h3>
+                    <div className="flex items-center gap-2 mt-2">
+                      {promo.precio_oferta && parseFloat(promo.precio_oferta) > 0 ? (
+                        <>
+                          <span className="text-lg font-bold text-pier-dorado">${parseFloat(promo.precio_oferta).toLocaleString('es-MX')}</span>
+                          <span className="text-sm text-gray-400 line-through">${parseFloat(promo.precio_original || promo.precio_chico).toLocaleString('es-MX')}</span>
+                        </>
+                      ) : (
+                        <span className="text-lg font-bold text-pier-verde">${parseFloat(promo.precio_chico).toLocaleString('es-MX')}</span>
+                      )}
+                    </div>
+                    {promo.fecha_fin && (
+                      <p className="text-xs text-pier-dorado font-medium flex items-center gap-1 mt-2"><Clock size={12} /> Hasta {new Date(promo.fecha_fin).toLocaleDateString('es-MX', { day: 'numeric', month: 'long' })}</p>
+                    )}
+                  </div>
+                </Link>
               ))}
             </div>
           </div>

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { ShoppingCart, Heart, Star, ChevronLeft, ChevronRight, Plus, Minus, Share2, ThumbsUp, X, LogIn, Check } from 'lucide-react';
+import { ShoppingCart, Heart, Star, ChevronLeft, ChevronRight, Plus, Minus, Share2, ThumbsUp, X, LogIn, Check, Tag, Zap } from 'lucide-react';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
@@ -86,6 +86,7 @@ const DetalleProductoPublico = () => {
 
   const [resenasProducto, setResenasProducto] = useState<ResenaDisplay[]>([]);
   const [productosRelacionados, setProductosRelacionados] = useState<RelacionadoDisplay[]>([]);
+  const [promoProducto, setPromoProducto] = useState<{tipo: string; descuento_porcentaje: number | null; precio_oferta: number | null; badge_destacado: string | null; nombre_temporada: string | null} | null>(null);
 
   const cambiarImagen = (nueva: number, dir?: 'izq' | 'der') => {
     if (nueva === imagenActiva || animandoImg) return;
@@ -156,7 +157,15 @@ const DetalleProductoPublico = () => {
         console.error('Error cargando producto:', error);
       }
     };
-    if (id) cargarProducto();
+    if (id) {
+      cargarProducto();
+      fetch(`${API_URL}/api/promociones/activas`).then(r => r.json()).then(d => {
+        if (d.success) {
+          const promo = d.promociones.find((p: {producto_id: number}) => p.producto_id === Number(id));
+          if (promo) setPromoProducto(promo); else setPromoProducto(null);
+        }
+      }).catch(() => {});
+    }
   }, [id]);
 
   useEffect(() => {
@@ -176,6 +185,39 @@ const DetalleProductoPublico = () => {
   const precioActual = producto.precios[tamanoSeleccionado] ?? producto.precios.unico ?? 0;
   const porcionesActual = producto.porciones[tamanoSeleccionado] ?? producto.porciones.unico ?? '';
   const tieneTamanos = producto.precios.chico !== undefined && producto.precios.grande !== undefined;
+
+  const calcularPrecioConDescuento = (precio: number) => {
+    if (!promoProducto) return precio;
+    if (promoProducto.precio_oferta) return promoProducto.precio_oferta;
+    if (promoProducto.descuento_porcentaje) return Math.round(precio * (1 - promoProducto.descuento_porcentaje / 100));
+    return precio;
+  };
+
+  const tieneDescuento = promoProducto && (promoProducto.descuento_porcentaje || promoProducto.precio_oferta);
+  const precioConDescuento = calcularPrecioConDescuento(precioActual);
+
+  const PromoBadge = () => {
+    if (!promoProducto) return null;
+    return (
+      <div className="flex flex-wrap gap-2 mb-3">
+        {promoProducto.descuento_porcentaje && (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-red-500 text-white text-sm font-bold rounded-full"><Tag size={14} /> -{promoProducto.descuento_porcentaje}%</span>
+        )}
+        {promoProducto.tipo === 'relampago' && (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-orange-500 text-white text-sm font-bold rounded-full"><Zap size={14} className="fill-white" /> Oferta Relámpago</span>
+        )}
+        {promoProducto.tipo === 'temporada' && (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-orange-600 text-white text-sm font-bold rounded-full">{promoProducto.nombre_temporada || 'De Temporada'}</span>
+        )}
+        {promoProducto.tipo === 'nuevo' && (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-blue-500 text-white text-sm font-bold rounded-full">Nuevo</span>
+        )}
+        {promoProducto.tipo === 'destacado' && promoProducto.badge_destacado && (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-purple-500 text-white text-sm font-bold rounded-full">{promoProducto.badge_destacado}</span>
+        )}
+      </div>
+    );
+  };
 
   const distribucion = [5, 4, 3, 2, 1].map((stars) => {
     const count = resenasProducto.filter((r) => r.rating === stars).length;
@@ -305,20 +347,21 @@ const DetalleProductoPublico = () => {
             </div>
             <p className="text-gray-600 text-lg mb-8 leading-relaxed">{producto.descripcion}</p>
 
+            <PromoBadge />
             {tieneTamanos && (
               <div className="mb-8">
                 <h3 className="font-bold text-pier-verde-oscuro mb-3">Selecciona el tamaño:</h3>
                 <div className="grid grid-cols-2 gap-4">
                   <button onClick={() => setTamanoSeleccionado('chico')} className={`p-4 rounded-xl border-2 transition-all ${tamanoSeleccionado === 'chico' ? 'border-pier-verde bg-pier-verde/10' : 'border-gray-200 hover:border-pier-verde/50'}`}>
-                    <div className="text-left"><p className="font-bold text-pier-verde-oscuro">Chico</p><p className="text-sm text-gray-500">12 porciones aprox.</p><p className="text-xl font-bold text-pier-verde mt-2">${producto.precios.chico}</p></div>
+                    <div className="text-left"><p className="font-bold text-pier-verde-oscuro">Chico</p><p className="text-sm text-gray-500">12 porciones aprox.</p>{tieneDescuento ? (<div className="mt-2"><span className="text-sm text-gray-400 line-through mr-2">${producto.precios.chico}</span><span className="text-xl font-bold text-red-600">${calcularPrecioConDescuento(producto.precios.chico || 0)}</span></div>) : (<p className="text-xl font-bold text-pier-verde mt-2">${producto.precios.chico}</p>)}</div>
                   </button>
                   <button onClick={() => setTamanoSeleccionado('grande')} className={`p-4 rounded-xl border-2 transition-all ${tamanoSeleccionado === 'grande' ? 'border-pier-verde bg-pier-verde/10' : 'border-gray-200 hover:border-pier-verde/50'}`}>
-                    <div className="text-left"><p className="font-bold text-pier-verde-oscuro">Grande</p><p className="text-sm text-gray-500">20-25 porciones aprox.</p><p className="text-xl font-bold text-pier-verde mt-2">${producto.precios.grande}</p></div>
+                    <div className="text-left"><p className="font-bold text-pier-verde-oscuro">Grande</p><p className="text-sm text-gray-500">20-25 porciones aprox.</p>{tieneDescuento ? (<div className="mt-2"><span className="text-sm text-gray-400 line-through mr-2">${producto.precios.grande}</span><span className="text-xl font-bold text-red-600">${calcularPrecioConDescuento(producto.precios.grande || 0)}</span></div>) : (<p className="text-xl font-bold text-pier-verde mt-2">${producto.precios.grande}</p>)}</div>
                   </button>
                 </div>
               </div>
             )}
-            {!tieneTamanos && <div className="mb-8"><p className="text-sm text-gray-500">{porcionesActual}</p><p className="text-4xl font-bold text-pier-verde">${precioActual}</p></div>}
+            {!tieneTamanos && <div className="mb-8"><p className="text-sm text-gray-500">{porcionesActual}</p>{tieneDescuento ? (<div><span className="text-2xl text-gray-400 line-through mr-3">${precioActual}</span><span className="text-4xl font-bold text-red-600">${precioConDescuento}</span></div>) : (<p className="text-4xl font-bold text-pier-verde">${precioActual}</p>)}</div>}
 
             <div className="mb-8">
               <h3 className="font-bold text-pier-verde-oscuro mb-3">Cantidad:</h3>
@@ -330,7 +373,7 @@ const DetalleProductoPublico = () => {
             </div>
 
             <div className="bg-pier-arena/50 rounded-2xl p-6 mb-8">
-              <div className="flex justify-between items-center"><span className="text-gray-600">Total:</span><span className="text-3xl font-bold text-pier-verde">${(precioActual * cantidad).toLocaleString('es-MX')}</span></div>
+              <div className="flex justify-between items-center"><span className="text-gray-600">Total:</span>{tieneDescuento ? (<div className="text-right"><span className="text-lg text-gray-400 line-through mr-2">${(precioActual * cantidad).toLocaleString('es-MX')}</span><span className="text-3xl font-bold text-red-600">${(precioConDescuento * cantidad).toLocaleString('es-MX')}</span></div>) : (<span className="text-3xl font-bold text-pier-verde">${(precioActual * cantidad).toLocaleString('es-MX')}</span>)}</div>
               {tieneTamanos && <p className="text-sm text-gray-500 mt-2">{tamanoSeleccionado === 'chico' ? 'Chico' : 'Grande'} × {cantidad}</p>}
             </div>
 

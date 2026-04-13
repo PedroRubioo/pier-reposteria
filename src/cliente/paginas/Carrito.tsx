@@ -11,11 +11,15 @@ interface ItemCarrito {
   descripcion: string | null;
   imagen_url: string | null;
   precio_unitario: string;
+  precio_original?: number;
   subtotal: string;
   tamano: string;
   cantidad: number;
   categoria: string;
   stock_online: number;
+  tiene_descuento?: boolean;
+  promo_tipo?: string;
+  promo_nombre?: string;
 }
 
 interface CarritoData {
@@ -139,7 +143,12 @@ const Carrito = () => {
                       <button onClick={() => actualizarCantidad(item.carrito_item_id, item.cantidad + 1)} disabled={actualizando === item.carrito_item_id}
                         className="w-8 h-8 rounded-full bg-white shadow flex items-center justify-center hover:bg-gray-50 transition-colors disabled:opacity-50"><Plus size={16} /></button>
                     </div>
-                    <p className="text-xl font-bold text-pier-verde">${parseFloat(item.subtotal).toLocaleString('es-MX')}</p>
+                    <div className="text-right">
+                      {item.tiene_descuento && item.precio_original && (
+                        <p className="text-xs text-gray-400 line-through">${(item.precio_original * item.cantidad).toLocaleString('es-MX')}</p>
+                      )}
+                      <p className={`text-xl font-bold ${item.tiene_descuento ? 'text-red-600' : 'text-pier-verde'}`}>${parseFloat(item.subtotal).toLocaleString('es-MX')}</p>
+                    </div>
                   </div>
                 </div>
               </div>
