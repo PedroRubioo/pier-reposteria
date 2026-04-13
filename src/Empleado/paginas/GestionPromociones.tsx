@@ -295,14 +295,13 @@ const GestionPromociones = () => {
   const guardarEdicion = async () => {
     if (!editandoPromo) return;
     const body: Record<string, string | number | null> = {};
-    if (editDescuento) body.descuento_porcentaje = Number(editDescuento);
-    else body.descuento_porcentaje = null;
+    if (editDescuento && Number(editDescuento) >= 1) body.descuento_porcentaje = Number(editDescuento);
     if (editandoPromo.tipo === 'relampago' || editandoPromo.tipo === 'temporada' || editandoPromo.tipo === 'banner') {
       if (editFechaInicio) body.fecha_inicio = `${editFechaInicio}T06:00:00.000Z`;
       if (editFechaFin) body.fecha_fin = `${editFechaFin}T23:59:59.000Z`;
     }
-    if (editandoPromo.tipo === 'temporada') body.nombre_temporada = editTemporada;
-    if (editandoPromo.tipo === 'destacado') body.badge_destacado = editBadge;
+    if (editandoPromo.tipo === 'temporada' && editTemporada) body.nombre_temporada = editTemporada;
+    if (editandoPromo.tipo === 'destacado' && editBadge) body.badge_destacado = editBadge;
     if (editandoPromo.tipo === 'banner') {
       body.titulo_banner = editTituloBanner;
       body.subtitulo_banner = editSubtituloBanner;
