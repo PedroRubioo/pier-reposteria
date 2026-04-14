@@ -37,4 +37,4 @@ jobs:
         with:
           name: neon-backup-${{ github.run_id }}
           path: backup-*.sql
-          retention-days: 7
+          retention-days: 30
