@@ -406,7 +406,7 @@ const SimuladorProduccion = () => {
                             <p className="text-xs text-gray-500 mb-1">Tendencia</p>
                             <p className={`text-xl font-bold ${tendenciaColor} flex items-center gap-2`}>
                               <TendenciaIcon size={20} />
-                              {tendencia === 'subiendo' ? `+${prediccion.tendencia_valor} unidades` : tendencia === 'bajando' ? `${prediccion.tendencia_valor} unidades` : 'Sin cambio'}
+                              {tendencia === 'subiendo' ? 'En alza' : tendencia === 'bajando' ? 'En baja' : 'Estable'}
                             </p>
                           </div>
                         )}
