@@ -26,17 +26,44 @@ interface VentaMensual {
   ingresos: number;
 }
 
-interface Prediccion {
+interface PrediccionTamano {
   unidades: number;
   ingresos_estimados: number;
+  tendencia_valor: number;
+}
+
+interface Prediccion {
+  total: {
+    unidades: number;
+    ingresos_estimados: number;
+  };
+  chico: PrediccionTamano | null;
+  grande: PrediccionTamano | null;
   tendencia: 'subiendo' | 'bajando' | 'estable';
   tendencia_valor: number;
+}
+
+interface ResumenTamano {
+  unidades: number;
+  ingresos: number;
 }
 
 interface Resumen {
   total_unidades: number;
   total_ingresos: number;
   promedio_mensual: number;
+  chico: ResumenTamano | null;
+  grande: ResumenTamano | null;
+}
+
+interface VentasResponse {
+  success: boolean;
+  tiene_dos_precios: boolean;
+  ventas_chico: VentaMensual[];
+  ventas_grande: VentaMensual[] | null;
+  ventas_total: VentaMensual[];
+  prediccion: Prediccion;
+  resumen: Resumen;
 }
 
 const fallbackImg = 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=100';
@@ -44,7 +71,10 @@ const fallbackImg = 'https://images.unsplash.com/photo-1578985545062-69928b1d958
 const SimuladorProduccion = () => {
   const [productos, setProductos] = useState<ProductoRanking[]>([]);
   const [productoSeleccionado, setProductoSeleccionado] = useState<number | null>(null);
-  const [ventas, setVentas] = useState<VentaMensual[]>([]);
+  const [tieneDosPrecios, setTieneDosPrecios] = useState(false);
+  const [ventasTotal, setVentasTotal] = useState<VentaMensual[]>([]);
+  const [ventasChico, setVentasChico] = useState<VentaMensual[]>([]);
+  const [ventasGrande, setVentasGrande] = useState<VentaMensual[]>([]);
   const [prediccion, setPrediccion] = useState<Prediccion | null>(null);
   const [resumen, setResumen] = useState<Resumen | null>(null);
   const [cargandoProductos, setCargandoProductos] = useState(true);
@@ -62,7 +92,7 @@ const SimuladorProduccion = () => {
     const cargar = async () => {
       try {
         const res = await fetch(`${API_URL}/api/simulador/productos-ranking`, { headers: authHeaders() });
-        const data = await res.json();
+        const data: { success: boolean; productos: ProductoRanking[] } = await res.json();
         if (data.success && data.productos.length > 0) {
           setProductos(data.productos);
           setProductoSeleccionado(data.productos[0].id);
@@ -80,9 +110,12 @@ const SimuladorProduccion = () => {
       setCargandoVentas(true);
       try {
         const res = await fetch(`${API_URL}/api/simulador/ventas-mensuales/${productoSeleccionado}?meses=6`, { headers: authHeaders() });
-        const data = await res.json();
+        const data: VentasResponse = await res.json();
         if (data.success) {
-          setVentas(data.ventas_mensuales);
+          setTieneDosPrecios(data.tiene_dos_precios);
+          setVentasTotal(data.ventas_total);
+          setVentasChico(data.ventas_chico);
+          setVentasGrande(data.ventas_grande || []);
           setPrediccion(data.prediccion);
           setResumen(data.resumen);
         }
@@ -94,13 +127,72 @@ const SimuladorProduccion = () => {
 
   const productoActual = productos.find(p => p.id === productoSeleccionado);
   const productosFiltrados = productos.filter(p => p.nombre.toLowerCase().includes(busqueda.toLowerCase()));
-  const maxUnidades = Math.max(...ventas.map(v => v.unidades), 1);
-
   const fmt = (n: number) => `$${n.toLocaleString('es-MX', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
 
-  const TendenciaIcon = prediccion?.tendencia === 'subiendo' ? TrendingUp : prediccion?.tendencia === 'bajando' ? TrendingDown : Minus;
-  const tendenciaColor = prediccion?.tendencia === 'subiendo' ? 'text-green-600' : prediccion?.tendencia === 'bajando' ? 'text-red-500' : 'text-gray-500';
-  const tendenciaBg = prediccion?.tendencia === 'subiendo' ? 'bg-green-50' : prediccion?.tendencia === 'bajando' ? 'bg-red-50' : 'bg-gray-50';
+  const tendencia = prediccion?.tendencia ?? 'estable';
+  const TendenciaIcon = tendencia === 'subiendo' ? TrendingUp : tendencia === 'bajando' ? TrendingDown : Minus;
+  const tendenciaColor = tendencia === 'subiendo' ? 'text-green-600' : tendencia === 'bajando' ? 'text-red-500' : 'text-gray-500';
+  const tendenciaBg = tendencia === 'subiendo' ? 'bg-green-50' : tendencia === 'bajando' ? 'bg-red-50' : 'bg-gray-50';
+
+  // Componente de grafica de barras reutilizable
+  const BarChart = ({ datos, predUnidades, color, titulo, label }: {
+    datos: VentaMensual[];
+    predUnidades: number;
+    color: 'purple' | 'green';
+    titulo: string;
+    label: string;
+  }) => {
+    const maxU = Math.max(...datos.map(v => v.unidades), predUnidades, 1);
+    const barFrom = color === 'purple' ? 'from-purple-600 to-purple-400' : 'from-green-600 to-green-400';
+    const barSolid = color === 'purple' ? 'bg-purple-400' : 'bg-green-400';
+    const predBorder = color === 'purple' ? 'border-purple-400' : 'border-green-400';
+    const predBg = color === 'purple' ? 'bg-purple-200' : 'bg-green-200';
+    const predText = color === 'purple' ? 'text-purple-500' : 'text-green-500';
+    const iconColor = color === 'purple' ? 'text-purple-500' : 'text-green-500';
+
+    return (
+      <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 flex-1">
+        <div className="flex items-center justify-between mb-6">
+          <h4 className="font-bold text-gray-800 flex items-center gap-2">
+            <Calendar size={16} className={iconColor} /> {titulo}
+          </h4>
+          <span className="text-xs text-gray-400">{label}</span>
+        </div>
+        <div className="flex items-end gap-3 h-48">
+          {datos.map((v, i) => {
+            const height = maxU > 0 ? (v.unidades / maxU) * 100 : 0;
+            const esPred = i === datos.length - 1;
+            return (
+              <div key={v.mes} className="flex-1 flex flex-col items-center gap-2">
+                <span className="text-xs font-bold text-gray-700">{v.unidades}</span>
+                <div className="w-full relative" style={{ height: '160px' }}>
+                  <div
+                    className={`absolute bottom-0 w-full rounded-t-lg transition-all duration-500 ${
+                      esPred ? barSolid : `bg-gradient-to-t ${barFrom}`
+                    }`}
+                    style={{ height: `${Math.max(height, 4)}%` }}
+                  />
+                </div>
+                <span className="text-[10px] text-gray-500 text-center leading-tight">{v.mes_label}</span>
+              </div>
+            );
+          })}
+          {predUnidades > 0 && (
+            <div className="flex-1 flex flex-col items-center gap-2">
+              <span className={`text-xs font-bold ${predText}`}>{predUnidades}</span>
+              <div className="w-full relative" style={{ height: '160px' }}>
+                <div
+                  className={`absolute bottom-0 w-full rounded-t-lg ${predBg} border-2 border-dashed ${predBorder} transition-all duration-500`}
+                  style={{ height: `${Math.max((predUnidades / maxU) * 100, 4)}%` }}
+                />
+              </div>
+              <span className={`text-[10px] ${predText} font-semibold text-center leading-tight`}>Prediccion</span>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  };
 
   if (cargandoProductos) {
     return (
@@ -124,7 +216,7 @@ const SimuladorProduccion = () => {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* ═══ COLUMNA IZQUIERDA: RANKING DE PRODUCTOS ═══ */}
+        {/* COLUMNA IZQUIERDA: RANKING DE PRODUCTOS */}
         <div className="space-y-4">
           <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
             <div className="p-4 border-b border-gray-100">
@@ -167,7 +259,7 @@ const SimuladorProduccion = () => {
           </div>
         </div>
 
-        {/* ═══ COLUMNA DERECHA: ANALISIS ═══ */}
+        {/* COLUMNA DERECHA: ANALISIS */}
         <div className="lg:col-span-2 space-y-6">
           {productoActual ? (
             <>
@@ -179,12 +271,17 @@ const SimuladorProduccion = () => {
                     onError={(e) => { (e.target as HTMLImageElement).src = fallbackImg; }} />
                   <div className="flex-1">
                     <h3 className="text-xl font-bold text-gray-800">{productoActual.nombre}</h3>
-                    <p className="text-sm text-gray-500">{productoActual.categoria} — ${parseFloat(productoActual.precio_chico).toLocaleString('es-MX')} MXN</p>
+                    <p className="text-sm text-gray-500">
+                      {productoActual.categoria} — ${parseFloat(productoActual.precio_chico).toLocaleString('es-MX')} MXN
+                      {productoActual.precio_grande && (
+                        <span> / ${parseFloat(productoActual.precio_grande).toLocaleString('es-MX')} MXN</span>
+                      )}
+                    </p>
                   </div>
                   {prediccion && (
                     <div className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-semibold ${tendenciaBg} ${tendenciaColor}`}>
                       <TendenciaIcon size={16} />
-                      {prediccion.tendencia === 'subiendo' ? 'En alza' : prediccion.tendencia === 'bajando' ? 'En baja' : 'Estable'}
+                      {tendencia === 'subiendo' ? 'En alza' : tendencia === 'bajando' ? 'En baja' : 'Estable'}
                     </div>
                   )}
                 </div>
@@ -197,6 +294,7 @@ const SimuladorProduccion = () => {
                 </div>
               ) : (
                 <>
+                  {/* 4 stat cards */}
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                     <div className="bg-white rounded-xl p-4 border border-gray-100 shadow-sm">
                       <div className="flex items-center gap-2 mb-2">
@@ -204,6 +302,9 @@ const SimuladorProduccion = () => {
                       </div>
                       <p className="text-2xl font-bold text-gray-800">{resumen?.total_unidades || 0}</p>
                       <p className="text-xs text-gray-500">Vendidos (6 meses)</p>
+                      {tieneDosPrecios && resumen?.chico && resumen?.grande && (
+                        <p className="text-[10px] text-gray-400 mt-1">Chico: {resumen.chico.unidades} | Grande: {resumen.grande.unidades}</p>
+                      )}
                     </div>
                     <div className="bg-white rounded-xl p-4 border border-gray-100 shadow-sm">
                       <div className="flex items-center gap-2 mb-2">
@@ -211,6 +312,9 @@ const SimuladorProduccion = () => {
                       </div>
                       <p className="text-2xl font-bold text-gray-800">{fmt(resumen?.total_ingresos || 0)}</p>
                       <p className="text-xs text-gray-500">Ingresos (6 meses)</p>
+                      {tieneDosPrecios && resumen?.chico && resumen?.grande && (
+                        <p className="text-[10px] text-gray-400 mt-1">Chico: {fmt(resumen.chico.ingresos)} | Grande: {fmt(resumen.grande.ingresos)}</p>
+                      )}
                     </div>
                     <div className="bg-white rounded-xl p-4 border border-gray-100 shadow-sm">
                       <div className="flex items-center gap-2 mb-2">
@@ -223,53 +327,52 @@ const SimuladorProduccion = () => {
                       <div className="flex items-center gap-2 mb-2">
                         <div className="w-8 h-8 bg-white/60 rounded-lg flex items-center justify-center"><ArrowRight size={16} className={tendenciaColor} /></div>
                       </div>
-                      <p className={`text-2xl font-bold ${tendenciaColor}`}>{prediccion?.unidades || 0}</p>
+                      <p className={`text-2xl font-bold ${tendenciaColor}`}>{prediccion?.total.unidades || 0}</p>
                       <p className="text-xs text-gray-500">Prediccion prox. mes</p>
-                    </div>
-                  </div>
-
-                  {/* Grafica de barras */}
-                  <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
-                    <div className="flex items-center justify-between mb-6">
-                      <h4 className="font-bold text-gray-800 flex items-center gap-2">
-                        <Calendar size={16} className="text-purple-500" /> Ventas Mensuales
-                      </h4>
-                      <span className="text-xs text-gray-400">Ultimos 6 meses</span>
-                    </div>
-                    <div className="flex items-end gap-3 h-48">
-                      {ventas.map((v, i) => {
-                        const height = maxUnidades > 0 ? (v.unidades / maxUnidades) * 100 : 0;
-                        const esPred = i === ventas.length - 1;
-                        return (
-                          <div key={v.mes} className="flex-1 flex flex-col items-center gap-2">
-                            <span className="text-xs font-bold text-gray-700">{v.unidades}</span>
-                            <div className="w-full relative" style={{ height: '160px' }}>
-                              <div
-                                className={`absolute bottom-0 w-full rounded-t-lg transition-all duration-500 ${
-                                  esPred ? 'bg-purple-400' : 'bg-gradient-to-t from-purple-600 to-purple-400'
-                                }`}
-                                style={{ height: `${Math.max(height, 4)}%` }}
-                              />
-                            </div>
-                            <span className="text-[10px] text-gray-500 text-center leading-tight">{v.mes_label}</span>
-                          </div>
-                        );
-                      })}
-                      {/* Barra de prediccion */}
-                      {prediccion && (
-                        <div className="flex-1 flex flex-col items-center gap-2">
-                          <span className="text-xs font-bold text-purple-500">{prediccion.unidades}</span>
-                          <div className="w-full relative" style={{ height: '160px' }}>
-                            <div
-                              className="absolute bottom-0 w-full rounded-t-lg bg-purple-200 border-2 border-dashed border-purple-400 transition-all duration-500"
-                              style={{ height: `${Math.max((prediccion.unidades / maxUnidades) * 100, 4)}%` }}
-                            />
-                          </div>
-                          <span className="text-[10px] text-purple-500 font-semibold text-center leading-tight">Prediccion</span>
-                        </div>
+                      {tieneDosPrecios && prediccion?.chico && prediccion?.grande && (
+                        <p className="text-[10px] text-gray-400 mt-1">Chico: {prediccion.chico.unidades} | Grande: {prediccion.grande.unidades}</p>
                       )}
                     </div>
                   </div>
+
+                  {/* Graficas de barras */}
+                  {tieneDosPrecios ? (
+                    <>
+                      {/* Dos graficas lado a lado para chico y grande */}
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <BarChart
+                          datos={ventasChico}
+                          predUnidades={prediccion?.chico?.unidades ?? 0}
+                          color="purple"
+                          titulo="Ventas Chico"
+                          label="Ultimos 6 meses"
+                        />
+                        <BarChart
+                          datos={ventasGrande}
+                          predUnidades={prediccion?.grande?.unidades ?? 0}
+                          color="green"
+                          titulo="Ventas Grande"
+                          label="Ultimos 6 meses"
+                        />
+                      </div>
+                      {/* Grafica total debajo */}
+                      <BarChart
+                        datos={ventasTotal}
+                        predUnidades={prediccion?.total.unidades ?? 0}
+                        color="purple"
+                        titulo="Ventas Totales"
+                        label="Chico + Grande combinados"
+                      />
+                    </>
+                  ) : (
+                    <BarChart
+                      datos={ventasTotal}
+                      predUnidades={prediccion?.total.unidades ?? 0}
+                      color="purple"
+                      titulo="Ventas Mensuales"
+                      label="Ultimos 6 meses"
+                    />
+                  )}
 
                   {/* Prediccion detallada */}
                   {prediccion && (
@@ -277,23 +380,54 @@ const SimuladorProduccion = () => {
                       <h4 className="font-bold text-gray-800 mb-4 flex items-center gap-2">
                         <TendenciaIcon size={18} className={tendenciaColor} /> Prediccion para el Proximo Mes
                       </h4>
-                      <div className="grid md:grid-cols-3 gap-4">
+                      <div className={`grid gap-4 ${tieneDosPrecios ? 'md:grid-cols-2' : 'md:grid-cols-3'}`}>
                         <div className="bg-white/60 backdrop-blur-sm rounded-xl p-4">
-                          <p className="text-xs text-gray-500 mb-1">Unidades estimadas</p>
-                          <p className="text-3xl font-bold text-gray-800">{prediccion.unidades}</p>
+                          <p className="text-xs text-gray-500 mb-1">Unidades estimadas (total)</p>
+                          <p className="text-3xl font-bold text-gray-800">{prediccion.total.unidades}</p>
+                          {tieneDosPrecios && prediccion.chico && prediccion.grande && (
+                            <p className="text-xs text-gray-400 mt-1">Chico: {prediccion.chico.unidades} | Grande: {prediccion.grande.unidades}</p>
+                          )}
                         </div>
                         <div className="bg-white/60 backdrop-blur-sm rounded-xl p-4">
-                          <p className="text-xs text-gray-500 mb-1">Ingresos estimados</p>
-                          <p className="text-3xl font-bold text-green-600">{fmt(prediccion.ingresos_estimados)}</p>
+                          <p className="text-xs text-gray-500 mb-1">Ingresos estimados (total)</p>
+                          <p className="text-3xl font-bold text-green-600">{fmt(prediccion.total.ingresos_estimados)}</p>
+                          {tieneDosPrecios && prediccion.chico && prediccion.grande && (
+                            <p className="text-xs text-gray-400 mt-1">Chico: {fmt(prediccion.chico.ingresos_estimados)} | Grande: {fmt(prediccion.grande.ingresos_estimados)}</p>
+                          )}
                         </div>
-                        <div className="bg-white/60 backdrop-blur-sm rounded-xl p-4">
-                          <p className="text-xs text-gray-500 mb-1">Tendencia</p>
-                          <p className={`text-xl font-bold ${tendenciaColor} flex items-center gap-2`}>
-                            <TendenciaIcon size={20} />
-                            {prediccion.tendencia === 'subiendo' ? `+${prediccion.tendencia_valor} unidades` : prediccion.tendencia === 'bajando' ? `${prediccion.tendencia_valor} unidades` : 'Sin cambio'}
-                          </p>
-                        </div>
+                        {!tieneDosPrecios && (
+                          <div className="bg-white/60 backdrop-blur-sm rounded-xl p-4">
+                            <p className="text-xs text-gray-500 mb-1">Tendencia</p>
+                            <p className={`text-xl font-bold ${tendenciaColor} flex items-center gap-2`}>
+                              <TendenciaIcon size={20} />
+                              {tendencia === 'subiendo' ? `+${prediccion.tendencia_valor} unidades` : tendencia === 'bajando' ? `${prediccion.tendencia_valor} unidades` : 'Sin cambio'}
+                            </p>
+                          </div>
+                        )}
                       </div>
+                      {/* Tendencias por tamano cuando tiene dos precios */}
+                      {tieneDosPrecios && prediccion.chico && prediccion.grande && (
+                        <div className="grid md:grid-cols-2 gap-4 mt-4">
+                          <div className="bg-white/60 backdrop-blur-sm rounded-xl p-4">
+                            <p className="text-xs text-gray-500 mb-1">Tendencia Chico</p>
+                            <p className={`text-lg font-bold flex items-center gap-2 ${
+                              prediccion.chico.tendencia_valor > 0 ? 'text-green-600' : prediccion.chico.tendencia_valor < 0 ? 'text-red-500' : 'text-gray-500'
+                            }`}>
+                              {prediccion.chico.tendencia_valor > 0 ? <TrendingUp size={18} /> : prediccion.chico.tendencia_valor < 0 ? <TrendingDown size={18} /> : <Minus size={18} />}
+                              {prediccion.chico.tendencia_valor > 0 ? `+${prediccion.chico.tendencia_valor}` : prediccion.chico.tendencia_valor} unidades
+                            </p>
+                          </div>
+                          <div className="bg-white/60 backdrop-blur-sm rounded-xl p-4">
+                            <p className="text-xs text-gray-500 mb-1">Tendencia Grande</p>
+                            <p className={`text-lg font-bold flex items-center gap-2 ${
+                              prediccion.grande.tendencia_valor > 0 ? 'text-green-600' : prediccion.grande.tendencia_valor < 0 ? 'text-red-500' : 'text-gray-500'
+                            }`}>
+                              {prediccion.grande.tendencia_valor > 0 ? <TrendingUp size={18} /> : prediccion.grande.tendencia_valor < 0 ? <TrendingDown size={18} /> : <Minus size={18} />}
+                              {prediccion.grande.tendencia_valor > 0 ? `+${prediccion.grande.tendencia_valor}` : prediccion.grande.tendencia_valor} unidades
+                            </p>
+                          </div>
+                        </div>
+                      )}
                       <p className="text-xs text-gray-400 mt-4">
                         Basado en el promedio y tendencia de los ultimos 3 meses. La prediccion es una estimacion y puede variar.
                       </p>
@@ -305,24 +439,56 @@ const SimuladorProduccion = () => {
                     <div className="px-6 py-4 border-b border-gray-100">
                       <h4 className="font-bold text-gray-800">Detalle por Mes</h4>
                     </div>
-                    <table className="w-full">
-                      <thead>
-                        <tr className="bg-gray-50 border-b border-gray-100">
-                          <th className="text-left px-6 py-3 text-xs font-semibold text-gray-500 uppercase">Mes</th>
-                          <th className="text-right px-6 py-3 text-xs font-semibold text-gray-500 uppercase">Unidades</th>
-                          <th className="text-right px-6 py-3 text-xs font-semibold text-gray-500 uppercase">Ingresos</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-gray-50">
-                        {ventas.map(v => (
-                          <tr key={v.mes} className="hover:bg-gray-50/50">
-                            <td className="px-6 py-3 text-sm font-medium text-gray-700 capitalize">{v.mes_label}</td>
-                            <td className="px-6 py-3 text-sm text-right font-semibold text-gray-800">{v.unidades}</td>
-                            <td className="px-6 py-3 text-sm text-right font-semibold text-green-600">{fmt(v.ingresos)}</td>
+                    <div className="overflow-x-auto">
+                      <table className="w-full">
+                        <thead>
+                          <tr className="bg-gray-50 border-b border-gray-100">
+                            <th className="text-left px-6 py-3 text-xs font-semibold text-gray-500 uppercase">Mes</th>
+                            {tieneDosPrecios ? (
+                              <>
+                                <th className="text-right px-4 py-3 text-xs font-semibold text-purple-500 uppercase">Uds. Chico</th>
+                                <th className="text-right px-4 py-3 text-xs font-semibold text-purple-500 uppercase">Ing. Chico</th>
+                                <th className="text-right px-4 py-3 text-xs font-semibold text-green-500 uppercase">Uds. Grande</th>
+                                <th className="text-right px-4 py-3 text-xs font-semibold text-green-500 uppercase">Ing. Grande</th>
+                                <th className="text-right px-6 py-3 text-xs font-semibold text-gray-500 uppercase">Total Uds.</th>
+                                <th className="text-right px-6 py-3 text-xs font-semibold text-gray-500 uppercase">Total Ing.</th>
+                              </>
+                            ) : (
+                              <>
+                                <th className="text-right px-6 py-3 text-xs font-semibold text-gray-500 uppercase">Unidades</th>
+                                <th className="text-right px-6 py-3 text-xs font-semibold text-gray-500 uppercase">Ingresos</th>
+                              </>
+                            )}
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                        </thead>
+                        <tbody className="divide-y divide-gray-50">
+                          {ventasTotal.map((v, idx) => {
+                            const vc = ventasChico[idx];
+                            const vg = ventasGrande[idx];
+                            return (
+                              <tr key={v.mes} className="hover:bg-gray-50/50">
+                                <td className="px-6 py-3 text-sm font-medium text-gray-700 capitalize">{v.mes_label}</td>
+                                {tieneDosPrecios ? (
+                                  <>
+                                    <td className="px-4 py-3 text-sm text-right font-semibold text-purple-600">{vc?.unidades ?? 0}</td>
+                                    <td className="px-4 py-3 text-sm text-right text-purple-500">{fmt(vc?.ingresos ?? 0)}</td>
+                                    <td className="px-4 py-3 text-sm text-right font-semibold text-green-600">{vg?.unidades ?? 0}</td>
+                                    <td className="px-4 py-3 text-sm text-right text-green-500">{fmt(vg?.ingresos ?? 0)}</td>
+                                    <td className="px-6 py-3 text-sm text-right font-bold text-gray-800">{v.unidades}</td>
+                                    <td className="px-6 py-3 text-sm text-right font-bold text-gray-800">{fmt(v.ingresos)}</td>
+                                  </>
+                                ) : (
+                                  <>
+                                    <td className="px-6 py-3 text-sm text-right font-semibold text-gray-800">{v.unidades}</td>
+                                    <td className="px-6 py-3 text-sm text-right font-semibold text-green-600">{fmt(v.ingresos)}</td>
+                                  </>
+                                )}
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
                   </div>
                 </>
               )}
