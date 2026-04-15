@@ -29,7 +29,11 @@ interface VentaMensual {
 interface PrediccionTamano {
   unidades: number;
   ingresos_estimados: number;
-  tendencia_valor: number;
+  K: number;
+  promedio: number;
+  moda: number;
+  T0: number;
+  Tf: number;
 }
 
 interface Prediccion {
@@ -41,6 +45,7 @@ interface Prediccion {
   grande: PrediccionTamano | null;
   tendencia: 'subiendo' | 'bajando' | 'estable';
   tendencia_valor: number;
+  K_total: number;
 }
 
 interface ResumenTamano {
@@ -52,6 +57,7 @@ interface Resumen {
   total_unidades: number;
   total_ingresos: number;
   promedio_mensual: number;
+  moda_mensual: number;
   chico: ResumenTamano | null;
   grande: ResumenTamano | null;
 }
@@ -406,30 +412,44 @@ const SimuladorProduccion = () => {
                         )}
                       </div>
                       {/* Tendencias por tamano cuando tiene dos precios */}
+                      {/* Modelo matemático */}
+                      <div className="grid md:grid-cols-3 gap-3 mt-4">
+                        <div className="bg-white/60 backdrop-blur-sm rounded-xl p-4">
+                          <p className="text-xs text-gray-500 mb-1">Constante K (total)</p>
+                          <p className={`text-lg font-bold font-mono ${prediccion.K_total > 0 ? 'text-green-600' : prediccion.K_total < 0 ? 'text-red-500' : 'text-gray-500'}`}>
+                            {prediccion.K_total > 0 ? '+' : ''}{prediccion.K_total}
+                          </p>
+                          <p className="text-[10px] text-gray-400 mt-1">{prediccion.K_total > 0 ? 'Crecimiento exponencial' : prediccion.K_total < 0 ? 'Decrecimiento exponencial' : 'Sin cambio'}</p>
+                        </div>
+                        <div className="bg-white/60 backdrop-blur-sm rounded-xl p-4">
+                          <p className="text-xs text-gray-500 mb-1">Promedio mensual</p>
+                          <p className="text-lg font-bold text-gray-800">{resumen?.promedio_mensual} uds</p>
+                          <p className="text-[10px] text-gray-400 mt-1">x̄ = Σ Tᵢ / n</p>
+                        </div>
+                        <div className="bg-white/60 backdrop-blur-sm rounded-xl p-4">
+                          <p className="text-xs text-gray-500 mb-1">Moda mensual</p>
+                          <p className="text-lg font-bold text-gray-800">{resumen?.moda_mensual} uds</p>
+                          <p className="text-[10px] text-gray-400 mt-1">Valor mas frecuente</p>
+                        </div>
+                      </div>
                       {tieneDosPrecios && prediccion.chico && prediccion.grande && (
-                        <div className="grid md:grid-cols-2 gap-4 mt-4">
-                          <div className="bg-white/60 backdrop-blur-sm rounded-xl p-4">
-                            <p className="text-xs text-gray-500 mb-1">Tendencia Chico</p>
-                            <p className={`text-lg font-bold flex items-center gap-2 ${
-                              prediccion.chico.tendencia_valor > 0 ? 'text-green-600' : prediccion.chico.tendencia_valor < 0 ? 'text-red-500' : 'text-gray-500'
-                            }`}>
-                              {prediccion.chico.tendencia_valor > 0 ? <TrendingUp size={18} /> : prediccion.chico.tendencia_valor < 0 ? <TrendingDown size={18} /> : <Minus size={18} />}
-                              {prediccion.chico.tendencia_valor > 0 ? `+${prediccion.chico.tendencia_valor}` : prediccion.chico.tendencia_valor} unidades
+                        <div className="grid md:grid-cols-2 gap-3 mt-3">
+                          <div className="bg-white/60 backdrop-blur-sm rounded-xl p-3">
+                            <p className="text-xs text-gray-500 mb-1">K Chico</p>
+                            <p className={`text-sm font-bold font-mono ${prediccion.chico.K > 0 ? 'text-green-600' : prediccion.chico.K < 0 ? 'text-red-500' : 'text-gray-500'}`}>
+                              {prediccion.chico.K > 0 ? '+' : ''}{prediccion.chico.K}
                             </p>
                           </div>
-                          <div className="bg-white/60 backdrop-blur-sm rounded-xl p-4">
-                            <p className="text-xs text-gray-500 mb-1">Tendencia Grande</p>
-                            <p className={`text-lg font-bold flex items-center gap-2 ${
-                              prediccion.grande.tendencia_valor > 0 ? 'text-green-600' : prediccion.grande.tendencia_valor < 0 ? 'text-red-500' : 'text-gray-500'
-                            }`}>
-                              {prediccion.grande.tendencia_valor > 0 ? <TrendingUp size={18} /> : prediccion.grande.tendencia_valor < 0 ? <TrendingDown size={18} /> : <Minus size={18} />}
-                              {prediccion.grande.tendencia_valor > 0 ? `+${prediccion.grande.tendencia_valor}` : prediccion.grande.tendencia_valor} unidades
+                          <div className="bg-white/60 backdrop-blur-sm rounded-xl p-3">
+                            <p className="text-xs text-gray-500 mb-1">K Grande</p>
+                            <p className={`text-sm font-bold font-mono ${prediccion.grande.K > 0 ? 'text-green-600' : prediccion.grande.K < 0 ? 'text-red-500' : 'text-gray-500'}`}>
+                              {prediccion.grande.K > 0 ? '+' : ''}{prediccion.grande.K}
                             </p>
                           </div>
                         </div>
                       )}
                       <p className="text-xs text-gray-400 mt-4">
-                        Basado en el promedio y tendencia de los ultimos 3 meses. La prediccion es una estimacion y puede variar.
+                        Modelo: dT/dt = KT → T(t) = T₀ · e^(Kt). K = ln(T_f / T₀) / n. La prediccion es una estimacion basada en el modelo exponencial.
                       </p>
                     </div>
                   )}
