@@ -188,6 +188,8 @@ const GestionContenido = () => {
   const [faqEditando, setFaqEditando] = useState<number | null>(null);
   const [faqNueva, setFaqNueva] = useState(false);
   const [faqDraft, setFaqDraft] = useState<PreguntaFAQ>({ categoria: '', pregunta: '', respuesta: '' });
+  const [faqNuevaCategoria, setFaqNuevaCategoria] = useState(false);
+  const [faqNuevaCatInput, setFaqNuevaCatInput] = useState('');
 
   // Nosotros - nuevo valor
   const [nuevoValor, setNuevoValor] = useState('');
@@ -660,22 +662,60 @@ const GestionContenido = () => {
                 </h4>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                   <div>
-                    <select
-                      value={faqDraft.categoria}
-                      onChange={e => {
-                        if (e.target.value === '__nueva__') {
-                          const nueva = prompt('Nombre de la nueva categoría:');
-                          if (nueva && nueva.trim()) setFaqDraft(p => ({ ...p, categoria: nueva.trim() }));
-                        } else {
-                          setFaqDraft(p => ({ ...p, categoria: e.target.value }));
-                        }
-                      }}
-                      className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-purple-500 cursor-pointer"
-                    >
-                      <option value="">Seleccionar categoría</option>
-                      {categoriasUnicas.map(c => <option key={c} value={c}>{c}</option>)}
-                      <option value="__nueva__">+ Agregar nueva categoría</option>
-                    </select>
+                    {faqNuevaCategoria ? (
+                      <div className="flex gap-2">
+                        <input
+                          type="text"
+                          value={faqNuevaCatInput}
+                          onChange={e => setFaqNuevaCatInput(e.target.value)}
+                          onKeyDown={e => {
+                            if (e.key === 'Enter' && faqNuevaCatInput.trim()) {
+                              setFaqDraft(p => ({ ...p, categoria: faqNuevaCatInput.trim() }));
+                              setFaqNuevaCategoria(false);
+                              setFaqNuevaCatInput('');
+                            }
+                          }}
+                          placeholder="Nombre de la categoría..."
+                          autoFocus
+                          className="flex-1 px-3 py-2 border border-purple-300 rounded-lg text-sm focus:outline-none focus:border-purple-500"
+                        />
+                        <button
+                          onClick={() => {
+                            if (faqNuevaCatInput.trim()) {
+                              setFaqDraft(p => ({ ...p, categoria: faqNuevaCatInput.trim() }));
+                              setFaqNuevaCategoria(false);
+                              setFaqNuevaCatInput('');
+                            }
+                          }}
+                          className="px-3 py-2 bg-purple-600 text-white rounded-lg text-sm hover:bg-purple-700"
+                        >
+                          <Check size={14} />
+                        </button>
+                        <button
+                          onClick={() => { setFaqNuevaCategoria(false); setFaqNuevaCatInput(''); }}
+                          className="px-3 py-2 bg-gray-100 text-gray-600 rounded-lg text-sm hover:bg-gray-200"
+                        >
+                          <X size={14} />
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="flex gap-2">
+                        <select
+                          value={faqDraft.categoria}
+                          onChange={e => setFaqDraft(p => ({ ...p, categoria: e.target.value }))}
+                          className="flex-1 px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-purple-500 cursor-pointer"
+                        >
+                          <option value="">Seleccionar categoría</option>
+                          {categoriasUnicas.map(c => <option key={c} value={c}>{c}</option>)}
+                        </select>
+                        <button
+                          onClick={() => setFaqNuevaCategoria(true)}
+                          className="px-3 py-2 text-purple-600 bg-purple-50 border border-purple-200 rounded-lg text-xs font-medium hover:bg-purple-100 whitespace-nowrap"
+                        >
+                          <Plus size={14} />
+                        </button>
+                      </div>
+                    )}
                   </div>
                   <input
                     type="text"
