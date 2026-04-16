@@ -85,6 +85,7 @@ const DetalleProductoCliente = () => {
   const [resenasLocales, setResenasLocales] = useState<Resena[]>([]);
   const yaReseno = resenaEnviada || resenasLocales.length > 0;
   const [editandoResena, setEditandoResena] = useState(false);
+  const [resenaEditandoId, setResenaEditandoId] = useState<number | null>(null);
 
   const [likesData, setLikesData] = useState<Record<string, boolean>>({});
   const [likesExtra, setLikesExtra] = useState<Record<string, number>>({});
@@ -113,6 +114,7 @@ const DetalleProductoCliente = () => {
       setResenaTitulo(r.titulo);
       setResenaComentario(r.comentario);
       setEditandoResena(true);
+      setResenaEditandoId(r.id || null);
       setMostrarFormResena(true);
       setResenaEnviada(false);
       setTimeout(() => document.getElementById('form-resena-inline')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 100);
@@ -130,8 +132,12 @@ const DetalleProductoCliente = () => {
     if (resenaComentario.trim().length < 10) { setResenaError('Tu opinión debe tener al menos 10 caracteres'); return; }
 
     try {
-      const res = await fetch(`${API_URL}/api/resenas`, {
-        method: 'POST', headers: authHeaders(),
+      const url = editandoResena && resenaEditandoId
+        ? `${API_URL}/api/resenas/${resenaEditandoId}`
+        : `${API_URL}/api/resenas`;
+      const method = editandoResena && resenaEditandoId ? 'PUT' : 'POST';
+      const res = await fetch(url, {
+        method, headers: authHeaders(),
         body: JSON.stringify({ producto_id: Number(id), rating: resenaCalificacion, titulo: resenaTitulo || null, comentario: resenaComentario })
       });
       const data = await res.json();
