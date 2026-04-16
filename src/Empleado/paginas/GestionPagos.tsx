@@ -222,7 +222,7 @@ const GestionPagos = () => {
                       <p className="text-xs text-gray-500">Ref. Stripe</p>
                       <button onClick={(e) => { e.stopPropagation(); copiarStripe(pago.stripe_payment_id); }}
                         className="flex items-center gap-1.5 text-sm font-mono text-gray-600 hover:text-pier-verde transition-colors" title="Copiar referencia">
-                        {pago.stripe_payment_id.slice(0, 16)}... <Copy size={12} />
+                        {(pago.stripe_payment_id || '').slice(0, 16)}... <Copy size={12} />
                       </button>
                     </div>
                   </div>
@@ -231,7 +231,7 @@ const GestionPagos = () => {
                   <div>
                     <p className="text-xs font-semibold text-gray-500 mb-2 flex items-center gap-1.5"><Package size={13} /> Productos del pedido</p>
                     <div className="bg-white rounded-lg border border-gray-100 overflow-hidden">
-                      {pago.productos.map((prod, i) => (
+                      {(pago.productos || []).map((prod, i) => (
                         <div key={i} className={`flex items-center justify-between px-4 py-2.5 ${i > 0 ? 'border-t border-gray-50' : ''}`}>
                           <div className="flex items-center gap-2">
                             <span className="text-xs text-gray-400">{prod.cantidad}x</span>
