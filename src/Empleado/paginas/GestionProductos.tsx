@@ -249,6 +249,7 @@ const GestionProductos = () => {
           categoria_id: p.categoria_id || 0, categoria: p.categoria || '',
           precio_chico: parseFloat(String(p.precio_chico)), precio_grande: p.precio_grande ? parseFloat(String(p.precio_grande)) : null,
           imagen_url: p.imagen_url || '', imagenes: p.imagenes || null, sabor: p.sabor || '', tamano: p.tamano || '', tipo: p.tipo || '',
+          stock_online: parseInt(String(p.stock_online || 0)),
           popular: Boolean(p.popular), activo: Boolean(p.activo), es_nuevo: Boolean(p.es_nuevo),
           fecha_nuevo_expira: p.fecha_nuevo_expira ? String(p.fecha_nuevo_expira) : null,
           created_at: String(p.created_at), updated_at: String(p.updated_at),
