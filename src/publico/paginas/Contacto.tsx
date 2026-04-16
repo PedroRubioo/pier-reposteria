@@ -434,7 +434,7 @@ const Contacto: React.FC = () => {
                 <div className="bg-white rounded-2xl shadow-xl overflow-hidden">
                   <div className="px-4 py-3 bg-pier-dorado text-white flex items-center gap-2">
                     <MapPin size={16} />
-                    <span className="text-sm font-semibold">Pier Repostería — Sucursal Principal</span>
+                    <span className="text-sm font-semibold">Pier Repostería — Sucursal Tahuizan</span>
                   </div>
                   <div className="h-[300px]">
                     <iframe
@@ -445,7 +445,7 @@ const Contacto: React.FC = () => {
                       allowFullScreen
                       loading="lazy"
                       referrerPolicy="no-referrer-when-downgrade"
-                      title="Pier Repostería Sucursal Principal"
+                      title="Pier Repostería Sucursal Tahuizan"
                     ></iframe>
                   </div>
                 </div>
