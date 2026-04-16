@@ -28,7 +28,7 @@ interface Pago {
   descuento: number;
   monto_total: number;
   estado: 'pagado' | 'pendiente' | 'fallido' | 'reembolsado';
-  productos: ProductoPago[];
+  productos: ProductoPago[] | null;
   codigo_descuento: string | null;
   created_at: string;
   reembolsado_at: string | null;
@@ -69,7 +69,7 @@ const GestionPagos = () => {
             cliente_email: p.cliente_email || '', monto_subtotal: parseFloat(String(p.total || 0)),
             monto_total: Number(p.monto_pago || p.total) || 0, estado: p.estado_pago || 'pendiente',
             metodo_pago: String(p.metodo_pago || 'tarjeta'), stripe_payment_id: p.stripe_payment_id || null,
-            created_at: String(p.created_at || ''), updated_at: String(p.updated_at || ''), productos: [],
+            created_at: String(p.created_at || ''), updated_at: String(p.updated_at || ''), productos: null,
           })));
         }
       } catch { console.error('Error cargando pagos'); }
@@ -77,6 +77,18 @@ const GestionPagos = () => {
     };
     cargar();
   }, []);
+
+  const cargarProductosPago = async (pedidoId: number) => {
+    try {
+      const res = await fetch(`${API_URL}/api/pedidos/${pedidoId}`, { headers: authHeaders() });
+      const data = await res.json();
+      if (data.success && data.items) {
+        setPagos(prev => prev.map(p => p.id === pedidoId ? { ...p, productos: data.items.map((item: Record<string, string | number>) => ({
+          nombre: item.nombre_producto || '', cantidad: Number(item.cantidad) || 1, subtotal: Number(item.subtotal) || 0,
+        })) } : p));
+      }
+    } catch { /* silenciar */ }
+  };
 
   const [busqueda, setBusqueda] = useState('');
   const [filtroEstado, setFiltroEstado] = useState('todos');
@@ -178,7 +190,7 @@ const GestionPagos = () => {
             <div key={pago.id} className={`bg-white rounded-xl border shadow-sm overflow-hidden ${
               pago.estado === 'fallido' ? 'border-red-100' : pago.estado === 'reembolsado' ? 'border-purple-100' : 'border-gray-100'
             }`}>
-              <div className="flex items-center justify-between p-4 cursor-pointer hover:bg-gray-50" onClick={() => setExpandido(isExp ? null : pago.id)}>
+              <div className="flex items-center justify-between p-4 cursor-pointer hover:bg-gray-50" onClick={() => { setExpandido(isExp ? null : pago.id); if (!isExp && !pago.productos) cargarProductosPago(pago.id); }}>
                 <div className="flex items-center gap-4">
                   <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${
                     pago.estado === 'pagado' ? 'bg-green-50' : pago.estado === 'pendiente' ? 'bg-yellow-50' : pago.estado === 'reembolsado' ? 'bg-purple-50' : 'bg-red-50'
@@ -231,7 +243,11 @@ const GestionPagos = () => {
                   <div>
                     <p className="text-xs font-semibold text-gray-500 mb-2 flex items-center gap-1.5"><Package size={13} /> Productos del pedido</p>
                     <div className="bg-white rounded-lg border border-gray-100 overflow-hidden">
-                      {(pago.productos || []).map((prod, i) => (
+                      {!pago.productos ? (
+                        <div className="px-4 py-3 text-sm text-gray-400">Cargando productos...</div>
+                      ) : pago.productos.length === 0 ? (
+                        <div className="px-4 py-3 text-sm text-gray-400">Sin productos registrados</div>
+                      ) : pago.productos.map((prod, i) => (
                         <div key={i} className={`flex items-center justify-between px-4 py-2.5 ${i > 0 ? 'border-t border-gray-50' : ''}`}>
                           <div className="flex items-center gap-2">
                             <span className="text-xs text-gray-400">{prod.cantidad}x</span>
