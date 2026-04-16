@@ -286,7 +286,7 @@ export const CafeScrollAnimado3D = () => {
         overflow: 'clip',
       }}
     >
-      <div ref={stickyRef} className="h-screen w-full" style={{ clipPath: 'inset(0)', overflow: 'clip' }}>
+      <div ref={stickyRef} className="h-screen w-full" style={{ overflow: 'hidden' }}>
         <div className="relative h-full w-full flex items-center justify-center">
 
           {/* Canvas 3D */}
@@ -297,7 +297,7 @@ export const CafeScrollAnimado3D = () => {
             <div className="w-full h-full max-w-[900px] max-h-[900px]">
               <Canvas
                 camera={{ position: [0, 0.2, 6], fov: 50 }}
-                dpr={[1, 1.5]}
+                dpr={[1, 1.2]}
                 gl={{
                   alpha: true,
                   antialias: true,
@@ -308,11 +308,9 @@ export const CafeScrollAnimado3D = () => {
                 onCreated={({ gl }) => gl.setClearColor(0x000000, 0)}
                 frameloop={isVisible ? 'always' : 'never'}
               >
-                {/* ✅ 4 luces en vez de 7 */}
-                <ambientLight intensity={2} />
-                <directionalLight position={[10, 10, 5]} intensity={2.5} />
-                <directionalLight position={[-8, 8, -5]} intensity={1.8} />
-                <directionalLight position={[0, -5, 5]} intensity={0.8} />
+                <ambientLight intensity={2.5} />
+                <directionalLight position={[10, 10, 5]} intensity={2} />
+                <directionalLight position={[-5, 5, -5]} intensity={1.5} />
 
                 <Suspense fallback={<LoadingFallback />}>
                   <ModeloCafe
