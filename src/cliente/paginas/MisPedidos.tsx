@@ -31,7 +31,7 @@ const MisPedidos = () => {
   const [cargando, setCargando] = useState(true);
   const [filtroEstado, setFiltroEstado] = useState<string>('todos');
   const [pedidoExpandido, setPedidoExpandido] = useState<number | null>(null);
-  const [visibleSections, setVisibleSections] = useState<Set<string>>(new Set());
+  const [visibleSections, setVisibleSections] = useState<Set<string>>(new Set(['pedidos']));
 
   const getToken = () => localStorage.getItem('pierreposteria_token');
   const authHeaders = () => ({ 'Authorization': `Bearer ${getToken()}`, 'Content-Type': 'application/json' });
