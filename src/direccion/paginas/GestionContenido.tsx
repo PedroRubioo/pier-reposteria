@@ -376,8 +376,9 @@ const GestionContenido = () => {
   // ── FAQ helpers ──
 
   const agregarPregunta = async () => {
-    if (!faqDraft.pregunta.trim() || !faqDraft.respuesta.trim()) return;
-    const nuevasPreguntas = [...faq.preguntas, { ...faqDraft, categoria: faqDraft.categoria || 'General' }];
+    if (!faqDraft.categoria.trim()) { mostrarToast('Selecciona una categoría', 'error'); return; }
+    if (!faqDraft.pregunta.trim() || !faqDraft.respuesta.trim()) { mostrarToast('Pregunta y respuesta son requeridas', 'error'); return; }
+    const nuevasPreguntas = [...faq.preguntas, { ...faqDraft }];
     setFaq({ preguntas: nuevasPreguntas });
     setFaqDraft({ categoria: '', pregunta: '', respuesta: '' });
     setFaqNueva(false);
