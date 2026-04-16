@@ -373,27 +373,32 @@ const GestionContenido = () => {
 
   // ── FAQ helpers ──
 
-  const agregarPregunta = () => {
+  const agregarPregunta = async () => {
     if (!faqDraft.pregunta.trim() || !faqDraft.respuesta.trim()) return;
-    setFaq(prev => ({
-      preguntas: [...prev.preguntas, { ...faqDraft, categoria: faqDraft.categoria || 'General' }],
-    }));
+    const nuevasPreguntas = [...faq.preguntas, { ...faqDraft, categoria: faqDraft.categoria || 'General' }];
+    setFaq({ preguntas: nuevasPreguntas });
     setFaqDraft({ categoria: '', pregunta: '', respuesta: '' });
     setFaqNueva(false);
+    // Auto-guardar
+    const ok = await putClave('faq', 'preguntas', nuevasPreguntas);
+    mostrarToast(ok ? 'Pregunta agregada y guardada' : 'Error al guardar', ok ? 'exito' : 'error');
   };
 
-  const actualizarPregunta = (idx: number) => {
-    setFaq(prev => ({
-      preguntas: prev.preguntas.map((p, i) => i === idx ? { ...faqDraft } : p),
-    }));
+  const actualizarPregunta = async (idx: number) => {
+    const nuevasPreguntas = faq.preguntas.map((p, i) => i === idx ? { ...faqDraft } : p);
+    setFaq({ preguntas: nuevasPreguntas });
     setFaqEditando(null);
     setFaqDraft({ categoria: '', pregunta: '', respuesta: '' });
+    // Auto-guardar
+    const ok = await putClave('faq', 'preguntas', nuevasPreguntas);
+    mostrarToast(ok ? 'Pregunta actualizada' : 'Error al guardar', ok ? 'exito' : 'error');
   };
 
-  const eliminarPregunta = (idx: number) => {
-    setFaq(prev => ({
-      preguntas: prev.preguntas.filter((_, i) => i !== idx),
-    }));
+  const eliminarPregunta = async (idx: number) => {
+    const nuevasPreguntas = faq.preguntas.filter((_, i) => i !== idx);
+    setFaq({ preguntas: nuevasPreguntas });
+    const ok = await putClave('faq', 'preguntas', nuevasPreguntas);
+    mostrarToast(ok ? 'Pregunta eliminada' : 'Error al guardar', ok ? 'exito' : 'error');
   };
 
   const categoriasUnicas = [...new Set(faq.preguntas.map(p => p.categoria || 'General'))];
@@ -654,13 +659,24 @@ const GestionContenido = () => {
                   {faqNueva ? 'Nueva Pregunta' : 'Editar Pregunta'}
                 </h4>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                  <input
-                    type="text"
-                    value={faqDraft.categoria}
-                    onChange={e => setFaqDraft(p => ({ ...p, categoria: e.target.value }))}
-                    className="px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-purple-500"
-                    placeholder="Categoría (ej: Pedidos)"
-                  />
+                  <div>
+                    <select
+                      value={faqDraft.categoria}
+                      onChange={e => {
+                        if (e.target.value === '__nueva__') {
+                          const nueva = prompt('Nombre de la nueva categoría:');
+                          if (nueva && nueva.trim()) setFaqDraft(p => ({ ...p, categoria: nueva.trim() }));
+                        } else {
+                          setFaqDraft(p => ({ ...p, categoria: e.target.value }));
+                        }
+                      }}
+                      className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-purple-500 cursor-pointer"
+                    >
+                      <option value="">Seleccionar categoría</option>
+                      {categoriasUnicas.map(c => <option key={c} value={c}>{c}</option>)}
+                      <option value="__nueva__">+ Agregar nueva categoría</option>
+                    </select>
+                  </div>
                   <input
                     type="text"
                     value={faqDraft.pregunta}
