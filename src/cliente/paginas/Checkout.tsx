@@ -317,20 +317,17 @@ const Checkout = () => {
                 <div className="grid md:grid-cols-2 gap-6 mb-6">
                   <div>
                     <label className="block text-sm font-semibold text-gray-700 mb-2">Fecha de recolección *</label>
-                    <select name="fecha" value={datosRecoleccion.fecha} onChange={handleRecoleccionChange}
-                      className={`w-full px-4 py-3 border-2 rounded-lg focus:outline-none transition-all ${erroresRecoleccion.fecha ? 'border-red-400 focus:border-red-500' : 'border-gray-200 focus:border-pier-verde'}`}>
-                      <option value="">Selecciona una fecha</option>
-                      {fechasDisponibles.map(fecha => <option key={fecha} value={fecha}>{formatearFecha(fecha)}</option>)}
-                    </select>
+                    <input type="date" name="fecha" value={datosRecoleccion.fecha} onChange={handleRecoleccionChange}
+                      min={fechasDisponibles[0]} max={fechasDisponibles[fechasDisponibles.length - 1]}
+                      className={`w-full px-4 py-3 border-2 rounded-lg focus:outline-none transition-all cursor-pointer ${erroresRecoleccion.fecha ? 'border-red-400 focus:border-red-500' : 'border-gray-200 focus:border-pier-verde'}`} />
                     <CampoError mensaje={erroresRecoleccion.fecha} />
                   </div>
                   <div>
                     <label className="block text-sm font-semibold text-gray-700 mb-2">Hora de recolección *</label>
-                    <select name="hora" value={datosRecoleccion.hora} onChange={handleRecoleccionChange}
-                      className={`w-full px-4 py-3 border-2 rounded-lg focus:outline-none transition-all ${erroresRecoleccion.hora ? 'border-red-400 focus:border-red-500' : 'border-gray-200 focus:border-pier-verde'}`}>
-                      <option value="">Selecciona una hora</option>
-                      {horariosDisponibles.map(hora => <option key={hora} value={hora}>{hora} hrs</option>)}
-                    </select>
+                    <input type="time" name="hora" value={datosRecoleccion.hora} onChange={handleRecoleccionChange}
+                      min="09:00" max="19:00" step="3600"
+                      className={`w-full px-4 py-3 border-2 rounded-lg focus:outline-none transition-all cursor-pointer ${erroresRecoleccion.hora ? 'border-red-400 focus:border-red-500' : 'border-gray-200 focus:border-pier-verde'}`} />
+                    <p className="text-xs text-gray-400 mt-1">Horario: 9:00 AM - 7:00 PM</p>
                     <CampoError mensaje={erroresRecoleccion.hora} />
                   </div>
                 </div>
