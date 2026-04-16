@@ -8,6 +8,24 @@ import producto3 from '../assets/imgStatic/productos/producto3.jpg';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
+interface EstadisticaConfig {
+  numero: string;
+  label: string;
+}
+
+interface TimelineConfig {
+  year: string;
+  title: string;
+  description: string;
+}
+
+interface MiembroEquipoConfig {
+  name: string;
+  role: string;
+  description: string;
+  emoji: string;
+}
+
 interface NosotrosConfig {
   historia: {
     titulo: string;
@@ -16,6 +34,9 @@ interface NosotrosConfig {
   };
   mision: string;
   valores: string[];
+  estadisticas: EstadisticaConfig[];
+  timeline: TimelineConfig[];
+  equipo: MiembroEquipoConfig[];
 }
 
 const DEFAULT_CONFIG: NosotrosConfig = {
@@ -25,7 +46,10 @@ const DEFAULT_CONFIG: NosotrosConfig = {
     fundacion: '2009'
   },
   mision: 'En Pier Repostería, nuestra misión es crear experiencias memorables a través de productos artesanales de la más alta calidad. Cada pastel, cada postre y cada bebida son elaborados con dedicación y amor, utilizando los mejores ingredientes.',
-  valores: ['Pasión', 'Calidad', 'Comunidad', 'Innovación']
+  valores: ['Pasión', 'Calidad', 'Comunidad', 'Innovación'],
+  estadisticas: [],
+  timeline: [],
+  equipo: [],
 };
 
 const VALUE_ICONS = [
@@ -48,9 +72,18 @@ const Nosotros: React.FC = () => {
     const fetchConfig = async () => {
       try {
         const res = await fetch(`${API_URL}/api/configuracion/nosotros`);
-        const data = await res.json() as { success: boolean; config: NosotrosConfig };
+        const data = await res.json() as { success: boolean; config: Partial<NosotrosConfig> };
         if (data.success && data.config) {
-          setConfig(data.config);
+          setConfig(prev => ({
+            ...prev,
+            ...data.config,
+            historia: data.config.historia
+              ? { ...prev.historia, ...data.config.historia }
+              : prev.historia,
+            estadisticas: Array.isArray(data.config.estadisticas) ? data.config.estadisticas : prev.estadisticas,
+            timeline: Array.isArray(data.config.timeline) ? data.config.timeline : prev.timeline,
+            equipo: Array.isArray(data.config.equipo) ? data.config.equipo : prev.equipo,
+          }));
         }
       } catch {
         // Fallback to defaults
@@ -82,60 +115,90 @@ const Nosotros: React.FC = () => {
     return () => observer.disconnect();
   }, []);
 
-  const stats = [
-    { icon: <Clock className="w-8 h-8" />, number: `${yearsInBusiness}+`, label: 'Años de Experiencia', color: 'from-pier-verde to-pier-verde-oscuro' },
-    { icon: <Users className="w-8 h-8" />, number: '10,000+', label: 'Clientes Satisfechos', color: 'from-pier-dorado to-pier-dorado-oscuro' },
-    { icon: <ChefHat className="w-8 h-8" />, number: '100+', label: 'Recetas Artesanales', color: 'from-pink-500 to-red-500' },
-    { icon: <Star className="w-8 h-8" />, number: '2', label: 'Sucursales', color: 'from-yellow-400 to-amber-500' },
+  const STAT_COLORS = [
+    'from-pier-verde to-pier-verde-oscuro',
+    'from-pier-dorado to-pier-dorado-oscuro',
+    'from-pink-500 to-red-500',
+    'from-yellow-400 to-amber-500',
   ];
 
-  const timeline = [
+  const STAT_ICONS = [
+    <Clock className="w-8 h-8" />,
+    <Users className="w-8 h-8" />,
+    <ChefHat className="w-8 h-8" />,
+    <Star className="w-8 h-8" />,
+  ];
+
+  const defaultStats: EstadisticaConfig[] = [
+    { numero: `${yearsInBusiness}+`, label: 'Años de Experiencia' },
+    { numero: '10,000+', label: 'Clientes Satisfechos' },
+    { numero: '100+', label: 'Recetas Artesanales' },
+    { numero: '2', label: 'Sucursales' },
+  ];
+
+  const statsSource = config.estadisticas.length > 0 ? config.estadisticas : defaultStats;
+
+  const stats = statsSource.map((s, i) => ({
+    icon: STAT_ICONS[i % STAT_ICONS.length],
+    number: s.numero,
+    label: s.label,
+    color: STAT_COLORS[i % STAT_COLORS.length],
+  }));
+
+  const TIMELINE_IMAGES = [producto1, producto2, producto3];
+
+  const defaultTimeline: TimelineConfig[] = [
     {
       year: config.historia.fundacion || '2009',
       title: 'Nuestros Inicios',
       description: 'Comenzamos como un pequeño taller familiar en Huejutla, con el sueño de llevar alegría a través de nuestros postres.',
-      image: producto1
     },
     {
       year: '2015',
       title: 'Primera Sucursal',
       description: 'Abrimos nuestra primera sucursal especializada en repostería, consolidando nuestra presencia en la región.',
-      image: producto2
     },
     {
       year: '2020',
       title: 'Expansión Cafetería',
       description: 'Inauguramos nuestra sucursal de cafetería, ofreciendo bebidas artesanales y sodas italianas.',
-      image: producto3
     },
     {
       year: currentYear.toString(),
       title: 'Presente',
       description: 'Hoy servimos a miles de familias, manteniendo nuestra esencia artesanal y compromiso con la calidad.',
-      image: producto1
     },
   ];
 
-  const team = [
+  const timelineSource = config.timeline.length > 0 ? config.timeline : defaultTimeline;
+
+  const timeline = timelineSource.map((item, i) => ({
+    ...item,
+    image: TIMELINE_IMAGES[i % TIMELINE_IMAGES.length],
+  }));
+
+  const defaultTeam: MiembroEquipoConfig[] = [
     {
-      name: 'María González(Ejemplo)',
+      name: 'Maria Gonzalez(Ejemplo)',
       role: 'Fundadora & Repostera Principal',
-      description: 'Con más de 15 años de experiencia, María es el corazón de Pier Repostería.',
+      description: 'Con mas de 15 anos de experiencia, Maria es el corazon de Pier Reposteria.',
       emoji: '👩‍🍳'
     },
     {
-      name: 'Carlos Ramírez(Ejemplo)',
+      name: 'Carlos Ramirez(Ejemplo)',
       role: 'Maestro Pastelero',
-      description: 'Especialista en pasteles personalizados y decoración artística.',
+      description: 'Especialista en pasteles personalizados y decoracion artistica.',
       emoji: '🧑‍🍳'
     },
     {
-      name: 'Ana Martínez(Ejemplo)',
-      role: 'Chef de Cafetería',
+      name: 'Ana Martinez(Ejemplo)',
+      role: 'Chef de Cafeteria',
       description: 'Experta en bebidas artesanales y sodas italianas premium.',
       emoji: '☕'
     },
   ];
+
+  const team = config.equipo.length > 0 ? config.equipo : defaultTeam;
 
   return (
     <div className="min-h-screen bg-white">

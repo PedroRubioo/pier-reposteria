@@ -1,7 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import {
   Save, Plus, Trash2, X, Check, AlertTriangle, Phone, Mail, MapPin,
-  Clock, Globe, HelpCircle, FileText, Users, Home, MessageSquare, Edit3, Loader2, Palette
+  Clock, Globe, HelpCircle, FileText, Users, Home, MessageSquare, Edit3, Loader2, Palette,
+  ChevronUp, ChevronDown, BarChart3, Calendar, UserCircle
 } from 'lucide-react';
 import PersonalizacionSitio from './PersonalizacionSitio';
 
@@ -67,10 +68,31 @@ interface Historia {
   fundacion: string;
 }
 
+interface Estadistica {
+  numero: string;
+  label: string;
+}
+
+interface TimelineItem {
+  year: string;
+  title: string;
+  description: string;
+}
+
+interface MiembroEquipo {
+  name: string;
+  role: string;
+  description: string;
+  emoji: string;
+}
+
 interface NosotrosData {
   historia: Historia;
   mision: string;
   valores: string[];
+  estadisticas: Estadistica[];
+  timeline: TimelineItem[];
+  equipo: MiembroEquipo[];
 }
 
 interface HeroData {
@@ -124,6 +146,9 @@ const DEFAULT_NOSOTROS: NosotrosData = {
   historia: { titulo: '', contenido: '', fundacion: '' },
   mision: '',
   valores: [],
+  estadisticas: [],
+  timeline: [],
+  equipo: [],
 };
 
 const DEFAULT_INICIO: InicioData = {
@@ -255,6 +280,9 @@ const GestionContenido = () => {
               : prev.historia,
             mision: typeof config.mision === 'string' ? config.mision : prev.mision,
             valores: Array.isArray(config.valores) ? (config.valores as string[]) : prev.valores,
+            estadisticas: Array.isArray(config.estadisticas) ? (config.estadisticas as Estadistica[]) : prev.estadisticas,
+            timeline: Array.isArray(config.timeline) ? (config.timeline as TimelineItem[]) : prev.timeline,
+            equipo: Array.isArray(config.equipo) ? (config.equipo as MiembroEquipo[]) : prev.equipo,
           }));
           break;
         }
@@ -336,6 +364,9 @@ const GestionContenido = () => {
       { clave: 'historia', valor: nosotros.historia },
       { clave: 'mision', valor: nosotros.mision },
       { clave: 'valores', valor: nosotros.valores },
+      { clave: 'estadisticas', valor: nosotros.estadisticas },
+      { clave: 'timeline', valor: nosotros.timeline },
+      { clave: 'equipo', valor: nosotros.equipo },
     ];
     let ok = true;
     for (const { clave, valor } of campos) {
@@ -404,7 +435,7 @@ const GestionContenido = () => {
     mostrarToast(ok ? 'Pregunta eliminada' : 'Error al guardar', ok ? 'exito' : 'error');
   };
 
-  const categoriasUnicas = [...new Set(faq.preguntas.map(p => p.categoria || 'General'))];
+  const categoriasUnicas = [...new Set([...faq.preguntas.map(p => p.categoria || 'General'), ...(faqDraft.categoria ? [faqDraft.categoria] : [])])];
 
   // ── Render ──
 
@@ -959,6 +990,286 @@ const GestionContenido = () => {
                 >
                   <Plus size={14} /> Agregar
                 </button>
+              </div>
+            </div>
+
+            {/* Estadísticas */}
+            <div>
+              <div className="flex items-center justify-between mb-3">
+                <h4 className="text-sm font-semibold text-gray-700 flex items-center gap-1.5">
+                  <BarChart3 size={14} className="text-gray-400" /> Estadísticas
+                </h4>
+                <button
+                  onClick={async () => {
+                    const nuevas = [...nosotros.estadisticas, { numero: '', label: '' }];
+                    setNosotros(p => ({ ...p, estadisticas: nuevas }));
+                    await putClave('nosotros', 'estadisticas', nuevas);
+                  }}
+                  className="flex items-center gap-1 text-xs font-medium text-purple-600 hover:bg-purple-50 px-3 py-1.5 rounded-lg"
+                >
+                  <Plus size={14} /> Agregar estadística
+                </button>
+              </div>
+              {nosotros.estadisticas.length === 0 && (
+                <p className="text-xs text-gray-400 mb-2">No hay estadísticas. Agrega datos como "15+" / "Años de Experiencia".</p>
+              )}
+              <div className="space-y-3">
+                {nosotros.estadisticas.map((est, i) => (
+                  <div key={i} className="flex items-center gap-3 p-3 bg-gray-50 rounded-xl border border-gray-100">
+                    <div className="flex-1 grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs text-gray-500 mb-1">Número</label>
+                        <input
+                          type="text"
+                          value={est.numero}
+                          onChange={e => {
+                            const nuevas = nosotros.estadisticas.map((x, j) => j === i ? { ...x, numero: e.target.value } : x);
+                            setNosotros(p => ({ ...p, estadisticas: nuevas }));
+                          }}
+                          onBlur={async () => { await putClave('nosotros', 'estadisticas', nosotros.estadisticas); }}
+                          className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-purple-500"
+                          placeholder="10,000+"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs text-gray-500 mb-1">Etiqueta</label>
+                        <input
+                          type="text"
+                          value={est.label}
+                          onChange={e => {
+                            const nuevas = nosotros.estadisticas.map((x, j) => j === i ? { ...x, label: e.target.value } : x);
+                            setNosotros(p => ({ ...p, estadisticas: nuevas }));
+                          }}
+                          onBlur={async () => { await putClave('nosotros', 'estadisticas', nosotros.estadisticas); }}
+                          className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-purple-500"
+                          placeholder="Clientes Satisfechos"
+                        />
+                      </div>
+                    </div>
+                    <button
+                      onClick={async () => {
+                        const nuevas = nosotros.estadisticas.filter((_, j) => j !== i);
+                        setNosotros(p => ({ ...p, estadisticas: nuevas }));
+                        await putClave('nosotros', 'estadisticas', nuevas);
+                      }}
+                      className="p-2 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-lg"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Timeline */}
+            <div>
+              <div className="flex items-center justify-between mb-3">
+                <h4 className="text-sm font-semibold text-gray-700 flex items-center gap-1.5">
+                  <Calendar size={14} className="text-gray-400" /> Línea de Tiempo
+                </h4>
+                <button
+                  onClick={async () => {
+                    const nuevos = [...nosotros.timeline, { year: '', title: '', description: '' }];
+                    setNosotros(p => ({ ...p, timeline: nuevos }));
+                    await putClave('nosotros', 'timeline', nuevos);
+                  }}
+                  className="flex items-center gap-1 text-xs font-medium text-purple-600 hover:bg-purple-50 px-3 py-1.5 rounded-lg"
+                >
+                  <Plus size={14} /> Agregar evento
+                </button>
+              </div>
+              {nosotros.timeline.length === 0 && (
+                <p className="text-xs text-gray-400 mb-2">No hay eventos en la línea de tiempo.</p>
+              )}
+              <div className="space-y-3">
+                {nosotros.timeline.map((item, i) => (
+                  <div key={i} className="p-4 bg-gray-50 rounded-xl border border-gray-100">
+                    <div className="flex items-start gap-3">
+                      <div className="flex-1 space-y-3">
+                        <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                          <div>
+                            <label className="block text-xs text-gray-500 mb-1">Año</label>
+                            <input
+                              type="text"
+                              value={item.year}
+                              onChange={e => {
+                                const nuevos = nosotros.timeline.map((x, j) => j === i ? { ...x, year: e.target.value } : x);
+                                setNosotros(p => ({ ...p, timeline: nuevos }));
+                              }}
+                              onBlur={async () => { await putClave('nosotros', 'timeline', nosotros.timeline); }}
+                              className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-purple-500"
+                              placeholder="2020"
+                            />
+                          </div>
+                          <div className="md:col-span-3">
+                            <label className="block text-xs text-gray-500 mb-1">Título</label>
+                            <input
+                              type="text"
+                              value={item.title}
+                              onChange={e => {
+                                const nuevos = nosotros.timeline.map((x, j) => j === i ? { ...x, title: e.target.value } : x);
+                                setNosotros(p => ({ ...p, timeline: nuevos }));
+                              }}
+                              onBlur={async () => { await putClave('nosotros', 'timeline', nosotros.timeline); }}
+                              className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-purple-500"
+                              placeholder="Nuestros Inicios"
+                            />
+                          </div>
+                        </div>
+                        <div>
+                          <label className="block text-xs text-gray-500 mb-1">Descripción</label>
+                          <textarea
+                            value={item.description}
+                            onChange={e => {
+                              const nuevos = nosotros.timeline.map((x, j) => j === i ? { ...x, description: e.target.value } : x);
+                              setNosotros(p => ({ ...p, timeline: nuevos }));
+                            }}
+                            onBlur={async () => { await putClave('nosotros', 'timeline', nosotros.timeline); }}
+                            rows={2}
+                            className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-purple-500 resize-none"
+                            placeholder="Descripción del evento..."
+                          />
+                        </div>
+                      </div>
+                      <div className="flex flex-col gap-1">
+                        <button
+                          disabled={i === 0}
+                          onClick={async () => {
+                            const nuevos = [...nosotros.timeline];
+                            [nuevos[i - 1], nuevos[i]] = [nuevos[i], nuevos[i - 1]];
+                            setNosotros(p => ({ ...p, timeline: nuevos }));
+                            await putClave('nosotros', 'timeline', nuevos);
+                          }}
+                          className="p-1.5 text-gray-400 hover:text-purple-600 hover:bg-purple-50 rounded-lg disabled:opacity-30"
+                        >
+                          <ChevronUp size={14} />
+                        </button>
+                        <button
+                          disabled={i === nosotros.timeline.length - 1}
+                          onClick={async () => {
+                            const nuevos = [...nosotros.timeline];
+                            [nuevos[i], nuevos[i + 1]] = [nuevos[i + 1], nuevos[i]];
+                            setNosotros(p => ({ ...p, timeline: nuevos }));
+                            await putClave('nosotros', 'timeline', nuevos);
+                          }}
+                          className="p-1.5 text-gray-400 hover:text-purple-600 hover:bg-purple-50 rounded-lg disabled:opacity-30"
+                        >
+                          <ChevronDown size={14} />
+                        </button>
+                        <button
+                          onClick={async () => {
+                            const nuevos = nosotros.timeline.filter((_, j) => j !== i);
+                            setNosotros(p => ({ ...p, timeline: nuevos }));
+                            await putClave('nosotros', 'timeline', nuevos);
+                          }}
+                          className="p-1.5 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-lg"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Equipo */}
+            <div>
+              <div className="flex items-center justify-between mb-3">
+                <h4 className="text-sm font-semibold text-gray-700 flex items-center gap-1.5">
+                  <UserCircle size={14} className="text-gray-400" /> Equipo
+                </h4>
+                <button
+                  onClick={async () => {
+                    const nuevos = [...nosotros.equipo, { name: '', role: '', description: '', emoji: '' }];
+                    setNosotros(p => ({ ...p, equipo: nuevos }));
+                    await putClave('nosotros', 'equipo', nuevos);
+                  }}
+                  className="flex items-center gap-1 text-xs font-medium text-purple-600 hover:bg-purple-50 px-3 py-1.5 rounded-lg"
+                >
+                  <Plus size={14} /> Agregar miembro
+                </button>
+              </div>
+              {nosotros.equipo.length === 0 && (
+                <p className="text-xs text-gray-400 mb-2">No hay miembros del equipo registrados.</p>
+              )}
+              <div className="space-y-3">
+                {nosotros.equipo.map((miembro, i) => (
+                  <div key={i} className="p-4 bg-gray-50 rounded-xl border border-gray-100">
+                    <div className="flex items-start gap-3">
+                      <div className="flex-1 space-y-3">
+                        <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                          <div>
+                            <label className="block text-xs text-gray-500 mb-1">Emoji</label>
+                            <input
+                              type="text"
+                              value={miembro.emoji}
+                              onChange={e => {
+                                const nuevos = nosotros.equipo.map((x, j) => j === i ? { ...x, emoji: e.target.value } : x);
+                                setNosotros(p => ({ ...p, equipo: nuevos }));
+                              }}
+                              onBlur={async () => { await putClave('nosotros', 'equipo', nosotros.equipo); }}
+                              className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-purple-500"
+                              placeholder="👩‍🍳"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-xs text-gray-500 mb-1">Nombre</label>
+                            <input
+                              type="text"
+                              value={miembro.name}
+                              onChange={e => {
+                                const nuevos = nosotros.equipo.map((x, j) => j === i ? { ...x, name: e.target.value } : x);
+                                setNosotros(p => ({ ...p, equipo: nuevos }));
+                              }}
+                              onBlur={async () => { await putClave('nosotros', 'equipo', nosotros.equipo); }}
+                              className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-purple-500"
+                              placeholder="María González"
+                            />
+                          </div>
+                          <div className="md:col-span-2">
+                            <label className="block text-xs text-gray-500 mb-1">Rol</label>
+                            <input
+                              type="text"
+                              value={miembro.role}
+                              onChange={e => {
+                                const nuevos = nosotros.equipo.map((x, j) => j === i ? { ...x, role: e.target.value } : x);
+                                setNosotros(p => ({ ...p, equipo: nuevos }));
+                              }}
+                              onBlur={async () => { await putClave('nosotros', 'equipo', nosotros.equipo); }}
+                              className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-purple-500"
+                              placeholder="Fundadora & Repostera Principal"
+                            />
+                          </div>
+                        </div>
+                        <div>
+                          <label className="block text-xs text-gray-500 mb-1">Descripción</label>
+                          <textarea
+                            value={miembro.description}
+                            onChange={e => {
+                              const nuevos = nosotros.equipo.map((x, j) => j === i ? { ...x, description: e.target.value } : x);
+                              setNosotros(p => ({ ...p, equipo: nuevos }));
+                            }}
+                            onBlur={async () => { await putClave('nosotros', 'equipo', nosotros.equipo); }}
+                            rows={2}
+                            className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-purple-500 resize-none"
+                            placeholder="Descripción del miembro..."
+                          />
+                        </div>
+                      </div>
+                      <button
+                        onClick={async () => {
+                          const nuevos = nosotros.equipo.filter((_, j) => j !== i);
+                          setNosotros(p => ({ ...p, equipo: nuevos }));
+                          await putClave('nosotros', 'equipo', nuevos);
+                        }}
+                        className="p-2 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-lg"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
           </div>
