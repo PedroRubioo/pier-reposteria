@@ -411,19 +411,43 @@ const Contacto: React.FC = () => {
                 </div>
               </div>
 
-              {/* Mapa de Google Maps */}
-              <div className="bg-white rounded-2xl shadow-xl overflow-hidden">
-                <div className="h-[400px] bg-gray-200 flex items-center justify-center">
-                  <iframe
-                    src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d14789.962456789!2d-98.4166!3d21.1394!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x85d723e2a1234567%3A0x1234567890abcdef!2sHuejutla%20de%20Reyes%2C%20Hidalgo!5e0!3m2!1ses!2smx!4v1234567890123!5m2!1ses!2smx"
-                    width="100%"
-                    height="100%"
-                    style={{ border: 0 }}
-                    allowFullScreen
-                    loading="lazy"
-                    referrerPolicy="no-referrer-when-downgrade"
-                    title="Ubicación de Pier Repostería"
-                  ></iframe>
+              {/* Mapas de Google Maps */}
+              <div className="space-y-4">
+                <div className="bg-white rounded-2xl shadow-xl overflow-hidden">
+                  <div className="px-4 py-3 bg-pier-verde text-white flex items-center gap-2">
+                    <MapPin size={16} />
+                    <span className="text-sm font-semibold">Pier Repostería — Aviación Civil</span>
+                  </div>
+                  <div className="h-[300px]">
+                    <iframe
+                      src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3697.2!2d-98.4024122!3d21.1508682!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x85d7270022171915%3A0x4ad6703d01740688!2sPier%20Reposter%C3%ADa%20Aviaci%C3%B3n%20Civil!5e0!3m2!1ses!2smx!4v1713200000000!5m2!1ses!2smx"
+                      width="100%"
+                      height="100%"
+                      style={{ border: 0 }}
+                      allowFullScreen
+                      loading="lazy"
+                      referrerPolicy="no-referrer-when-downgrade"
+                      title="Pier Repostería Aviación Civil"
+                    ></iframe>
+                  </div>
+                </div>
+                <div className="bg-white rounded-2xl shadow-xl overflow-hidden">
+                  <div className="px-4 py-3 bg-pier-dorado text-white flex items-center gap-2">
+                    <MapPin size={16} />
+                    <span className="text-sm font-semibold">Pier Repostería — Sucursal Principal</span>
+                  </div>
+                  <div className="h-[300px]">
+                    <iframe
+                      src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3697.4!2d-98.4255347!3d21.1439676!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x85d72745d0a78adb%3A0x24f30133cf513179!2sPier%20Reposter%C3%ADa!5e0!3m2!1ses!2smx!4v1713200000001!5m2!1ses!2smx"
+                      width="100%"
+                      height="100%"
+                      style={{ border: 0 }}
+                      allowFullScreen
+                      loading="lazy"
+                      referrerPolicy="no-referrer-when-downgrade"
+                      title="Pier Repostería Sucursal Principal"
+                    ></iframe>
+                  </div>
                 </div>
               </div>
             </div>
