@@ -189,10 +189,10 @@ export const CafeScrollAnimado3D = () => {
         duration: 0.84,
       }, 0.08);
 
-      // Fase 3 (92% - 100%): Fade out — modelo desaparece antes de que el pin se libere
+      // Fase 3: modelo se mantiene visible hasta el final (sin fade out)
       mainTimeline.to(opacityRef.current, {
-        value: 0,
-        ease: 'power2.in',
+        value: 1,
+        ease: 'none',
         duration: 0.08,
       }, 0.92);
 
@@ -308,9 +308,10 @@ export const CafeScrollAnimado3D = () => {
                 onCreated={({ gl }) => gl.setClearColor(0x000000, 0)}
                 frameloop={isVisible ? 'always' : 'never'}
               >
-                <ambientLight intensity={2.5} />
-                <directionalLight position={[10, 10, 5]} intensity={2} />
-                <directionalLight position={[-5, 5, -5]} intensity={1.5} />
+                <ambientLight intensity={4} />
+                <directionalLight position={[10, 10, 5]} intensity={3} />
+                <directionalLight position={[-5, 5, -5]} intensity={2.5} />
+                <directionalLight position={[0, 10, 10]} intensity={2} />
 
                 <Suspense fallback={<LoadingFallback />}>
                   <ModeloCafe
