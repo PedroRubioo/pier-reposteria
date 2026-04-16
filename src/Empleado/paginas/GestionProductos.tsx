@@ -236,7 +236,7 @@ const GestionProductos = () => {
   const cargarProductos = async () => {
     try {
       const [prodRes, catRes, filtrosRes] = await Promise.all([
-        fetch(`${API_URL}/api/productos?ordenar=recientes`),
+        fetch(`${API_URL}/api/productos?ordenar=recientes&incluir_inactivos=true`),
         fetch(`${API_URL}/api/categorias`),
         fetch(`${API_URL}/api/filtros`)
       ]);
@@ -300,6 +300,10 @@ const GestionProductos = () => {
       const matchCategoria = filtroCategoria === 0 || p.categoria_id === filtroCategoria;
       const matchEstado = filtroEstado === 'todos' || (filtroEstado === 'activo' && p.activo) || (filtroEstado === 'inactivo' && !p.activo);
       return matchBusqueda && matchCategoria && matchEstado;
+    }).sort((a, b) => {
+      if (a.activo && !b.activo) return -1;
+      if (!a.activo && b.activo) return 1;
+      return 0;
     });
   }, [productos, busqueda, filtroCategoria, filtroEstado]);
 
@@ -422,6 +426,7 @@ const GestionProductos = () => {
 
   const stats = useMemo(() => ({
     total: productos.length, activos: productos.filter(p => p.activo).length,
+    inactivos: productos.filter(p => !p.activo).length,
     populares: productos.filter(p => p.popular).length, categorias: new Set(productos.map(p => p.categoria_id)).size,
   }), [productos]);
 
@@ -439,10 +444,11 @@ const GestionProductos = () => {
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
         {[
           { icon: Package, bg: 'bg-pier-verde/10', color: 'text-pier-verde', val: stats.total, label: 'Total' },
           { icon: Eye, bg: 'bg-green-50', color: 'text-green-600', val: stats.activos, label: 'Activos' },
+          { icon: EyeOff, bg: 'bg-gray-100', color: 'text-gray-500', val: stats.inactivos, label: 'Inactivos' },
           { icon: Star, bg: 'bg-pier-dorado/10', color: 'text-pier-dorado', val: stats.populares, label: 'Populares' },
           { icon: Tag, bg: 'bg-blue-50', color: 'text-blue-600', val: stats.categorias, label: 'Categorías' },
         ].map((s, i) => (
