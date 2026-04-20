@@ -17,7 +17,6 @@ const pageTitles: Record<string, string> = {
   '/gerencia/usuarios': 'Gestión de Usuarios',
   '/gerencia/supervision': 'Supervisión de Operaciones',
   '/gerencia/reportes': 'Reportes Gerenciales',
-  '/gerencia/contenido': 'Gestión de Contenido',
 };
 
 const EncabezadoGerencia: React.FC = () => {

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
-  LayoutDashboard, Users, Eye, BarChart3, FileText,
+  LayoutDashboard, Users, Eye, BarChart3,
   ChevronLeft, ChevronRight, Store, Shield
 } from 'lucide-react';
 import Logo from '../../cliente/assets/PierLogo.jpg';
@@ -17,7 +17,6 @@ const SidebarGerencia: React.FC = () => {
     { name: 'Usuarios', path: '/gerencia/usuarios', icon: Users, badge: 1 },
     { name: 'Supervisión', path: '/gerencia/supervision', icon: Eye, badge: 3 },
     { name: 'Reportes', path: '/gerencia/reportes', icon: BarChart3 },
-    { name: 'Contenido', path: '/gerencia/contenido', icon: FileText },
   ];
 
   const isActive = (path: string) => location.pathname === path;
