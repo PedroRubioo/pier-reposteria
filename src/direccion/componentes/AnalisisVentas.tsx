@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   TrendingUp, TrendingDown, Calendar, DollarSign, ShoppingBag, Package,
   Target, Trophy, Clock, AlertCircle, RefreshCw, Check, X
@@ -7,6 +7,13 @@ import {
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 const getToken = () => localStorage.getItem('pierreposteria_token');
 const authHeaders = () => ({ 'Authorization': `Bearer ${getToken()}`, 'Content-Type': 'application/json' });
+
+interface Producto {
+  id: number;
+  nombre: string;
+  categoria_id: number;
+  categoria: string;
+}
 
 interface KPIs {
   total_pedidos: number;
@@ -76,10 +83,6 @@ interface AnalisisResponse {
   productos_sin_ventas: ProductoSinVenta[];
 }
 
-interface Categoria {
-  categoria: string;
-}
-
 const DIAS_SEMANA = ['Dom', 'Lun', 'Mar', 'Mie', 'Jue', 'Vie', 'Sab'];
 const COLORES_CATEGORIA = ['#8b5cf6', '#22c55e', '#f59e0b', '#ef4444', '#3b82f6', '#ec4899', '#14b8a6', '#f97316'];
 const COLORES_ESTADO: Record<string, string> = {
@@ -88,7 +91,6 @@ const COLORES_ESTADO: Record<string, string> = {
 };
 const fallbackImg = 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=100';
 
-// Helpers para fechas por defecto (últimos 30 días)
 const hoyStr = () => new Date().toISOString().split('T')[0];
 const hace30Dias = () => {
   const d = new Date();
@@ -97,13 +99,14 @@ const hace30Dias = () => {
 };
 
 interface Props {
-  categorias: string[];
+  productos: Producto[];
 }
 
-const AnalisisVentas = ({ categorias }: Props) => {
+const AnalisisVentas = ({ productos }: Props) => {
   const [desde, setDesde] = useState(hace30Dias());
   const [hasta, setHasta] = useState(hoyStr());
-  const [categoriaFiltro, setCategoriaFiltro] = useState<string>('todas');
+  const [categoriaId, setCategoriaId] = useState<string>('todas');
+  const [productoId, setProductoId] = useState<string>('todos');
   const [data, setData] = useState<AnalisisResponse | null>(null);
   const [cargando, setCargando] = useState(false);
   const [toast, setToast] = useState<{ msg: string; tipo: 'exito' | 'error' } | null>(null);
@@ -113,38 +116,45 @@ const AnalisisVentas = ({ categorias }: Props) => {
     setTimeout(() => setToast(null), 3000);
   }, []);
 
+  // Categorias derivadas de productos (unicas)
+  const categorias = useMemo(() => {
+    const map = new Map<number, string>();
+    productos.forEach(p => map.set(p.categoria_id, p.categoria));
+    return Array.from(map.entries()).map(([id, nombre]) => ({ id, nombre })).sort((a, b) => a.nombre.localeCompare(b.nombre));
+  }, [productos]);
+
+  // Productos filtrados por categoria seleccionada (para el dropdown de producto)
+  const productosFiltrados = useMemo(() => {
+    if (categoriaId === 'todas') return productos;
+    return productos.filter(p => String(p.categoria_id) === categoriaId);
+  }, [productos, categoriaId]);
+
+  // Si cambia la categoria y el producto seleccionado no pertenece a esa categoria, resetear
+  useEffect(() => {
+    if (productoId !== 'todos' && categoriaId !== 'todas') {
+      const p = productos.find(pr => String(pr.id) === productoId);
+      if (p && String(p.categoria_id) !== categoriaId) {
+        setProductoId('todos');
+      }
+    }
+  }, [categoriaId, productoId, productos]);
+
   const cargar = useCallback(async () => {
     setCargando(true);
     try {
-      let catId: number | null = null;
-      if (categoriaFiltro !== 'todas') {
-        // Buscar el id de la categoría seleccionada
-        const resCat = await fetch(`${API_URL}/api/simulador/productos-ranking`, { headers: authHeaders() });
-        const dataCat: { success: boolean; productos: Array<{ categoria: string; id: number }> } = await resCat.json();
-        if (dataCat.success) {
-          // No tenemos endpoint directo de categorías, así que se filtra en el frontend
-          // Pero el backend espera categoria_id, así que necesitaríamos otro endpoint
-          // Por ahora filtramos solo por nombre sin enviar al backend
-        }
-      }
-
       const params = new URLSearchParams({ desde, hasta });
-      if (catId) params.append('categoria_id', String(catId));
+      if (productoId !== 'todos') params.append('producto_id', productoId);
+      else if (categoriaId !== 'todas') params.append('categoria_id', categoriaId);
 
       const res = await fetch(`${API_URL}/api/simulador/analisis-ventas?${params}`, { headers: authHeaders() });
       const json: AnalisisResponse = await res.json();
-      if (json.success) {
-        // Si hay filtro de categoría frontend, filtrar top_productos y ventas_por_categoria
-        if (categoriaFiltro !== 'todas') {
-          json.top_productos = json.top_productos.filter(p => p.categoria === categoriaFiltro);
-          json.ventas_por_categoria = json.ventas_por_categoria.filter(c => c.categoria === categoriaFiltro);
-        }
-        setData(json);
-      }
+      if (json.success) setData(json);
+      else mostrarToast('Error cargando analisis', 'error');
     } catch { mostrarToast('Error cargando analisis', 'error'); }
     finally { setCargando(false); }
-  }, [desde, hasta, categoriaFiltro, mostrarToast]);
+  }, [desde, hasta, categoriaId, productoId, mostrarToast]);
 
+  // Auto-recarga cuando cambia cualquier filtro
   useEffect(() => { cargar(); }, [cargar]);
 
   const fmt = (n: number | string) => `$${parseFloat(String(n)).toLocaleString('es-MX', { maximumFractionDigits: 0 })}`;
@@ -161,11 +171,18 @@ const AnalisisVentas = ({ categorias }: Props) => {
   const horaPico = data?.ventas_por_hora.reduce((max, h) => h.pedidos > (max?.pedidos || 0) ? h : max, null as VentaHora | null);
   const diaSemanaTop = data?.ventas_por_dia_semana.reduce((max, d) => d.pedidos > (max?.pedidos || 0) ? d : max, null as VentaDiaSemana | null);
 
+  // Indicador visual del filtro activo
+  const filtroActivo = productoId !== 'todos'
+    ? `Producto: ${productos.find(p => String(p.id) === productoId)?.nombre || ''}`
+    : categoriaId !== 'todas'
+    ? `Categoria: ${categorias.find(c => String(c.id) === categoriaId)?.nombre || ''}`
+    : 'Todas las categorias y productos';
+
   return (
     <div className="space-y-6">
       {/* Filtros */}
       <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
+        <div className="grid grid-cols-1 md:grid-cols-5 gap-3 items-end">
           <div>
             <label className="text-xs font-semibold text-gray-600 uppercase tracking-wide">Desde</label>
             <input
@@ -190,12 +207,23 @@ const AnalisisVentas = ({ categorias }: Props) => {
           <div>
             <label className="text-xs font-semibold text-gray-600 uppercase tracking-wide">Categoria</label>
             <select
-              value={categoriaFiltro}
-              onChange={e => setCategoriaFiltro(e.target.value)}
+              value={categoriaId}
+              onChange={e => setCategoriaId(e.target.value)}
               className="mt-1 w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-purple-400 bg-white"
             >
-              <option value="todas">Todas las categorias</option>
-              {categorias.map(c => <option key={c} value={c}>{c}</option>)}
+              <option value="todas">Todas</option>
+              {categorias.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className="text-xs font-semibold text-gray-600 uppercase tracking-wide">Producto</label>
+            <select
+              value={productoId}
+              onChange={e => setProductoId(e.target.value)}
+              className="mt-1 w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-purple-400 bg-white"
+            >
+              <option value="todos">Todos los productos</option>
+              {productosFiltrados.map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}
             </select>
           </div>
           <button
@@ -206,6 +234,10 @@ const AnalisisVentas = ({ categorias }: Props) => {
             {cargando ? <RefreshCw size={16} className="animate-spin" /> : <RefreshCw size={16} />}
             Actualizar
           </button>
+        </div>
+        <div className="mt-3 pt-3 border-t border-gray-100 flex items-center gap-2 text-xs text-gray-500">
+          <Target size={12} className="text-purple-500" />
+          <span>Mostrando datos de: <span className="font-semibold text-gray-700">{filtroActivo}</span></span>
         </div>
       </div>
 
@@ -261,7 +293,7 @@ const AnalisisVentas = ({ categorias }: Props) => {
               <div className="bg-gradient-to-br from-purple-50 to-white rounded-xl border border-purple-100 p-4">
                 <div className="flex items-center gap-2 mb-1"><Calendar size={14} className="text-purple-600" /><span className="text-xs font-semibold text-purple-700 uppercase">Dia mas concurrido</span></div>
                 <p className="text-2xl font-bold text-gray-800">{DIAS_SEMANA[diaSemanaTop.dia_num]}</p>
-                <p className="text-xs text-gray-500">{diaSemanaTop.pedidos} pedidos promedio</p>
+                <p className="text-xs text-gray-500">{diaSemanaTop.pedidos} pedidos</p>
               </div>
             )}
             {horaPico && (
@@ -279,7 +311,7 @@ const AnalisisVentas = ({ categorias }: Props) => {
               <Calendar size={16} className="text-purple-500" /> Tendencia de pedidos por dia
             </h4>
             {data.ventas_por_dia.length === 0 ? (
-              <p className="text-sm text-gray-400 text-center py-8">Sin ventas en el periodo</p>
+              <p className="text-sm text-gray-400 text-center py-8">Sin ventas en el periodo con los filtros aplicados</p>
             ) : (
               <div className="flex items-end gap-1 h-48 overflow-x-auto">
                 {data.ventas_por_dia.map(v => {
@@ -290,7 +322,7 @@ const AnalisisVentas = ({ categorias }: Props) => {
                         <div
                           className="w-full bg-gradient-to-t from-purple-600 to-purple-400 rounded-t transition-all hover:from-purple-700 hover:to-purple-500"
                           style={{ height: `${Math.max(h, 3)}%` }}
-                          title={`${fmtFecha(v.dia)}: ${v.pedidos} pedidos, ${fmt(v.ingresos)}`}
+                          title={`${fmtFecha(v.dia)}: ${v.pedidos} pedidos, ${v.unidades} uds, ${fmt(v.ingresos)}`}
                         />
                       </div>
                       <span className="text-[9px] text-gray-500 rotate-[-45deg] origin-top-left whitespace-nowrap mt-1">{fmtFecha(v.dia)}</span>
@@ -494,7 +526,6 @@ const AnalisisVentas = ({ categorias }: Props) => {
   );
 };
 
-// KPI Card con variación
 const KpiCard = ({ icon, label, value, variacion, color }: {
   icon: React.ReactNode;
   label: string;
@@ -528,7 +559,6 @@ const KpiCard = ({ icon, label, value, variacion, color }: {
   );
 };
 
-// Donut SVG simple
 const Donut = ({ data, total }: { data: Array<{ label: string; value: number; color: string }>; total: number }) => {
   const radius = 45;
   const circumference = 2 * Math.PI * radius;

@@ -16,6 +16,7 @@ interface ProductoRanking {
   precio_chico: string;
   precio_grande: string | null;
   imagen_url: string | null;
+  categoria_id: number;
   categoria: string;
   total_vendido: number;
   ingresos_totales: string;
@@ -280,7 +281,7 @@ const SimuladorProduccion = () => {
       </div>
 
       {tab === 'analisis' ? (
-        <AnalisisVentas categorias={categoriasDisponibles} />
+        <AnalisisVentas productos={productos} />
       ) : (
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* COLUMNA IZQUIERDA: RANKING DE PRODUCTOS */}
