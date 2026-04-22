@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import {
-  TrendingUp, TrendingDown, Calendar, DollarSign, ShoppingBag, Package,
-  Target, Trophy, Clock, AlertCircle, RefreshCw, Check, X
+  TrendingUp, TrendingDown, Minus, Calendar, DollarSign, ShoppingBag, Package,
+  Target, Trophy, Clock, AlertCircle, RefreshCw, Check, X, Sparkles, Activity
 } from 'lucide-react';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
@@ -83,6 +83,38 @@ interface AnalisisResponse {
   productos_sin_ventas: ProductoSinVenta[];
 }
 
+// Prediccion (endpoint /ventas-mensuales/:productoId)
+interface VentaMensual {
+  mes: string;
+  mes_label: string;
+  unidades: number;
+  ingresos: number;
+}
+interface MesFuturo {
+  mes: string;
+  mes_label: string;
+  offset: number;
+  unidades: number;
+  unidades_chico: number;
+  unidades_grande: number;
+  ingresos_estimados: number;
+}
+interface PrediccionResponse {
+  success: boolean;
+  tiene_dos_precios: boolean;
+  ventas_total: VentaMensual[];
+  ventas_chico: VentaMensual[];
+  ventas_grande: VentaMensual[] | null;
+  prediccion: {
+    total: { unidades: number; ingresos_estimados: number };
+    chico: { K: number; T0: number; Tf: number; promedio: number; moda: number };
+    grande: { K: number; T0: number; Tf: number; promedio: number; moda: number } | null;
+    meses_futuro: MesFuturo[];
+    tendencia: 'subiendo' | 'bajando' | 'estable';
+    K_total: number;
+  };
+}
+
 const DIAS_SEMANA = ['Dom', 'Lun', 'Mar', 'Mie', 'Jue', 'Vie', 'Sab'];
 const COLORES_CATEGORIA = ['#8b5cf6', '#22c55e', '#f59e0b', '#ef4444', '#3b82f6', '#ec4899', '#14b8a6', '#f97316'];
 const COLORES_ESTADO: Record<string, string> = {
@@ -108,7 +140,9 @@ const AnalisisVentas = ({ productos }: Props) => {
   const [categoriaId, setCategoriaId] = useState<string>('todas');
   const [productoId, setProductoId] = useState<string>('todos');
   const [data, setData] = useState<AnalisisResponse | null>(null);
+  const [prediccion, setPrediccion] = useState<PrediccionResponse | null>(null);
   const [cargando, setCargando] = useState(false);
+  const [cargandoPred, setCargandoPred] = useState(false);
   const [toast, setToast] = useState<{ msg: string; tipo: 'exito' | 'error' } | null>(null);
 
   const mostrarToast = useCallback((m: string, t: 'exito' | 'error') => {
@@ -156,6 +190,24 @@ const AnalisisVentas = ({ productos }: Props) => {
 
   // Auto-recarga cuando cambia cualquier filtro
   useEffect(() => { cargar(); }, [cargar]);
+
+  // Cargar prediccion cuando se selecciona un producto especifico
+  useEffect(() => {
+    if (productoId === 'todos') {
+      setPrediccion(null);
+      return;
+    }
+    const cargarPred = async () => {
+      setCargandoPred(true);
+      try {
+        const res = await fetch(`${API_URL}/api/simulador/ventas-mensuales/${productoId}?meses=6`, { headers: authHeaders() });
+        const json: PrediccionResponse = await res.json();
+        if (json.success) setPrediccion(json);
+      } catch { mostrarToast('Error cargando prediccion', 'error'); }
+      finally { setCargandoPred(false); }
+    };
+    cargarPred();
+  }, [productoId, mostrarToast]);
 
   const fmt = (n: number | string) => `$${parseFloat(String(n)).toLocaleString('es-MX', { maximumFractionDigits: 0 })}`;
   const fmtFecha = (s: string) => {
@@ -304,6 +356,15 @@ const AnalisisVentas = ({ productos }: Props) => {
               </div>
             )}
           </div>
+
+          {/* MODELO PREDICTIVO (solo cuando hay producto seleccionado) */}
+          <PrediccionSection
+            productoId={productoId}
+            productoNombre={productos.find(p => String(p.id) === productoId)?.nombre || ''}
+            prediccion={prediccion}
+            cargando={cargandoPred}
+            fmt={fmt}
+          />
 
           {/* Tendencia diaria */}
           <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
@@ -585,6 +646,203 @@ const Donut = ({ data, total }: { data: Array<{ label: string; value: number; co
         );
       })}
     </svg>
+  );
+};
+
+// ═══════════════════════════════════════════════════════════════════
+// SECCIÓN DE PREDICCIÓN (Modelo Exponencial dT/dt = KT)
+// Se muestra solo cuando el usuario selecciona un producto específico
+// Predice 3 meses usando la fórmula del backend (coincide con Excel)
+// ═══════════════════════════════════════════════════════════════════
+interface PrediccionSectionProps {
+  productoId: string;
+  productoNombre: string;
+  prediccion: PrediccionResponse | null;
+  cargando: boolean;
+  fmt: (n: number | string) => string;
+}
+
+const PrediccionSection = ({ productoId, productoNombre, prediccion, cargando, fmt }: PrediccionSectionProps) => {
+  if (productoId === 'todos') {
+    return (
+      <div className="bg-gradient-to-br from-indigo-50 via-white to-purple-50 rounded-2xl border border-indigo-100 shadow-sm p-6">
+        <div className="flex items-center gap-2 mb-2">
+          <Sparkles size={18} className="text-indigo-500" />
+          <h4 className="font-bold text-gray-800">Modelo Predictivo de Demanda</h4>
+        </div>
+        <p className="text-sm text-gray-500">
+          Selecciona un <span className="font-semibold text-indigo-600">producto especifico</span> en los filtros para ver la prediccion de los proximos 3 meses.
+        </p>
+      </div>
+    );
+  }
+
+  if (cargando || !prediccion) {
+    return (
+      <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-8 flex items-center justify-center">
+        <RefreshCw size={24} className="animate-spin text-indigo-500" />
+      </div>
+    );
+  }
+
+  const { ventas_total, ventas_chico, ventas_grande, tiene_dos_precios, prediccion: pred } = prediccion;
+  const Ktotal = pred.K_total;
+  const tendencia = pred.tendencia;
+  const TendIcon = tendencia === 'subiendo' ? TrendingUp : tendencia === 'bajando' ? TrendingDown : Minus;
+  const tendColor = tendencia === 'subiendo' ? 'text-green-600' : tendencia === 'bajando' ? 'text-red-500' : 'text-gray-500';
+  const tendBg = tendencia === 'subiendo' ? 'bg-green-50' : tendencia === 'bajando' ? 'bg-red-50' : 'bg-gray-50';
+
+  // Encontrar T0 y Tf del histórico
+  const T0 = ventas_total.find(v => v.unidades > 0);
+  const Tf = ventas_total[ventas_total.length - 1];
+
+  // Combinar histórico + predicciones para la gráfica
+  const todosLosMeses = [
+    ...ventas_total.map(v => ({ ...v, esPred: false, unidades_pred: 0 })),
+    ...pred.meses_futuro.map(m => ({
+      mes: m.mes, mes_label: m.mes_label,
+      unidades: 0, ingresos: 0,
+      esPred: true, unidades_pred: m.unidades,
+    })),
+  ];
+  const maxU = Math.max(...todosLosMeses.map(m => Math.max(m.unidades, m.unidades_pred)), 1);
+
+  return (
+    <div className="bg-gradient-to-br from-indigo-50 via-white to-purple-50 rounded-2xl border border-indigo-100 shadow-sm p-6 space-y-5">
+      <div className="flex items-center justify-between flex-wrap gap-2">
+        <div className="flex items-center gap-2">
+          <Sparkles size={18} className="text-indigo-500" />
+          <h4 className="font-bold text-gray-800">Modelo Predictivo — {productoNombre}</h4>
+        </div>
+        <div className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold ${tendBg} ${tendColor}`}>
+          <TendIcon size={14} />
+          {tendencia === 'subiendo' ? 'En alza' : tendencia === 'bajando' ? 'En baja' : 'Estable'}
+          {' '}(K = {Ktotal.toFixed(4)})
+        </div>
+      </div>
+
+      {/* Datos de entrada al modelo */}
+      <div className="bg-white/70 backdrop-blur-sm rounded-xl p-4 border border-indigo-100">
+        <div className="flex items-center gap-2 mb-3">
+          <Target size={14} className="text-indigo-500" />
+          <span className="text-xs font-bold text-indigo-700 uppercase tracking-wide">Datos de entrada</span>
+        </div>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <div>
+            <p className="text-[10px] text-gray-500 uppercase">T₀ (inicial)</p>
+            <p className="text-xl font-bold text-gray-800">{T0?.unidades ?? 0} <span className="text-xs font-normal text-gray-400">uds</span></p>
+            <p className="text-[10px] text-gray-400 capitalize">{T0?.mes_label ?? '—'}</p>
+          </div>
+          <div>
+            <p className="text-[10px] text-gray-500 uppercase">T_f (final)</p>
+            <p className="text-xl font-bold text-gray-800">{Tf?.unidades ?? 0} <span className="text-xs font-normal text-gray-400">uds</span></p>
+            <p className="text-[10px] text-gray-400 capitalize">{Tf?.mes_label ?? '—'}</p>
+          </div>
+          <div>
+            <p className="text-[10px] text-gray-500 uppercase">n (periodos)</p>
+            <p className="text-xl font-bold text-gray-800">{ventas_total.length - 1}</p>
+            <p className="text-[10px] text-gray-400">meses</p>
+          </div>
+          <div>
+            <p className="text-[10px] text-gray-500 uppercase">K (tasa)</p>
+            <p className={`text-xl font-bold ${tendColor}`}>{Ktotal.toFixed(4)}</p>
+            <p className="text-[10px] text-gray-400">ln(T_f/T₀)/n</p>
+          </div>
+        </div>
+      </div>
+
+      {/* Predicciones 3 meses en cards */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        {pred.meses_futuro.map((m, i) => {
+          const shade = i === 0 ? 'from-indigo-600 to-purple-600' : i === 1 ? 'from-indigo-500 to-purple-500' : 'from-indigo-400 to-purple-400';
+          return (
+            <div key={m.mes} className={`bg-gradient-to-br ${shade} rounded-xl p-4 text-white shadow-md`}>
+              <p className="text-[10px] text-white/80 uppercase tracking-wide">Prediccion · Mes {m.offset}</p>
+              <p className="text-xs capitalize font-semibold text-white/90">{m.mes_label}</p>
+              <p className="text-3xl font-bold mt-1">{m.unidades} <span className="text-sm font-normal text-white/80">uds</span></p>
+              {tiene_dos_precios && (
+                <p className="text-[10px] text-white/80 mt-1">Chico: {m.unidades_chico} · Grande: {m.unidades_grande}</p>
+              )}
+              <p className="text-[10px] text-white/80 mt-1">Ingreso estimado: {fmt(m.ingresos_estimados)}</p>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Gráfica histórico + predicción */}
+      <div className="bg-white rounded-xl p-4 border border-indigo-100">
+        <div className="flex items-center gap-2 mb-3">
+          <Activity size={14} className="text-indigo-500" />
+          <span className="text-sm font-bold text-gray-800">Historico + Prediccion (3 meses)</span>
+          <span className="ml-auto text-[10px] text-gray-400">Linea punteada = proyeccion</span>
+        </div>
+        <div className="flex items-end gap-2 h-52">
+          {todosLosMeses.map((m) => {
+            const valor = m.esPred ? m.unidades_pred : m.unidades;
+            const h = (valor / maxU) * 100;
+            return (
+              <div key={m.mes} className="flex-1 flex flex-col items-center gap-1 min-w-0">
+                <span className={`text-[10px] font-bold ${m.esPred ? 'text-indigo-500' : 'text-gray-700'}`}>{valor}</span>
+                <div className="w-full h-40 flex items-end">
+                  <div
+                    className={`w-full rounded-t transition-all ${
+                      m.esPred
+                        ? 'bg-indigo-100 border-2 border-dashed border-indigo-400'
+                        : 'bg-gradient-to-t from-purple-600 to-purple-400'
+                    }`}
+                    style={{ height: `${Math.max(h, 3)}%` }}
+                    title={`${m.mes_label}: ${valor} uds${m.esPred ? ' (proyeccion)' : ''}`}
+                  />
+                </div>
+                <span className="text-[9px] text-gray-500 capitalize text-center leading-tight">{m.mes_label}</span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Desglose por presentación si aplica */}
+      {tiene_dos_precios && ventas_grande && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div className="bg-white/70 rounded-xl p-3 border border-purple-100">
+            <p className="text-xs font-bold text-purple-700 mb-2">Presentacion Chica</p>
+            <div className="flex items-end gap-1 h-20">
+              {[...ventas_chico, ...pred.meses_futuro.map(m => ({ mes: m.mes, unidades: m.unidades_chico, esPred: true }))].map((v, i) => {
+                const esPred = (v as { esPred?: boolean }).esPred;
+                const maxC = Math.max(...ventas_chico.map(x => x.unidades), ...pred.meses_futuro.map(m => m.unidades_chico), 1);
+                const h = (v.unidades / maxC) * 100;
+                return (
+                  <div key={i} className="flex-1 flex items-end h-full">
+                    <div className={`w-full rounded-t ${esPred ? 'bg-purple-200 border border-dashed border-purple-500' : 'bg-purple-500'}`}
+                      style={{ height: `${Math.max(h, 3)}%` }} />
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+          <div className="bg-white/70 rounded-xl p-3 border border-green-100">
+            <p className="text-xs font-bold text-green-700 mb-2">Presentacion Grande</p>
+            <div className="flex items-end gap-1 h-20">
+              {[...ventas_grande, ...pred.meses_futuro.map(m => ({ mes: m.mes, unidades: m.unidades_grande, esPred: true }))].map((v, i) => {
+                const esPred = (v as { esPred?: boolean }).esPred;
+                const maxG = Math.max(...ventas_grande.map(x => x.unidades), ...pred.meses_futuro.map(m => m.unidades_grande), 1);
+                const h = (v.unidades / maxG) * 100;
+                return (
+                  <div key={i} className="flex-1 flex items-end h-full">
+                    <div className={`w-full rounded-t ${esPred ? 'bg-green-200 border border-dashed border-green-500' : 'bg-green-500'}`}
+                      style={{ height: `${Math.max(h, 3)}%` }} />
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      <p className="text-[10px] text-gray-500 italic">
+        Modelo: T(t) = T₀ · e^(K·t). La prediccion extrapola la tendencia observada y es una estimacion.
+      </p>
+    </div>
   );
 };
 
