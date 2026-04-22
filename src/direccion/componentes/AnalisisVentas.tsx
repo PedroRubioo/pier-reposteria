@@ -143,6 +143,7 @@ const AnalisisVentas = ({ productos }: Props) => {
   const [prediccion, setPrediccion] = useState<PrediccionResponse | null>(null);
   const [cargando, setCargando] = useState(false);
   const [cargandoPred, setCargandoPred] = useState(false);
+  const [reintentoPred, setReintentoPred] = useState(0); // 0 = no retry, >0 = intento numero
   const [toast, setToast] = useState<{ msg: string; tipo: 'exito' | 'error' } | null>(null);
 
   const mostrarToast = useCallback((m: string, t: 'exito' | 'error') => {
@@ -193,22 +194,54 @@ const AnalisisVentas = ({ productos }: Props) => {
 
   // Cargar prediccion cuando se selecciona un producto especifico
   // Usa las mismas fechas desde/hasta que el resto del analisis
+  // Auto-retry con backoff cuando el backend viejo aun no desplego
   useEffect(() => {
     if (productoId === 'todos') {
       setPrediccion(null);
+      setReintentoPred(0);
       return;
     }
-    const cargarPred = async () => {
-      setCargandoPred(true);
+
+    let cancelado = false;
+    let timeoutId: ReturnType<typeof setTimeout> | null = null;
+
+    const cargarPred = async (intento: number) => {
+      if (intento === 0) setCargandoPred(true);
       try {
         const params = new URLSearchParams({ desde, hasta });
         const res = await fetch(`${API_URL}/api/simulador/ventas-mensuales/${productoId}?${params}`, { headers: authHeaders() });
         const json: PrediccionResponse = await res.json();
-        if (json.success) setPrediccion(json);
-      } catch { mostrarToast('Error cargando prediccion', 'error'); }
-      finally { setCargandoPred(false); }
+        if (cancelado) return;
+
+        if (json.success) {
+          // Detectar backend viejo: no trae meses_futuro Y hay historial con ventas
+          const backendViejo = json.prediccion && !json.prediccion.meses_futuro;
+          const hayVentas = (json.ventas_total ?? []).some(v => v.unidades > 0);
+
+          if (backendViejo && hayVentas && intento < 6) {
+            // Reintentar en 8s (hasta 6 veces = ~48s)
+            setReintentoPred(intento + 1);
+            setPrediccion(json); // guardamos para mostrar al menos el historial
+            timeoutId = setTimeout(() => cargarPred(intento + 1), 8000);
+          } else {
+            setPrediccion(json);
+            if (intento > 0) mostrarToast('Prediccion actualizada', 'exito');
+            setReintentoPred(0);
+          }
+        }
+      } catch {
+        if (!cancelado) mostrarToast('Error cargando prediccion', 'error');
+      } finally {
+        if (!cancelado && intento === 0) setCargandoPred(false);
+      }
     };
-    cargarPred();
+
+    cargarPred(0);
+
+    return () => {
+      cancelado = true;
+      if (timeoutId) clearTimeout(timeoutId);
+    };
   }, [productoId, desde, hasta, mostrarToast]);
 
   const fmt = (n: number | string) => `$${parseFloat(String(n)).toLocaleString('es-MX', { maximumFractionDigits: 0 })}`;
@@ -365,6 +398,7 @@ const AnalisisVentas = ({ productos }: Props) => {
             productoNombre={productos.find(p => String(p.id) === productoId)?.nombre || ''}
             prediccion={prediccion}
             cargando={cargandoPred}
+            reintento={reintentoPred}
             fmt={fmt}
           />
 
@@ -661,10 +695,11 @@ interface PrediccionSectionProps {
   productoNombre: string;
   prediccion: PrediccionResponse | null;
   cargando: boolean;
+  reintento: number;
   fmt: (n: number | string) => string;
 }
 
-const PrediccionSection = ({ productoId, productoNombre, prediccion, cargando, fmt }: PrediccionSectionProps) => {
+const PrediccionSection = ({ productoId, productoNombre, prediccion, cargando, reintento, fmt }: PrediccionSectionProps) => {
   if (productoId === 'todos') {
     return (
       <div className="bg-gradient-to-br from-indigo-50 via-white to-purple-50 rounded-2xl border border-indigo-100 shadow-sm p-6">
@@ -735,6 +770,16 @@ const PrediccionSection = ({ productoId, productoNombre, prediccion, cargando, f
           {' '}(K = {Ktotal.toFixed(4)})
         </div>
       </div>
+
+      {reintento > 0 && (
+        <div className="bg-blue-50 border border-blue-200 rounded-xl p-3 flex items-center gap-3 text-sm text-blue-800">
+          <RefreshCw size={16} className="animate-spin text-blue-500" />
+          <div>
+            <p className="font-semibold">Actualizando prediccion automaticamente...</p>
+            <p className="text-xs text-blue-600">Intento {reintento} de 6 · esperando al servidor (~8s)</p>
+          </div>
+        </div>
+      )}
 
       {/* Resumen del periodo seleccionado */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
