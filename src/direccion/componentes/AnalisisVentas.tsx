@@ -766,8 +766,7 @@ const PrediccionSection = ({ productoId, productoNombre, prediccion, cargando, r
         </div>
         <div className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold ${tendBg} ${tendColor}`}>
           <TendIcon size={14} />
-          {tendencia === 'subiendo' ? 'En alza' : tendencia === 'bajando' ? 'En baja' : 'Estable'}
-          {' '}(K = {Ktotal.toFixed(4)})
+          {tendencia === 'subiendo' ? 'Demanda en alza' : tendencia === 'bajando' ? 'Demanda en baja' : 'Demanda estable'}
         </div>
       </div>
 
@@ -813,34 +812,39 @@ const PrediccionSection = ({ productoId, productoNombre, prediccion, cargando, r
         <div className={`bg-white/70 backdrop-blur-sm rounded-xl p-4 border ${tendBg.replace('bg-', 'border-').replace('-50', '-100')}`}>
           <div className="flex items-center gap-2 mb-1">
             <TendIcon size={14} className={tendColor} />
-            <span className={`text-[10px] font-bold uppercase tracking-wide ${tendColor}`}>Tendencia</span>
+            <span className={`text-[10px] font-bold uppercase tracking-wide ${tendColor}`}>Cambio mensual</span>
           </div>
-          <p className={`text-2xl font-bold ${tendColor}`}>{Ktotal.toFixed(4)}</p>
-          <p className="text-[10px] text-gray-400 mt-1">Constante K del modelo</p>
+          <p className={`text-2xl font-bold ${tendColor}`}>
+            {((Math.exp(Ktotal) - 1) * 100).toFixed(1)}%
+          </p>
+          <p className="text-[10px] text-gray-400 mt-1">
+            {Ktotal > 0.01 ? 'Crecimiento' : Ktotal < -0.01 ? 'Decrecimiento' : 'Sin cambio significativo'} promedio
+          </p>
         </div>
       </div>
 
-      {/* Datos de entrada al modelo */}
+      {/* Comparativo inicio vs fin del periodo */}
       <div className="bg-white/70 backdrop-blur-sm rounded-xl p-4 border border-indigo-100">
         <div className="flex items-center gap-2 mb-3">
           <Target size={14} className="text-indigo-500" />
-          <span className="text-xs font-bold text-indigo-700 uppercase tracking-wide">Datos de entrada al modelo (T(t) = T₀ · e^(K·t))</span>
+          <span className="text-xs font-bold text-indigo-700 uppercase tracking-wide">Comparativo del periodo</span>
         </div>
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-          <div>
-            <p className="text-[10px] text-gray-500 uppercase">T₀ (primer mes con ventas)</p>
-            <p className="text-xl font-bold text-gray-800">{T0?.unidades ?? 0} <span className="text-xs font-normal text-gray-400">uds</span></p>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-center">
+          <div className="text-center md:text-left">
+            <p className="text-[11px] text-gray-500">Mes inicial</p>
+            <p className="text-xl font-bold text-gray-800">{T0?.unidades ?? 0} <span className="text-xs font-normal text-gray-400">unidades</span></p>
             <p className="text-[10px] text-gray-400 capitalize">{T0?.mes_label ?? '—'}</p>
           </div>
-          <div>
-            <p className="text-[10px] text-gray-500 uppercase">T_f (ultimo mes)</p>
-            <p className="text-xl font-bold text-gray-800">{Tf?.unidades ?? 0} <span className="text-xs font-normal text-gray-400">uds</span></p>
-            <p className="text-[10px] text-gray-400 capitalize">{Tf?.mes_label ?? '—'}</p>
+          <div className="text-center">
+            <div className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold ${tendBg} ${tendColor}`}>
+              <TendIcon size={14} />
+              {Ktotal > 0 ? '+' : ''}{((Math.exp(Ktotal) - 1) * 100).toFixed(1)}% / mes
+            </div>
           </div>
-          <div>
-            <p className="text-[10px] text-gray-500 uppercase">n (periodos entre T₀ y T_f)</p>
-            <p className="text-xl font-bold text-gray-800">{Math.max(ventas_total.length - 1, 1)}</p>
-            <p className="text-[10px] text-gray-400">K = ln(T_f/T₀)/n = {Ktotal.toFixed(4)}</p>
+          <div className="text-center md:text-right">
+            <p className="text-[11px] text-gray-500">Mes mas reciente</p>
+            <p className="text-xl font-bold text-gray-800">{Tf?.unidades ?? 0} <span className="text-xs font-normal text-gray-400">unidades</span></p>
+            <p className="text-[10px] text-gray-400 capitalize">{Tf?.mes_label ?? '—'}</p>
           </div>
         </div>
       </div>
@@ -943,7 +947,7 @@ const PrediccionSection = ({ productoId, productoNombre, prediccion, cargando, r
       )}
 
       <p className="text-[10px] text-gray-500 italic">
-        Modelo: T(t) = T₀ · e^(K·t). La prediccion extrapola la tendencia observada y es una estimacion.
+        Esta prediccion se basa en la tendencia de los meses anteriores y es una estimacion. Los valores reales pueden variar segun factores externos (promociones, temporadas, etc).
       </p>
     </div>
   );
