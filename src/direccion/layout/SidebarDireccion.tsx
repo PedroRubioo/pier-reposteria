@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard, Users, Settings, Plug, BarChart3, Gift, Palette,
-  ChevronLeft, ChevronRight, Store, Crown, ChefHat, Shield, FileText
+  ChevronLeft, ChevronRight, Store, Crown, ChefHat, Shield, FileText, TrendingUp
 } from 'lucide-react';
  
 import Logo from '../../cliente/assets/PierLogo.jpg';
@@ -21,7 +21,7 @@ const SidebarDireccion: React.FC = () => {
     { name: 'Reportes', path: '/direccion/reportes', icon: BarChart3 },
     { name: 'Sorteos', path: '/direccion/sorteos', icon: Gift },
     { name: 'Contenido', path: '/direccion/contenido', icon: FileText },
-    { name: 'Simulador', path: '/direccion/simulador', icon: ChefHat },
+    { name: 'Analisis y Prediccion', path: '/direccion/simulador', icon: TrendingUp },
     { name: 'Respaldos', path: '/direccion/backups', icon: Store },
     { name: 'Seguridad BD', path: '/direccion/seguridad-bd', icon: Shield },
     { name: 'Monitoreo BD', path: '/direccion/monitoreo', icon: BarChart3 },
