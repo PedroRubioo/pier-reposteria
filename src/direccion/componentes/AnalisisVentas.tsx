@@ -192,6 +192,7 @@ const AnalisisVentas = ({ productos }: Props) => {
   useEffect(() => { cargar(); }, [cargar]);
 
   // Cargar prediccion cuando se selecciona un producto especifico
+  // Usa las mismas fechas desde/hasta que el resto del analisis
   useEffect(() => {
     if (productoId === 'todos') {
       setPrediccion(null);
@@ -200,14 +201,15 @@ const AnalisisVentas = ({ productos }: Props) => {
     const cargarPred = async () => {
       setCargandoPred(true);
       try {
-        const res = await fetch(`${API_URL}/api/simulador/ventas-mensuales/${productoId}?meses=6`, { headers: authHeaders() });
+        const params = new URLSearchParams({ desde, hasta });
+        const res = await fetch(`${API_URL}/api/simulador/ventas-mensuales/${productoId}?${params}`, { headers: authHeaders() });
         const json: PrediccionResponse = await res.json();
         if (json.success) setPrediccion(json);
       } catch { mostrarToast('Error cargando prediccion', 'error'); }
       finally { setCargandoPred(false); }
     };
     cargarPred();
-  }, [productoId, mostrarToast]);
+  }, [productoId, desde, hasta, mostrarToast]);
 
   const fmt = (n: number | string) => `$${parseFloat(String(n)).toLocaleString('es-MX', { maximumFractionDigits: 0 })}`;
   const fmtFecha = (s: string) => {
@@ -701,6 +703,12 @@ const PrediccionSection = ({ productoId, productoNombre, prediccion, cargando, f
   const T0 = ventas_total.find(v => v.unidades > 0);
   const Tf = ventas_total[ventas_total.length - 1];
 
+  // Totales del periodo
+  const totalUnidadesPeriodo = ventas_total.reduce((a, v) => a + v.unidades, 0);
+  const totalUnidadesChico = ventas_chico.reduce((a, v) => a + v.unidades, 0);
+  const totalUnidadesGrande = ventas_grande.reduce((a, v) => a + v.unidades, 0);
+  const totalIngresosPeriodo = ventas_total.reduce((a, v) => a + v.ingresos, 0);
+
   // Combinar histórico + predicciones para la gráfica
   const todosLosMeses = [
     ...ventas_total.map(v => ({ ...v, esPred: false, unidades_pred: 0 })),
@@ -711,7 +719,8 @@ const PrediccionSection = ({ productoId, productoNombre, prediccion, cargando, f
     })),
   ];
   const maxU = Math.max(...todosLosMeses.map(m => Math.max(m.unidades, m.unidades_pred)), 1);
-  const backendViejo = mesesFuturo.length === 0;
+  const noHayPrediccion = mesesFuturo.length === 0;
+  const pocosMeses = ventas_total.length < 2;
 
   return (
     <div className="bg-gradient-to-br from-indigo-50 via-white to-purple-50 rounded-2xl border border-indigo-100 shadow-sm p-6 space-y-5">
@@ -727,41 +736,79 @@ const PrediccionSection = ({ productoId, productoNombre, prediccion, cargando, f
         </div>
       </div>
 
+      {/* Resumen del periodo seleccionado */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <div className="bg-white/70 backdrop-blur-sm rounded-xl p-4 border border-purple-100">
+          <div className="flex items-center gap-2 mb-1">
+            <Package size={14} className="text-purple-500" />
+            <span className="text-[10px] font-bold text-purple-700 uppercase tracking-wide">Unidades vendidas</span>
+          </div>
+          <p className="text-2xl font-bold text-gray-800">{totalUnidadesPeriodo}</p>
+          {tiene_dos_precios && (
+            <p className="text-[10px] text-gray-500">Chico: {totalUnidadesChico} · Grande: {totalUnidadesGrande}</p>
+          )}
+          <p className="text-[10px] text-gray-400 mt-1">Periodo seleccionado</p>
+        </div>
+        <div className="bg-white/70 backdrop-blur-sm rounded-xl p-4 border border-green-100">
+          <div className="flex items-center gap-2 mb-1">
+            <DollarSign size={14} className="text-green-500" />
+            <span className="text-[10px] font-bold text-green-700 uppercase tracking-wide">Ingresos</span>
+          </div>
+          <p className="text-2xl font-bold text-gray-800">{fmt(totalIngresosPeriodo)}</p>
+          <p className="text-[10px] text-gray-400 mt-1">Periodo seleccionado</p>
+        </div>
+        <div className="bg-white/70 backdrop-blur-sm rounded-xl p-4 border border-blue-100">
+          <div className="flex items-center gap-2 mb-1">
+            <Calendar size={14} className="text-blue-500" />
+            <span className="text-[10px] font-bold text-blue-700 uppercase tracking-wide">Meses de datos</span>
+          </div>
+          <p className="text-2xl font-bold text-gray-800">{ventas_total.length}</p>
+          <p className="text-[10px] text-gray-400 mt-1">{T0?.mes_label ?? '—'} → {Tf?.mes_label ?? '—'}</p>
+        </div>
+        <div className={`bg-white/70 backdrop-blur-sm rounded-xl p-4 border ${tendBg.replace('bg-', 'border-').replace('-50', '-100')}`}>
+          <div className="flex items-center gap-2 mb-1">
+            <TendIcon size={14} className={tendColor} />
+            <span className={`text-[10px] font-bold uppercase tracking-wide ${tendColor}`}>Tendencia</span>
+          </div>
+          <p className={`text-2xl font-bold ${tendColor}`}>{Ktotal.toFixed(4)}</p>
+          <p className="text-[10px] text-gray-400 mt-1">Constante K del modelo</p>
+        </div>
+      </div>
+
       {/* Datos de entrada al modelo */}
       <div className="bg-white/70 backdrop-blur-sm rounded-xl p-4 border border-indigo-100">
         <div className="flex items-center gap-2 mb-3">
           <Target size={14} className="text-indigo-500" />
-          <span className="text-xs font-bold text-indigo-700 uppercase tracking-wide">Datos de entrada</span>
+          <span className="text-xs font-bold text-indigo-700 uppercase tracking-wide">Datos de entrada al modelo (T(t) = T₀ · e^(K·t))</span>
         </div>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
           <div>
-            <p className="text-[10px] text-gray-500 uppercase">T₀ (inicial)</p>
+            <p className="text-[10px] text-gray-500 uppercase">T₀ (primer mes con ventas)</p>
             <p className="text-xl font-bold text-gray-800">{T0?.unidades ?? 0} <span className="text-xs font-normal text-gray-400">uds</span></p>
             <p className="text-[10px] text-gray-400 capitalize">{T0?.mes_label ?? '—'}</p>
           </div>
           <div>
-            <p className="text-[10px] text-gray-500 uppercase">T_f (final)</p>
+            <p className="text-[10px] text-gray-500 uppercase">T_f (ultimo mes)</p>
             <p className="text-xl font-bold text-gray-800">{Tf?.unidades ?? 0} <span className="text-xs font-normal text-gray-400">uds</span></p>
             <p className="text-[10px] text-gray-400 capitalize">{Tf?.mes_label ?? '—'}</p>
           </div>
           <div>
-            <p className="text-[10px] text-gray-500 uppercase">n (periodos)</p>
-            <p className="text-xl font-bold text-gray-800">{ventas_total.length - 1}</p>
-            <p className="text-[10px] text-gray-400">meses</p>
-          </div>
-          <div>
-            <p className="text-[10px] text-gray-500 uppercase">K (tasa)</p>
-            <p className={`text-xl font-bold ${tendColor}`}>{Ktotal.toFixed(4)}</p>
-            <p className="text-[10px] text-gray-400">ln(T_f/T₀)/n</p>
+            <p className="text-[10px] text-gray-500 uppercase">n (periodos entre T₀ y T_f)</p>
+            <p className="text-xl font-bold text-gray-800">{Math.max(ventas_total.length - 1, 1)}</p>
+            <p className="text-[10px] text-gray-400">K = ln(T_f/T₀)/n = {Ktotal.toFixed(4)}</p>
           </div>
         </div>
       </div>
 
       {/* Predicciones 3 meses en cards */}
-      {backendViejo ? (
+      {noHayPrediccion || pocosMeses ? (
         <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-sm text-amber-800">
-          <p className="font-semibold mb-1">Backend actualizandose...</p>
-          <p className="text-xs">La prediccion a 3 meses esta desplegandose en el servidor. Refresca en unos segundos.</p>
+          <p className="font-semibold mb-1">No hay suficientes datos para predecir</p>
+          <p className="text-xs">
+            {totalUnidadesPeriodo === 0
+              ? `No se registraron ventas de este producto en el rango seleccionado (${T0?.mes_label ?? ''} a ${Tf?.mes_label ?? ''}). Amplia el rango de fechas para obtener una prediccion.`
+              : `Se necesitan al menos 2 meses con datos para calcular la prediccion. Amplia el rango de fechas.`}
+          </p>
         </div>
       ) : (
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
