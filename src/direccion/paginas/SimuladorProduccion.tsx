@@ -86,6 +86,9 @@ const SimuladorProduccion = () => {
   const [cargandoProductos, setCargandoProductos] = useState(true);
   const [cargandoVentas, setCargandoVentas] = useState(false);
   const [busqueda, setBusqueda] = useState('');
+  const [categoriaFiltro, setCategoriaFiltro] = useState<string>('todas');
+  const [mesInicioIdx, setMesInicioIdx] = useState<number>(0);
+  const [mesFinIdx, setMesFinIdx] = useState<number>(5);
   const [toast, setToast] = useState<{ msg: string; tipo: 'exito' | 'error' } | null>(null);
 
   const mostrarToast = useCallback((m: string, t: 'exito' | 'error') => {
@@ -124,6 +127,8 @@ const SimuladorProduccion = () => {
           setVentasGrande(data.ventas_grande || []);
           setPrediccion(data.prediccion);
           setResumen(data.resumen);
+          setMesInicioIdx(0);
+          setMesFinIdx(data.ventas_total.length - 1);
         }
       } catch { mostrarToast('Error cargando ventas', 'error'); }
       finally { setCargandoVentas(false); }
@@ -132,7 +137,34 @@ const SimuladorProduccion = () => {
   }, [productoSeleccionado]);
 
   const productoActual = productos.find(p => p.id === productoSeleccionado);
-  const productosFiltrados = productos.filter(p => p.nombre.toLowerCase().includes(busqueda.toLowerCase()));
+
+  const categoriasDisponibles = Array.from(new Set(productos.map(p => p.categoria))).sort();
+
+  const productosFiltrados = productos.filter(p =>
+    p.nombre.toLowerCase().includes(busqueda.toLowerCase()) &&
+    (categoriaFiltro === 'todas' || p.categoria === categoriaFiltro)
+  );
+
+  // Calculo client-side con la MISMA formula del backend:
+  // K = ln(Tf / T0) / n ; prediccion = Tf * e^K
+  // Usa los 2 puntos que el usuario selecciono (mesInicioIdx, mesFinIdx).
+  const calcPredRango = (ventas: VentaMensual[], iniIdx: number, finIdx: number) => {
+    if (ventas.length === 0 || iniIdx >= finIdx) return null;
+    const T0 = ventas[iniIdx]?.unidades || 0;
+    const Tf = ventas[finIdx]?.unidades || 0;
+    const periodos = finIdx - iniIdx;
+    const K = (T0 > 0 && Tf > 0) ? Math.log(Tf / T0) / periodos : 0;
+    const unidades = Math.max(0, Math.round(Tf * Math.exp(K)));
+    return { T0, Tf, periodos, K, unidades };
+  };
+
+  const predRango = calcPredRango(ventasTotal, mesInicioIdx, mesFinIdx);
+  const predRangoChico = tieneDosPrecios ? calcPredRango(ventasChico, mesInicioIdx, mesFinIdx) : null;
+  const predRangoGrande = tieneDosPrecios ? calcPredRango(ventasGrande, mesInicioIdx, mesFinIdx) : null;
+
+  const ventasTotalFiltradas = ventasTotal.slice(mesInicioIdx, mesFinIdx + 1);
+  const ventasChicoFiltradas = ventasChico.slice(mesInicioIdx, mesFinIdx + 1);
+  const ventasGrandeFiltradas = ventasGrande.slice(mesInicioIdx, mesFinIdx + 1);
 
   const tendencia = prediccion?.tendencia ?? 'estable';
   const TendenciaIcon = tendencia === 'subiendo' ? TrendingUp : tendencia === 'bajando' ? TrendingDown : Minus;
@@ -224,8 +256,18 @@ const SimuladorProduccion = () => {
         {/* COLUMNA IZQUIERDA: RANKING DE PRODUCTOS */}
         <div className="space-y-4">
           <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
-            <div className="p-4 border-b border-gray-100">
-              <h3 className="text-sm font-bold text-gray-800 mb-3">Productos por Ventas</h3>
+            <div className="p-4 border-b border-gray-100 space-y-3">
+              <h3 className="text-sm font-bold text-gray-800">Productos por Ventas</h3>
+              <select
+                value={categoriaFiltro}
+                onChange={e => setCategoriaFiltro(e.target.value)}
+                className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-purple-400 bg-white"
+              >
+                <option value="todas">Todas las categorias</option>
+                {categoriasDisponibles.map(cat => (
+                  <option key={cat} value={cat}>{cat}</option>
+                ))}
+              </select>
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={14} />
                 <input type="text" value={busqueda} onChange={e => setBusqueda(e.target.value)}
@@ -299,6 +341,77 @@ const SimuladorProduccion = () => {
                 </div>
               ) : (
                 <>
+                  {/* Datos de entrada al modelo */}
+                  {ventasTotal.length > 0 && (
+                    <div className="bg-gradient-to-br from-purple-50 to-white rounded-2xl border border-purple-100 shadow-sm p-6">
+                      <div className="flex items-center gap-2 mb-4">
+                        <Calendar size={18} className="text-purple-500" />
+                        <h4 className="font-bold text-gray-800">Datos de entrada al modelo</h4>
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-5">
+                        <div>
+                          <label className="text-xs font-semibold text-gray-600 uppercase tracking-wide">Fecha inicial (T₀)</label>
+                          <select
+                            value={mesInicioIdx}
+                            onChange={e => {
+                              const v = parseInt(e.target.value);
+                              setMesInicioIdx(v);
+                              if (v >= mesFinIdx) setMesFinIdx(Math.min(v + 1, ventasTotal.length - 1));
+                            }}
+                            className="mt-1 w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-purple-400 bg-white capitalize"
+                          >
+                            {ventasTotal.map((v, i) => (
+                              <option key={v.mes} value={i} disabled={i >= mesFinIdx}>{v.mes_label}</option>
+                            ))}
+                          </select>
+                        </div>
+                        <div>
+                          <label className="text-xs font-semibold text-gray-600 uppercase tracking-wide">Fecha final (T_f)</label>
+                          <select
+                            value={mesFinIdx}
+                            onChange={e => setMesFinIdx(parseInt(e.target.value))}
+                            className="mt-1 w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-purple-400 bg-white capitalize"
+                          >
+                            {ventasTotal.map((v, i) => (
+                              <option key={v.mes} value={i} disabled={i <= mesInicioIdx}>{v.mes_label}</option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+
+                      {predRango && (
+                        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                          <div className="bg-white rounded-lg p-3 border border-gray-100">
+                            <p className="text-[10px] text-gray-500 uppercase tracking-wide">T₀</p>
+                            <p className="text-xl font-bold text-gray-800">{predRango.T0} <span className="text-xs font-normal text-gray-400">uds</span></p>
+                            <p className="text-[10px] text-gray-400 capitalize">{ventasTotal[mesInicioIdx]?.mes_label}</p>
+                          </div>
+                          <div className="bg-white rounded-lg p-3 border border-gray-100">
+                            <p className="text-[10px] text-gray-500 uppercase tracking-wide">T_f</p>
+                            <p className="text-xl font-bold text-gray-800">{predRango.Tf} <span className="text-xs font-normal text-gray-400">uds</span></p>
+                            <p className="text-[10px] text-gray-400 capitalize">{ventasTotal[mesFinIdx]?.mes_label}</p>
+                          </div>
+                          <div className="bg-white rounded-lg p-3 border border-gray-100">
+                            <p className="text-[10px] text-gray-500 uppercase tracking-wide">n (meses)</p>
+                            <p className="text-xl font-bold text-gray-800">{predRango.periodos}</p>
+                            <p className="text-[10px] text-gray-400">Intervalo</p>
+                          </div>
+                          <div className="bg-purple-600 rounded-lg p-3 text-white shadow-md">
+                            <p className="text-[10px] text-purple-100 uppercase tracking-wide">Prediccion</p>
+                            <p className="text-xl font-bold">{predRango.unidades} <span className="text-xs font-normal text-purple-200">uds</span></p>
+                            <p className="text-[10px] text-purple-200">Proximo mes</p>
+                          </div>
+                        </div>
+                      )}
+                      {tieneDosPrecios && predRangoChico && predRangoGrande && (
+                        <p className="text-[11px] text-gray-500 mt-3">
+                          Desglose prediccion: <span className="font-semibold text-purple-600">Chico {predRangoChico.unidades} uds</span> · <span className="font-semibold text-green-600">Grande {predRangoGrande.unidades} uds</span>
+                        </p>
+                      )}
+                    </div>
+                  )}
+
                   {/* 4 stat cards */}
                   <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
                     <div className="bg-white rounded-xl p-4 border border-gray-100 shadow-sm">
@@ -330,30 +443,28 @@ const SimuladorProduccion = () => {
                     </div>
                   </div>
 
-                  {/* Graficas de barras */}
+                  {/* Graficas de barras (rango seleccionado) */}
                   {tieneDosPrecios ? (
                     <>
-                      {/* Dos graficas lado a lado para chico y grande */}
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <BarChart
-                          datos={ventasChico}
-                          predUnidades={prediccion?.chico?.unidades ?? 0}
+                          datos={ventasChicoFiltradas}
+                          predUnidades={predRangoChico?.unidades ?? 0}
                           color="purple"
                           titulo="Ventas Chico"
-                          label="Ultimos 6 meses"
+                          label="Rango seleccionado"
                         />
                         <BarChart
-                          datos={ventasGrande}
-                          predUnidades={prediccion?.grande?.unidades ?? 0}
+                          datos={ventasGrandeFiltradas}
+                          predUnidades={predRangoGrande?.unidades ?? 0}
                           color="green"
                           titulo="Ventas Grande"
-                          label="Ultimos 6 meses"
+                          label="Rango seleccionado"
                         />
                       </div>
-                      {/* Grafica total debajo */}
                       <BarChart
-                        datos={ventasTotal}
-                        predUnidades={prediccion?.total.unidades ?? 0}
+                        datos={ventasTotalFiltradas}
+                        predUnidades={predRango?.unidades ?? 0}
                         color="purple"
                         titulo="Ventas Totales"
                         label="Chico + Grande combinados"
@@ -361,11 +472,11 @@ const SimuladorProduccion = () => {
                     </>
                   ) : (
                     <BarChart
-                      datos={ventasTotal}
-                      predUnidades={prediccion?.total.unidades ?? 0}
+                      datos={ventasTotalFiltradas}
+                      predUnidades={predRango?.unidades ?? 0}
                       color="purple"
                       titulo="Ventas Mensuales"
-                      label="Ultimos 6 meses"
+                      label="Rango seleccionado"
                     />
                   )}
 
