@@ -1,8 +1,10 @@
 import { useState, useEffect, useCallback } from 'react';
 import {
   TrendingUp, TrendingDown, Minus, Search, ChefHat, BarChart3,
-  Package, AlertTriangle, Check, X, RefreshCw, ArrowRight, Calendar
+  Package, AlertTriangle, Check, X, RefreshCw, ArrowRight, Calendar,
+  Target, Activity
 } from 'lucide-react';
+import AnalisisVentas from '../componentes/AnalisisVentas';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 const getToken = () => localStorage.getItem('pierreposteria_token');
@@ -85,6 +87,7 @@ const SimuladorProduccion = () => {
   const [resumen, setResumen] = useState<Resumen | null>(null);
   const [cargandoProductos, setCargandoProductos] = useState(true);
   const [cargandoVentas, setCargandoVentas] = useState(false);
+  const [tab, setTab] = useState<'prediccion' | 'analisis'>('prediccion');
   const [busqueda, setBusqueda] = useState('');
   const [categoriaFiltro, setCategoriaFiltro] = useState<string>('todas');
   const [mesInicioIdx, setMesInicioIdx] = useState<number>(0);
@@ -248,10 +251,37 @@ const SimuladorProduccion = () => {
           Simulador de Produccion
         </h2>
         <p className="text-sm text-gray-500 mt-1">
-          Analisis de ventas y prediccion de demanda por producto
+          {tab === 'prediccion'
+            ? 'Analisis de ventas y prediccion de demanda por producto'
+            : 'Reportes y metricas operativas por periodo'}
         </p>
       </div>
 
+      {/* Tabs */}
+      <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-1.5 inline-flex gap-1">
+        <button
+          onClick={() => setTab('prediccion')}
+          className={`px-5 py-2 rounded-lg text-sm font-semibold flex items-center gap-2 transition-all ${
+            tab === 'prediccion' ? 'bg-purple-600 text-white shadow-md' : 'text-gray-600 hover:bg-gray-50'
+          }`}
+        >
+          <Target size={16} />
+          Prediccion
+        </button>
+        <button
+          onClick={() => setTab('analisis')}
+          className={`px-5 py-2 rounded-lg text-sm font-semibold flex items-center gap-2 transition-all ${
+            tab === 'analisis' ? 'bg-purple-600 text-white shadow-md' : 'text-gray-600 hover:bg-gray-50'
+          }`}
+        >
+          <Activity size={16} />
+          Analisis de Ventas
+        </button>
+      </div>
+
+      {tab === 'analisis' ? (
+        <AnalisisVentas categorias={categoriasDisponibles} />
+      ) : (
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* COLUMNA IZQUIERDA: RANKING DE PRODUCTOS */}
         <div className="space-y-4">
@@ -594,6 +624,7 @@ const SimuladorProduccion = () => {
           )}
         </div>
       </div>
+      )}
 
       {/* Toast */}
       {toast && (
