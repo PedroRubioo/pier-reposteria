@@ -109,7 +109,7 @@ interface PrediccionResponse {
     total: { unidades: number; ingresos_estimados: number };
     chico: { K: number; T0: number; Tf: number; promedio: number; moda: number };
     grande: { K: number; T0: number; Tf: number; promedio: number; moda: number } | null;
-    meses_futuro: MesFuturo[];
+    meses_futuro?: MesFuturo[];
     tendencia: 'subiendo' | 'bajando' | 'estable';
     K_total: number;
   };
@@ -685,9 +685,14 @@ const PrediccionSection = ({ productoId, productoNombre, prediccion, cargando, f
     );
   }
 
-  const { ventas_total, ventas_chico, ventas_grande, tiene_dos_precios, prediccion: pred } = prediccion;
-  const Ktotal = pred.K_total;
-  const tendencia = pred.tendencia;
+  const ventas_total = prediccion.ventas_total ?? [];
+  const ventas_chico = prediccion.ventas_chico ?? [];
+  const ventas_grande = prediccion.ventas_grande ?? [];
+  const tiene_dos_precios = prediccion.tiene_dos_precios;
+  const pred = prediccion.prediccion;
+  const mesesFuturo = pred?.meses_futuro ?? [];
+  const Ktotal = pred?.K_total ?? 0;
+  const tendencia = pred?.tendencia ?? 'estable';
   const TendIcon = tendencia === 'subiendo' ? TrendingUp : tendencia === 'bajando' ? TrendingDown : Minus;
   const tendColor = tendencia === 'subiendo' ? 'text-green-600' : tendencia === 'bajando' ? 'text-red-500' : 'text-gray-500';
   const tendBg = tendencia === 'subiendo' ? 'bg-green-50' : tendencia === 'bajando' ? 'bg-red-50' : 'bg-gray-50';
@@ -699,13 +704,14 @@ const PrediccionSection = ({ productoId, productoNombre, prediccion, cargando, f
   // Combinar histórico + predicciones para la gráfica
   const todosLosMeses = [
     ...ventas_total.map(v => ({ ...v, esPred: false, unidades_pred: 0 })),
-    ...pred.meses_futuro.map(m => ({
+    ...mesesFuturo.map(m => ({
       mes: m.mes, mes_label: m.mes_label,
       unidades: 0, ingresos: 0,
       esPred: true, unidades_pred: m.unidades,
     })),
   ];
   const maxU = Math.max(...todosLosMeses.map(m => Math.max(m.unidades, m.unidades_pred)), 1);
+  const backendViejo = mesesFuturo.length === 0;
 
   return (
     <div className="bg-gradient-to-br from-indigo-50 via-white to-purple-50 rounded-2xl border border-indigo-100 shadow-sm p-6 space-y-5">
@@ -752,8 +758,14 @@ const PrediccionSection = ({ productoId, productoNombre, prediccion, cargando, f
       </div>
 
       {/* Predicciones 3 meses en cards */}
+      {backendViejo ? (
+        <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-sm text-amber-800">
+          <p className="font-semibold mb-1">Backend actualizandose...</p>
+          <p className="text-xs">La prediccion a 3 meses esta desplegandose en el servidor. Refresca en unos segundos.</p>
+        </div>
+      ) : (
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-        {pred.meses_futuro.map((m, i) => {
+        {mesesFuturo.map((m, i) => {
           const shade = i === 0 ? 'from-indigo-600 to-purple-600' : i === 1 ? 'from-indigo-500 to-purple-500' : 'from-indigo-400 to-purple-400';
           return (
             <div key={m.mes} className={`bg-gradient-to-br ${shade} rounded-xl p-4 text-white shadow-md`}>
@@ -768,6 +780,7 @@ const PrediccionSection = ({ productoId, productoNombre, prediccion, cargando, f
           );
         })}
       </div>
+      )}
 
       {/* Gráfica histórico + predicción */}
       <div className="bg-white rounded-xl p-4 border border-indigo-100">
@@ -802,18 +815,17 @@ const PrediccionSection = ({ productoId, productoNombre, prediccion, cargando, f
       </div>
 
       {/* Desglose por presentación si aplica */}
-      {tiene_dos_precios && ventas_grande && (
+      {tiene_dos_precios && ventas_grande.length > 0 && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div className="bg-white/70 rounded-xl p-3 border border-purple-100">
             <p className="text-xs font-bold text-purple-700 mb-2">Presentacion Chica</p>
             <div className="flex items-end gap-1 h-20">
-              {[...ventas_chico, ...pred.meses_futuro.map(m => ({ mes: m.mes, unidades: m.unidades_chico, esPred: true }))].map((v, i) => {
-                const esPred = (v as { esPred?: boolean }).esPred;
-                const maxC = Math.max(...ventas_chico.map(x => x.unidades), ...pred.meses_futuro.map(m => m.unidades_chico), 1);
+              {[...ventas_chico.map(x => ({ unidades: x.unidades, esPred: false })), ...mesesFuturo.map(m => ({ unidades: m.unidades_chico, esPred: true }))].map((v, i) => {
+                const maxC = Math.max(...ventas_chico.map(x => x.unidades), ...mesesFuturo.map(m => m.unidades_chico), 1);
                 const h = (v.unidades / maxC) * 100;
                 return (
                   <div key={i} className="flex-1 flex items-end h-full">
-                    <div className={`w-full rounded-t ${esPred ? 'bg-purple-200 border border-dashed border-purple-500' : 'bg-purple-500'}`}
+                    <div className={`w-full rounded-t ${v.esPred ? 'bg-purple-200 border border-dashed border-purple-500' : 'bg-purple-500'}`}
                       style={{ height: `${Math.max(h, 3)}%` }} />
                   </div>
                 );
@@ -823,13 +835,12 @@ const PrediccionSection = ({ productoId, productoNombre, prediccion, cargando, f
           <div className="bg-white/70 rounded-xl p-3 border border-green-100">
             <p className="text-xs font-bold text-green-700 mb-2">Presentacion Grande</p>
             <div className="flex items-end gap-1 h-20">
-              {[...ventas_grande, ...pred.meses_futuro.map(m => ({ mes: m.mes, unidades: m.unidades_grande, esPred: true }))].map((v, i) => {
-                const esPred = (v as { esPred?: boolean }).esPred;
-                const maxG = Math.max(...ventas_grande.map(x => x.unidades), ...pred.meses_futuro.map(m => m.unidades_grande), 1);
+              {[...ventas_grande.map(x => ({ unidades: x.unidades, esPred: false })), ...mesesFuturo.map(m => ({ unidades: m.unidades_grande, esPred: true }))].map((v, i) => {
+                const maxG = Math.max(...ventas_grande.map(x => x.unidades), ...mesesFuturo.map(m => m.unidades_grande), 1);
                 const h = (v.unidades / maxG) * 100;
                 return (
                   <div key={i} className="flex-1 flex items-end h-full">
-                    <div className={`w-full rounded-t ${esPred ? 'bg-green-200 border border-dashed border-green-500' : 'bg-green-500'}`}
+                    <div className={`w-full rounded-t ${v.esPred ? 'bg-green-200 border border-dashed border-green-500' : 'bg-green-500'}`}
                       style={{ height: `${Math.max(h, 3)}%` }} />
                   </div>
                 );
