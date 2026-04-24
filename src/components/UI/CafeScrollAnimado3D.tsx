@@ -102,6 +102,8 @@ const ModeloCafe = ({ rotationRef, scaleRef, opacityRef }: ModeloProps) => {
 
   const materialsRef = useRef<THREE.Material[]>([]);
   const lastOpacityRef = useRef(-1);
+  const lastRotRef = useRef(-999);
+  const lastScaleRef = useRef(-999);
 
   useEffect(() => {
     const mats: THREE.Material[] = [];
@@ -123,8 +125,18 @@ const ModeloCafe = ({ rotationRef, scaleRef, opacityRef }: ModeloProps) => {
 
   useFrame(() => {
     if (!meshRef.current) return;
-    meshRef.current.rotation.y = rotationRef.current.value;
-    meshRef.current.scale.setScalar(1.8 * Math.min(scaleRef.current.value, 1.05));
+
+    const newRot = rotationRef.current.value;
+    if (Math.abs(newRot - lastRotRef.current) > 0.001) {
+      lastRotRef.current = newRot;
+      meshRef.current.rotation.y = newRot;
+    }
+
+    const newScale = 1.8 * Math.min(scaleRef.current.value, 1.05);
+    if (Math.abs(newScale - lastScaleRef.current) > 0.001) {
+      lastScaleRef.current = newScale;
+      meshRef.current.scale.setScalar(newScale);
+    }
 
     const newOpacity = opacityRef.current.value;
     if (Math.abs(newOpacity - lastOpacityRef.current) > 0.005) {
@@ -164,17 +176,17 @@ const Reveal: FC<{ children: ReactNode[] }> = ({ children }) => (
    ============================================================ */
 
 const CSS = `
-.${P}stage{position:relative;width:100%;height:700vh;background:linear-gradient(180deg,#f2ede4 0%,#e8dec9 20%,#f2ede4 40%,#ebe3d4 60%,#e8dec9 80%,#0f1a14 100%);overflow:clip}
-.${P}sticky{position:sticky;top:0;width:100%;height:100vh;overflow:hidden}
-.${P}inner{position:relative;height:100%;width:100%}
+.${P}stage{position:relative;width:100%;height:700vh;background:#f2ede4;overflow:clip}
+.${P}sticky{position:sticky;top:0;width:100%;height:100vh;overflow:hidden;background:linear-gradient(180deg,#f2ede4 0%,#e8dec9 20%,#f2ede4 40%,#ebe3d4 60%,#e8dec9 80%,#0f1a14 100%);will-change:background}
+.${P}inner{position:relative;height:100%;width:100%;contain:layout paint}
 .${P}vignette{position:absolute;inset:0;background:radial-gradient(ellipse 80% 60% at 50% 50%,transparent 0%,transparent 40%,rgba(20,15,10,.08) 70%,rgba(20,15,10,.18) 100%);pointer-events:none;z-index:40}
 .${P}grain{display:none}
 .${P}curveSvg{position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none}
-.${P}blob{position:absolute;width:120vmin;height:120vmin;border-radius:50%;filter:blur(60px);opacity:.3;pointer-events:none;z-index:2}
+.${P}blob{position:absolute;width:120vmin;height:120vmin;border-radius:50%;filter:blur(60px);opacity:.3;pointer-events:none;z-index:2;will-change:transform;transform:translateZ(0)}
 .${P}blobA{top:-30vmin;left:-25vmin;background:radial-gradient(circle,rgba(185,141,74,.55),transparent 60%)}
 .${P}blobB{bottom:-35vmin;right:-25vmin;background:radial-gradient(circle,rgba(42,58,42,.55),transparent 60%)}
 .${P}cupWrap{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;z-index:20;pointer-events:none;perspective:1400px}
-.${P}cupStage{width:min(80vmin,800px);height:min(80vmin,800px);position:relative;transform-style:preserve-3d;will-change:transform,opacity;overflow:visible}
+.${P}cupStage{width:min(80vmin,800px);height:min(80vmin,800px);position:relative;transform-style:preserve-3d;will-change:transform,opacity;overflow:visible;backface-visibility:hidden}
 .${P}cupShadow{position:absolute;left:50%;bottom:-4%;width:78%;height:8%;transform:translateX(-50%);background:radial-gradient(ellipse,rgba(20,15,10,.45),transparent 70%);filter:blur(12px);z-index:0}
 .${P}steam{position:absolute;left:50%;top:0;transform:translateX(-50%);width:60%;height:30%;pointer-events:none;z-index:3}
 .${P}steamWisp{position:absolute;bottom:0;width:12px;height:100%;background:linear-gradient(180deg,transparent 0%,rgba(255,250,240,.6) 40%,rgba(255,250,240,.3) 80%,transparent 100%);border-radius:50%;filter:blur(6px);opacity:0;animation:csa-steamRise 3s ease-in-out infinite}
@@ -183,7 +195,7 @@ const CSS = `
 .${P}bean{position:absolute;width:28px;height:38px;background:radial-gradient(ellipse at 30% 30%,#7a4a24 0%,#3d2817 50%,#1a0f05 100%);border-radius:50% 50% 50% 50%/55% 55% 45% 45%;box-shadow:inset 0 -2px 4px rgba(0,0,0,.5);opacity:0}
 .${P}bean::before{content:'';position:absolute;left:50%;top:10%;width:2px;height:80%;background:#1a0f05;transform:translateX(-50%);border-radius:2px}
 .${P}cards{position:absolute;inset:0;z-index:25;pointer-events:none}
-.${P}card{position:absolute;opacity:0;will-change:transform,opacity}
+.${P}card{position:absolute;opacity:0;will-change:transform,opacity;backface-visibility:hidden}
 .${P}card01{top:12%;right:6%;max-width:360px;text-align:right}
 .${P}card01 .${P}num{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:#8a8679;margin-bottom:14px;display:block}
 .${P}card01 .${P}eyebrow{font-family:'Instrument Serif','Times New Roman',serif;font-style:italic;font-size:22px;color:#b98d4a;margin-bottom:6px}
@@ -306,8 +318,19 @@ export const CafeScrollAnimado3D: FC = () => {
     }, containerRef);
 
     let rafId = 0;
+    let lastP = -2;
+    let lastBgP = -2;    // throttle del gradiente (repintado caro)
+    let lastCurveP = -2; // throttle del SVG path
+
     const draw = () => {
       const p = progressRef.current.value;
+
+      // Frame skip: si p no cambia, no hacemos trabajo (ahorra ~60fps cuando el usuario esta quieto)
+      if (Math.abs(p - lastP) < 0.0003) {
+        rafId = requestAnimationFrame(draw);
+        return;
+      }
+      lastP = p;
 
       const entry = smoothstep(0, 0.08, p);
       const act = clamp((p - 0.08) / (0.82 - 0.08));
@@ -324,34 +347,42 @@ export const CafeScrollAnimado3D: FC = () => {
 
       if (cupStageRef.current) {
         cupStageRef.current.style.opacity = opacity.toFixed(3);
-        cupStageRef.current.style.transform =
-          `translateY(${yOff.toFixed(1)}px)`;
+        cupStageRef.current.style.transform = `translate3d(0,${yOff.toFixed(1)}px,0)`;
       }
       if (cupShadowRef.current) {
         cupShadowRef.current.style.opacity = (opacity * (0.6 + (1 - Math.abs(Math.sin(rotY))) * 0.3)).toFixed(3);
-        cupShadowRef.current.style.transform = `translateX(-50%) scaleX(${(1 - Math.abs(Math.sin(rotY * 0.5)) * 0.15).toFixed(3)})`;
+        cupShadowRef.current.style.transform = `translate3d(-50%,0,0) scaleX(${(1 - Math.abs(Math.sin(rotY * 0.5)) * 0.15).toFixed(3)})`;
       }
       if (steamRef.current) steamRef.current.style.opacity = clamp(opacity * 1.2).toFixed(3);
 
-      if (blobARef.current) blobARef.current.style.transform = `translate(${(-40 + p * 80).toFixed(1)}px,${(p * -120).toFixed(1)}px) scale(${(1 + p * 0.3).toFixed(3)})`;
-      if (blobBRef.current) blobBRef.current.style.transform = `translate(${(40 - p * 100).toFixed(1)}px,${(p * 140 - 60).toFixed(1)}px) scale(${(1 + p * 0.4).toFixed(3)})`;
+      if (blobARef.current) blobARef.current.style.transform = `translate3d(${(-40 + p * 80).toFixed(1)}px,${(p * -120).toFixed(1)}px,0) scale(${(1 + p * 0.3).toFixed(3)})`;
+      if (blobBRef.current) blobBRef.current.style.transform = `translate3d(${(40 - p * 100).toFixed(1)}px,${(p * 140 - 60).toFixed(1)}px,0) scale(${(1 + p * 0.4).toFixed(3)})`;
 
-      if (containerRef.current) {
-        containerRef.current.style.background =
+      // Throttle gradiente: solo actualiza cada ~1% de scroll (no perceptible visualmente, ahorra mucho CPU)
+      if (Math.abs(p - lastBgP) > 0.008 && stickyRef.current) {
+        stickyRef.current.style.background =
           `linear-gradient(180deg,${bgAt(Math.max(0, p - 0.05))} 0%,${bgAt(p)} 50%,${bgAt(Math.min(1, p + 0.05))} 100%)`;
+        lastBgP = p;
       }
 
       if (vignetteRef.current) vignetteRef.current.style.opacity = clamp(0.2 + p * 0.8).toFixed(3);
 
-      const d = curveAt(p);
-      if (curvePathRef.current) {
-        curvePathRef.current.setAttribute('d', d);
-        curvePathRef.current.style.strokeWidth = (2 + Math.sin(p * Math.PI * 2) * 1.5).toFixed(1);
+      // Throttle SVG path: update cada ~0.5% de scroll
+      if (Math.abs(p - lastCurveP) > 0.005) {
+        const d = curveAt(p);
+        if (curvePathRef.current) {
+          curvePathRef.current.setAttribute('d', d);
+          curvePathRef.current.style.strokeWidth = (2 + Math.sin(p * Math.PI * 2) * 1.5).toFixed(1);
+        }
+        if (curvePathThickRef.current) curvePathThickRef.current.setAttribute('d', d);
+        lastCurveP = p;
       }
-      if (curvePathThickRef.current) curvePathThickRef.current.setAttribute('d', d);
 
-      cardsRef.current.forEach((card, i) => {
-        if (!card) return;
+      // Cards — for loop mas rapido que forEach
+      const cards = cardsRef.current;
+      for (let i = 0; i < cards.length; i++) {
+        const card = cards[i];
+        if (!card) continue;
         const [s, pin, pout, e] = cardRanges[i];
         let vis = 0;
         if (p < s || p > e) vis = 0;
@@ -364,7 +395,7 @@ export const CafeScrollAnimado3D: FC = () => {
         const scaleC = 0.94 + vis * 0.06;
         const baseT = i === 1 ? 'translateY(-50%) ' : i === 4 ? 'translate(-50%,-50%) ' : '';
         card.style.opacity = vis.toFixed(3);
-        card.style.transform = `${baseT}translateY(${(enterY + exitY).toFixed(1)}px) scale(${scaleC.toFixed(3)})`;
+        card.style.transform = `${baseT}translate3d(0,${(enterY + exitY).toFixed(1)}px,0) scale(${scaleC.toFixed(3)})`;
 
         const wasVis = card.classList.contains(`${P}cardVisible`);
         const shouldVis = vis > 0.2;
@@ -373,8 +404,7 @@ export const CafeScrollAnimado3D: FC = () => {
           if (i === 3) card.classList.toggle(`${P}card04Visible`, shouldVis);
           if (i === 4) card.classList.toggle(`${P}card05Visible`, shouldVis);
         }
-      });
-
+      }
 
       if (beansRef.current) {
         const children = beansRef.current.children;
@@ -382,6 +412,11 @@ export const CafeScrollAnimado3D: FC = () => {
           const b = beans[i];
           const el = children[i] as HTMLElement | undefined;
           if (!el) continue;
+          // Early-out si el bean esta fuera de su rango de visibilidad
+          if (p < b.appearAt || p > b.disappearAt + 0.1) {
+            if (el.style.opacity !== '0') el.style.opacity = '0';
+            continue;
+          }
           const appearT = smoothstep(b.appearAt, b.appearAt + 0.08, p);
           const disappearT = smoothstep(b.disappearAt, b.disappearAt + 0.08, p);
           const vis = appearT * (1 - disappearT);
@@ -393,7 +428,7 @@ export const CafeScrollAnimado3D: FC = () => {
           el.style.left = `${x}%`;
           el.style.top = `${y}%`;
           el.style.opacity = (vis * 0.85).toFixed(3);
-          el.style.transform = `translate(-50%,-50%) rotate(${rot.toFixed(1)}deg) scale(${b.scale.toFixed(2)})`;
+          el.style.transform = `translate3d(-50%,-50%,0) rotate(${rot.toFixed(1)}deg) scale(${b.scale.toFixed(2)})`;
         }
       }
 
