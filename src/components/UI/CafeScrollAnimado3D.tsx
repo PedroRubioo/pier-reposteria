@@ -87,21 +87,30 @@ const curveKeyframes: number[][] = curveKeyframesRaw.map(k =>
   (k.match(/-?\d+\.?\d*/g) || []).map(Number)
 );
 
+// Split el template una sola vez (no dentro del loop)
+const curveTemplateParts = curveTemplate.split('§');
+
+// Cache: ~200 buckets (1 por cada 0.5% de scroll)
+const curveCache = new Map<number, string>();
 function curveAt(p: number): string {
+  const key = Math.round(p * 200);
+  const cached = curveCache.get(key);
+  if (cached) return cached;
+
+  const pNorm = key / 200;
   const n = curveKeyframes.length - 1;
-  const t = p * n;
+  const t = pNorm * n;
   const i = Math.min(n - 1, Math.floor(t));
   const f = easeInOutQuart(t - i);
   const a = curveKeyframes[i];
   const b = curveKeyframes[i + 1];
 
-  // Construir string sin regex
-  const parts = curveTemplate.split('§');
-  let out = parts[0];
+  let out = curveTemplateParts[0];
   for (let k = 0; k < a.length; k++) {
     const v = a[k] + (b[k] - a[k]) * f;
-    out += v.toFixed(1) + parts[k + 1];
+    out += v.toFixed(1) + curveTemplateParts[k + 1];
   }
+  curveCache.set(key, out);
   return out;
 }
 
@@ -218,7 +227,7 @@ const CSS = `
 .${P}bean{position:absolute;width:28px;height:38px;background:radial-gradient(ellipse at 30% 30%,#7a4a24 0%,#3d2817 50%,#1a0f05 100%);border-radius:50% 50% 50% 50%/55% 55% 45% 45%;box-shadow:inset 0 -2px 4px rgba(0,0,0,.5);opacity:0}
 .${P}bean::before{content:'';position:absolute;left:50%;top:10%;width:2px;height:80%;background:#1a0f05;transform:translateX(-50%);border-radius:2px}
 .${P}cards{position:absolute;inset:0;z-index:25;pointer-events:none}
-.${P}card{position:absolute;opacity:0;will-change:transform,opacity;backface-visibility:hidden}
+.${P}card{position:absolute;opacity:0;will-change:transform,opacity;backface-visibility:hidden;contain:layout paint}
 .${P}card01{top:12%;right:6%;max-width:360px;text-align:right}
 .${P}card01 .${P}num{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:#8a8679;margin-bottom:14px;display:block}
 .${P}card01 .${P}eyebrow{font-family:'Instrument Serif','Times New Roman',serif;font-style:italic;font-size:22px;color:#b98d4a;margin-bottom:6px}
@@ -348,25 +357,18 @@ export const CafeScrollAnimado3D: FC = () => {
       });
     }, containerRef);
 
-    let rafId = 0;
     let lastP = -2;
     let lastBgP = -2;    // throttle del gradiente (repintado caro)
     let lastCurveP = -2; // throttle del SVG path
 
     const draw = () => {
       // Si la seccion esta fuera del viewport, saltamos todo el trabajo
-      if (!isVisibleRef.current) {
-        rafId = requestAnimationFrame(draw);
-        return;
-      }
+      if (!isVisibleRef.current) return;
 
       const p = progressRef.current.value;
 
       // Frame skip: si p no cambia, no hacemos trabajo (ahorra ~60fps cuando el usuario esta quieto)
-      if (Math.abs(p - lastP) < 0.0003) {
-        rafId = requestAnimationFrame(draw);
-        return;
-      }
+      if (Math.abs(p - lastP) < 0.0003) return;
       lastP = p;
 
       const entry = smoothstep(0, 0.08, p);
@@ -395,17 +397,17 @@ export const CafeScrollAnimado3D: FC = () => {
       if (blobARef.current) blobARef.current.style.transform = `translate3d(${(-40 + p * 80).toFixed(1)}px,${(p * -120).toFixed(1)}px,0) scale(${(1 + p * 0.3).toFixed(3)})`;
       if (blobBRef.current) blobBRef.current.style.transform = `translate3d(${(40 - p * 100).toFixed(1)}px,${(p * 140 - 60).toFixed(1)}px,0) scale(${(1 + p * 0.4).toFixed(3)})`;
 
-      // Throttle gradiente: solo actualiza cada ~1% de scroll (no perceptible visualmente, ahorra mucho CPU)
+      // Throttle gradiente: solo actualiza cada ~1.2% de scroll (no perceptible, ahorra mucho CPU)
       // Usa cache pre-computado en bgGradientAt
-      if (Math.abs(p - lastBgP) > 0.008 && stickyRef.current) {
+      if (Math.abs(p - lastBgP) > 0.012 && stickyRef.current) {
         stickyRef.current.style.background = bgGradientAt(p);
         lastBgP = p;
       }
 
       if (vignetteRef.current) vignetteRef.current.style.opacity = clamp(0.2 + p * 0.8).toFixed(3);
 
-      // Throttle SVG path: update cada ~0.5% de scroll
-      if (Math.abs(p - lastCurveP) > 0.005) {
+      // Throttle SVG path: update cada ~0.8% de scroll
+      if (Math.abs(p - lastCurveP) > 0.008) {
         const d = curveAt(p);
         if (curvePathRef.current) {
           curvePathRef.current.setAttribute('d', d);
@@ -426,6 +428,16 @@ export const CafeScrollAnimado3D: FC = () => {
         else if (p < pin) vis = smoothstep(s, pin, p);
         else if (p < pout) vis = 1;
         else vis = 1 - smoothstep(pout, e, p);
+
+        // Si invisible, ocultar completamente para que el navegador salte paint/layout
+        if (vis < 0.001) {
+          if (card.style.visibility !== 'hidden') {
+            card.style.visibility = 'hidden';
+            card.style.opacity = '0';
+          }
+          continue;
+        }
+        if (card.style.visibility === 'hidden') card.style.visibility = 'visible';
 
         const enterY = (1 - smoothstep(s, pin, p)) * 60;
         const exitY = smoothstep(pout, e, p) * -60;
@@ -451,9 +463,13 @@ export const CafeScrollAnimado3D: FC = () => {
           if (!el) continue;
           // Early-out si el bean esta fuera de su rango de visibilidad
           if (p < b.appearAt || p > b.disappearAt + 0.1) {
-            if (el.style.opacity !== '0') el.style.opacity = '0';
+            if (el.style.visibility !== 'hidden') {
+              el.style.visibility = 'hidden';
+              el.style.opacity = '0';
+            }
             continue;
           }
+          if (el.style.visibility === 'hidden') el.style.visibility = 'visible';
           const appearT = smoothstep(b.appearAt, b.appearAt + 0.08, p);
           const disappearT = smoothstep(b.disappearAt, b.disappearAt + 0.08, p);
           const vis = appearT * (1 - disappearT);
@@ -469,11 +485,15 @@ export const CafeScrollAnimado3D: FC = () => {
         }
       }
 
-      rafId = requestAnimationFrame(draw);
     };
-    rafId = requestAnimationFrame(draw);
 
-    return () => { cancelAnimationFrame(rafId); ctx.revert(); };
+    // Sincronizar con el ticker interno de GSAP: ambos loops se fusionan en uno
+    gsap.ticker.add(draw);
+
+    return () => {
+      gsap.ticker.remove(draw);
+      ctx.revert();
+    };
   }, [cardRanges, beans]);
 
   const wisp = (delay: number, left: string): CSSProperties => ({ left, animationDelay: `${delay}s` });
