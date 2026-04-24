@@ -50,14 +50,30 @@ function mixHex(a: string, b: string, t: number) {
 }
 
 const bgStops = ['#f2ede4', '#ebe3d4', '#f2ede4', '#e8dec9', '#ebe3d4', '#0f1a14'];
-function bgAt(p: number) {
+
+// Cache de gradientes: con throttle de 0.008 solo hay ~125 valores unicos posibles
+const bgCache = new Map<number, string>();
+function bgGradientAt(p: number): string {
+  const key = Math.round(p * 125);
+  const cached = bgCache.get(key);
+  if (cached) return cached;
+  const pNorm = key / 125;
+  const a = bgAtNum(Math.max(0, pNorm - 0.05));
+  const b = bgAtNum(pNorm);
+  const c = bgAtNum(Math.min(1, pNorm + 0.05));
+  const grad = `linear-gradient(180deg,${a} 0%,${b} 50%,${c} 100%)`;
+  bgCache.set(key, grad);
+  return grad;
+}
+function bgAtNum(p: number): string {
   const n = bgStops.length - 1;
   const t = p * n;
   const i = Math.min(n - 1, Math.floor(t));
   return mixHex(bgStops[i], bgStops[i + 1], t - i);
 }
 
-const curveKeyframes = [
+// Curve keyframes pre-parseados como arrays numericos (sin regex por frame)
+const curveKeyframesRaw = [
   'M 0,700 Q 600,500 1200,700 T 2400,600',
   'M 0,400 Q 600,700 1200,450 T 2400,650',
   'M 0,600 Q 600,300 1200,700 T 2400,350',
@@ -65,21 +81,28 @@ const curveKeyframes = [
   'M 0,350 Q 600,600 1200,500 T 2400,400',
   'M 0,650 Q 600,400 1200,700 T 2400,550',
 ];
-function interpPath(a: string, b: string, t: number) {
-  const numsA = (a.match(/-?\d+\.?\d*/g) || []).map(Number);
-  const numsB = (b.match(/-?\d+\.?\d*/g) || []).map(Number);
-  let idx = 0;
-  return a.replace(/-?\d+\.?\d*/g, () => {
-    const v = lerp(numsA[idx], numsB[idx], t);
-    idx++;
-    return v.toFixed(1);
-  });
-}
-function curveAt(p: number) {
+// Parseamos una sola vez: guardamos el template con placeholders y los arrays de numeros
+const curveTemplate = curveKeyframesRaw[0].replace(/-?\d+\.?\d*/g, '§');
+const curveKeyframes: number[][] = curveKeyframesRaw.map(k =>
+  (k.match(/-?\d+\.?\d*/g) || []).map(Number)
+);
+
+function curveAt(p: number): string {
   const n = curveKeyframes.length - 1;
   const t = p * n;
   const i = Math.min(n - 1, Math.floor(t));
-  return interpPath(curveKeyframes[i], curveKeyframes[i + 1], easeInOutQuart(t - i));
+  const f = easeInOutQuart(t - i);
+  const a = curveKeyframes[i];
+  const b = curveKeyframes[i + 1];
+
+  // Construir string sin regex
+  const parts = curveTemplate.split('§');
+  let out = parts[0];
+  for (let k = 0; k < a.length; k++) {
+    const v = a[k] + (b[k] - a[k]) * f;
+    out += v.toFixed(1) + parts[k + 1];
+  }
+  return out;
 }
 
 /* class prefix */
@@ -189,7 +212,7 @@ const CSS = `
 .${P}cupStage{width:min(80vmin,800px);height:min(80vmin,800px);position:relative;transform-style:preserve-3d;will-change:transform,opacity;overflow:visible;backface-visibility:hidden}
 .${P}cupShadow{position:absolute;left:50%;bottom:-4%;width:78%;height:8%;transform:translateX(-50%);background:radial-gradient(ellipse,rgba(20,15,10,.45),transparent 70%);filter:blur(12px);z-index:0}
 .${P}steam{position:absolute;left:50%;top:0;transform:translateX(-50%);width:60%;height:30%;pointer-events:none;z-index:3}
-.${P}steamWisp{position:absolute;bottom:0;width:12px;height:100%;background:linear-gradient(180deg,transparent 0%,rgba(255,250,240,.6) 40%,rgba(255,250,240,.3) 80%,transparent 100%);border-radius:50%;filter:blur(6px);opacity:0;animation:csa-steamRise 3s ease-in-out infinite}
+.${P}steamWisp{position:absolute;bottom:0;width:12px;height:100%;background:linear-gradient(180deg,transparent 0%,rgba(255,250,240,.6) 40%,rgba(255,250,240,.3) 80%,transparent 100%);border-radius:50%;filter:blur(6px);opacity:0;animation:csa-steamRise 3s ease-in-out infinite;animation-play-state:var(--csa-play,running)}
 @keyframes csa-steamRise{0%{transform:translateY(20%) scaleX(.5) rotate(0deg);opacity:0}20%{opacity:.8}100%{transform:translateY(-120%) scaleX(2) rotate(8deg);opacity:0}}
 .${P}beans{position:absolute;inset:0;z-index:15;pointer-events:none}
 .${P}bean{position:absolute;width:28px;height:38px;background:radial-gradient(ellipse at 30% 30%,#7a4a24 0%,#3d2817 50%,#1a0f05 100%);border-radius:50% 50% 50% 50%/55% 55% 45% 45%;box-shadow:inset 0 -2px 4px rgba(0,0,0,.5);opacity:0}
@@ -270,12 +293,20 @@ export const CafeScrollAnimado3D: FC = () => {
   const scaleRef = useRef({ value: 0 });
   const opacityRef = useRef({ value: 0 });
   const [isVisible, setIsVisible] = useState(false);
+  const isVisibleRef = useRef(false); // para leer dentro del rAF sin re-armar
 
-  // Pause canvas when off-screen
+  // Pause canvas y rAF cuando la seccion esta fuera del viewport
   useEffect(() => {
     if (!containerRef.current) return;
     const observer = new IntersectionObserver(
-      ([entry]) => setIsVisible(entry.isIntersecting),
+      ([entry]) => {
+        setIsVisible(entry.isIntersecting);
+        isVisibleRef.current = entry.isIntersecting;
+        // Pausa la animacion CSS del vapor cuando esta fuera del viewport
+        if (stickyRef.current) {
+          stickyRef.current.style.setProperty('--csa-play', entry.isIntersecting ? 'running' : 'paused');
+        }
+      },
       { rootMargin: '200px 0px' }
     );
     observer.observe(containerRef.current);
@@ -323,6 +354,12 @@ export const CafeScrollAnimado3D: FC = () => {
     let lastCurveP = -2; // throttle del SVG path
 
     const draw = () => {
+      // Si la seccion esta fuera del viewport, saltamos todo el trabajo
+      if (!isVisibleRef.current) {
+        rafId = requestAnimationFrame(draw);
+        return;
+      }
+
       const p = progressRef.current.value;
 
       // Frame skip: si p no cambia, no hacemos trabajo (ahorra ~60fps cuando el usuario esta quieto)
@@ -359,9 +396,9 @@ export const CafeScrollAnimado3D: FC = () => {
       if (blobBRef.current) blobBRef.current.style.transform = `translate3d(${(40 - p * 100).toFixed(1)}px,${(p * 140 - 60).toFixed(1)}px,0) scale(${(1 + p * 0.4).toFixed(3)})`;
 
       // Throttle gradiente: solo actualiza cada ~1% de scroll (no perceptible visualmente, ahorra mucho CPU)
+      // Usa cache pre-computado en bgGradientAt
       if (Math.abs(p - lastBgP) > 0.008 && stickyRef.current) {
-        stickyRef.current.style.background =
-          `linear-gradient(180deg,${bgAt(Math.max(0, p - 0.05))} 0%,${bgAt(p)} 50%,${bgAt(Math.min(1, p + 0.05))} 100%)`;
+        stickyRef.current.style.background = bgGradientAt(p);
         lastBgP = p;
       }
 
@@ -372,7 +409,7 @@ export const CafeScrollAnimado3D: FC = () => {
         const d = curveAt(p);
         if (curvePathRef.current) {
           curvePathRef.current.setAttribute('d', d);
-          curvePathRef.current.style.strokeWidth = (2 + Math.sin(p * Math.PI * 2) * 1.5).toFixed(1);
+          curvePathRef.current.setAttribute('stroke-width', (2 + Math.sin(p * Math.PI * 2) * 1.5).toFixed(1));
         }
         if (curvePathThickRef.current) curvePathThickRef.current.setAttribute('d', d);
         lastCurveP = p;
