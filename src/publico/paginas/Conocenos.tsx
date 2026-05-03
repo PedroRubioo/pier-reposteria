@@ -25,13 +25,14 @@ const perspectivas = [
 
 const Conocenos: React.FC = () => {
   return (
-    <div className="bg-black">
+    <div className="bg-[#1a1410]">
       {/* Parte 1: Cinematic Scroll Experience */}
       <div className="relative">
         <CinematicScroll
           images={imagenesLocal}
           perspectives={perspectivas}
           height="500vh"
+          backgroundColor="#1a1410"
         />
       </div>
 

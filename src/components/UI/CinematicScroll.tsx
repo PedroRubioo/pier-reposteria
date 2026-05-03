@@ -21,6 +21,7 @@ interface CinematicScrollProps {
   images: string[];
   perspectives?: Perspective[];
   height?: string;
+  backgroundColor?: string;
 }
 
 interface ParticleData {
@@ -86,7 +87,9 @@ const CinematicScroll: React.FC<CinematicScrollProps> = ({
     { title: 'Cinematic Scroll', description: 'Experience the magic of motion', position: 'bottom' },
   ],
   height = '500vh',
+  backgroundColor = '#000000',
 }) => {
+  const bgColorHex = parseInt(backgroundColor.replace('#', ''), 16);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const textRefs = useRef<(HTMLDivElement | null)[]>([]);
@@ -271,7 +274,7 @@ const CinematicScroll: React.FC<CinematicScrollProps> = ({
 
       renderer.setSize(width, height);
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
-      renderer.setClearColor(0x000000, 1);
+      renderer.setClearColor(bgColorHex, 1);
       renderer.sortObjects = false; // Desactivar ordenamiento
       rendererRef.current = renderer;
 
@@ -519,13 +522,13 @@ const CinematicScroll: React.FC<CinematicScrollProps> = ({
         });
       }
     };
-  }, [images, perspectives, handleResize]);
+  }, [images, perspectives, handleResize, bgColorHex]);
 
   return (
     <>
       {/* Loader */}
       {isLoading && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black">
+        <div className="fixed inset-0 z-50 flex items-center justify-center" style={{ backgroundColor }}>
           <div className="flex flex-col items-center gap-4">
             <div className="w-48 h-0.5 bg-white/10 rounded-full overflow-hidden">
               <div
