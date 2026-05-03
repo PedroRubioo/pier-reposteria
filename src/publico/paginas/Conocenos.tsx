@@ -2,7 +2,6 @@ import React from 'react';
 import { MapPin, Clock, Camera } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import CinematicScroll from '../../components/UI/CinematicScroll';
-import FloatingLines from '../../components/UI/FloatingLines';
 
 // Imágenes placeholder - reemplazar con fotos reales del local
 const imagenesLocal = [
@@ -34,16 +33,6 @@ const Conocenos: React.FC = () => {
           perspectives={perspectivas}
           height="500vh"
         />
-        {/* FloatingLines encima del canvas, solo en esta seccion */}
-        <div className="fixed inset-0 pointer-events-none opacity-80" style={{ zIndex: 55, mixBlendMode: 'screen' }} id="floating-lines-container">
-          <FloatingLines
-            linesGradient={['#8fff60', '#b8ff8a', '#6b7c3e', '#a0ff70']}
-            enabledWaves={['top', 'middle', 'bottom']}
-            lineCount={[5, 4, 5]}
-            animationSpeed={0.3}
-            interactive={false}
-          />
-        </div>
       </div>
 
       {/* Parte 2: Tour del Local (placeholder) */}
