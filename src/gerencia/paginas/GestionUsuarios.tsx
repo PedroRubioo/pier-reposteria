@@ -1,10 +1,11 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import {
-  Users, Search, X, Check, AlertTriangle, Edit3, Shield,
-  ChevronDown, ChevronUp, Clock, Mail, Phone, ToggleLeft, ToggleRight,
+  Users, Search, Check, AlertTriangle, Shield,
+  ChevronDown, ChevronUp, Mail, Phone, ToggleLeft, ToggleRight,
   Package, Tags, Megaphone, ClipboardList, CreditCard, RotateCcw, MessageSquareWarning,
   StarHalf, BarChart3, Bell, Loader2
 } from 'lucide-react';
+import AccesoVoz from '../../components/AccesoVoz';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
@@ -47,6 +48,13 @@ const GestionUsuarios: React.FC = () => {
   const [filtroEstado, setFiltroEstado] = useState('todos');
   const [expandido, setExpandido] = useState<number | null>(null);
   const [detallePermisos, setDetallePermisos] = useState<Record<number, string[]>>({});
+  const [accesoVoz, setAccesoVoz] = useState<Record<number, {
+    codigo_empleado: number | null;
+    tiene_pin: boolean;
+    pin_actualizado_at: string | null;
+    pin_bloqueado_hasta: string | null;
+    intentos_pin_fallidos: number;
+  }>>({});
   const [confirmarToggle, setConfirmarToggle] = useState<Usuario | null>(null);
   const [toggling, setToggling] = useState(false);
   const [toast, setToast] = useState<{ mensaje: string; tipo: 'exito' | 'error' } | null>(null);
@@ -71,17 +79,31 @@ const GestionUsuarios: React.FC = () => {
 
   useEffect(() => { cargarEmpleados(); }, [cargarEmpleados]);
 
-  const cargarPermisos = async (userId: number) => {
-    if (detallePermisos[userId]) return;
+  const cargarDetalle = useCallback(async (userId: number) => {
     try {
       const res = await fetch(`${API_URL}/api/usuarios/${userId}`, { headers: getHeaders() });
       const data = await res.json();
       if (data.success && data.usuario) {
         setDetallePermisos(prev => ({ ...prev, [userId]: data.usuario.permisos || [] }));
+        setAccesoVoz(prev => ({
+          ...prev,
+          [userId]: {
+            codigo_empleado: data.usuario.codigo_empleado ?? null,
+            tiene_pin: !!data.usuario.tiene_pin,
+            pin_actualizado_at: data.usuario.pin_actualizado_at ?? null,
+            pin_bloqueado_hasta: data.usuario.pin_bloqueado_hasta ?? null,
+            intentos_pin_fallidos: data.usuario.intentos_pin_fallidos ?? 0,
+          },
+        }));
       }
     } catch (error) {
-      console.error('Error cargando permisos:', error);
+      console.error('Error cargando detalle:', error);
     }
+  }, []);
+
+  const cargarPermisos = (userId: number) => {
+    if (detallePermisos[userId]) return;
+    cargarDetalle(userId);
   };
 
   const handleExpand = (id: number) => {
@@ -230,6 +252,20 @@ const GestionUsuarios: React.FC = () => {
                       {permisos.length === 0 && <span className="text-xs text-gray-400">Cargando permisos...</span>}
                     </div>
                   </div>
+
+                  {/* Acceso por voz (Alexa) */}
+                  {accesoVoz[emp.id] && (
+                    <AccesoVoz
+                      usuarioId={emp.id}
+                      codigoEmpleado={accesoVoz[emp.id].codigo_empleado}
+                      tienePin={accesoVoz[emp.id].tiene_pin}
+                      pinActualizadoAt={accesoVoz[emp.id].pin_actualizado_at}
+                      pinBloqueadoHasta={accesoVoz[emp.id].pin_bloqueado_hasta}
+                      intentosFallidos={accesoVoz[emp.id].intentos_pin_fallidos}
+                      onActualizado={() => cargarDetalle(emp.id)}
+                      onToast={mostrarToast}
+                    />
+                  )}
 
                   {/* Acciones */}
                   <div className="flex items-center justify-end pt-2 border-t border-gray-100">
