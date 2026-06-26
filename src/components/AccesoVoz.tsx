@@ -154,10 +154,10 @@ const AccesoVoz: React.FC<AccesoVozProps> = ({
   };
 
   return (
-    <div className="rounded-xl border border-pier-gold/30 bg-pier-sand/30 p-4 space-y-3">
+    <div className="rounded-xl border border-pier-dorado/30 bg-pier-arena/30 p-4 space-y-3">
       <div className="flex items-center gap-2">
-        <Mic className="w-4 h-4 text-pier-purple" />
-        <h4 className="text-sm font-semibold text-pier-purple">Acceso por voz (Alexa)</h4>
+        <Mic className="w-4 h-4 text-[#1a2744]" />
+        <h4 className="text-sm font-semibold text-[#1a2744]">Acceso por voz (Alexa)</h4>
       </div>
 
       {codigoEmpleado === null && !pinGenerado && (
@@ -199,7 +199,7 @@ const AccesoVoz: React.FC<AccesoVozProps> = ({
             <span className="text-sm text-gray-600">No tiene acceso por voz configurado</span>
             <button
               onClick={() => setModo('configurar')}
-              className="px-3 py-1.5 bg-pier-purple text-white text-xs rounded-lg hover:bg-pier-purple/90 flex items-center gap-1"
+              className="px-3 py-1.5 bg-[#1a2744] text-white text-xs rounded-lg hover:bg-[#1a2744]/90 flex items-center gap-1"
             >
               <Mic className="w-3 h-3" /> Configurar
             </button>
@@ -211,14 +211,14 @@ const AccesoVoz: React.FC<AccesoVozProps> = ({
         <>
           <div className="grid grid-cols-2 gap-3 text-xs">
             <div className="flex items-center gap-2">
-              <Hash className="w-3.5 h-3.5 text-pier-gold" />
+              <Hash className="w-3.5 h-3.5 text-pier-dorado" />
               <div>
                 <div className="text-gray-500">Código</div>
-                <div className="font-mono font-semibold text-pier-purple text-sm">{codigoEmpleado}</div>
+                <div className="font-mono font-semibold text-[#1a2744] text-sm">{codigoEmpleado}</div>
               </div>
             </div>
             <div className="flex items-center gap-2">
-              <KeyRound className="w-3.5 h-3.5 text-pier-gold" />
+              <KeyRound className="w-3.5 h-3.5 text-pier-dorado" />
               <div>
                 <div className="text-gray-500">PIN</div>
                 <div className="text-gray-700">
@@ -247,7 +247,7 @@ const AccesoVoz: React.FC<AccesoVozProps> = ({
             <div className="bg-pier-verde/10 border-2 border-pier-verde rounded-lg p-3 space-y-2">
               <div className="text-xs font-semibold text-pier-verde">NUEVO PIN — guárdalo, solo se muestra esta vez</div>
               <div className="flex items-center justify-between bg-white border border-pier-verde rounded-lg px-3 py-2">
-                <span className="font-mono text-2xl font-bold tracking-widest text-pier-purple">{pinGenerado}</span>
+                <span className="font-mono text-2xl font-bold tracking-widest text-[#1a2744]">{pinGenerado}</span>
                 <button
                   onClick={copiarPin}
                   className="px-2 py-1 bg-pier-verde text-white text-xs rounded hover:bg-pier-verde/90 flex items-center gap-1"
@@ -298,7 +298,7 @@ const AccesoVoz: React.FC<AccesoVozProps> = ({
                   <button
                     onClick={rotarPin}
                     disabled={loading}
-                    className="px-3 py-1.5 bg-pier-purple text-white text-xs rounded-lg hover:bg-pier-purple/90 disabled:opacity-50 flex items-center gap-1"
+                    className="px-3 py-1.5 bg-[#1a2744] text-white text-xs rounded-lg hover:bg-[#1a2744]/90 disabled:opacity-50 flex items-center gap-1"
                   >
                     {loading ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
                     {tienePin ? 'Rotar PIN' : 'Generar PIN'}
