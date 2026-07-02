@@ -431,7 +431,7 @@ const Checkout = () => {
                     className={`flex flex-col items-center gap-2 p-5 rounded-2xl border-2 transition-all ${modalidad === 'domicilio' ? 'border-pier-verde bg-pier-verde/5 shadow-md' : 'border-gray-200 hover:border-gray-300'}`}>
                     <Bike size={28} className={modalidad === 'domicilio' ? 'text-pier-verde' : 'text-gray-400'} />
                     <span className={`font-bold ${modalidad === 'domicilio' ? 'text-pier-verde-oscuro' : 'text-gray-600'}`}>Envío a domicilio</span>
-                    <span className="text-xs text-gray-500 font-semibold">Según tu colonia</span>
+                    <span className="text-xs text-green-600 font-semibold">Gratis en Huejutla</span>
                   </button>
                 </div>
 
@@ -492,7 +492,9 @@ const Checkout = () => {
                                         <span className="text-[11px] bg-red-50 text-red-600 px-2 py-1 rounded-full font-semibold">Sin cobertura</span>
                                       ) : (
                                         <>
-                                          <p className="text-sm font-bold text-pier-verde">${parseFloat(d.tarifa || '0').toLocaleString('es-MX')}</p>
+                                          {parseFloat(d.tarifa || '0') === 0
+                                            ? <p className="text-sm font-bold text-green-600">Envío gratis</p>
+                                            : <p className="text-sm font-bold text-pier-verde">${parseFloat(d.tarifa || '0').toLocaleString('es-MX')}</p>}
                                           <p className="text-[11px] text-gray-400">{d.zona_nombre}</p>
                                         </>
                                       )}
@@ -519,7 +521,9 @@ const Checkout = () => {
                                   placeholder="Selecciona o escribe tu colonia" />
                                 <datalist id="colonias-cobertura">
                                   {coloniasCobertura.map(c => (
-                                    <option key={c.colonia} value={c.colonia}>{`${c.zona} — $${parseFloat(c.tarifa).toLocaleString('es-MX')}`}</option>
+                                    <option key={c.colonia} value={c.colonia}>
+                                      {parseFloat(c.tarifa) === 0 ? `${c.zona} — Gratis` : `${c.zona} — $${parseFloat(c.tarifa).toLocaleString('es-MX')}`}
+                                    </option>
                                   ))}
                                 </datalist>
                               </div>
@@ -672,7 +676,9 @@ const Checkout = () => {
                   {modalidad === 'pickup' ? (
                     <span className="font-semibold text-green-600">Gratis (recoger en tienda)</span>
                   ) : direccionSeleccionada?.tarifa ? (
-                    <span className="font-semibold">${costoEnvio.toLocaleString('es-MX')}</span>
+                    costoEnvio === 0
+                      ? <span className="font-semibold text-green-600">Gratis</span>
+                      : <span className="font-semibold">${costoEnvio.toLocaleString('es-MX')}</span>
                   ) : (
                     <span className="text-sm text-gray-400">Selecciona dirección</span>
                   )}
