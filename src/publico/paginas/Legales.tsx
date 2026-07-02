@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Shield, ScrollText, AlertCircle, Check, Mail, Phone, MapPin, ChevronLeft, Loader2, RotateCcw } from 'lucide-react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Shield, ScrollText, Mail, Phone, MapPin, ChevronLeft, Loader2, RotateCcw } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
 import { m, AnimatePresence, LazyMotion, domAnimation } from 'framer-motion';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';

@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   Search, Plus, X, Check, AlertTriangle, Trash2, Eye, EyeOff, Edit3, Save,
-  Sparkles, TrendingUp, Gift, Clock, Tag,
+  Sparkles, TrendingUp, Gift, Tag,
   ChevronDown, ChevronUp, Info, Timer, Megaphone, Zap, Leaf
 } from 'lucide-react';
 
@@ -35,6 +35,8 @@ interface Promocion {
   subtitulo_banner?: string;
   descripcion_banner?: string;
   codigo_descuento?: string;
+  fecha_expiracion_nuevo?: string;
+  descuento_porcentaje_banner?: number;
 }
 
 // ============================================

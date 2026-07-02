@@ -5,7 +5,7 @@ import {
   DollarSign, ShoppingCart, Users,
   Clock, AlertTriangle, ArrowRight, ArrowUpRight, ArrowDownRight,
   BarChart3, Eye,
-  Zap, Target, UserPlus, Timer, Loader2
+  Zap, Target, UserPlus, Loader2
 } from 'lucide-react';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
@@ -95,12 +95,11 @@ const DashboardGerencia: React.FC = () => {
     try {
       setLoading(true);
       const h = getHeaders();
-      const [pedidosR, reembolsosR, quejasR, empleadosR, pagosR] = await Promise.all([
+      const [pedidosR, reembolsosR, quejasR, empleadosR] = await Promise.all([
         fetch(`${API_URL}/api/pedidos`, { headers: h }).then(r => r.json()),
         fetch(`${API_URL}/api/reembolsos`, { headers: h }).then(r => r.json()),
         fetch(`${API_URL}/api/quejas`, { headers: h }).then(r => r.json()),
         fetch(`${API_URL}/api/usuarios?rol=empleado`, { headers: h }).then(r => r.json()),
-        fetch(`${API_URL}/api/reportes/kpis`, { headers: h }).then(r => r.json()).catch(() => ({ success: false })),
       ]);
 
       setPedidos(pedidosR.pedidos || []);

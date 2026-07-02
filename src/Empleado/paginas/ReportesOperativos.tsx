@@ -1,8 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import {
-  BarChart3, TrendingUp, Package, ShoppingCart, DollarSign, Users,
-  ArrowUpRight, ArrowDownRight, Download, Clock,
-  Star, Percent, Award, Coffee, Cake, Loader2
+  TrendingUp, Package, ShoppingCart, DollarSign, Users,
+  ArrowUpRight, ArrowDownRight, Download, Award, Loader2
 } from 'lucide-react';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';

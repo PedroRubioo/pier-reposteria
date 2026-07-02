@@ -68,7 +68,7 @@ export default function Backups() {
         setBackups(data.backups);
         setCargado(true);
       }
-    } catch (err) {
+    } catch {
       mostrarToast('Error al cargar backups', 'error');
     } finally {
       setCargando(false);

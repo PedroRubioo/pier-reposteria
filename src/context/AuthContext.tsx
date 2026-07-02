@@ -1,14 +1,14 @@
 ﻿import { createContext, useContext, useState, useEffect } from 'react';
 import type { ReactNode } from 'react';
-import type { User } from '../types/user';
+import type { User, RegisterData } from '../types/user';
 import authService from '../services/authService';
 
 interface AuthContextType {
   user: Omit<User, 'password'> | null;
   isAuthenticated: boolean;
   isLoading: boolean;
-  login: (email: string, password: string) => Promise<{ success: boolean; message?: string }>;
-  register: (data: any) => Promise<{ success: boolean; message?: string }>;
+  login: (email: string, password: string) => Promise<{ success: boolean; message?: string; needsVerification?: boolean }>;
+  register: (data: RegisterData) => Promise<{ success: boolean; message?: string }>;
   logout: () => Promise<void>; // 🔥 CAMBIO: Ahora es async
 }
 
@@ -48,20 +48,21 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         setUser(response.user);
         return { success: true };
       } else {
-        return { 
-          success: false, 
-          message: response.message || 'Error en el login' 
+        return {
+          success: false,
+          message: response.message || 'Error en el login',
+          needsVerification: response.needsVerification,
         };
       }
-    } catch (error: any) {
-      return { 
-        success: false, 
-        message: error.message || 'Error de conexión' 
+    } catch (error) {
+      return {
+        success: false,
+        message: error instanceof Error ? error.message : 'Error de conexión'
       };
     }
   };
 
-  const register = async (data: any) => {
+  const register = async (data: RegisterData) => {
     try {
       const response = await authService.register(data);
       
@@ -69,15 +70,15 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         // Para registro, no hacemos login automático a menos que incluya verificación
         return { success: true };
       } else {
-        return { 
-          success: false, 
-          message: response.message || 'Error en el registro' 
+        return {
+          success: false,
+          message: response.message || 'Error en el registro'
         };
       }
-    } catch (error: any) {
-      return { 
-        success: false, 
-        message: error.message || 'Error de conexión' 
+    } catch (error) {
+      return {
+        success: false,
+        message: error instanceof Error ? error.message : 'Error de conexión'
       };
     }
   };
@@ -115,6 +116,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   );
 };
 
+// El hook convive con el Provider a propósito: separarlo rompería ~30 imports
+// eslint-disable-next-line react-refresh/only-export-components
 export const useAuth = () => {
   const context = useContext(AuthContext);
   if (context === undefined) {

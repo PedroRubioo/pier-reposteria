@@ -50,6 +50,7 @@ interface ResenaAPIRaw {
   created_at: string;
   autor_nombre: string;
   autor_apellido: string;
+  respuesta_negocio?: string | null;
 }
 
 interface RelacionadoAPIRaw {

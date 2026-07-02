@@ -123,7 +123,7 @@ const ConfiguracionSistema: React.FC = () => {
     cargarConfiguracion();
   }, [mostrarToast]);
 
-  const guardarSeccion = useCallback(async (seccionNombre: string, datos: Record<string, string | number | boolean>) => {
+  const guardarSeccion = useCallback(async (seccionNombre: string, datos: object) => {
     setGuardando(true);
     try {
       const entries = Object.entries(datos);

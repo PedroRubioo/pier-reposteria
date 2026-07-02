@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import {
-  DollarSign, ShoppingCart, Users, Star, Download, Target,
-  ArrowUpRight, ArrowDownRight, Package, Percent, Award, Timer, Loader2
+  DollarSign, ShoppingCart, Users, Download, Target,
+  ArrowUpRight, ArrowDownRight, Package, Award, Timer, Loader2
 } from 'lucide-react';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
@@ -57,8 +57,6 @@ const inRange = (dateStr: string, range: PeriodRange) => {
   const d = new Date(dateStr);
   return d >= range.start && d <= range.end;
 };
-
-const COLORES_CAT: Record<string, string> = { Pasteles: 'bg-[#1a2744]', Cheesecakes: 'bg-pier-dorado', Cafetería: 'bg-blue-500', Postres: 'bg-purple-500', Pays: 'bg-orange-500' };
 
 const ReportesGerenciales: React.FC = () => {
   const [periodo, setPeriodo] = useState<Periodo>('mes');

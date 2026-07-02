@@ -104,8 +104,8 @@ export default function RecuperarContrasena() {
       } else {
         setError(response.message || 'Error al enviar el código');
       }
-    } catch (err: any) {
-      setError(err.message || 'Error al enviar el código de recuperación');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Error al enviar el código de recuperación');
     } finally {
       setLoading(false);
     }
@@ -152,8 +152,8 @@ export default function RecuperarContrasena() {
         setError(response.message || 'Código inválido o expirado');
         setStep('verify');
       }
-    } catch (err: any) {
-      setError(err.message || 'Error al restablecer contraseña');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Error al restablecer contraseña');
       setStep('verify');
     } finally {
       setLoading(false);
@@ -182,8 +182,8 @@ export default function RecuperarContrasena() {
         setError(response.message || 'Error al reenviar código');
         setCanResend(true);
       }
-    } catch (err: any) {
-      setError(err.message || 'Error al reenviar código');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Error al reenviar código');
       setCanResend(true);
     } finally {
       setLoading(false);

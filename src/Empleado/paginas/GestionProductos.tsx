@@ -31,6 +31,10 @@ interface Producto {
   updated_at: string;
   rating: number;
   reviews: number;
+  // Campos JSONB/numéricos que el backend devuelve y antes se leían con casts
+  imagenes?: string | ImagenGaleria[];
+  ingredientes?: string | string[];
+  stock_online?: number;
 }
 
 interface PromoActiva {
@@ -104,7 +108,6 @@ const PRODUCTOS_POR_PAGINA = 10;
 // ============================================
 const GestionProductos = () => {
   const [productos, setProductos] = useState<Producto[]>([]);
-  const [cargandoProductos, setCargandoProductos] = useState(true);
   const [categoriasAPI, setCategoriasAPI] = useState<{id:number;nombre:string}[]>([]);
   const [promosPorProducto, setPromosPorProducto] = useState<Record<number, PromoActiva[]>>({});
 
@@ -235,14 +238,12 @@ const GestionProductos = () => {
 
   const cargarProductos = async () => {
     try {
-      const [prodRes, catRes, filtrosRes] = await Promise.all([
+      const [prodRes, catRes] = await Promise.all([
         fetch(`${API_URL}/api/productos?ordenar=recientes&incluir_inactivos=true`),
-        fetch(`${API_URL}/api/categorias`),
-        fetch(`${API_URL}/api/filtros`)
+        fetch(`${API_URL}/api/categorias`)
       ]);
       const prodData = await prodRes.json();
       const catData = await catRes.json();
-      const filtrosData = await filtrosRes.json();
       if (prodData.success) {
         setProductos(prodData.productos.map((p: Record<string, string | number | boolean | null>) => ({
           id: p.id, nombre: p.nombre, descripcion: p.descripcion || '',
@@ -277,7 +278,6 @@ const GestionProductos = () => {
         setPromosPorProducto(map);
       }
     } catch { console.error('Error cargando productos'); }
-    finally { setCargandoProductos(false); }
   };
 
   useEffect(() => { cargarProductos(); }, []);
@@ -345,12 +345,12 @@ const GestionProductos = () => {
     // Parsear imagenes del producto (viene como JSONB del backend)
     let imagenesProducto: ImagenGaleria[] = [];
     const prod = productos.find(pr => pr.id === p.id);
-    if (prod && (prod as Record<string, unknown>).imagenes) {
-      const raw = (prod as Record<string, unknown>).imagenes;
+    if (prod?.imagenes) {
+      const raw = prod.imagenes;
       if (typeof raw === 'string') {
         try { imagenesProducto = JSON.parse(raw); } catch { imagenesProducto = []; }
       } else if (Array.isArray(raw)) {
-        imagenesProducto = raw as ImagenGaleria[];
+        imagenesProducto = raw;
       }
     }
     setForm({
@@ -358,14 +358,14 @@ const GestionProductos = () => {
       precio_chico: p.precio_chico, precio_grande: p.precio_grande, imagen_url: p.imagen_url,
       imagenes: imagenesProducto,
       ingredientes: (() => {
-        const raw = (p as Record<string, unknown>).ingredientes;
-        if (Array.isArray(raw)) return raw as string[];
+        const raw = p.ingredientes;
+        if (Array.isArray(raw)) return raw;
         if (typeof raw === 'string') { try { return JSON.parse(raw); } catch { return []; } }
         return [];
       })(),
       sabor: p.sabor, tamano: p.tamano, tipo: p.tipo, popular: p.popular, activo: p.activo,
       marcar_nuevo: false,
-      stock_online: (p as Record<string, unknown>).stock_online as number || 0,
+      stock_online: p.stock_online || 0,
     });
     setErroresForm({}); setModoEdicion(true); setProductoEditando(p.id); setModalAbierto(true);
     cargarOpcionesCategoria(p.categoria_id);
@@ -537,7 +537,7 @@ const GestionProductos = () => {
                           {producto.precio_grande && <p className="text-[11px] text-gray-400">Grande: {formatearPrecio(producto.precio_grande)}</p>}
                         </td>
                         <td className="px-6 py-4 text-center hidden md:table-cell">
-                          {(() => { const stock = (producto as Record<string, unknown>).stock_online as number || 0; return stock > 0
+                          {(() => { const stock = producto.stock_online || 0; return stock > 0
                             ? <span className={`text-xs font-semibold px-2 py-1 rounded-lg ${stock <= 5 ? 'bg-red-50 text-red-600' : stock <= 15 ? 'bg-yellow-50 text-yellow-700' : 'bg-green-50 text-green-700'}`}>{stock}</span>
                             : <span className="text-xs text-gray-400">∞</span>;
                           })()}

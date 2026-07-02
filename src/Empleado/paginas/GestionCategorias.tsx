@@ -60,7 +60,6 @@ const formVacio: FormCategoria = {
 const GestionCategorias = () => {
   // Estado principal
   const [categorias, setCategorias] = useState<Categoria[]>([]);
-  const [cargandoCategorias, setCargandoCategorias] = useState(true);
 
   const getToken = () => localStorage.getItem('pierreposteria_token');
   const authHeaders = () => ({ 'Authorization': `Bearer ${getToken()}`, 'Content-Type': 'application/json' });
@@ -103,7 +102,6 @@ const GestionCategorias = () => {
         })));
       }
     } catch { console.error('Error cargando categorías'); }
-    finally { setCargandoCategorias(false); }
   };
 
   useEffect(() => { cargarCategorias(); }, []);

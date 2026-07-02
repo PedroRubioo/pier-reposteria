@@ -1,0 +1,332 @@
+import { useState, useEffect, useCallback } from 'react';
+import {
+  Bike, MapPin, Phone, MessageCircle, Navigation, Clock, Check,
+  AlertTriangle, Camera, Loader2, Package, X, RefreshCw
+} from 'lucide-react';
+
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+
+interface DireccionEntrega {
+  alias: string;
+  calle_numero: string;
+  colonia: string;
+  referencias: string | null;
+  telefono: string | null;
+  zona: string;
+}
+
+interface Entrega {
+  id: number;
+  pedido_id: number;
+  estado: 'asignada' | 'en_camino' | 'entregada' | 'fallida';
+  asignado_at: string;
+  salio_at: string | null;
+  finalizado_at: string | null;
+  evidencia_url: string | null;
+  recibio_nombre: string | null;
+  motivo_fallo: string | null;
+  numero: string;
+  total: string;
+  costo_envio: string;
+  metodo_pago: string | null;
+  notas: string | null;
+  direccion_entrega: DireccionEntrega | null;
+  horario_entrega: string | null;
+  cliente_nombre: string;
+  cliente_apellido: string;
+  cliente_telefono: string | null;
+}
+
+const ESTADO_CHIP: Record<Entrega['estado'], { label: string; color: string }> = {
+  asignada: { label: 'Asignada', color: 'bg-blue-50 text-blue-700' },
+  en_camino: { label: 'En camino', color: 'bg-amber-50 text-amber-700' },
+  entregada: { label: 'Entregada', color: 'bg-green-50 text-green-700' },
+  fallida: { label: 'Fallida', color: 'bg-red-50 text-red-700' },
+};
+
+const MisEntregas = () => {
+  const [entregas, setEntregas] = useState<Entrega[]>([]);
+  const [cargando, setCargando] = useState(true);
+  const [procesando, setProcesando] = useState(false);
+  const [error, setError] = useState('');
+  const [modalEntregar, setModalEntregar] = useState<Entrega | null>(null);
+  const [modalFallo, setModalFallo] = useState<Entrega | null>(null);
+  const [recibioNombre, setRecibioNombre] = useState('');
+  const [motivoFallo, setMotivoFallo] = useState('');
+  const [evidenciaFile, setEvidenciaFile] = useState<File | null>(null);
+
+  const authHeaders = useCallback(() => ({
+    'Authorization': `Bearer ${localStorage.getItem('pierreposteria_token')}`,
+    'Content-Type': 'application/json',
+  }), []);
+
+  const cargarEntregas = useCallback(async () => {
+    try {
+      const res = await fetch(`${API_URL}/api/entregas/mis-entregas`, { headers: authHeaders() });
+      const data = await res.json();
+      if (data.success) setEntregas(data.entregas);
+      else setError(data.message || 'Error al cargar entregas');
+    } catch { setError('Error de conexión'); }
+    finally { setCargando(false); }
+  }, [authHeaders]);
+
+  useEffect(() => {
+    cargarEntregas();
+    const intervalo = setInterval(cargarEntregas, 30000);
+    return () => clearInterval(intervalo);
+  }, [cargarEntregas]);
+
+  const cambiarEstado = async (entrega: Entrega, estado: 'en_camino' | 'entregada' | 'fallida', extras: Record<string, string> = {}) => {
+    setProcesando(true);
+    setError('');
+    try {
+      const res = await fetch(`${API_URL}/api/entregas/${entrega.id}/estado`, {
+        method: 'PUT', headers: authHeaders(),
+        body: JSON.stringify({ estado, ...extras }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        await cargarEntregas();
+        setModalEntregar(null);
+        setModalFallo(null);
+        setRecibioNombre('');
+        setMotivoFallo('');
+        setEvidenciaFile(null);
+      } else {
+        setError(data.message || 'Error al actualizar');
+      }
+    } catch { setError('Error de conexión'); }
+    finally { setProcesando(false); }
+  };
+
+  const confirmarEntrega = async () => {
+    if (!modalEntregar || !recibioNombre.trim()) return;
+    setProcesando(true);
+    setError('');
+    let evidenciaUrl = '';
+    try {
+      if (evidenciaFile) {
+        const formData = new FormData();
+        formData.append('imagenes', evidenciaFile);
+        formData.append('tipo', 'entregas');
+        const upRes = await fetch(`${API_URL}/api/upload/imagenes`, {
+          method: 'POST',
+          headers: { 'Authorization': `Bearer ${localStorage.getItem('pierreposteria_token')}` },
+          body: formData,
+        });
+        const upData = await upRes.json();
+        if (upData.success && upData.imagenes.length > 0) {
+          evidenciaUrl = upData.imagenes[0].url;
+        }
+      }
+    } catch {
+      // La evidencia es deseable pero no debe bloquear la entrega
+    }
+    await cambiarEstado(modalEntregar, 'entregada', {
+      recibio_nombre: recibioNombre.trim(),
+      ...(evidenciaUrl ? { evidencia_url: evidenciaUrl } : {}),
+    });
+  };
+
+  const mapsUrl = (d: DireccionEntrega) =>
+    `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${d.calle_numero}, ${d.colonia}, Huejutla de Reyes, Hidalgo`)}`;
+
+  const formatHora = (iso: string | null) => iso
+    ? new Date(iso).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })
+    : '—';
+
+  const activas = entregas.filter(e => e.estado === 'asignada' || e.estado === 'en_camino');
+  const terminadas = entregas.filter(e => e.estado === 'entregada' || e.estado === 'fallida');
+
+  if (cargando) {
+    return <div className="flex items-center justify-center py-20"><Loader2 size={32} className="animate-spin text-[#1a2744]" /></div>;
+  }
+
+  return (
+    <div className="space-y-5">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-xl font-bold text-gray-800">Mis Entregas</h1>
+          <p className="text-xs text-gray-500">{activas.length} activa{activas.length !== 1 ? 's' : ''} · {terminadas.length} terminada{terminadas.length !== 1 ? 's' : ''} hoy</p>
+        </div>
+        <button onClick={() => { setCargando(true); cargarEntregas(); }} className="p-2.5 bg-white border border-gray-200 rounded-xl text-gray-500 hover:text-[#1a2744] transition-colors">
+          <RefreshCw size={18} />
+        </button>
+      </div>
+
+      {error && (
+        <div className="flex items-center gap-2 bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-xl text-sm">
+          <AlertTriangle size={16} /> {error}
+        </div>
+      )}
+
+      {activas.length === 0 && (
+        <div className="bg-white rounded-2xl border border-gray-100 py-14 text-center">
+          <Bike size={44} className="mx-auto text-gray-300 mb-3" />
+          <p className="font-semibold text-gray-500">Sin entregas activas</p>
+          <p className="text-xs text-gray-400 mt-1">Cuando te asignen un pedido aparecerá aquí.</p>
+        </div>
+      )}
+
+      {activas.map(e => {
+        const chip = ESTADO_CHIP[e.estado];
+        const d = e.direccion_entrega;
+        return (
+          <div key={e.id} className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+            <div className="p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Package size={16} className="text-[#1a2744]" />
+                  <span className="font-bold text-gray-800">#{e.numero}</span>
+                </div>
+                <span className={`text-[11px] px-2.5 py-1 rounded-full font-bold ${chip.color}`}>{chip.label}</span>
+              </div>
+
+              <div className="flex items-center gap-4 text-xs text-gray-500">
+                <span className="flex items-center gap-1"><Clock size={12} />Entrega: {formatHora(e.horario_entrega)}</span>
+                <span className="font-semibold text-green-700">Pagado en línea · ${parseFloat(e.total).toLocaleString('es-MX')}</span>
+              </div>
+
+              {d && (
+                <div className="bg-gray-50 rounded-xl p-3">
+                  <p className="text-sm font-semibold text-gray-800 flex items-start gap-1.5">
+                    <MapPin size={14} className="text-[#1a2744] mt-0.5 flex-shrink-0" />
+                    {d.calle_numero}, Col. {d.colonia}
+                  </p>
+                  {d.referencias && <p className="text-xs text-gray-500 mt-1 ml-5">{d.referencias}</p>}
+                </div>
+              )}
+
+              <p className="text-xs text-gray-500">
+                Cliente: <span className="font-semibold text-gray-700">{e.cliente_nombre} {e.cliente_apellido}</span>
+              </p>
+              {e.notas && <p className="text-xs text-amber-700 bg-amber-50 rounded-lg px-3 py-2">Nota: {e.notas}</p>}
+
+              {/* Acciones de contacto y navegación */}
+              <div className="grid grid-cols-3 gap-2">
+                {d && (
+                  <a href={mapsUrl(d)} target="_blank" rel="noopener noreferrer"
+                    className="flex items-center justify-center gap-1.5 py-2.5 bg-gray-100 rounded-xl text-xs font-semibold text-gray-700 hover:bg-gray-200 transition-colors">
+                    <Navigation size={14} /> Mapa
+                  </a>
+                )}
+                {(d?.telefono || e.cliente_telefono) && (
+                  <>
+                    <a href={`tel:${d?.telefono || e.cliente_telefono}`}
+                      className="flex items-center justify-center gap-1.5 py-2.5 bg-gray-100 rounded-xl text-xs font-semibold text-gray-700 hover:bg-gray-200 transition-colors">
+                      <Phone size={14} /> Llamar
+                    </a>
+                    <a href={`https://wa.me/52${(d?.telefono || e.cliente_telefono || '').replace(/\D/g, '')}`} target="_blank" rel="noopener noreferrer"
+                      className="flex items-center justify-center gap-1.5 py-2.5 bg-gray-100 rounded-xl text-xs font-semibold text-gray-700 hover:bg-gray-200 transition-colors">
+                      <MessageCircle size={14} /> WhatsApp
+                    </a>
+                  </>
+                )}
+              </div>
+
+              {/* Acción principal según estado */}
+              {e.estado === 'asignada' && (
+                <button onClick={() => cambiarEstado(e, 'en_camino')} disabled={procesando}
+                  className="w-full py-3.5 bg-[#1a2744] text-white rounded-xl font-bold text-sm hover:bg-[#24355c] transition-colors disabled:opacity-50 flex items-center justify-center gap-2">
+                  <Bike size={16} /> Salir en camino
+                </button>
+              )}
+              {e.estado === 'en_camino' && (
+                <div className="grid grid-cols-2 gap-2">
+                  <button onClick={() => setModalEntregar(e)} disabled={procesando}
+                    className="py-3.5 bg-green-600 text-white rounded-xl font-bold text-sm hover:bg-green-700 transition-colors disabled:opacity-50 flex items-center justify-center gap-2">
+                    <Check size={16} /> Entregado
+                  </button>
+                  <button onClick={() => setModalFallo(e)} disabled={procesando}
+                    className="py-3.5 bg-red-50 text-red-600 border border-red-200 rounded-xl font-bold text-sm hover:bg-red-100 transition-colors disabled:opacity-50 flex items-center justify-center gap-2">
+                    <X size={16} /> No entregado
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })}
+
+      {terminadas.length > 0 && (
+        <div>
+          <h2 className="text-sm font-bold text-gray-500 mb-2 mt-6">Terminadas hoy</h2>
+          <div className="space-y-2">
+            {terminadas.map(e => {
+              const chip = ESTADO_CHIP[e.estado];
+              return (
+                <div key={e.id} className="bg-white rounded-xl border border-gray-100 p-3.5 flex items-center justify-between">
+                  <div>
+                    <p className="text-sm font-bold text-gray-700">#{e.numero}</p>
+                    <p className="text-[11px] text-gray-400">
+                      {e.estado === 'entregada'
+                        ? `Recibió: ${e.recibio_nombre || '—'} · ${formatHora(e.finalizado_at)}`
+                        : `${e.motivo_fallo || 'Sin motivo'} · ${formatHora(e.finalizado_at)}`}
+                    </p>
+                  </div>
+                  <span className={`text-[11px] px-2.5 py-1 rounded-full font-bold ${chip.color}`}>{chip.label}</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Modal confirmar entrega */}
+      {modalEntregar && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4">
+          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => { if (!procesando) setModalEntregar(null); }} />
+          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6">
+            <h3 className="text-lg font-bold text-gray-800 mb-1">Confirmar entrega</h3>
+            <p className="text-xs text-gray-500 mb-4">Pedido #{modalEntregar.numero}</p>
+            <label className="block text-xs font-semibold text-gray-600 mb-1">¿Quién recibió? *</label>
+            <input type="text" value={recibioNombre} onChange={e => setRecibioNombre(e.target.value)}
+              className="w-full px-3 py-2.5 border-2 border-gray-200 rounded-xl text-sm focus:outline-none focus:border-green-500 mb-4"
+              placeholder="Nombre de quien recibe" maxLength={100} />
+            <label className="block text-xs font-semibold text-gray-600 mb-1">Foto de evidencia (opcional)</label>
+            <label className="flex items-center justify-center gap-2 w-full py-3 border-2 border-dashed border-gray-300 rounded-xl text-sm text-gray-500 cursor-pointer hover:border-green-400 transition-colors mb-4">
+              <Camera size={16} />
+              {evidenciaFile ? evidenciaFile.name : 'Tomar o elegir foto'}
+              <input type="file" accept="image/*" capture="environment" className="hidden"
+                onChange={e => setEvidenciaFile(e.target.files?.[0] || null)} />
+            </label>
+            <div className="flex gap-2">
+              <button onClick={() => setModalEntregar(null)} disabled={procesando}
+                className="flex-1 py-3 text-sm font-semibold text-gray-700 bg-gray-100 rounded-xl hover:bg-gray-200 disabled:opacity-50">Cancelar</button>
+              <button onClick={confirmarEntrega} disabled={procesando || !recibioNombre.trim()}
+                className="flex-1 py-3 text-sm font-bold text-white bg-green-600 rounded-xl hover:bg-green-700 disabled:opacity-50 flex items-center justify-center gap-2">
+                {procesando ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />} Confirmar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal entrega fallida */}
+      {modalFallo && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4">
+          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => { if (!procesando) setModalFallo(null); }} />
+          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6">
+            <h3 className="text-lg font-bold text-gray-800 mb-1">Entrega fallida</h3>
+            <p className="text-xs text-gray-500 mb-4">Pedido #{modalFallo.numero}</p>
+            <label className="block text-xs font-semibold text-gray-600 mb-1">Motivo del fallo *</label>
+            <textarea value={motivoFallo} onChange={e => setMotivoFallo(e.target.value)} rows={3}
+              className="w-full px-3 py-2.5 border-2 border-gray-200 rounded-xl text-sm focus:outline-none focus:border-red-400 resize-none mb-4"
+              placeholder="Nadie recibió, dirección incorrecta..." maxLength={300} />
+            <div className="flex gap-2">
+              <button onClick={() => setModalFallo(null)} disabled={procesando}
+                className="flex-1 py-3 text-sm font-semibold text-gray-700 bg-gray-100 rounded-xl hover:bg-gray-200 disabled:opacity-50">Cancelar</button>
+              <button onClick={() => cambiarEstado(modalFallo, 'fallida', { motivo_fallo: motivoFallo.trim() })}
+                disabled={procesando || !motivoFallo.trim()}
+                className="flex-1 py-3 text-sm font-bold text-white bg-red-500 rounded-xl hover:bg-red-600 disabled:opacity-50 flex items-center justify-center gap-2">
+                {procesando ? <Loader2 size={14} className="animate-spin" /> : <X size={14} />} Reportar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default MisEntregas;

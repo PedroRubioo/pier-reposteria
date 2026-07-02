@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import {
   Package, Heart, Clock, Star, ChevronRight, Plus, Calendar, MapPin, ShoppingCart, Zap,
-  Timer, TrendingUp, Flame, Sparkles, Gift, Cake, Coffee, Cookie, IceCream, Cherry, Croissant, RefreshCw
+  TrendingUp, Flame, Sparkles, Gift, Cake, Coffee, Cookie, IceCream, Cherry, Croissant, RefreshCw
 } from 'lucide-react';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';

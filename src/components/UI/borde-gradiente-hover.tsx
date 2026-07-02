@@ -24,6 +24,9 @@ export function BordeGradienteHover({
 >) {
   const [hovered, setHovered] = useState<boolean>(false);
   const [direction, setDirection] = useState<Direccion>("TOP");
+  // React.ElementType no permite inferir props concretas en JSX (colapsan a never);
+  // se fija el contrato real que este componente usa: atributos HTML + children
+  const Componente = Tag as React.FC<React.HTMLAttributes<HTMLElement> & { children?: React.ReactNode }>;
 
   const rotateDirection = (currentDirection: Direccion): Direccion => {
     const directions: Direccion[] = ["TOP", "LEFT", "BOTTOM", "RIGHT"];
@@ -57,7 +60,7 @@ export function BordeGradienteHover({
   }, [hovered, duration, clockwise]);
 
   return (
-    <Tag
+    <Componente
       onMouseEnter={() => {
         setHovered(true);
       }}
@@ -95,6 +98,6 @@ export function BordeGradienteHover({
         transition={{ ease: "linear", duration: duration ?? 1 }}
       />
       <div className="bg-black absolute z-1 flex-none inset-[2px] rounded-[100px]" />
-    </Tag>
+    </Componente>
   );
 }

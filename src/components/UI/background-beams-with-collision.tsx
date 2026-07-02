@@ -4,7 +4,6 @@ import React, { useRef, useState, useEffect } from "react";
 import { motion } from "framer-motion";
 
 export const BackgroundBeamsWithCollision = ({
-  children,
   className,
 }: {
   children?: React.ReactNode;
@@ -110,7 +109,7 @@ const CollisionMechanism = React.forwardRef<
     containerRef: React.RefObject<HTMLDivElement>;
     parentRef: React.RefObject<HTMLDivElement>;
   }
->(({ beamOptions = {}, containerRef, parentRef }, ref) => {
+>(({ beamOptions = {}, containerRef, parentRef }) => {
   const beamRef = useRef<HTMLDivElement>(null);
   const [collision, setCollision] = useState<{
     detected: boolean;
@@ -173,7 +172,6 @@ const CollisionMechanism = React.forwardRef<
     initialY = -200,
     translateY = 1800,
     rotate = 0,
-    className = "",
     duration = 2,
     delay = 0,
     repeatDelay = 0,

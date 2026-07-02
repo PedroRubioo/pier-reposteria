@@ -2,7 +2,7 @@ import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import {
   Users, Search, Check, AlertTriangle, Shield, Crown,
   ChevronDown, ChevronUp, Clock, Mail, ToggleLeft, ToggleRight,
-  Activity, Eye, Loader2, Phone, Briefcase
+  Activity, Eye, Loader2, Phone, Briefcase, Bike
 } from 'lucide-react';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
@@ -42,6 +42,7 @@ interface Toast {
 const ROL_CONFIG: Record<string, { label: string; color: string; icon: React.FC<{ size?: number; className?: string }> }> = {
   cliente: { label: 'Cliente', color: 'bg-green-50 text-green-700', icon: Users },
   empleado: { label: 'Empleado', color: 'bg-blue-50 text-blue-700', icon: Shield },
+  repartidor: { label: 'Repartidor', color: 'bg-amber-50 text-amber-700', icon: Bike },
   gerencia: { label: 'Gerencia', color: 'bg-indigo-50 text-indigo-700', icon: Eye },
   direccion_general: { label: 'Direcci\u00f3n', color: 'bg-purple-50 text-purple-700', icon: Crown },
 };
@@ -126,6 +127,7 @@ const GestionUsuariosRoles: React.FC = () => {
     activos: usuarios.filter(u => u.activo).length,
     clientes: usuarios.filter(u => u.rol === 'cliente').length,
     empleados: usuarios.filter(u => u.rol === 'empleado').length,
+    repartidores: usuarios.filter(u => u.rol === 'repartidor').length,
     gerencia: usuarios.filter(u => u.rol === 'gerencia').length,
     direccion: usuarios.filter(u => u.rol === 'direccion_general').length,
   }), [usuarios]);
@@ -199,12 +201,13 @@ const GestionUsuariosRoles: React.FC = () => {
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-3 lg:grid-cols-6 gap-3">
+      <div className="grid grid-cols-3 lg:grid-cols-7 gap-3">
         {[
           { label: 'Total', val: conteos.total, color: 'bg-gray-100 text-gray-700' },
           { label: 'Activos', val: conteos.activos, color: 'bg-green-50 text-green-700' },
           { label: 'Clientes', val: conteos.clientes, color: 'bg-green-50 text-green-600' },
           { label: 'Empleados', val: conteos.empleados, color: 'bg-blue-50 text-blue-600' },
+          { label: 'Repartidores', val: conteos.repartidores, color: 'bg-amber-50 text-amber-600' },
           { label: 'Gerencia', val: conteos.gerencia, color: 'bg-indigo-50 text-indigo-600' },
           { label: 'Direcci\u00f3n', val: conteos.direccion, color: 'bg-purple-50 text-purple-600' },
         ].map((s) => (
@@ -271,6 +274,7 @@ const GestionUsuariosRoles: React.FC = () => {
           <option value="todos">Todos los roles</option>
           <option value="cliente">Clientes</option>
           <option value="empleado">Empleados</option>
+          <option value="repartidor">Repartidores</option>
           <option value="gerencia">Gerencia</option>
           <option value="direccion_general">Direcci\u00f3n</option>
         </select>

@@ -52,7 +52,6 @@ const PAGOS_POR_PAGINA = 8;
 // ============================================
 const GestionPagos = () => {
   const [pagos, setPagos] = useState<Pago[]>([]);
-  const [cargando, setCargando] = useState(true);
 
   const getToken = () => localStorage.getItem('pierreposteria_token');
   const authHeaders = () => ({ 'Authorization': `Bearer ${getToken()}`, 'Content-Type': 'application/json' });
@@ -73,7 +72,6 @@ const GestionPagos = () => {
           })));
         }
       } catch { console.error('Error cargando pagos'); }
-      finally { setCargando(false); }
     };
     cargar();
   }, []);
@@ -132,7 +130,6 @@ const GestionPagos = () => {
     totalDescuentos: pagos.reduce((s, p) => s + (p.descuento || 0), 0),
   }), [pagos]);
 
-  const formatFecha = (f: string) => new Date(f).toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' });
   const formatFechaHora = (f: string) => new Date(f).toLocaleDateString('es-MX', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
 
   return (

@@ -1,26 +1,66 @@
 ﻿import { useState, useEffect, useMemo, useCallback, memo } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { User, Mail, Lock, Phone, Eye, EyeOff, UserPlus, CheckCircle, RefreshCw, Clock, AlertCircle } from 'lucide-react';
-import { LazyMotion, domAnimation, m } from 'framer-motion';
+import { User, Mail, Lock, Phone, Eye, EyeOff, UserPlus, CheckCircle, RefreshCw, Clock, AlertCircle, type LucideIcon } from 'lucide-react';
+import { LazyMotion, domAnimation, m, type TargetAndTransition } from 'framer-motion';
 import { BorderBeam } from '../../components/UI/login/border-beam';
 import { Ripple } from '../../components/UI/login/ripple';
 import authService from '../../services/authService';
 
+interface AnimatedInputProps {
+  id: string;
+  name: string;
+  type: string;
+  value: string;
+  onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  placeholder: string;
+  required?: boolean;
+  minLength?: number;
+  maxLength?: number;
+  icon: LucideIcon;
+  whileFocus?: TargetAndTransition;
+  disabled?: boolean;
+}
+
+interface PasswordInputProps {
+  id: string;
+  name: string;
+  value: string;
+  onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  placeholder: string;
+  showPassword: boolean;
+  onToggle: () => void;
+  required?: boolean;
+  whileFocus?: TargetAndTransition;
+  buttonHover?: TargetAndTransition;
+  buttonTap?: TargetAndTransition;
+  helperText?: string;
+}
+
+interface CheckboxFieldProps {
+  id: string;
+  name: string;
+  checked: boolean;
+  onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  label: string;
+  linkTo: string;
+  linkText: string;
+}
+
 // ✅ OPTIMIZACIÓN: Componente de input memoizado para evitar re-renders
-const AnimatedInput = memo(({ 
-  id, 
-  name, 
-  type, 
-  value, 
-  onChange, 
-  placeholder, 
+const AnimatedInput = memo(({
+  id,
+  name,
+  type,
+  value,
+  onChange,
+  placeholder,
   required = false,
   minLength,
   maxLength,
   icon: Icon,
   whileFocus,
   disabled = false
-}: any) => (
+}: AnimatedInputProps) => (
   <div className="relative">
     <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
       <Icon className="h-5 w-5 text-gray-400" />
@@ -57,7 +97,7 @@ const PasswordInput = memo(({
   buttonHover,
   buttonTap,
   helperText
-}: any) => (
+}: PasswordInputProps) => (
   <div>
     <div className="relative">
       <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -101,10 +141,10 @@ const AnimatedCheckbox = memo(({
   name, 
   checked, 
   onChange, 
-  label, 
-  linkTo, 
-  linkText 
-}: any) => (
+  label,
+  linkTo,
+  linkText
+}: CheckboxFieldProps) => (
   <m.div 
     className="flex items-start"
     whileHover={{ x: 2 }}
@@ -366,8 +406,8 @@ function Registro() {
         const errores = response.errors?.length ? response.errors.join('. ') : '';
         setError(errores || response.message || 'Error al registrar usuario. El email puede estar en uso.');
       }
-    } catch (err: any) {
-      setError(err.message || 'Error al registrar usuario. Intenta de nuevo.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Error al registrar usuario. Intenta de nuevo.');
     } finally {
       setLoading(false);
     }
@@ -393,8 +433,8 @@ function Registro() {
       } else {
         setError(response.message || 'Código de verificación inválido o expirado');
       }
-    } catch (err: any) {
-      setError(err.message || 'Error al verificar email. Intenta de nuevo.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Error al verificar email. Intenta de nuevo.');
     } finally {
       setLoading(false);
     }
@@ -421,8 +461,8 @@ function Registro() {
         setError(response.message || 'Error al reenviar código');
         setCanResend(true);
       }
-    } catch (err: any) {
-      setError(err.message || 'Error al reenviar código');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Error al reenviar código');
       setCanResend(true);
     } finally {
       setResendLoading(false);

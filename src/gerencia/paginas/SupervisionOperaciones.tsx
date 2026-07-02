@@ -262,7 +262,7 @@ const SupervisionOperaciones: React.FC = () => {
             <div key={item.id} className={`bg-white rounded-xl border shadow-sm p-4 ${item.urgente ? 'border-red-200 bg-red-50/30' : 'border-gray-100'}`}>
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-4">
-                  {item.urgente && <AlertTriangle size={16} className="text-red-500 flex-shrink-0" title="Requiere atención urgente" />}
+                  {item.urgente && <span title="Requiere atención urgente" className="flex-shrink-0"><AlertTriangle size={16} className="text-red-500" /></span>}
                   <div>
                     <div className="flex items-center gap-2 flex-wrap">
                       <code className="text-xs font-mono text-gray-500">{item.referencia}</code>

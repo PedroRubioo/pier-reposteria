@@ -1,4 +1,4 @@
-export type UserRole = 'cliente' | 'empleado' | 'gerencia' | 'direccion_general';
+export type UserRole = 'cliente' | 'empleado' | 'repartidor' | 'gerencia' | 'direccion_general';
 
 export interface User {
   id?: number;
@@ -28,6 +28,7 @@ export interface AuthResponse {
   token?: string;
   needsVerification?: boolean;
   email?: string;
+  errors?: string[];
   codigoVerificacion?: string; // Solo para desarrollo
 }
 

@@ -67,7 +67,6 @@ const ProductosCliente: React.FC = () => {
   const [busqueda, setBusqueda] = useState('');
   const [categoriaActiva, setCategoriaActiva] = useState('Todos');
   const [mostrarFiltros, setMostrarFiltros] = useState(false);
-  const [setVisibleSections] = useState<Set<string>>(new Set());
   const [vistaGrid, setVistaGrid] = useState(true);
   
   const [filtroSabor, setFiltroSabor] = useState('Todos');
@@ -156,22 +155,6 @@ const ProductosCliente: React.FC = () => {
     cargarDatos();
   }, []);
 
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            const sectionId = entry.target.getAttribute('data-section');
-            if (sectionId) setVisibleSections((prev) => new Set([...prev, sectionId]));
-          }
-        });
-      },
-      { threshold: 0.1 }
-    );
-    const sections = document.querySelectorAll('[data-section]');
-    sections.forEach((section) => observer.observe(section));
-    return () => observer.disconnect();
-  }, [productos]);
 
   // ── Toggle favorito contra BD ──
   const toggleFavorito = useCallback(async (id: number) => {
@@ -235,7 +218,7 @@ const ProductosCliente: React.FC = () => {
   }, [filtroSabor, filtroTamano, filtroTipo, rangoPrecios]);
 
   const productosFiltrados = useMemo(() => {
-    let filtered = productos.filter(producto => {
+    const filtered = productos.filter(producto => {
       const matchBusqueda = producto.nombre.toLowerCase().includes(busqueda.toLowerCase()) || producto.descripcion.toLowerCase().includes(busqueda.toLowerCase());
       const matchCategoria = categoriaActiva === 'Todos' || producto.categoria === categoriaActiva;
       const matchSabor = filtroSabor === 'Todos' || producto.sabor === filtroSabor;

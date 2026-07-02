@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Heart, ShoppingCart, ShoppingBag, Star, RefreshCw, Check, X, AlertCircle } from 'lucide-react';
+import { Heart, ShoppingCart, ShoppingBag, Star, RefreshCw, Check, AlertCircle } from 'lucide-react';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 

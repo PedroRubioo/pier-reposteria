@@ -54,23 +54,27 @@ import GestionResenas from './Empleado/paginas/GestionResenas';
 import ReportesOperativos from './Empleado/paginas/ReportesOperativos';
 import NotificacionesEmpleado from './Empleado/paginas/NotificacionesEmpleado';
 
+// Páginas de Repartidor
+import LayoutRepartidor from './repartidor/layout/LayoutRepartidor';
+import MisEntregas from './repartidor/paginas/MisEntregas';
+import PerfilRepartidor from './repartidor/paginas/PerfilRepartidor';
+
 // Páginas de Gerencia
 import DashboardGerencia from './gerencia/paginas/DashboardGerencia';
 import GestionUsuarios from './gerencia/paginas/GestionUsuarios';
 import SupervisionOperaciones from './gerencia/paginas/SupervisionOperaciones';
 import ReportesGerenciales from './gerencia/paginas/ReportesGerenciales';
-import GestionContenido from './direccion/paginas/GestionContenido';
+import SorteosRifas from './gerencia/paginas/SorteosRifas';
+import SimuladorProduccion from './gerencia/paginas/SimuladorProduccion';
 
 // Páginas de Dirección General
 import DashboardDireccion from './direccion/paginas/DashboardDireccion';
 import GestionUsuariosRoles from './direccion/paginas/GestionUsuariosRoles';
-import ConfiguracionSistema from './direccion/paginas/ConfiguracionSistema';
+import Configuracion from './direccion/paginas/Configuracion';
+import ZonasEnvio from './direccion/paginas/ZonasEnvio';
 import Integraciones from './direccion/paginas/Integraciones';
 import ReportesAuditoria from './direccion/paginas/ReportesAuditoria';
-import SorteosRifas from './direccion/paginas/SorteosRifas';
-import PersonalizacionSitio from './direccion/paginas/PersonalizacionSitio';
 import LayoutDireccion from './direccion/layout/LayoutDireccion';
-import SimuladorProduccion from './direccion/paginas/SimuladorProduccion';
 import Backups from './direccion/paginas/Backups';
 import SeguridadBD from './direccion/paginas/SeguridadBD';
 import MonitoreoBD from './direccion/paginas/MonitoreoBD';
@@ -174,11 +178,26 @@ function AppRoutes() {
       </Route>
 
       {/* ============================================ */}
-      {/* RUTAS PROTEGIDAS - GERENCIA CON LAYOUT      */}
+      {/* RUTAS PROTEGIDAS - REPARTIDOR CON LAYOUT    */}
       {/* ============================================ */}
       <Route
         element={
-          <ProtectedRoute allowedRoles={['gerencia']}>
+          <ProtectedRoute allowedRoles={['repartidor']}>
+            <LayoutRepartidor />
+          </ProtectedRoute>
+        }
+      >
+        <Route path="/repartidor/entregas" element={<MisEntregas />} />
+        <Route path="/repartidor/perfil" element={<PerfilRepartidor />} />
+      </Route>
+
+      {/* ============================================ */}
+      {/* RUTAS PROTEGIDAS - GERENCIA CON LAYOUT      */}
+      {/* Dirección General hereda el acceso operativo */}
+      {/* ============================================ */}
+      <Route
+        element={
+          <ProtectedRoute allowedRoles={['gerencia', 'direccion_general']}>
             <LayoutGerencia />
           </ProtectedRoute>
         }
@@ -187,6 +206,8 @@ function AppRoutes() {
         <Route path="/gerencia/usuarios" element={<GestionUsuarios />} />
         <Route path="/gerencia/supervision" element={<SupervisionOperaciones />} />
         <Route path="/gerencia/reportes" element={<ReportesGerenciales />} />
+        <Route path="/gerencia/sorteos" element={<SorteosRifas />} />
+        <Route path="/gerencia/prediccion" element={<SimuladorProduccion />} />
       </Route>
 
       {/* ============================================ */}
@@ -201,16 +222,18 @@ function AppRoutes() {
       >
         <Route path="/direccion/dashboard" element={<DashboardDireccion />} />
         <Route path="/direccion/usuarios" element={<GestionUsuariosRoles />} />
-        <Route path="/direccion/configuracion" element={<ConfiguracionSistema />} />
+        <Route path="/direccion/configuracion" element={<Configuracion />} />
+        <Route path="/direccion/zonas-envio" element={<ZonasEnvio />} />
         <Route path="/direccion/integraciones" element={<Integraciones />} />
         <Route path="/direccion/reportes" element={<ReportesAuditoria />} />
-        <Route path="/direccion/sorteos" element={<SorteosRifas />} />
-        <Route path="/direccion/personalizacion" element={<PersonalizacionSitio />} />
-        <Route path="/direccion/simulador" element={<SimuladorProduccion />} />
         <Route path="/direccion/backups" element={<Backups />} />
         <Route path="/direccion/seguridad-bd" element={<SeguridadBD />} />
         <Route path="/direccion/monitoreo" element={<MonitoreoBD />} />
-        <Route path="/direccion/contenido" element={<GestionContenido />} />
+        {/* Rutas reubicadas: se conservan como redirecciones */}
+        <Route path="/direccion/sorteos" element={<Navigate to="/gerencia/sorteos" replace />} />
+        <Route path="/direccion/simulador" element={<Navigate to="/gerencia/prediccion" replace />} />
+        <Route path="/direccion/personalizacion" element={<Navigate to="/direccion/configuracion" replace />} />
+        <Route path="/direccion/contenido" element={<Navigate to="/direccion/configuracion" replace />} />
       </Route>
 
       {/* Ruta 404 - Catch all */}

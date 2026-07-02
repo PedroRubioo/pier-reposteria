@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import {
   DollarSign, ShoppingCart, Users, Star, ArrowUpRight, ArrowDownRight,
-  ArrowRight, Crown, Shield, Settings, Plug, BarChart3, Gift, Palette,
+  ArrowRight, Crown, Shield, Settings, Plug, BarChart3, Gift, Database, Lock,
   AlertTriangle, Clock, Loader2
 } from 'lucide-react';
 
@@ -472,8 +472,8 @@ const DashboardDireccion: React.FC = () => {
             { to: '/direccion/configuracion', icon: Settings, label: 'Config', color: 'bg-gray-100 text-gray-600' },
             { to: '/direccion/integraciones', icon: Plug, label: 'APIs', color: 'bg-green-50 text-green-600' },
             { to: '/direccion/reportes', icon: BarChart3, label: 'Reportes', color: 'bg-indigo-50 text-indigo-600' },
-            { to: '/direccion/sorteos', icon: Gift, label: 'Sorteos', color: 'bg-pink-50 text-pink-600' },
-            { to: '/direccion/personalizacion', icon: Palette, label: 'Diseño', color: 'bg-purple-50 text-purple-600' },
+            { to: '/direccion/backups', icon: Database, label: 'Respaldos', color: 'bg-purple-50 text-purple-600' },
+            { to: '/direccion/seguridad-bd', icon: Lock, label: 'Seguridad', color: 'bg-pink-50 text-pink-600' },
             { to: '/direccion/reportes', icon: Shield, label: 'Auditoría', color: 'bg-red-50 text-red-600' },
           ].map((item, i) => (
             <Link key={i} to={item.to}

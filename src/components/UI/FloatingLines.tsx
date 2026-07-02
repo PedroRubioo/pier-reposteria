@@ -459,7 +459,7 @@ const FloatingLines: React.FC<FloatingLinesProps> = ({
 
     // ✅ OPTIMIZACIÓN: Cachear rect y dpr
     let cachedRect: DOMRect | null = null;
-    let cachedDpr = renderer.getPixelRatio();
+    const cachedDpr = renderer.getPixelRatio();
 
     const updateCachedRect = () => {
       cachedRect = renderer.domElement.getBoundingClientRect();

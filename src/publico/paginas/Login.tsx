@@ -1,23 +1,49 @@
-﻿import { AlertCircle, Eye, EyeOff, Lock, LogIn, Mail } from 'lucide-react';
+﻿import { AlertCircle, Eye, EyeOff, Lock, LogIn, Mail, type LucideIcon } from 'lucide-react';
 import { useState, useCallback, useMemo, memo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { LazyMotion, domAnimation, m } from 'framer-motion';
+import { LazyMotion, domAnimation, m, type TargetAndTransition } from 'framer-motion';
 import { BorderBeam } from '../../components/UI/login/border-beam';
 import { Ripple } from '../../components/UI/login/ripple';
 import { useAuth } from '../../context/AuthContext';
 
+interface AnimatedInputProps {
+  id: string;
+  name: string;
+  type: string;
+  value: string;
+  onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  placeholder: string;
+  required?: boolean;
+  icon: LucideIcon;
+  whileFocus?: TargetAndTransition;
+}
+
+interface PasswordInputProps {
+  id: string;
+  name: string;
+  value: string;
+  onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  placeholder: string;
+  showPassword: boolean;
+  onToggle: () => void;
+  required?: boolean;
+  whileFocus?: TargetAndTransition;
+  buttonHover?: TargetAndTransition;
+  buttonTap?: TargetAndTransition;
+}
+
 // ✅ OPTIMIZACIÓN: Componente de input memoizado
-const AnimatedInput = memo(({ 
-  id, 
-  name, 
-  type, 
-  value, 
-  onChange, 
-  placeholder, 
+const AnimatedInput = memo(({
+  id,
+  name,
+  type,
+  value,
+  onChange,
+  placeholder,
   required = false,
   icon: Icon,
   whileFocus
-}: any) => (
+}: AnimatedInputProps) => (
   <div className="relative">
     <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
       <Icon className="h-5 w-5 text-gray-400" />
@@ -50,7 +76,7 @@ const PasswordInput = memo(({
   whileFocus,
   buttonHover,
   buttonTap
-}: any) => (
+}: PasswordInputProps) => (
   <div className="relative">
     <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
       <Lock className="h-5 w-5 text-gray-400" />
@@ -177,6 +203,9 @@ function Login() {
           case 'empleado':
             navigate('/empleado/dashboard');
             break;
+          case 'repartidor':
+            navigate('/repartidor/entregas');
+            break;
           case 'gerencia':
             navigate('/gerencia/dashboard');
             break;
@@ -194,9 +223,9 @@ function Login() {
           setError(result.message || 'Email o contraseña incorrectos');
         }
       }
-    } catch (err: any) {
+    } catch (err) {
       console.error('Login error:', err);
-      setError(err.message || 'Error al iniciar sesión. Intenta de nuevo.');
+      setError(err instanceof Error ? err.message : 'Error al iniciar sesión. Intenta de nuevo.');
     } finally {
       setLoading(false);
     }
