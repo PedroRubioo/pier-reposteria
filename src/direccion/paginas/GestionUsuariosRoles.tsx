@@ -44,7 +44,7 @@ const ROL_CONFIG: Record<string, { label: string; color: string; icon: React.FC<
   empleado: { label: 'Empleado', color: 'bg-blue-50 text-blue-700', icon: Shield },
   repartidor: { label: 'Repartidor', color: 'bg-amber-50 text-amber-700', icon: Bike },
   gerencia: { label: 'Gerencia', color: 'bg-indigo-50 text-indigo-700', icon: Eye },
-  direccion_general: { label: 'Direcci\u00f3n', color: 'bg-purple-50 text-purple-700', icon: Crown },
+  direccion_general: { label: 'Dirección', color: 'bg-purple-50 text-purple-700', icon: Crown },
 };
 
 const GestionUsuariosRoles: React.FC = () => {
@@ -79,7 +79,7 @@ const GestionUsuariosRoles: React.FC = () => {
         mostrarToast('Error al cargar usuarios', 'error');
       }
     } catch {
-      mostrarToast('Error de conexi\u00f3n al cargar usuarios', 'error');
+      mostrarToast('Error de conexión al cargar usuarios', 'error');
     } finally {
       setCargandoUsuarios(false);
     }
@@ -93,10 +93,10 @@ const GestionUsuariosRoles: React.FC = () => {
       if (data.success) {
         setLogs(data.auditoria);
       } else {
-        mostrarToast('Error al cargar auditor\u00eda', 'error');
+        mostrarToast('Error al cargar auditoría', 'error');
       }
     } catch {
-      mostrarToast('Error de conexi\u00f3n al cargar auditor\u00eda', 'error');
+      mostrarToast('Error de conexión al cargar auditoría', 'error');
     } finally {
       setCargandoLogs(false);
     }
@@ -143,13 +143,14 @@ const GestionUsuariosRoles: React.FC = () => {
       });
       const data: { success: boolean; usuario: Usuario; message: string } = await res.json();
       if (data.success) {
-        setUsuarios(p => p.map(u => u.id === modalCambiarRol.id ? data.usuario : u));
+        // El PUT solo devuelve algunos campos: se mezclan sobre el usuario existente
+        setUsuarios(p => p.map(u => u.id === modalCambiarRol.id ? { ...u, ...data.usuario } : u));
         mostrarToast(data.message || `Rol de ${modalCambiarRol.nombre} cambiado a ${ROL_CONFIG[nuevoRol]?.label}`, 'exito');
       } else {
         mostrarToast(data.message || 'Error al cambiar rol', 'error');
       }
     } catch {
-      mostrarToast('Error de conexi\u00f3n al cambiar rol', 'error');
+      mostrarToast('Error de conexión al cambiar rol', 'error');
     } finally {
       setGuardando(false);
       setModalCambiarRol(null);
@@ -169,13 +170,13 @@ const GestionUsuariosRoles: React.FC = () => {
       });
       const data: { success: boolean; usuario: Usuario; message: string } = await res.json();
       if (data.success) {
-        setUsuarios(p => p.map(u => u.id === confirmarToggle.id ? data.usuario : u));
+        setUsuarios(p => p.map(u => u.id === confirmarToggle.id ? { ...u, ...data.usuario } : u));
         mostrarToast(data.message || `${confirmarToggle.nombre} ${nuevoActivo ? 'activado' : 'desactivado'}`, 'exito');
       } else {
         mostrarToast(data.message || 'Error al cambiar estado', 'error');
       }
     } catch {
-      mostrarToast('Error de conexi\u00f3n al cambiar estado', 'error');
+      mostrarToast('Error de conexión al cambiar estado', 'error');
     } finally {
       setGuardando(false);
       setConfirmarToggle(null);
@@ -196,7 +197,7 @@ const GestionUsuariosRoles: React.FC = () => {
           onClick={() => setVistaLogs(!vistaLogs)}
           className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium border transition-colors ${vistaLogs ? 'bg-purple-50 border-purple-200 text-purple-700' : 'bg-white border-gray-200 text-gray-700 hover:bg-gray-50'}`}
         >
-          <Activity size={16} /> Auditor\u00eda
+          <Activity size={16} /> Auditoría
         </button>
       </div>
 
@@ -209,7 +210,7 @@ const GestionUsuariosRoles: React.FC = () => {
           { label: 'Empleados', val: conteos.empleados, color: 'bg-blue-50 text-blue-600' },
           { label: 'Repartidores', val: conteos.repartidores, color: 'bg-amber-50 text-amber-600' },
           { label: 'Gerencia', val: conteos.gerencia, color: 'bg-indigo-50 text-indigo-600' },
-          { label: 'Direcci\u00f3n', val: conteos.direccion, color: 'bg-purple-50 text-purple-600' },
+          { label: 'Dirección', val: conteos.direccion, color: 'bg-purple-50 text-purple-600' },
         ].map((s) => (
           <div key={s.label} className={`p-3 rounded-xl text-center ${s.color}`}>
             <p className="text-xl font-bold">{cargandoUsuarios ? '-' : s.val}</p>
@@ -223,16 +224,16 @@ const GestionUsuariosRoles: React.FC = () => {
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm">
           <div className="px-5 py-4 border-b border-gray-100">
             <h3 className="font-bold text-gray-800 flex items-center gap-2">
-              <Activity size={16} className="text-purple-600" /> Auditor\u00eda de cambios
+              <Activity size={16} className="text-purple-600" /> Auditoría de cambios
             </h3>
           </div>
           {cargandoLogs ? (
             <div className="flex items-center justify-center py-10">
               <Loader2 size={24} className="animate-spin text-purple-500" />
-              <span className="ml-2 text-sm text-gray-500">Cargando auditor\u00eda...</span>
+              <span className="ml-2 text-sm text-gray-500">Cargando auditoría...</span>
             </div>
           ) : logs.length === 0 ? (
-            <div className="py-10 text-center text-sm text-gray-400">No hay registros de auditor\u00eda</div>
+            <div className="py-10 text-center text-sm text-gray-400">No hay registros de auditoría</div>
           ) : (
             <div className="divide-y divide-gray-50 max-h-48 overflow-y-auto">
               {logs.map((l) => (
@@ -276,7 +277,7 @@ const GestionUsuariosRoles: React.FC = () => {
           <option value="empleado">Empleados</option>
           <option value="repartidor">Repartidores</option>
           <option value="gerencia">Gerencia</option>
-          <option value="direccion_general">Direcci\u00f3n</option>
+          <option value="direccion_general">Dirección</option>
         </select>
         <select
           value={filtroEstado}
@@ -344,7 +345,7 @@ const GestionUsuariosRoles: React.FC = () => {
                       </p>
                     </div>
                     <div>
-                      <p className="text-xs text-gray-500">Tel\u00e9fono</p>
+                      <p className="text-xs text-gray-500">Teléfono</p>
                       <p className="text-sm font-medium flex items-center gap-1">
                         <Phone size={12} className="text-gray-400" />{u.telefono || 'No registrado'}
                       </p>
@@ -364,7 +365,7 @@ const GestionUsuariosRoles: React.FC = () => {
                       <p className="text-sm font-medium">{formatFecha(u.created_at)}</p>
                     </div>
                     <div>
-                      <p className="text-xs text-gray-500">\u00daltimo acceso</p>
+                      <p className="text-xs text-gray-500">Último acceso</p>
                       <p className="text-sm font-medium">{u.ultimo_acceso ? formatFechaHora(u.ultimo_acceso) : 'Nunca'}</p>
                     </div>
                   </div>
@@ -444,8 +445,8 @@ const GestionUsuariosRoles: React.FC = () => {
             </h3>
             <p className="text-sm text-gray-500 mb-1">
               {confirmarToggle.activo
-                ? `\u00bfDesactivar a ${confirmarToggle.nombre}? Perder\u00e1 acceso al sistema.`
-                : `\u00bfReactivar a ${confirmarToggle.nombre}?`}
+                ? `¿Desactivar a ${confirmarToggle.nombre}? Perderá acceso al sistema.`
+                : `¿Reactivar a ${confirmarToggle.nombre}?`}
             </p>
             <div className="flex gap-3 mt-6">
               <button

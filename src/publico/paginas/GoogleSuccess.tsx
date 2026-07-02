@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { rutaInicioPorRol } from '../../utils/rutaInicioPorRol';
 
 export default function GoogleSuccess() {
   const navigate = useNavigate();
@@ -22,22 +23,7 @@ export default function GoogleSuccess() {
         console.log('✅ Login con Google exitoso, redirigiendo...', user.rol);
         
         // Redirigir según el rol
-        switch (user.rol) {
-          case 'cliente':
-            navigate('/cliente/dashboard');
-            break;
-          case 'empleado':
-            navigate('/empleado/dashboard');
-            break;
-          case 'gerencia':
-            navigate('/gerencia/dashboard');
-            break;
-          case 'direccion_general':
-            navigate('/direccion/dashboard');
-            break;
-          default:
-            navigate('/');
-        }
+        navigate(rutaInicioPorRol(user.rol));
       } catch (error) {
         console.error('Error procesando datos de Google:', error);
         navigate('/login?error=processing_error');

@@ -5,6 +5,7 @@ import { LazyMotion, domAnimation, m, type TargetAndTransition } from 'framer-mo
 import { BorderBeam } from '../../components/UI/login/border-beam';
 import { Ripple } from '../../components/UI/login/ripple';
 import { useAuth } from '../../context/AuthContext';
+import { rutaInicioPorRol } from '../../utils/rutaInicioPorRol';
 
 interface AnimatedInputProps {
   id: string;
@@ -195,26 +196,8 @@ function Login() {
         const user = JSON.parse(localStorage.getItem('pierreposteria_current_user') || '{}');
         
         console.log('✅ Login exitoso, redirigiendo...', user.rol);
-        
-        switch (user.rol) {
-          case 'cliente':
-            navigate('/cliente/dashboard');
-            break;
-          case 'empleado':
-            navigate('/empleado/dashboard');
-            break;
-          case 'repartidor':
-            navigate('/repartidor/entregas');
-            break;
-          case 'gerencia':
-            navigate('/gerencia/dashboard');
-            break;
-          case 'direccion_general':
-            navigate('/direccion/dashboard');
-            break;
-          default:
-            navigate('/');
-        }
+
+        navigate(rutaInicioPorRol(user.rol));
       } else {
         if (result.needsVerification || result.message?.toLowerCase().includes('verifica tu correo')) {
           setNeedsVerification(true);
