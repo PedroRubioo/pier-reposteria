@@ -191,7 +191,7 @@ const MisEntregas = () => {
                 <div className="bg-gray-50 rounded-xl p-3">
                   <p className="text-sm font-semibold text-gray-800 flex items-start gap-1.5">
                     <MapPin size={14} className="text-[#1a2744] mt-0.5 flex-shrink-0" />
-                    {d.calle_numero}, Col. {d.colonia}
+                    {d.calle_numero}, {d.colonia}
                   </p>
                   {d.referencias && <p className="text-xs text-gray-500 mt-1 ml-5">{d.referencias}</p>}
                 </div>

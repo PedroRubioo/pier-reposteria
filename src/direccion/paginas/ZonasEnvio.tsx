@@ -142,7 +142,7 @@ const ZonasEnvio = () => {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h2 className="text-2xl font-bold text-gray-800">Zonas y Tarifas de Envío</h2>
-          <p className="text-sm text-gray-500 mt-1">Cobertura de envío a domicilio en Huejutla por lista de colonias</p>
+          <p className="text-sm text-gray-500 mt-1">Colonias de Huejutla y comunidades cercanas; la tarifa aplica a toda la zona</p>
         </div>
         <button onClick={() => abrirModal('nueva')}
           className="flex items-center gap-2 px-4 py-2.5 bg-[#2d1b4e] text-white rounded-xl text-sm font-medium hover:bg-[#3a2260] transition-colors">
@@ -172,9 +172,9 @@ const ZonasEnvio = () => {
                 </button>
               </div>
               <div className="mb-4">
-                <p className="text-[11px] font-bold text-gray-400 mb-1.5 flex items-center gap-1"><MapPin size={11} /> COLONIAS ({zona.colonias.length})</p>
+                <p className="text-[11px] font-bold text-gray-400 mb-1.5 flex items-center gap-1"><MapPin size={11} /> COLONIAS / COMUNIDADES ({zona.colonias.length})</p>
                 <div className="flex flex-wrap gap-1.5">
-                  {zona.colonias.length === 0 && <span className="text-xs text-gray-400">Sin colonias — la zona no cotiza envíos</span>}
+                  {zona.colonias.length === 0 && <span className="text-xs text-gray-400">Sin colonias ni comunidades — la zona no cotiza envíos</span>}
                   {zona.colonias.map(c => (
                     <span key={c} className="text-[11px] bg-purple-50 text-purple-700 px-2 py-0.5 rounded-full font-medium">{c}</span>
                   ))}
@@ -215,12 +215,12 @@ const ZonasEnvio = () => {
                   placeholder="25" />
               </div>
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1.5">Colonias</label>
+                <label className="block text-sm font-semibold text-gray-700 mb-1.5">Colonias o comunidades</label>
                 <div className="flex gap-2">
                   <input type="text" value={coloniaInput} onChange={e => setColoniaInput(e.target.value)}
                     onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); agregarColonia(); } }}
                     className="flex-1 px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500"
-                    placeholder="Escribe una colonia y presiona Enter" maxLength={120} />
+                    placeholder="Colonia o comunidad y presiona Enter" maxLength={120} />
                   <button onClick={agregarColonia} className="px-3 py-2 bg-purple-50 text-purple-600 rounded-xl hover:bg-purple-100 transition-colors"><Plus size={16} /></button>
                 </div>
                 {form.colonias.length > 0 && (
@@ -233,7 +233,7 @@ const ZonasEnvio = () => {
                     ))}
                   </div>
                 )}
-                <p className="text-[11px] text-gray-400 mt-1.5">Una colonia solo puede pertenecer a una zona.</p>
+                <p className="text-[11px] text-gray-400 mt-1.5">Cada colonia o comunidad solo puede pertenecer a una zona; todas comparten la tarifa de su zona.</p>
               </div>
             </div>
             <div className="flex gap-3">
@@ -258,7 +258,7 @@ const ZonasEnvio = () => {
             </div>
             <h3 className="text-lg font-bold text-gray-800 mb-2">Eliminar zona</h3>
             <p className="text-sm text-gray-500 mb-1">
-              ¿Eliminar "{confirmarBorrar.nombre}"? Sus {confirmarBorrar.colonias.length} colonias quedarán sin cobertura de envío.
+              ¿Eliminar "{confirmarBorrar.nombre}"? Sus {confirmarBorrar.colonias.length} colonias/comunidades quedarán sin cobertura de envío.
             </p>
             <div className="flex gap-3 mt-6">
               <button onClick={() => setConfirmarBorrar(null)} disabled={guardando}

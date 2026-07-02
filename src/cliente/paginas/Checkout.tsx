@@ -254,7 +254,7 @@ const Checkout = () => {
       if (!direccionSeleccionada) {
         errores.direccion = 'Selecciona una dirección de entrega';
       } else if (!direccionSeleccionada.tarifa) {
-        errores.direccion = `Sin cobertura en la colonia "${direccionSeleccionada.colonia}". Elige otra dirección o recoge en sucursal.`;
+        errores.direccion = `Sin cobertura en "${direccionSeleccionada.colonia}". Elige otra dirección o recoge en sucursal.`;
       }
     }
 
@@ -483,7 +483,7 @@ const Checkout = () => {
                                       <Home size={18} className={seleccionada ? 'text-pier-verde mt-0.5' : 'text-gray-400 mt-0.5'} />
                                       <div>
                                         <p className="font-bold text-gray-800 text-sm">{d.alias}</p>
-                                        <p className="text-sm text-gray-600">{d.calle_numero}, Col. {d.colonia}</p>
+                                        <p className="text-sm text-gray-600">{d.calle_numero}, {d.colonia}</p>
                                         {d.referencias && <p className="text-xs text-gray-400 mt-0.5">{d.referencias}</p>}
                                       </div>
                                     </div>
@@ -515,10 +515,10 @@ const Checkout = () => {
                                   className="w-full px-3 py-2.5 border-2 border-gray-200 rounded-lg focus:outline-none focus:border-pier-verde text-sm" maxLength={50} />
                               </div>
                               <div>
-                                <label className="block text-xs font-semibold text-gray-600 mb-1">Colonia *</label>
+                                <label className="block text-xs font-semibold text-gray-600 mb-1">Colonia o comunidad *</label>
                                 <input type="text" list="colonias-cobertura" value={nuevaDireccion.colonia} onChange={e => setNuevaDireccion(p => ({ ...p, colonia: e.target.value }))}
                                   className="w-full px-3 py-2.5 border-2 border-gray-200 rounded-lg focus:outline-none focus:border-pier-verde text-sm" maxLength={120}
-                                  placeholder="Selecciona o escribe tu colonia" />
+                                  placeholder="Tu colonia, o tu comunidad si vives fuera de Huejutla" />
                                 <datalist id="colonias-cobertura">
                                   {coloniasCobertura.map(c => (
                                     <option key={c.colonia} value={c.colonia}>
@@ -550,7 +550,7 @@ const Checkout = () => {
                               className="w-full bg-pier-verde text-white py-3 rounded-xl font-bold text-sm hover:bg-pier-verde-oscuro transition-all disabled:opacity-50 flex items-center justify-center gap-2">
                               {guardandoDireccion ? <><RefreshCw size={14} className="animate-spin" /> Guardando...</> : 'Guardar dirección'}
                             </button>
-                            <p className="text-[11px] text-gray-400 text-center">Solo hay cobertura en las colonias del listado. Si la tuya no aparece, elige recoger en sucursal.</p>
+                            <p className="text-[11px] text-gray-400 text-center">Hay cobertura en las colonias y comunidades del listado. Si la tuya no aparece, elige recoger en sucursal.</p>
                           </div>
                         )}
                       </>
@@ -638,7 +638,7 @@ const Checkout = () => {
                       <h3 className="font-bold text-pier-verde-oscuro mb-2">Entrega a domicilio:</h3>
                       <p className="text-gray-600">📅 {formatearFecha(datosEntrega.fecha)} · aprox. {datosEntrega.hora} hrs</p>
                       {direccionSeleccionada && (
-                        <p className="text-gray-600">🏠 {direccionSeleccionada.calle_numero}, Col. {direccionSeleccionada.colonia} ({direccionSeleccionada.alias})</p>
+                        <p className="text-gray-600">🏠 {direccionSeleccionada.calle_numero}, {direccionSeleccionada.colonia} ({direccionSeleccionada.alias})</p>
                       )}
                     </>
                   )}

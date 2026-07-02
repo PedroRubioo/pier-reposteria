@@ -295,7 +295,7 @@ const GestionPedidos = () => {
 
                   {esDomicilio && pedido.direccion_entrega && (
                     <div className="bg-blue-50 rounded-lg p-3 text-sm text-blue-800">
-                      <MapPin size={14} className="inline mr-1" /> <strong>Entrega a domicilio:</strong> {pedido.direccion_entrega.calle_numero}, Col. {pedido.direccion_entrega.colonia} ({pedido.direccion_entrega.zona})
+                      <MapPin size={14} className="inline mr-1" /> <strong>Entrega a domicilio:</strong> {pedido.direccion_entrega.calle_numero}, {pedido.direccion_entrega.colonia} ({pedido.direccion_entrega.zona})
                       {pedido.direccion_entrega.referencias && <span className="block text-xs mt-1 ml-5">{pedido.direccion_entrega.referencias}</span>}
                       <span className="block text-xs mt-1 ml-5">Envío cobrado: ${parseFloat(pedido.costo_envio).toLocaleString('es-MX')}</span>
                     </div>
@@ -395,7 +395,7 @@ const GestionPedidos = () => {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50" onClick={() => { if (!asignando) setModalAsignar(null); }}>
           <div className="bg-white rounded-2xl p-6 w-full max-w-md shadow-2xl" onClick={e => e.stopPropagation()}>
             <h3 className="text-lg font-bold text-gray-800 mb-1 flex items-center gap-2"><Bike size={20} className="text-[#1a2744]" /> Asignar repartidor</h3>
-            <p className="text-sm text-gray-500 mb-4">Pedido <strong>{modalAsignar.numero}</strong> · Col. {modalAsignar.direccion_entrega?.colonia}</p>
+            <p className="text-sm text-gray-500 mb-4">Pedido <strong>{modalAsignar.numero}</strong> · {modalAsignar.direccion_entrega?.colonia}</p>
             {cargandoRepartidores ? (
               <div className="flex items-center justify-center py-10"><Loader2 size={24} className="animate-spin text-[#1a2744]" /></div>
             ) : repartidores.length === 0 ? (
