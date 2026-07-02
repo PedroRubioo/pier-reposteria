@@ -143,7 +143,7 @@ const MisEntregas = () => {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="max-w-3xl space-y-5">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-xl font-bold text-gray-800">Mis Entregas</h1>

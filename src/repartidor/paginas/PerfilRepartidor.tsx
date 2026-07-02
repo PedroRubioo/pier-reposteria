@@ -43,7 +43,7 @@ const PerfilRepartidor = () => {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="max-w-xl space-y-5">
       <h1 className="text-xl font-bold text-gray-800">Mi Perfil</h1>
 
       {error && (
