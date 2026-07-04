@@ -18,8 +18,8 @@ const iconoPin = L.icon({
 
 // Centro de Huejutla de Reyes: punto de partida cuando no hay ubicación previa
 const CENTRO_HUEJUTLA: [number, number] = [21.1418, -98.42];
-// Caja que abarca la ciudad y las comunidades cercanas (lonMin,latMax,lonMax,latMin)
-const VIEWBOX_HUEJUTLA = '-98.62,21.27,-98.27,21.02';
+// Caja que abarca la ciudad y las comunidades cercanas (minLon,minLat,maxLon,maxLat)
+const BBOX_HUEJUTLA = '-98.62,21.02,-98.27,21.27';
 
 export interface CoordenadasMapa {
   lat: number;
@@ -27,11 +27,33 @@ export interface CoordenadasMapa {
 }
 
 interface ResultadoBusqueda {
-  place_id: number;
-  display_name: string;
-  lat: string;
-  lon: string;
+  id: string;
+  etiqueta: string;
+  lat: number;
+  lng: number;
 }
+
+// Respuesta GeoJSON de Photon (geocodificador de OSM pensado para autocompletar)
+interface PhotonFeature {
+  geometry: { coordinates: [number, number] };
+  properties: {
+    osm_id: number;
+    osm_type?: string;
+    name?: string;
+    street?: string;
+    housenumber?: string;
+    district?: string;
+    city?: string;
+    county?: string;
+    state?: string;
+  };
+}
+
+const etiquetaDe = (p: PhotonFeature['properties']): string => {
+  const principal = p.name || [p.street, p.housenumber].filter(Boolean).join(' ');
+  const contexto = [p.district, p.city || p.county].filter(Boolean).filter(v => v !== principal);
+  return [principal, ...contexto].filter(Boolean).join(', ') || 'Lugar sin nombre';
+};
 
 interface SelectorUbicacionMapaProps {
   abierto: boolean;
@@ -40,13 +62,12 @@ interface SelectorUbicacionMapaProps {
   onCerrar: () => void;
 }
 
-// Nominatim devuelve nombres kilométricos; con las primeras partes basta
-const nombreCorto = (displayName: string) => displayName.split(',').slice(0, 4).join(',');
-
 const SelectorUbicacionMapa = ({ abierto, inicial, onConfirmar, onCerrar }: SelectorUbicacionMapaProps) => {
   const contenedorRef = useRef<HTMLDivElement>(null);
   const mapaRef = useRef<L.Map | null>(null);
   const marcadorRef = useRef<L.Marker | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  const omitirBusquedaRef = useRef(false);
   const [seleccion, setSeleccion] = useState<CoordenadasMapa | null>(null);
   const [buscandoGPS, setBuscandoGPS] = useState(false);
   const [avisoGPS, setAvisoGPS] = useState('');
@@ -93,6 +114,54 @@ const SelectorUbicacionMapa = ({ abierto, inicial, onConfirmar, onCerrar }: Sele
     };
   }, [abierto, inicial]);
 
+  // Búsqueda en tiempo real: espera 400ms tras la última tecla y cancela la petición anterior
+  useEffect(() => {
+    if (omitirBusquedaRef.current) {
+      omitirBusquedaRef.current = false;
+      return;
+    }
+    const q = busqueda.trim();
+    setSinResultados(false);
+    if (q.length < 3) {
+      setResultados([]);
+      setBuscando(false);
+      return;
+    }
+    const timer = setTimeout(async () => {
+      abortRef.current?.abort();
+      const controller = new AbortController();
+      abortRef.current = controller;
+      setBuscando(true);
+      try {
+        const params = new URLSearchParams({
+          q,
+          limit: '6',
+          bbox: BBOX_HUEJUTLA,
+          lat: String(CENTRO_HUEJUTLA[0]),
+          lon: String(CENTRO_HUEJUTLA[1]),
+        });
+        const res = await fetch(`https://photon.komoot.io/api/?${params.toString()}`, { signal: controller.signal });
+        const data: { features?: PhotonFeature[] } = await res.json();
+        if (controller.signal.aborted) return;
+        const encontrados: ResultadoBusqueda[] = (data.features || []).map(f => ({
+          id: `${f.properties.osm_type || ''}${f.properties.osm_id}`,
+          etiqueta: etiquetaDe(f.properties),
+          lat: f.geometry.coordinates[1],
+          lng: f.geometry.coordinates[0],
+        }));
+        setResultados(encontrados);
+        setSinResultados(encontrados.length === 0);
+        setBuscando(false);
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') return;
+        setResultados([]);
+        setSinResultados(true);
+        setBuscando(false);
+      }
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [busqueda]);
+
   const irA = (lat: number, lng: number, zoom = 17) => {
     const latlng = L.latLng(lat, lng);
     mapaRef.current?.setView(latlng, zoom);
@@ -100,42 +169,12 @@ const SelectorUbicacionMapa = ({ abierto, inicial, onConfirmar, onCerrar }: Sele
     setSeleccion({ lat: parseFloat(lat.toFixed(6)), lng: parseFloat(lng.toFixed(6)) });
   };
 
-  const buscarLugar = async () => {
-    const q = busqueda.trim();
-    if (!q) return;
-    setBuscando(true);
+  const elegirResultado = (r: ResultadoBusqueda) => {
+    irA(r.lat, r.lng, 17);
     setResultados([]);
     setSinResultados(false);
-    try {
-      const params = new URLSearchParams({
-        format: 'jsonv2',
-        q,
-        countrycodes: 'mx',
-        limit: '6',
-        'accept-language': 'es',
-        viewbox: VIEWBOX_HUEJUTLA,
-        bounded: '1',
-      });
-      const res = await fetch(`https://nominatim.openstreetmap.org/search?${params.toString()}`);
-      const data: unknown = await res.json();
-      // Ante un error, Nominatim responde un objeto en lugar del arreglo
-      if (!res.ok || !Array.isArray(data)) {
-        setSinResultados(true);
-        return;
-      }
-      setResultados(data as ResultadoBusqueda[]);
-      setSinResultados(data.length === 0);
-    } catch {
-      setSinResultados(true);
-    } finally {
-      setBuscando(false);
-    }
-  };
-
-  const elegirResultado = (r: ResultadoBusqueda) => {
-    irA(parseFloat(r.lat), parseFloat(r.lon), 17);
-    setResultados([]);
-    setBusqueda(nombreCorto(r.display_name));
+    omitirBusquedaRef.current = true;
+    setBusqueda(r.etiqueta);
   };
 
   const centrarConGPS = () => {
@@ -173,30 +212,24 @@ const SelectorUbicacionMapa = ({ abierto, inicial, onConfirmar, onCerrar }: Sele
           <button onClick={onCerrar} className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-xl transition-colors"><X size={18} /></button>
         </div>
 
-        {/* Buscador de colonias, calles y localidades (Nominatim / OpenStreetMap) */}
+        {/* Buscador en tiempo real (Photon / OpenStreetMap) */}
         <div className="relative px-5 pb-3 border-b border-gray-100">
-          <div className="flex gap-2">
-            <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
-              <input type="text" value={busqueda}
-                onChange={e => { setBusqueda(e.target.value); setSinResultados(false); }}
-                onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); buscarLugar(); } }}
-                className="w-full pl-9 pr-4 py-2.5 border-2 border-gray-200 rounded-xl text-sm focus:outline-none focus:border-pier-verde"
-                placeholder="Busca tu colonia, calle o comunidad (ej. Colonia Juárez, Chalahuiyapa...)" />
-            </div>
-            <button onClick={buscarLugar} disabled={buscando || !busqueda.trim()}
-              className="flex items-center gap-2 px-4 py-2.5 bg-pier-verde text-white rounded-xl text-sm font-semibold hover:bg-pier-verde-oscuro transition-colors disabled:opacity-50">
-              {buscando ? <RefreshCw size={14} className="animate-spin" /> : <Search size={14} />} Buscar
-            </button>
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
+            <input type="text" value={busqueda}
+              onChange={e => setBusqueda(e.target.value)}
+              className="w-full pl-9 pr-10 py-2.5 border-2 border-gray-200 rounded-xl text-sm focus:outline-none focus:border-pier-verde"
+              placeholder="Escribe tu colonia, calle o comunidad (ej. Colonia Juárez, Chalahuiyapa...)" />
+            {buscando && <RefreshCw size={15} className="absolute right-3 top-1/2 -translate-y-1/2 text-pier-verde animate-spin" />}
           </div>
           {(resultados.length > 0 || sinResultados) && (
             // z-index mayor a 1000: los panes internos de Leaflet llegan hasta ahí y taparían la lista
             <div className="absolute z-[1200] left-5 right-5 mt-1 bg-white rounded-xl border border-gray-200 shadow-xl overflow-hidden">
               {resultados.map(r => (
-                <button key={r.place_id} onClick={() => elegirResultado(r)}
+                <button key={r.id} onClick={() => elegirResultado(r)}
                   className="w-full flex items-center gap-2 px-3 py-2.5 text-left hover:bg-pier-verde/5 transition-colors border-b border-gray-50 last:border-0">
                   <MapPin size={14} className="text-pier-verde flex-shrink-0" />
-                  <span className="text-sm text-gray-700">{nombreCorto(r.display_name)}</span>
+                  <span className="text-sm text-gray-700">{r.etiqueta}</span>
                 </button>
               ))}
               {sinResultados && (
