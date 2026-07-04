@@ -126,6 +126,20 @@ const NUEVA_DIRECCION_INICIAL = { alias: '', calle_numero: '', colonia: '', refe
 
 const esGratis = (tarifa: string | null) => tarifa !== null && parseFloat(tarifa) === 0;
 
+// Acepta "21.1416, -98.4198", un enlace largo de Google Maps con @lat,lng
+// o con ?q=lat,lng (los enlaces cortos maps.app.goo.gl no traen coordenadas)
+const parsearCoordenadas = (texto: string): Coordenadas | null => {
+  const t = texto.trim();
+  const m = t.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/)
+    || t.match(/[?&]q=(-?\d+\.\d+),\s*(-?\d+\.\d+)/)
+    || t.match(/^(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)$/);
+  if (!m) return null;
+  const lat = parseFloat(m[1]);
+  const lng = parseFloat(m[2]);
+  if (Number.isNaN(lat) || Number.isNaN(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
+  return { lat: parseFloat(lat.toFixed(6)), lng: parseFloat(lng.toFixed(6)) };
+};
+
 const Checkout = () => {
   const navigate = useNavigate();
   const [carrito, setCarrito] = useState<CarritoData | null>(null);
@@ -153,6 +167,8 @@ const Checkout = () => {
   const [erroresDireccion, setErroresDireccion] = useState<ErroresDireccion>({});
   const [coords, setCoords] = useState<Coordenadas | null>(null);
   const [capturandoUbicacion, setCapturandoUbicacion] = useState(false);
+  const [mostrarUbicacionManual, setMostrarUbicacionManual] = useState(false);
+  const [coordsTexto, setCoordsTexto] = useState('');
   const [guardandoDireccion, setGuardandoDireccion] = useState(false);
   const [coloniaEnfocada, setColoniaEnfocada] = useState(false);
 
@@ -271,7 +287,8 @@ const Checkout = () => {
 
   const capturarUbicacion = () => {
     if (!navigator.geolocation) {
-      setErroresDireccion(p => ({ ...p, coords: 'Tu navegador no soporta geolocalización' }));
+      setErroresDireccion(p => ({ ...p, coords: 'Tu navegador no soporta geolocalización. Usa la opción de Google Maps de abajo.' }));
+      setMostrarUbicacionManual(true);
       return;
     }
     setCapturandoUbicacion(true);
@@ -280,13 +297,32 @@ const Checkout = () => {
       (pos) => {
         setCoords({ lat: parseFloat(pos.coords.latitude.toFixed(6)), lng: parseFloat(pos.coords.longitude.toFixed(6)) });
         setCapturandoUbicacion(false);
+        setMostrarUbicacionManual(false);
       },
-      () => {
-        setErroresDireccion(p => ({ ...p, coords: 'No se pudo obtener tu ubicación. Activa el permiso de ubicación e intenta de nuevo.' }));
+      (err) => {
+        // Brave/Windows suele fallar sin preguntar si la ubicación del sistema está apagada
+        const mensajes: Record<number, string> = {
+          1: 'El permiso de ubicación está bloqueado para este sitio. Habilítalo en el candado de la barra de direcciones, o usa la opción de Google Maps.',
+          2: 'Tu equipo no pudo determinar la ubicación (revisa la ubicación de Windows o usa la opción de Google Maps).',
+          3: 'Se agotó el tiempo obteniendo la ubicación. Intenta de nuevo o usa la opción de Google Maps.',
+        };
+        setErroresDireccion(p => ({ ...p, coords: mensajes[err.code] || 'No se pudo obtener tu ubicación. Usa la opción de Google Maps.' }));
         setCapturandoUbicacion(false);
+        setMostrarUbicacionManual(true);
       },
       { enableHighAccuracy: true, timeout: 10000 }
     );
+  };
+
+  const aplicarCoordsManuales = (texto: string) => {
+    setCoordsTexto(texto);
+    const parseadas = parsearCoordenadas(texto);
+    if (parseadas) {
+      setCoords(parseadas);
+      setErroresDireccion(p => ({ ...p, coords: undefined }));
+      setCoordsTexto('');
+      setMostrarUbicacionManual(false);
+    }
   };
 
   const validarDireccion = (): boolean => {
@@ -705,14 +741,36 @@ const Checkout = () => {
                                   </div>
                                 </div>
                               ) : (
-                                <button type="button" onClick={capturarUbicacion} disabled={capturandoUbicacion}
-                                  className={`w-full flex items-center justify-center gap-2 py-2.5 border-2 border-dashed rounded-lg text-sm font-semibold transition-colors ${erroresDireccion.coords ? 'border-red-300 text-red-500' : 'border-pier-verde/40 text-pier-verde hover:bg-pier-verde/5'}`}>
-                                  {capturandoUbicacion
-                                    ? <><RefreshCw size={14} className="animate-spin" /> Obteniendo ubicación...</>
-                                    : <><LocateFixed size={15} /> Marcar mi ubicación con GPS</>}
-                                </button>
+                                <>
+                                  <button type="button" onClick={capturarUbicacion} disabled={capturandoUbicacion}
+                                    className={`w-full flex items-center justify-center gap-2 py-2.5 border-2 border-dashed rounded-lg text-sm font-semibold transition-colors ${erroresDireccion.coords ? 'border-red-300 text-red-500' : 'border-pier-verde/40 text-pier-verde hover:bg-pier-verde/5'}`}>
+                                    {capturandoUbicacion
+                                      ? <><RefreshCw size={14} className="animate-spin" /> Obteniendo ubicación...</>
+                                      : <><LocateFixed size={15} /> Marcar mi ubicación con GPS</>}
+                                  </button>
+                                  {!mostrarUbicacionManual && (
+                                    <button type="button" onClick={() => setMostrarUbicacionManual(true)}
+                                      className="text-[11px] text-gray-400 hover:text-pier-verde font-medium mt-1.5 underline">
+                                      ¿No funciona el GPS? Pega tu ubicación de Google Maps
+                                    </button>
+                                  )}
+                                  {mostrarUbicacionManual && (
+                                    <div className="mt-2 bg-gray-50 border border-gray-200 rounded-lg p-3 space-y-2">
+                                      <p className="text-[11px] text-gray-500">
+                                        Abre <a href="https://www.google.com/maps" target="_blank" rel="noopener noreferrer" className="text-pier-verde font-semibold hover:underline">Google Maps</a>,
+                                        mantén presionado sobre tu casa y copia las coordenadas que aparecen (ej. <span className="font-mono">21.1416, -98.4198</span>), o pega el enlace completo del lugar.
+                                      </p>
+                                      <input type="text" value={coordsTexto} onChange={e => aplicarCoordsManuales(e.target.value)}
+                                        className="w-full px-3 py-2 border-2 border-gray-200 rounded-lg focus:outline-none focus:border-pier-verde text-sm font-mono"
+                                        placeholder="21.1416, -98.4198" />
+                                      {coordsTexto.trim().length > 5 && !parsearCoordenadas(coordsTexto) && (
+                                        <p className="text-[11px] text-amber-600">No se reconocen coordenadas en ese texto. Si es un enlace corto (maps.app.goo.gl), ábrelo primero y copia el enlace completo o las coordenadas.</p>
+                                      )}
+                                    </div>
+                                  )}
+                                </>
                               )}
-                              <p className="text-[11px] text-gray-400 mt-1">Hazlo estando en el domicilio de entrega: el repartidor llegará a ese punto exacto.</p>
+                              <p className="text-[11px] text-gray-400 mt-1">El repartidor llegará a ese punto exacto. Si usas el GPS, hazlo estando en el domicilio de entrega.</p>
                               <CampoError mensaje={erroresDireccion.coords} />
                             </div>
 
