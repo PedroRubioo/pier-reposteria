@@ -81,9 +81,11 @@ const SelectorUbicacionMapa = ({ abierto, inicial, onConfirmar, onCerrar }: Sele
 
     const centro: [number, number] = inicial ? [inicial.lat, inicial.lng] : CENTRO_HUEJUTLA;
     const mapa = L.map(contenedorRef.current).setView(centro, inicial ? 17 : 15);
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+    // Estilo CARTO Voyager: misma data de OSM pero con apariencia tipo Google Maps
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
       maxZoom: 19,
+      subdomains: 'abcd',
     }).addTo(mapa);
 
     const marcador = L.marker(centro, { draggable: true, icon: iconoPin }).addTo(mapa);
