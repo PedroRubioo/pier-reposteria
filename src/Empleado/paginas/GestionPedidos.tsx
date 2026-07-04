@@ -18,6 +18,7 @@ interface Pedido {
   estado_pago: string | null;
   tipo_entrega: 'pickup' | 'domicilio'; costo_envio: string;
   direccion_entrega: DireccionEntrega | null; horario_entrega: string | null;
+  repartidor_nombre: string | null; repartidor_apellido: string | null;
   items?: PedidoProducto[];
 }
 
@@ -39,8 +40,9 @@ const ESTADOS = [
 ];
 
 // Flujo pickup: el pedido termina cuando el cliente lo recoge.
-// Flujo domicilio: de "listo" se asigna repartidor (modal aparte) y los
-// estados de entrega los actualiza el repartidor desde su panel.
+// Flujo domicilio: el pedido nace "listo" (stock validado al pagar) y los
+// repartidores lo aceptan desde su panel; la asignación manual y el aviso
+// de demora son respaldos del empleado cuando nadie lo toma.
 const SIGUIENTE_ESTADO: Record<string, string> = {
   pendiente: 'en_preparacion', en_preparacion: 'listo', listo: 'completado',
 };
@@ -126,6 +128,19 @@ const GestionPedidos = () => {
     } catch { mostrarToast('Error al cambiar estado', 'error'); }
     setModalCambioEstado(null);
   };
+
+  const avisarDemora = async (pedido: Pedido) => {
+    try {
+      const res = await fetch(`${API_URL}/api/entregas/avisar-demora`, {
+        method: 'POST', headers: authHeaders(),
+        body: JSON.stringify({ pedido_id: pedido.id })
+      });
+      const data = await res.json();
+      mostrarToast(data.message || (data.success ? 'Aviso enviado' : 'Error al enviar aviso'), data.success ? 'exito' : 'error');
+    } catch { mostrarToast('Error al enviar aviso', 'error'); }
+  };
+
+  const minutosEsperando = (pedido: Pedido) => Math.floor((Date.now() - new Date(pedido.updated_at).getTime()) / 60000);
 
   const abrirModalAsignar = async (pedido: Pedido) => {
     setModalAsignar(pedido);
@@ -300,6 +315,21 @@ const GestionPedidos = () => {
                       <span className="block text-xs mt-1 ml-5">Envío cobrado: ${parseFloat(pedido.costo_envio).toLocaleString('es-MX')}</span>
                     </div>
                   )}
+                  {esDomicilio && pedido.estado === 'listo' && (() => {
+                    const min = minutosEsperando(pedido);
+                    const tardado = min >= 10;
+                    return (
+                      <div className={`rounded-lg p-3 text-sm ${tardado ? 'bg-red-50 text-red-700' : 'bg-amber-50 text-amber-800'}`}>
+                        <Bike size={14} className="inline mr-1" />
+                        <strong>Esperando repartidor</strong> · hace {min} min{tardado ? ' — ningún repartidor lo ha aceptado' : ' (los repartidores lo ven en su panel)'}
+                      </div>
+                    );
+                  })()}
+                  {esDomicilio && pedido.repartidor_nombre && (pedido.estado === 'asignado' || pedido.estado === 'en_camino') && (
+                    <div className="bg-indigo-50 rounded-lg p-3 text-sm text-indigo-800">
+                      <Bike size={14} className="inline mr-1" /> <strong>Repartidor:</strong> {pedido.repartidor_nombre} {pedido.repartidor_apellido || ''}
+                    </div>
+                  )}
                   {pedido.notas && <div className="bg-amber-50 rounded-lg p-3 text-sm text-amber-800"><AlertTriangle size={14} className="inline mr-1" /> <strong>Notas:</strong> {pedido.notas}</div>}
                   {pedido.nota_cancelacion && <div className="bg-red-50 rounded-lg p-3 text-sm text-red-700"><XCircle size={14} className="inline mr-1" /> <strong>Cancelación:</strong> {pedido.nota_cancelacion}</div>}
 
@@ -326,10 +356,16 @@ const GestionPedidos = () => {
                       </button>
                     )}
                     {esDomicilio && pedido.estado === 'listo' && (
-                      <button onClick={() => abrirModalAsignar(pedido)}
-                        className="bg-[#1a2744] text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-[#24355c] transition-colors flex items-center gap-1.5">
-                        <Bike size={14} /> Asignar repartidor
-                      </button>
+                      <>
+                        <button onClick={() => abrirModalAsignar(pedido)}
+                          className="bg-[#1a2744] text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-[#24355c] transition-colors flex items-center gap-1.5">
+                          <Bike size={14} /> Asignar repartidor
+                        </button>
+                        <button onClick={() => avisarDemora(pedido)}
+                          className="border border-amber-300 text-amber-700 px-4 py-2 rounded-lg text-sm font-semibold hover:bg-amber-50 transition-colors">
+                          Avisar demora al cliente
+                        </button>
+                      </>
                     )}
                     {puedeCancelarse(pedido.estado) && (
                       <button onClick={() => setModalCancelar(pedido)}

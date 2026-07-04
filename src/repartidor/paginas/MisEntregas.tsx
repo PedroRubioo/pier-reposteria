@@ -39,6 +39,19 @@ interface Entrega {
   cliente_telefono: string | null;
 }
 
+interface PedidoDisponible {
+  pedido_id: number;
+  numero: string;
+  total: string;
+  costo_envio: string;
+  notas: string | null;
+  direccion_entrega: DireccionEntrega | null;
+  horario_entrega: string | null;
+  updated_at: string;
+  cliente_nombre: string;
+  cliente_apellido: string;
+}
+
 const ESTADO_CHIP: Record<Entrega['estado'], { label: string; color: string }> = {
   asignada: { label: 'Asignada', color: 'bg-blue-50 text-blue-700' },
   en_camino: { label: 'En camino', color: 'bg-amber-50 text-amber-700' },
@@ -48,6 +61,7 @@ const ESTADO_CHIP: Record<Entrega['estado'], { label: string; color: string }> =
 
 const MisEntregas = () => {
   const [entregas, setEntregas] = useState<Entrega[]>([]);
+  const [disponibles, setDisponibles] = useState<PedidoDisponible[]>([]);
   const [cargando, setCargando] = useState(true);
   const [procesando, setProcesando] = useState(false);
   const [error, setError] = useState('');
@@ -64,13 +78,33 @@ const MisEntregas = () => {
 
   const cargarEntregas = useCallback(async () => {
     try {
-      const res = await fetch(`${API_URL}/api/entregas/mis-entregas`, { headers: authHeaders() });
-      const data = await res.json();
-      if (data.success) setEntregas(data.entregas);
-      else setError(data.message || 'Error al cargar entregas');
+      const [misRes, dispRes] = await Promise.all([
+        fetch(`${API_URL}/api/entregas/mis-entregas`, { headers: authHeaders() }),
+        fetch(`${API_URL}/api/entregas/disponibles`, { headers: authHeaders() }),
+      ]);
+      const misData = await misRes.json();
+      const dispData = await dispRes.json();
+      if (misData.success) setEntregas(misData.entregas);
+      else setError(misData.message || 'Error al cargar entregas');
+      if (dispData.success) setDisponibles(dispData.pedidos);
     } catch { setError('Error de conexión'); }
     finally { setCargando(false); }
   }, [authHeaders]);
+
+  const aceptarPedido = async (pedido: PedidoDisponible) => {
+    setProcesando(true);
+    setError('');
+    try {
+      const res = await fetch(`${API_URL}/api/entregas/aceptar`, {
+        method: 'POST', headers: authHeaders(),
+        body: JSON.stringify({ pedido_id: pedido.pedido_id }),
+      });
+      const data = await res.json();
+      if (!data.success) setError(data.message || 'No se pudo aceptar el pedido');
+      await cargarEntregas();
+    } catch { setError('Error de conexión'); }
+    finally { setProcesando(false); }
+  };
 
   useEffect(() => {
     cargarEntregas();
@@ -151,7 +185,7 @@ const MisEntregas = () => {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-xl font-bold text-gray-800">Mis Entregas</h1>
-          <p className="text-xs text-gray-500">{activas.length} activa{activas.length !== 1 ? 's' : ''} · {terminadas.length} terminada{terminadas.length !== 1 ? 's' : ''} hoy</p>
+          <p className="text-xs text-gray-500">{disponibles.length} disponible{disponibles.length !== 1 ? 's' : ''} · {activas.length} activa{activas.length !== 1 ? 's' : ''} · {terminadas.length} terminada{terminadas.length !== 1 ? 's' : ''} hoy</p>
         </div>
         <button onClick={() => { setCargando(true); cargarEntregas(); }} className="p-2.5 bg-white border border-gray-200 rounded-xl text-gray-500 hover:text-[#1a2744] transition-colors">
           <RefreshCw size={18} />
@@ -161,6 +195,35 @@ const MisEntregas = () => {
       {error && (
         <div className="flex items-center gap-2 bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-xl text-sm">
           <AlertTriangle size={16} /> {error}
+        </div>
+      )}
+
+      {/* Pool de pedidos listos sin repartidor: el primero que acepta se lo queda */}
+      {disponibles.length > 0 && (
+        <div>
+          <h2 className="text-sm font-bold text-amber-600 mb-2 flex items-center gap-1.5">
+            <Package size={14} /> Pedidos disponibles
+          </h2>
+          <div className="space-y-2">
+            {disponibles.map(p => (
+              <div key={p.pedido_id} className="bg-white rounded-2xl border-2 border-amber-200 shadow-sm p-4 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-gray-800">#{p.numero}</span>
+                  <span className="text-xs text-gray-500 flex items-center gap-1"><Clock size={12} />Entrega: {formatHora(p.horario_entrega)}</span>
+                </div>
+                {p.direccion_entrega && (
+                  <p className="text-sm text-gray-600 flex items-start gap-1.5">
+                    <MapPin size={14} className="text-amber-500 mt-0.5 flex-shrink-0" />
+                    {p.direccion_entrega.colonia} · {p.direccion_entrega.zona}
+                  </p>
+                )}
+                <button onClick={() => aceptarPedido(p)} disabled={procesando}
+                  className="w-full py-3 bg-amber-500 text-white rounded-xl font-bold text-sm hover:bg-amber-600 transition-colors disabled:opacity-50 flex items-center justify-center gap-2">
+                  <Check size={15} /> Aceptar entrega
+                </button>
+              </div>
+            ))}
+          </div>
         </div>
       )}
 
