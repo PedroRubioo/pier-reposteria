@@ -117,8 +117,13 @@ const SelectorUbicacionMapa = ({ abierto, inicial, onConfirmar, onCerrar }: Sele
         bounded: '1',
       });
       const res = await fetch(`https://nominatim.openstreetmap.org/search?${params.toString()}`);
-      const data: ResultadoBusqueda[] = await res.json();
-      setResultados(data);
+      const data: unknown = await res.json();
+      // Ante un error, Nominatim responde un objeto en lugar del arreglo
+      if (!res.ok || !Array.isArray(data)) {
+        setSinResultados(true);
+        return;
+      }
+      setResultados(data as ResultadoBusqueda[]);
       setSinResultados(data.length === 0);
     } catch {
       setSinResultados(true);
@@ -185,7 +190,8 @@ const SelectorUbicacionMapa = ({ abierto, inicial, onConfirmar, onCerrar }: Sele
             </button>
           </div>
           {(resultados.length > 0 || sinResultados) && (
-            <div className="absolute z-[70] left-5 right-5 mt-1 bg-white rounded-xl border border-gray-200 shadow-xl overflow-hidden">
+            // z-index mayor a 1000: los panes internos de Leaflet llegan hasta ahí y taparían la lista
+            <div className="absolute z-[1200] left-5 right-5 mt-1 bg-white rounded-xl border border-gray-200 shadow-xl overflow-hidden">
               {resultados.map(r => (
                 <button key={r.place_id} onClick={() => elegirResultado(r)}
                   className="w-full flex items-center gap-2 px-3 py-2.5 text-left hover:bg-pier-verde/5 transition-colors border-b border-gray-50 last:border-0">
