@@ -729,16 +729,19 @@ const Checkout = () => {
                             <div>
                               <label className="block text-xs font-semibold text-gray-600 mb-1">Ubicación del domicilio *</label>
                               {coords ? (
-                                <div className="flex items-center justify-between bg-green-50 border border-green-200 rounded-lg px-3 py-2.5">
-                                  <p className="text-xs text-green-700 font-semibold flex items-center gap-1.5"><Check size={13} /> Ubicación marcada</p>
-                                  <div className="flex items-center gap-3">
-                                    <a href={`https://www.google.com/maps/search/?api=1&query=${coords.lat},${coords.lng}`} target="_blank" rel="noopener noreferrer"
-                                      className="text-xs text-pier-verde font-semibold flex items-center gap-1 hover:underline">
-                                      Ver en Maps <ExternalLink size={11} />
-                                    </a>
-                                    <button type="button" onClick={capturarUbicacion} disabled={capturandoUbicacion}
-                                      className="text-xs text-gray-400 hover:text-gray-600 font-medium">Volver a marcar</button>
+                                <div className="bg-green-50 border border-green-200 rounded-lg px-3 py-2.5">
+                                  <div className="flex items-center justify-between">
+                                    <p className="text-xs text-green-700 font-semibold flex items-center gap-1.5"><Check size={13} /> Ubicación marcada</p>
+                                    <div className="flex items-center gap-3">
+                                      <a href={`https://www.google.com/maps/search/?api=1&query=${coords.lat},${coords.lng}`} target="_blank" rel="noopener noreferrer"
+                                        className="text-xs text-pier-verde font-semibold flex items-center gap-1 hover:underline">
+                                        Verificar en Maps <ExternalLink size={11} />
+                                      </a>
+                                      <button type="button" onClick={() => { setCoords(null); setMostrarUbicacionManual(false); }}
+                                        className="text-xs text-gray-400 hover:text-gray-600 font-medium">Volver a marcar</button>
+                                    </div>
                                   </div>
+                                  <p className="text-[11px] text-green-700/80 mt-1">Abre "Verificar en Maps" y confirma que el punto sea tu domicilio — el repartidor irá exactamente ahí. En computadora el GPS puede fallar por kilómetros; si el punto está mal, vuelve a marcar y pega la ubicación desde Google Maps.</p>
                                 </div>
                               ) : (
                                 <>
