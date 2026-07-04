@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { MapPin, Check, X, LocateFixed, RefreshCw } from 'lucide-react';
+import { MapPin, Check, X, LocateFixed, RefreshCw, Search } from 'lucide-react';
 import markerIcon from 'leaflet/dist/images/marker-icon.png';
 import markerIcon2x from 'leaflet/dist/images/marker-icon-2x.png';
 import markerShadow from 'leaflet/dist/images/marker-shadow.png';
@@ -18,10 +18,19 @@ const iconoPin = L.icon({
 
 // Centro de Huejutla de Reyes: punto de partida cuando no hay ubicación previa
 const CENTRO_HUEJUTLA: [number, number] = [21.1418, -98.42];
+// Caja que abarca la ciudad y las comunidades cercanas (lonMin,latMax,lonMax,latMin)
+const VIEWBOX_HUEJUTLA = '-98.62,21.27,-98.27,21.02';
 
 export interface CoordenadasMapa {
   lat: number;
   lng: number;
+}
+
+interface ResultadoBusqueda {
+  place_id: number;
+  display_name: string;
+  lat: string;
+  lon: string;
 }
 
 interface SelectorUbicacionMapaProps {
@@ -31,6 +40,9 @@ interface SelectorUbicacionMapaProps {
   onCerrar: () => void;
 }
 
+// Nominatim devuelve nombres kilométricos; con las primeras partes basta
+const nombreCorto = (displayName: string) => displayName.split(',').slice(0, 4).join(',');
+
 const SelectorUbicacionMapa = ({ abierto, inicial, onConfirmar, onCerrar }: SelectorUbicacionMapaProps) => {
   const contenedorRef = useRef<HTMLDivElement>(null);
   const mapaRef = useRef<L.Map | null>(null);
@@ -38,6 +50,10 @@ const SelectorUbicacionMapa = ({ abierto, inicial, onConfirmar, onCerrar }: Sele
   const [seleccion, setSeleccion] = useState<CoordenadasMapa | null>(null);
   const [buscandoGPS, setBuscandoGPS] = useState(false);
   const [avisoGPS, setAvisoGPS] = useState('');
+  const [busqueda, setBusqueda] = useState('');
+  const [buscando, setBuscando] = useState(false);
+  const [resultados, setResultados] = useState<ResultadoBusqueda[]>([]);
+  const [sinResultados, setSinResultados] = useState(false);
 
   useEffect(() => {
     if (!abierto || !contenedorRef.current) return;
@@ -63,6 +79,9 @@ const SelectorUbicacionMapa = ({ abierto, inicial, onConfirmar, onCerrar }: Sele
     marcadorRef.current = marcador;
     setSeleccion(inicial);
     setAvisoGPS('');
+    setBusqueda('');
+    setResultados([]);
+    setSinResultados(false);
 
     // El modal termina de renderizar después de montar el mapa
     setTimeout(() => mapa.invalidateSize(), 100);
@@ -74,6 +93,46 @@ const SelectorUbicacionMapa = ({ abierto, inicial, onConfirmar, onCerrar }: Sele
     };
   }, [abierto, inicial]);
 
+  const irA = (lat: number, lng: number, zoom = 17) => {
+    const latlng = L.latLng(lat, lng);
+    mapaRef.current?.setView(latlng, zoom);
+    marcadorRef.current?.setLatLng(latlng);
+    setSeleccion({ lat: parseFloat(lat.toFixed(6)), lng: parseFloat(lng.toFixed(6)) });
+  };
+
+  const buscarLugar = async () => {
+    const q = busqueda.trim();
+    if (!q) return;
+    setBuscando(true);
+    setResultados([]);
+    setSinResultados(false);
+    try {
+      const params = new URLSearchParams({
+        format: 'jsonv2',
+        q,
+        countrycodes: 'mx',
+        limit: '6',
+        'accept-language': 'es',
+        viewbox: VIEWBOX_HUEJUTLA,
+        bounded: '1',
+      });
+      const res = await fetch(`https://nominatim.openstreetmap.org/search?${params.toString()}`);
+      const data: ResultadoBusqueda[] = await res.json();
+      setResultados(data);
+      setSinResultados(data.length === 0);
+    } catch {
+      setSinResultados(true);
+    } finally {
+      setBuscando(false);
+    }
+  };
+
+  const elegirResultado = (r: ResultadoBusqueda) => {
+    irA(parseFloat(r.lat), parseFloat(r.lon), 17);
+    setResultados([]);
+    setBusqueda(nombreCorto(r.display_name));
+  };
+
   const centrarConGPS = () => {
     if (!navigator.geolocation) {
       setAvisoGPS('Tu navegador no soporta geolocalización; mueve el pin manualmente.');
@@ -83,15 +142,12 @@ const SelectorUbicacionMapa = ({ abierto, inicial, onConfirmar, onCerrar }: Sele
     setAvisoGPS('');
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        const latlng = L.latLng(pos.coords.latitude, pos.coords.longitude);
-        mapaRef.current?.setView(latlng, 17);
-        marcadorRef.current?.setLatLng(latlng);
-        setSeleccion({ lat: parseFloat(latlng.lat.toFixed(6)), lng: parseFloat(latlng.lng.toFixed(6)) });
+        irA(pos.coords.latitude, pos.coords.longitude, 17);
         setAvisoGPS('Pin colocado en tu ubicación aproximada; en computadora puede ser imprecisa, ajústalo a tu casa.');
         setBuscandoGPS(false);
       },
       () => {
-        setAvisoGPS('No se pudo obtener tu ubicación; navega el mapa y coloca el pin manualmente.');
+        setAvisoGPS('No se pudo obtener tu ubicación; usa el buscador o coloca el pin manualmente.');
         setBuscandoGPS(false);
       },
       { enableHighAccuracy: true, timeout: 10000 }
@@ -101,15 +157,47 @@ const SelectorUbicacionMapa = ({ abierto, inicial, onConfirmar, onCerrar }: Sele
   if (!abierto) return null;
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-[60] flex items-center justify-center p-2 sm:p-4">
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onCerrar} />
-      <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-4xl h-[80vh] flex flex-col overflow-hidden">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
+      <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-6xl h-[92vh] flex flex-col overflow-hidden">
+        <div className="flex items-center justify-between px-5 pt-4 pb-3">
           <div>
             <h3 className="font-bold text-gray-800 flex items-center gap-2"><MapPin size={18} className="text-pier-verde" /> Ubica tu domicilio</h3>
-            <p className="text-xs text-gray-500 mt-0.5">Haz clic sobre tu casa o arrastra el pin. Acércate con la rueda del mouse o los botones +/−.</p>
+            <p className="text-xs text-gray-500 mt-0.5">Busca tu colonia o calle, luego haz clic sobre tu casa o arrastra el pin para afinar.</p>
           </div>
           <button onClick={onCerrar} className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-xl transition-colors"><X size={18} /></button>
+        </div>
+
+        {/* Buscador de colonias, calles y localidades (Nominatim / OpenStreetMap) */}
+        <div className="relative px-5 pb-3 border-b border-gray-100">
+          <div className="flex gap-2">
+            <div className="relative flex-1">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
+              <input type="text" value={busqueda}
+                onChange={e => { setBusqueda(e.target.value); setSinResultados(false); }}
+                onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); buscarLugar(); } }}
+                className="w-full pl-9 pr-4 py-2.5 border-2 border-gray-200 rounded-xl text-sm focus:outline-none focus:border-pier-verde"
+                placeholder="Busca tu colonia, calle o comunidad (ej. Colonia Juárez, Chalahuiyapa...)" />
+            </div>
+            <button onClick={buscarLugar} disabled={buscando || !busqueda.trim()}
+              className="flex items-center gap-2 px-4 py-2.5 bg-pier-verde text-white rounded-xl text-sm font-semibold hover:bg-pier-verde-oscuro transition-colors disabled:opacity-50">
+              {buscando ? <RefreshCw size={14} className="animate-spin" /> : <Search size={14} />} Buscar
+            </button>
+          </div>
+          {(resultados.length > 0 || sinResultados) && (
+            <div className="absolute z-[70] left-5 right-5 mt-1 bg-white rounded-xl border border-gray-200 shadow-xl overflow-hidden">
+              {resultados.map(r => (
+                <button key={r.place_id} onClick={() => elegirResultado(r)}
+                  className="w-full flex items-center gap-2 px-3 py-2.5 text-left hover:bg-pier-verde/5 transition-colors border-b border-gray-50 last:border-0">
+                  <MapPin size={14} className="text-pier-verde flex-shrink-0" />
+                  <span className="text-sm text-gray-700">{nombreCorto(r.display_name)}</span>
+                </button>
+              ))}
+              {sinResultados && (
+                <p className="px-3 py-2.5 text-xs text-gray-400">Sin resultados en la zona de Huejutla. Intenta con otro nombre o coloca el pin directamente en el mapa.</p>
+              )}
+            </div>
+          )}
         </div>
 
         <div ref={contenedorRef} className="flex-1 min-h-0" />
