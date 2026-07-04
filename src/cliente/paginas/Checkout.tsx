@@ -7,6 +7,7 @@ import {
 import { loadStripe } from '@stripe/stripe-js';
 import { Elements, PaymentElement, useStripe, useElements } from '@stripe/react-stripe-js';
 import { HORARIO_TEXTO, HORA_MIN_INPUT, HORA_MAX_INPUT, HORA_APERTURA, HORA_CIERRE, dentroDeHorario } from '../../utils/horarioNegocio';
+import SelectorUbicacionMapa from '../../components/SelectorUbicacionMapa';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
@@ -169,6 +170,7 @@ const Checkout = () => {
   const [capturandoUbicacion, setCapturandoUbicacion] = useState(false);
   const [mostrarUbicacionManual, setMostrarUbicacionManual] = useState(false);
   const [coordsTexto, setCoordsTexto] = useState('');
+  const [modalMapa, setModalMapa] = useState(false);
   const [guardandoDireccion, setGuardandoDireccion] = useState(false);
   const [coloniaEnfocada, setColoniaEnfocada] = useState(false);
 
@@ -725,36 +727,46 @@ const Checkout = () => {
                               </div>
                             </div>
 
-                            {/* Ubicación GPS obligatoria */}
+                            {/* Ubicación exacta del domicilio: mapa (principal), GPS o enlace */}
                             <div>
                               <label className="block text-xs font-semibold text-gray-600 mb-1">Ubicación del domicilio *</label>
                               {coords ? (
                                 <div className="bg-green-50 border border-green-200 rounded-lg px-3 py-2.5">
-                                  <div className="flex items-center justify-between">
+                                  <div className="flex flex-wrap items-center justify-between gap-2">
                                     <p className="text-xs text-green-700 font-semibold flex items-center gap-1.5"><Check size={13} /> Ubicación marcada</p>
                                     <div className="flex items-center gap-3">
+                                      <button type="button" onClick={() => setModalMapa(true)}
+                                        className="text-xs text-pier-verde font-semibold flex items-center gap-1 hover:underline">
+                                        <MapPin size={11} /> Ajustar en el mapa
+                                      </button>
                                       <a href={`https://www.google.com/maps/search/?api=1&query=${coords.lat},${coords.lng}`} target="_blank" rel="noopener noreferrer"
                                         className="text-xs text-pier-verde font-semibold flex items-center gap-1 hover:underline">
                                         Verificar en Maps <ExternalLink size={11} />
                                       </a>
                                       <button type="button" onClick={() => { setCoords(null); setMostrarUbicacionManual(false); }}
-                                        className="text-xs text-gray-400 hover:text-gray-600 font-medium">Volver a marcar</button>
+                                        className="text-xs text-gray-400 hover:text-gray-600 font-medium">Quitar</button>
                                     </div>
                                   </div>
-                                  <p className="text-[11px] text-green-700/80 mt-1">Abre "Verificar en Maps" y confirma que el punto sea tu domicilio — el repartidor irá exactamente ahí. En computadora el GPS puede fallar por kilómetros; si el punto está mal, vuelve a marcar y pega la ubicación desde Google Maps.</p>
+                                  <p className="text-[11px] text-green-700/80 mt-1">El repartidor irá exactamente a este punto. Verifica que sea tu domicilio; puedes afinarlo con "Ajustar en el mapa".</p>
                                 </div>
                               ) : (
                                 <>
-                                  <button type="button" onClick={capturarUbicacion} disabled={capturandoUbicacion}
-                                    className={`w-full flex items-center justify-center gap-2 py-2.5 border-2 border-dashed rounded-lg text-sm font-semibold transition-colors ${erroresDireccion.coords ? 'border-red-300 text-red-500' : 'border-pier-verde/40 text-pier-verde hover:bg-pier-verde/5'}`}>
-                                    {capturandoUbicacion
-                                      ? <><RefreshCw size={14} className="animate-spin" /> Obteniendo ubicación...</>
-                                      : <><LocateFixed size={15} /> Marcar mi ubicación con GPS</>}
-                                  </button>
+                                  <div className="grid sm:grid-cols-2 gap-2">
+                                    <button type="button" onClick={() => setModalMapa(true)}
+                                      className={`flex items-center justify-center gap-2 py-2.5 border-2 border-dashed rounded-lg text-sm font-semibold transition-colors ${erroresDireccion.coords ? 'border-red-300 text-red-500' : 'border-pier-verde/50 text-pier-verde hover:bg-pier-verde/5'}`}>
+                                      <MapPin size={15} /> Elegir en el mapa
+                                    </button>
+                                    <button type="button" onClick={capturarUbicacion} disabled={capturandoUbicacion}
+                                      className="flex items-center justify-center gap-2 py-2.5 border-2 border-dashed border-gray-200 rounded-lg text-sm font-semibold text-gray-500 hover:bg-gray-50 transition-colors disabled:opacity-50">
+                                      {capturandoUbicacion
+                                        ? <><RefreshCw size={14} className="animate-spin" /> Obteniendo...</>
+                                        : <><LocateFixed size={15} /> Usar mi GPS</>}
+                                    </button>
+                                  </div>
                                   {!mostrarUbicacionManual && (
                                     <button type="button" onClick={() => setMostrarUbicacionManual(true)}
                                       className="text-[11px] text-gray-400 hover:text-pier-verde font-medium mt-1.5 underline">
-                                      ¿No funciona el GPS? Pega tu ubicación de Google Maps
+                                      ¿Prefieres pegar un enlace o coordenadas de Google Maps?
                                     </button>
                                   )}
                                   {mostrarUbicacionManual && (
@@ -776,7 +788,6 @@ const Checkout = () => {
                                   )}
                                 </>
                               )}
-                              <p className="text-[11px] text-gray-400 mt-1">El repartidor llegará a ese punto exacto. Si usas el GPS, hazlo estando en el domicilio de entrega.</p>
                               <CampoError mensaje={erroresDireccion.coords} />
                             </div>
 
@@ -950,6 +961,19 @@ const Checkout = () => {
           </div>
         </div>
       </div>
+
+      {/* Ventana flotante con el mapa para ubicar el domicilio */}
+      <SelectorUbicacionMapa
+        abierto={modalMapa}
+        inicial={coords}
+        onConfirmar={(c) => {
+          setCoords(c);
+          setErroresDireccion(p => ({ ...p, coords: undefined }));
+          setMostrarUbicacionManual(false);
+          setModalMapa(false);
+        }}
+        onCerrar={() => setModalMapa(false)}
+      />
     </div>
   );
 };
