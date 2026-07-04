@@ -2,10 +2,11 @@ import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   MapPin, Clock, CreditCard, Check, ChevronLeft, ShieldCheck, AlertCircle,
-  RefreshCw, Store, Bike, Plus, Home, X
+  RefreshCw, Store, Bike, Plus, Home, X, Pencil, Zap, LocateFixed, ExternalLink
 } from 'lucide-react';
 import { loadStripe } from '@stripe/stripe-js';
 import { Elements, PaymentElement, useStripe, useElements } from '@stripe/react-stripe-js';
+import { HORARIO_TEXTO, HORA_MIN_INPUT, HORA_MAX_INPUT, HORA_APERTURA, HORA_CIERRE, dentroDeHorario } from '../../utils/horarioNegocio';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
@@ -43,6 +44,8 @@ interface Direccion {
   colonia: string;
   referencias: string | null;
   telefono_contacto: string | null;
+  lat: string | null;
+  lng: string | null;
   zona_id: number | null;
   zona_nombre: string | null;
   tarifa: string | null;
@@ -54,12 +57,25 @@ interface ColoniaCobertura {
   tarifa: string;
 }
 
+interface Coordenadas {
+  lat: number;
+  lng: number;
+}
+
 interface ErroresEntrega {
   fecha?: string;
   hora?: string;
   nombreRecoge?: string;
   telefono?: string;
   direccion?: string;
+}
+
+interface ErroresDireccion {
+  alias?: string;
+  calle_numero?: string;
+  colonia?: string;
+  telefono_contacto?: string;
+  coords?: string;
 }
 
 // Componente interno del formulario de pago con Stripe
@@ -108,6 +124,8 @@ const FormularioPagoStripe = ({ onPagoExitoso, onError, total, procesando, setPr
 
 const NUEVA_DIRECCION_INICIAL = { alias: '', calle_numero: '', colonia: '', referencias: '', telefono_contacto: '' };
 
+const esGratis = (tarifa: string | null) => tarifa !== null && parseFloat(tarifa) === 0;
+
 const Checkout = () => {
   const navigate = useNavigate();
   const [carrito, setCarrito] = useState<CarritoData | null>(null);
@@ -127,10 +145,19 @@ const Checkout = () => {
   const [direccionId, setDireccionId] = useState<number | null>(null);
   const [cargandoDirecciones, setCargandoDirecciones] = useState(false);
   const [coloniasCobertura, setColoniasCobertura] = useState<ColoniaCobertura[]>([]);
-  const [mostrarFormDireccion, setMostrarFormDireccion] = useState(false);
-  const [nuevaDireccion, setNuevaDireccion] = useState(NUEVA_DIRECCION_INICIAL);
-  const [guardandoDireccion, setGuardandoDireccion] = useState(false);
 
+  // ── Formulario de dirección (crear/editar) ──
+  const [mostrarFormDireccion, setMostrarFormDireccion] = useState(false);
+  const [editandoId, setEditandoId] = useState<number | null>(null);
+  const [nuevaDireccion, setNuevaDireccion] = useState(NUEVA_DIRECCION_INICIAL);
+  const [erroresDireccion, setErroresDireccion] = useState<ErroresDireccion>({});
+  const [coords, setCoords] = useState<Coordenadas | null>(null);
+  const [capturandoUbicacion, setCapturandoUbicacion] = useState(false);
+  const [guardandoDireccion, setGuardandoDireccion] = useState(false);
+  const [coloniaEnfocada, setColoniaEnfocada] = useState(false);
+
+  // ── Programación de la entrega ──
+  const [entregaInmediata, setEntregaInmediata] = useState(false);
   const [datosEntrega, setDatosEntrega] = useState({
     fecha: '',
     hora: '',
@@ -178,17 +205,25 @@ const Checkout = () => {
     if (modalidad === 'domicilio' && direcciones.length === 0) cargarDirecciones();
   }, [modalidad, direcciones.length, cargarDirecciones]);
 
+  // Hoy + 6 días; si es hoy, la hora debe ser posterior a la actual
   const fechasDisponibles = Array.from({ length: 7 }, (_, i) => {
     const fecha = new Date();
-    fecha.setDate(fecha.getDate() + i + 1);
+    fecha.setDate(fecha.getDate() + i);
     return fecha.toISOString().split('T')[0];
   });
+  const hoy = fechasDisponibles[0];
 
   const direccionSeleccionada = direcciones.find(d => d.id === direccionId) || null;
   const costoEnvio = modalidad === 'domicilio' && direccionSeleccionada?.tarifa
     ? parseFloat(direccionSeleccionada.tarifa)
     : 0;
   const totalConEnvio = (carrito?.total || 0) + costoEnvio;
+
+  // Sugerencias de colonia/comunidad según lo que escribe el usuario
+  const sugerenciasColonia = coloniaEnfocada && nuevaDireccion.colonia.trim().length > 0
+    ? coloniasCobertura.filter(c => c.colonia.toLowerCase().includes(nuevaDireccion.colonia.trim().toLowerCase())).slice(0, 8)
+    : [];
+  const coloniaSinCoincidencias = coloniaEnfocada && nuevaDireccion.colonia.trim().length > 0 && sugerenciasColonia.length === 0;
 
   const handleEntregaChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;
@@ -203,25 +238,91 @@ const Checkout = () => {
     return fecha.toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' });
   };
 
-  const guardarDireccion = async () => {
-    if (!nuevaDireccion.alias.trim() || !nuevaDireccion.calle_numero.trim() || !nuevaDireccion.colonia.trim()) {
-      setErrorGeneral('Alias, calle y número, y colonia son requeridos');
+  // ── Formulario de dirección ──
+  const abrirFormNueva = () => {
+    setNuevaDireccion(NUEVA_DIRECCION_INICIAL);
+    setCoords(null);
+    setEditandoId(null);
+    setErroresDireccion({});
+    setMostrarFormDireccion(true);
+  };
+
+  const abrirFormEditar = (d: Direccion) => {
+    setNuevaDireccion({
+      alias: d.alias,
+      calle_numero: d.calle_numero,
+      colonia: d.colonia,
+      referencias: d.referencias || '',
+      telefono_contacto: d.telefono_contacto || '',
+    });
+    setCoords(d.lat && d.lng ? { lat: parseFloat(d.lat), lng: parseFloat(d.lng) } : null);
+    setEditandoId(d.id);
+    setErroresDireccion({});
+    setMostrarFormDireccion(true);
+  };
+
+  const cerrarForm = () => {
+    setMostrarFormDireccion(false);
+    setEditandoId(null);
+    setNuevaDireccion(NUEVA_DIRECCION_INICIAL);
+    setCoords(null);
+    setErroresDireccion({});
+  };
+
+  const capturarUbicacion = () => {
+    if (!navigator.geolocation) {
+      setErroresDireccion(p => ({ ...p, coords: 'Tu navegador no soporta geolocalización' }));
       return;
     }
+    setCapturandoUbicacion(true);
+    setErroresDireccion(p => ({ ...p, coords: undefined }));
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setCoords({ lat: parseFloat(pos.coords.latitude.toFixed(6)), lng: parseFloat(pos.coords.longitude.toFixed(6)) });
+        setCapturandoUbicacion(false);
+      },
+      () => {
+        setErroresDireccion(p => ({ ...p, coords: 'No se pudo obtener tu ubicación. Activa el permiso de ubicación e intenta de nuevo.' }));
+        setCapturandoUbicacion(false);
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  };
+
+  const validarDireccion = (): boolean => {
+    const errores: ErroresDireccion = {};
+    if (!nuevaDireccion.alias.trim()) errores.alias = 'El alias es obligatorio';
+    if (!nuevaDireccion.calle_numero.trim()) {
+      errores.calle_numero = 'La calle y número son obligatorios';
+    } else if (!/\d/.test(nuevaDireccion.calle_numero)) {
+      errores.calle_numero = 'Incluye el número de la casa (ej. Iturbide 356)';
+    }
+    if (!nuevaDireccion.colonia.trim()) errores.colonia = 'Selecciona tu colonia o comunidad';
+    if (nuevaDireccion.telefono_contacto.trim() && !/^\d{10}$/.test(nuevaDireccion.telefono_contacto.replace(/\s/g, ''))) {
+      errores.telefono_contacto = 'El teléfono debe tener 10 dígitos';
+    }
+    if (!coords) errores.coords = 'Marca la ubicación de tu domicilio con el botón de GPS';
+    setErroresDireccion(errores);
+    return Object.keys(errores).length === 0;
+  };
+
+  const guardarDireccion = async () => {
+    if (!validarDireccion()) return;
     setGuardandoDireccion(true);
     setErrorGeneral('');
     try {
-      const res = await fetch(`${API_URL}/api/direcciones`, {
-        method: 'POST', headers: authHeaders(),
-        body: JSON.stringify(nuevaDireccion),
+      const res = await fetch(editandoId ? `${API_URL}/api/direcciones/${editandoId}` : `${API_URL}/api/direcciones`, {
+        method: editandoId ? 'PUT' : 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({ ...nuevaDireccion, lat: coords?.lat, lng: coords?.lng }),
       });
       const data = await res.json();
       if (data.success) {
-        setNuevaDireccion(NUEVA_DIRECCION_INICIAL);
-        setMostrarFormDireccion(false);
+        const idGuardado = editandoId || data.direccion.id;
+        cerrarForm();
         setDirecciones([]);
         await cargarDirecciones();
-        setDireccionId(data.direccion.id);
+        setDireccionId(idGuardado);
       } else {
         setErrorGeneral(data.message || 'Error al guardar dirección');
       }
@@ -233,8 +334,20 @@ const Checkout = () => {
   const validarEntrega = (): boolean => {
     const errores: ErroresEntrega = {};
 
-    if (!datosEntrega.fecha) errores.fecha = modalidad === 'pickup' ? 'Selecciona una fecha de recolección' : 'Selecciona una fecha de entrega';
-    if (!datosEntrega.hora) errores.hora = modalidad === 'pickup' ? 'Selecciona una hora de recolección' : 'Selecciona una hora de entrega';
+    if (!entregaInmediata) {
+      if (!datosEntrega.fecha) errores.fecha = modalidad === 'pickup' ? 'Selecciona una fecha de recolección' : 'Selecciona una fecha de entrega';
+      if (!datosEntrega.hora) {
+        errores.hora = modalidad === 'pickup' ? 'Selecciona una hora de recolección' : 'Selecciona una hora de entrega';
+      } else {
+        const [h, m] = datosEntrega.hora.split(':').map(Number);
+        if (h < HORA_APERTURA || h > HORA_CIERRE || (h === HORA_CIERRE && m > 0)) {
+          errores.hora = `El horario de servicio es de ${HORARIO_TEXTO}`;
+        } else if (datosEntrega.fecha === hoy) {
+          const programada = new Date(`${datosEntrega.fecha}T${datosEntrega.hora}:00`);
+          if (programada <= new Date()) errores.hora = 'Para hoy, elige una hora posterior a la actual';
+        }
+      }
+    }
 
     if (modalidad === 'pickup') {
       if (!datosEntrega.nombreRecoge.trim()) {
@@ -299,7 +412,9 @@ const Checkout = () => {
     setProcesando(true);
     try {
       const paymentIntentId = clientSecret.split('_secret_')[0];
-      const horarioISO = new Date(`${datosEntrega.fecha}T${datosEntrega.hora}:00`).toISOString();
+      const horarioISO = entregaInmediata
+        ? new Date().toISOString()
+        : new Date(`${datosEntrega.fecha}T${datosEntrega.hora}:00`).toISOString();
 
       // Confirmar pago Y crear pedido en el backend
       const res = await fetch(`${API_URL}/api/pagos/confirmar`, {
@@ -331,6 +446,10 @@ const Checkout = () => {
     return <p className="text-red-500 text-xs mt-1 flex items-center gap-1"><AlertCircle size={12} />{mensaje}</p>;
   };
 
+  const textoHorarioProgramado = entregaInmediata
+    ? '⚡ Lo antes posible'
+    : `${formatearFecha(datosEntrega.fecha)} · ${datosEntrega.hora} hrs`;
+
   if (cargando) {
     return (<div className="min-h-screen bg-gradient-to-b from-pier-arena/30 to-white pt-32 flex items-center justify-center"><RefreshCw size={32} className="animate-spin text-pier-verde" /></div>);
   }
@@ -350,16 +469,14 @@ const Checkout = () => {
               {modalidad === 'pickup' ? (
                 <>
                   <h3 className="font-bold text-pier-verde-oscuro mb-2">Detalles de recolección:</h3>
-                  <p className="text-gray-600"><strong>Fecha:</strong> {formatearFecha(datosEntrega.fecha)}</p>
-                  <p className="text-gray-600"><strong>Hora:</strong> {datosEntrega.hora} hrs</p>
+                  <p className="text-gray-600"><strong>Cuándo:</strong> {textoHorarioProgramado}</p>
                   <p className="text-gray-600"><strong>Sucursal:</strong> Pier Repostería - Principal</p>
                   <p className="text-gray-600"><strong>Recoge:</strong> {datosEntrega.nombreRecoge}</p>
                 </>
               ) : (
                 <>
                   <h3 className="font-bold text-pier-verde-oscuro mb-2">Detalles de entrega:</h3>
-                  <p className="text-gray-600"><strong>Fecha:</strong> {formatearFecha(datosEntrega.fecha)}</p>
-                  <p className="text-gray-600"><strong>Hora aproximada:</strong> {datosEntrega.hora} hrs</p>
+                  <p className="text-gray-600"><strong>Cuándo:</strong> {textoHorarioProgramado}</p>
                   {direccionSeleccionada && (
                     <p className="text-gray-600"><strong>Dirección:</strong> {direccionSeleccionada.calle_numero}, {direccionSeleccionada.colonia}</p>
                   )}
@@ -442,7 +559,7 @@ const Checkout = () => {
                       <div>
                         <p className="font-bold text-pier-verde-oscuro">Pier Repostería - Sucursal Principal</p>
                         <p className="text-gray-600 text-sm">Huejutla de Reyes, Hidalgo</p>
-                        <p className="text-gray-500 text-sm mt-1"><Clock size={14} className="inline mr-1" />Horario: Lun - Dom 9:00 AM - 8:00 PM</p>
+                        <p className="text-gray-500 text-sm mt-1"><Clock size={14} className="inline mr-1" />Horario: Lun - Dom {HORARIO_TEXTO}</p>
                       </div>
                     </div>
                   </div>
@@ -453,7 +570,7 @@ const Checkout = () => {
                   <div className="mb-6">
                     <div className="flex items-center justify-between mb-3">
                       <label className="text-sm font-semibold text-gray-700">Dirección de entrega *</label>
-                      <button onClick={() => setMostrarFormDireccion(!mostrarFormDireccion)}
+                      <button onClick={() => { if (mostrarFormDireccion) cerrarForm(); else abrirFormNueva(); }}
                         className="flex items-center gap-1 text-sm text-pier-verde font-semibold hover:text-pier-verde-oscuro">
                         {mostrarFormDireccion ? <><X size={14} /> Cancelar</> : <><Plus size={14} /> Nueva dirección</>}
                       </button>
@@ -475,9 +592,9 @@ const Checkout = () => {
                               const sinCobertura = !d.tarifa;
                               const seleccionada = direccionId === d.id;
                               return (
-                                <button key={d.id} onClick={() => { if (!sinCobertura) { setDireccionId(d.id); setErroresEntrega(prev => ({ ...prev, direccion: undefined })); } }}
-                                  disabled={sinCobertura}
-                                  className={`w-full text-left p-4 rounded-xl border-2 transition-all ${seleccionada ? 'border-pier-verde bg-pier-verde/5' : sinCobertura ? 'border-gray-100 bg-gray-50 opacity-60 cursor-not-allowed' : 'border-gray-200 hover:border-pier-verde/50'}`}>
+                                <div key={d.id}
+                                  onClick={() => { if (!sinCobertura) { setDireccionId(d.id); setErroresEntrega(prev => ({ ...prev, direccion: undefined })); } }}
+                                  className={`w-full text-left p-4 rounded-xl border-2 transition-all ${seleccionada ? 'border-pier-verde bg-pier-verde/5' : sinCobertura ? 'border-gray-100 bg-gray-50 opacity-60' : 'border-gray-200 hover:border-pier-verde/50 cursor-pointer'}`}>
                                   <div className="flex items-start justify-between gap-3">
                                     <div className="flex items-start gap-3">
                                       <Home size={18} className={seleccionada ? 'text-pier-verde mt-0.5' : 'text-gray-400 mt-0.5'} />
@@ -487,20 +604,24 @@ const Checkout = () => {
                                         {d.referencias && <p className="text-xs text-gray-400 mt-0.5">{d.referencias}</p>}
                                       </div>
                                     </div>
-                                    <div className="text-right flex-shrink-0">
+                                    <div className="text-right flex-shrink-0 flex flex-col items-end gap-1">
                                       {sinCobertura ? (
                                         <span className="text-[11px] bg-red-50 text-red-600 px-2 py-1 rounded-full font-semibold">Sin cobertura</span>
                                       ) : (
                                         <>
-                                          {parseFloat(d.tarifa || '0') === 0
+                                          {esGratis(d.tarifa)
                                             ? <p className="text-sm font-bold text-green-600">Envío gratis</p>
                                             : <p className="text-sm font-bold text-pier-verde">${parseFloat(d.tarifa || '0').toLocaleString('es-MX')}</p>}
                                           <p className="text-[11px] text-gray-400">{d.zona_nombre}</p>
                                         </>
                                       )}
+                                      <button onClick={(e) => { e.stopPropagation(); abrirFormEditar(d); }}
+                                        className="flex items-center gap-1 text-[11px] text-gray-400 hover:text-pier-verde font-medium transition-colors">
+                                        <Pencil size={11} /> Editar
+                                      </button>
                                     </div>
                                   </div>
-                                </button>
+                                </div>
                               );
                             })}
                           </div>
@@ -508,30 +629,50 @@ const Checkout = () => {
 
                         {mostrarFormDireccion && (
                           <div className="border-2 border-dashed border-gray-200 rounded-xl p-4 mb-3 space-y-4">
+                            <p className="text-xs font-bold text-gray-500">{editandoId ? 'Editar dirección' : 'Nueva dirección'}</p>
                             <div className="grid md:grid-cols-2 gap-4">
                               <div>
                                 <label className="block text-xs font-semibold text-gray-600 mb-1">Alias * (ej. Casa, Trabajo)</label>
-                                <input type="text" value={nuevaDireccion.alias} onChange={e => setNuevaDireccion(p => ({ ...p, alias: e.target.value }))}
-                                  className="w-full px-3 py-2.5 border-2 border-gray-200 rounded-lg focus:outline-none focus:border-pier-verde text-sm" maxLength={50} />
+                                <input type="text" value={nuevaDireccion.alias} onChange={e => { setNuevaDireccion(p => ({ ...p, alias: e.target.value })); setErroresDireccion(p => ({ ...p, alias: undefined })); }}
+                                  className={`w-full px-3 py-2.5 border-2 rounded-lg focus:outline-none text-sm ${erroresDireccion.alias ? 'border-red-400' : 'border-gray-200 focus:border-pier-verde'}`} maxLength={50} />
+                                <CampoError mensaje={erroresDireccion.alias} />
                               </div>
-                              <div>
+                              <div className="relative">
                                 <label className="block text-xs font-semibold text-gray-600 mb-1">Colonia o comunidad *</label>
-                                <input type="text" list="colonias-cobertura" value={nuevaDireccion.colonia} onChange={e => setNuevaDireccion(p => ({ ...p, colonia: e.target.value }))}
-                                  className="w-full px-3 py-2.5 border-2 border-gray-200 rounded-lg focus:outline-none focus:border-pier-verde text-sm" maxLength={120}
-                                  placeholder="Tu colonia, o tu comunidad si vives fuera de Huejutla" />
-                                <datalist id="colonias-cobertura">
-                                  {coloniasCobertura.map(c => (
-                                    <option key={c.colonia} value={c.colonia}>
-                                      {parseFloat(c.tarifa) === 0 ? `${c.zona} — Gratis` : `${c.zona} — $${parseFloat(c.tarifa).toLocaleString('es-MX')}`}
-                                    </option>
-                                  ))}
-                                </datalist>
+                                <input type="text" value={nuevaDireccion.colonia}
+                                  onChange={e => { setNuevaDireccion(p => ({ ...p, colonia: e.target.value })); setErroresDireccion(p => ({ ...p, colonia: undefined })); }}
+                                  onFocus={() => setColoniaEnfocada(true)}
+                                  onBlur={() => setTimeout(() => setColoniaEnfocada(false), 150)}
+                                  className={`w-full px-3 py-2.5 border-2 rounded-lg focus:outline-none text-sm ${erroresDireccion.colonia ? 'border-red-400' : 'border-gray-200 focus:border-pier-verde'}`} maxLength={120}
+                                  placeholder="Escribe para buscar..." autoComplete="off" />
+                                {(sugerenciasColonia.length > 0 || coloniaSinCoincidencias) && (
+                                  <div className="absolute z-20 left-0 right-0 mt-1 bg-white rounded-xl border border-gray-200 shadow-xl overflow-hidden">
+                                    {sugerenciasColonia.map(c => (
+                                      <button key={c.colonia} type="button"
+                                        onMouseDown={() => { setNuevaDireccion(p => ({ ...p, colonia: c.colonia })); setColoniaEnfocada(false); }}
+                                        className="w-full flex items-center justify-between px-3 py-2.5 text-left hover:bg-pier-verde/5 transition-colors border-b border-gray-50 last:border-0">
+                                        <span className="text-sm font-medium text-gray-800">{c.colonia}</span>
+                                        <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${parseFloat(c.tarifa) === 0 ? 'bg-green-50 text-green-700' : 'bg-pier-arena text-pier-verde-oscuro'}`}>
+                                          {parseFloat(c.tarifa) === 0 ? 'Gratis' : `$${parseFloat(c.tarifa).toLocaleString('es-MX')}`}
+                                        </span>
+                                      </button>
+                                    ))}
+                                    {coloniaSinCoincidencias && (
+                                      <div className="px-3 py-2.5 text-xs text-gray-400">
+                                        Sin cobertura para "{nuevaDireccion.colonia.trim()}". Verifica el nombre o elige recoger en sucursal.
+                                      </div>
+                                    )}
+                                  </div>
+                                )}
+                                <CampoError mensaje={erroresDireccion.colonia} />
                               </div>
                             </div>
                             <div>
                               <label className="block text-xs font-semibold text-gray-600 mb-1">Calle y número *</label>
-                              <input type="text" value={nuevaDireccion.calle_numero} onChange={e => setNuevaDireccion(p => ({ ...p, calle_numero: e.target.value }))}
-                                className="w-full px-3 py-2.5 border-2 border-gray-200 rounded-lg focus:outline-none focus:border-pier-verde text-sm" maxLength={150} />
+                              <input type="text" value={nuevaDireccion.calle_numero} onChange={e => { setNuevaDireccion(p => ({ ...p, calle_numero: e.target.value })); setErroresDireccion(p => ({ ...p, calle_numero: undefined })); }}
+                                className={`w-full px-3 py-2.5 border-2 rounded-lg focus:outline-none text-sm ${erroresDireccion.calle_numero ? 'border-red-400' : 'border-gray-200 focus:border-pier-verde'}`} maxLength={150}
+                                placeholder="Iturbide 356" />
+                              <CampoError mensaje={erroresDireccion.calle_numero} />
                             </div>
                             <div className="grid md:grid-cols-2 gap-4">
                               <div>
@@ -542,15 +683,43 @@ const Checkout = () => {
                               </div>
                               <div>
                                 <label className="block text-xs font-semibold text-gray-600 mb-1">Teléfono de contacto</label>
-                                <input type="tel" value={nuevaDireccion.telefono_contacto} onChange={e => setNuevaDireccion(p => ({ ...p, telefono_contacto: e.target.value }))}
-                                  className="w-full px-3 py-2.5 border-2 border-gray-200 rounded-lg focus:outline-none focus:border-pier-verde text-sm" maxLength={10} placeholder="7711234567" />
+                                <input type="tel" value={nuevaDireccion.telefono_contacto} onChange={e => { setNuevaDireccion(p => ({ ...p, telefono_contacto: e.target.value })); setErroresDireccion(p => ({ ...p, telefono_contacto: undefined })); }}
+                                  className={`w-full px-3 py-2.5 border-2 rounded-lg focus:outline-none text-sm ${erroresDireccion.telefono_contacto ? 'border-red-400' : 'border-gray-200 focus:border-pier-verde'}`} maxLength={10} placeholder="7711234567" />
+                                <CampoError mensaje={erroresDireccion.telefono_contacto} />
                               </div>
                             </div>
+
+                            {/* Ubicación GPS obligatoria */}
+                            <div>
+                              <label className="block text-xs font-semibold text-gray-600 mb-1">Ubicación del domicilio *</label>
+                              {coords ? (
+                                <div className="flex items-center justify-between bg-green-50 border border-green-200 rounded-lg px-3 py-2.5">
+                                  <p className="text-xs text-green-700 font-semibold flex items-center gap-1.5"><Check size={13} /> Ubicación marcada</p>
+                                  <div className="flex items-center gap-3">
+                                    <a href={`https://www.google.com/maps/search/?api=1&query=${coords.lat},${coords.lng}`} target="_blank" rel="noopener noreferrer"
+                                      className="text-xs text-pier-verde font-semibold flex items-center gap-1 hover:underline">
+                                      Ver en Maps <ExternalLink size={11} />
+                                    </a>
+                                    <button type="button" onClick={capturarUbicacion} disabled={capturandoUbicacion}
+                                      className="text-xs text-gray-400 hover:text-gray-600 font-medium">Volver a marcar</button>
+                                  </div>
+                                </div>
+                              ) : (
+                                <button type="button" onClick={capturarUbicacion} disabled={capturandoUbicacion}
+                                  className={`w-full flex items-center justify-center gap-2 py-2.5 border-2 border-dashed rounded-lg text-sm font-semibold transition-colors ${erroresDireccion.coords ? 'border-red-300 text-red-500' : 'border-pier-verde/40 text-pier-verde hover:bg-pier-verde/5'}`}>
+                                  {capturandoUbicacion
+                                    ? <><RefreshCw size={14} className="animate-spin" /> Obteniendo ubicación...</>
+                                    : <><LocateFixed size={15} /> Marcar mi ubicación con GPS</>}
+                                </button>
+                              )}
+                              <p className="text-[11px] text-gray-400 mt-1">Hazlo estando en el domicilio de entrega: el repartidor llegará a ese punto exacto.</p>
+                              <CampoError mensaje={erroresDireccion.coords} />
+                            </div>
+
                             <button onClick={guardarDireccion} disabled={guardandoDireccion}
                               className="w-full bg-pier-verde text-white py-3 rounded-xl font-bold text-sm hover:bg-pier-verde-oscuro transition-all disabled:opacity-50 flex items-center justify-center gap-2">
-                              {guardandoDireccion ? <><RefreshCw size={14} className="animate-spin" /> Guardando...</> : 'Guardar dirección'}
+                              {guardandoDireccion ? <><RefreshCw size={14} className="animate-spin" /> Guardando...</> : (editandoId ? 'Guardar cambios' : 'Guardar dirección')}
                             </button>
-                            <p className="text-[11px] text-gray-400 text-center">Hay cobertura en las colonias y comunidades del listado. Si la tuya no aparece, elige recoger en sucursal.</p>
                           </div>
                         )}
                       </>
@@ -559,22 +728,48 @@ const Checkout = () => {
                   </div>
                 )}
 
-                <div className="grid md:grid-cols-2 gap-6 mb-6">
-                  <div>
-                    <label className="block text-sm font-semibold text-gray-700 mb-2">{modalidad === 'pickup' ? 'Fecha de recolección *' : 'Fecha de entrega *'}</label>
-                    <input type="date" name="fecha" value={datosEntrega.fecha} onChange={handleEntregaChange}
-                      min={fechasDisponibles[0]} max={fechasDisponibles[fechasDisponibles.length - 1]}
-                      className={`w-full px-4 py-3 border-2 rounded-lg focus:outline-none transition-all cursor-pointer ${erroresEntrega.fecha ? 'border-red-400 focus:border-red-500' : 'border-gray-200 focus:border-pier-verde'}`} />
-                    <CampoError mensaje={erroresEntrega.fecha} />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-semibold text-gray-700 mb-2">{modalidad === 'pickup' ? 'Hora de recolección *' : 'Hora aproximada de entrega *'}</label>
-                    <input type="time" name="hora" value={datosEntrega.hora} onChange={handleEntregaChange}
-                      min="09:00" max="19:00" step="3600"
-                      className={`w-full px-4 py-3 border-2 rounded-lg focus:outline-none transition-all cursor-pointer ${erroresEntrega.hora ? 'border-red-400 focus:border-red-500' : 'border-gray-200 focus:border-pier-verde'}`} />
-                    <p className="text-xs text-gray-400 mt-1">Horario: 9:00 AM - 7:00 PM</p>
-                    <CampoError mensaje={erroresEntrega.hora} />
-                  </div>
+                {/* ¿Cuándo? — ahora mismo o programado */}
+                <div className="mb-6">
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">{modalidad === 'pickup' ? '¿Cuándo pasas por él? *' : '¿Cuándo lo quieres? *'}</label>
+                  <button type="button"
+                    onClick={() => { if (dentroDeHorario()) { setEntregaInmediata(!entregaInmediata); setErroresEntrega(p => ({ ...p, fecha: undefined, hora: undefined })); } }}
+                    disabled={!dentroDeHorario()}
+                    className={`w-full flex items-center justify-between p-4 rounded-xl border-2 transition-all mb-3 ${!dentroDeHorario() ? 'border-gray-100 bg-gray-50 cursor-not-allowed' : entregaInmediata ? 'border-pier-verde bg-pier-verde/5 shadow-md' : 'border-gray-200 hover:border-pier-verde/50'}`}>
+                    <div className="flex items-center gap-3">
+                      <Zap size={20} className={!dentroDeHorario() ? 'text-gray-300' : entregaInmediata ? 'text-pier-verde' : 'text-gray-400'} />
+                      <div className="text-left">
+                        <p className={`text-sm font-bold ${!dentroDeHorario() ? 'text-gray-400' : entregaInmediata ? 'text-pier-verde-oscuro' : 'text-gray-700'}`}>
+                          {modalidad === 'pickup' ? 'Lo quiero ahora mismo' : 'Enviar ahora mismo'}
+                        </p>
+                        <p className="text-[11px] text-gray-400">
+                          {dentroDeHorario()
+                            ? 'Tu pedido se prepara de inmediato, sin elegir fecha ni hora'
+                            : `Disponible en horario de ${HORARIO_TEXTO}`}
+                        </p>
+                      </div>
+                    </div>
+                    {entregaInmediata && <Check size={18} className="text-pier-verde" />}
+                  </button>
+
+                  {!entregaInmediata && (
+                    <div className="grid md:grid-cols-2 gap-6">
+                      <div>
+                        <label className="block text-sm font-semibold text-gray-700 mb-2">{modalidad === 'pickup' ? 'Fecha de recolección *' : 'Fecha de entrega *'}</label>
+                        <input type="date" name="fecha" value={datosEntrega.fecha} onChange={handleEntregaChange}
+                          min={fechasDisponibles[0]} max={fechasDisponibles[fechasDisponibles.length - 1]}
+                          className={`w-full px-4 py-3 border-2 rounded-lg focus:outline-none transition-all cursor-pointer ${erroresEntrega.fecha ? 'border-red-400 focus:border-red-500' : 'border-gray-200 focus:border-pier-verde'}`} />
+                        <CampoError mensaje={erroresEntrega.fecha} />
+                      </div>
+                      <div>
+                        <label className="block text-sm font-semibold text-gray-700 mb-2">{modalidad === 'pickup' ? 'Hora de recolección *' : 'Hora aproximada de entrega *'}</label>
+                        <input type="time" name="hora" value={datosEntrega.hora} onChange={handleEntregaChange}
+                          min={HORA_MIN_INPUT} max={HORA_MAX_INPUT} step="1800"
+                          className={`w-full px-4 py-3 border-2 rounded-lg focus:outline-none transition-all cursor-pointer ${erroresEntrega.hora ? 'border-red-400 focus:border-red-500' : 'border-gray-200 focus:border-pier-verde'}`} />
+                        <p className="text-xs text-gray-400 mt-1">Horario: {HORARIO_TEXTO}</p>
+                        <CampoError mensaje={erroresEntrega.hora} />
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {modalidad === 'pickup' && (
@@ -630,13 +825,13 @@ const Checkout = () => {
                   {modalidad === 'pickup' ? (
                     <>
                       <h3 className="font-bold text-pier-verde-oscuro mb-2">Recolección programada:</h3>
-                      <p className="text-gray-600">📅 {formatearFecha(datosEntrega.fecha)} a las {datosEntrega.hora} hrs</p>
+                      <p className="text-gray-600">📅 {textoHorarioProgramado}</p>
                       <p className="text-gray-600">👤 {datosEntrega.nombreRecoge} · 📞 {datosEntrega.telefono}</p>
                     </>
                   ) : (
                     <>
                       <h3 className="font-bold text-pier-verde-oscuro mb-2">Entrega a domicilio:</h3>
-                      <p className="text-gray-600">📅 {formatearFecha(datosEntrega.fecha)} · aprox. {datosEntrega.hora} hrs</p>
+                      <p className="text-gray-600">📅 {textoHorarioProgramado}</p>
                       {direccionSeleccionada && (
                         <p className="text-gray-600">🏠 {direccionSeleccionada.calle_numero}, {direccionSeleccionada.colonia} ({direccionSeleccionada.alias})</p>
                       )}

@@ -13,6 +13,8 @@ interface DireccionEntrega {
   referencias: string | null;
   telefono: string | null;
   zona: string;
+  lat: string | null;
+  lng: string | null;
 }
 
 interface Entrega {
@@ -128,8 +130,10 @@ const MisEntregas = () => {
     });
   };
 
-  const mapsUrl = (d: DireccionEntrega) =>
-    `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${d.calle_numero}, ${d.colonia}, Huejutla de Reyes, Hidalgo`)}`;
+  // Con coordenadas GPS el mapa abre en el punto exacto; sin ellas, busca por texto
+  const mapsUrl = (d: DireccionEntrega) => d.lat && d.lng
+    ? `https://www.google.com/maps/search/?api=1&query=${d.lat},${d.lng}`
+    : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${d.calle_numero}, ${d.colonia}, Huejutla de Reyes, Hidalgo`)}`;
 
   const formatHora = (iso: string | null) => iso
     ? new Date(iso).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })
