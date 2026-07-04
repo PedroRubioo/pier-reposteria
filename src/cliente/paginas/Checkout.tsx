@@ -759,9 +759,12 @@ const Checkout = () => {
                                   )}
                                   {mostrarUbicacionManual && (
                                     <div className="mt-2 bg-gray-50 border border-gray-200 rounded-lg p-3 space-y-2">
+                                      <a href="https://www.google.com/maps/@21.1418,-98.4200,15z" target="_blank" rel="noopener noreferrer"
+                                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-pier-verde underline hover:text-pier-verde-oscuro">
+                                        Abrir Google Maps <ExternalLink size={12} />
+                                      </a>
                                       <p className="text-[11px] text-gray-500">
-                                        Abre <a href="https://www.google.com/maps" target="_blank" rel="noopener noreferrer" className="text-pier-verde font-semibold hover:underline">Google Maps</a>,
-                                        mantén presionado sobre tu casa y copia las coordenadas que aparecen (ej. <span className="font-mono">21.1416, -98.4198</span>), o pega el enlace completo del lugar.
+                                        Mantén presionado sobre tu casa y copia las coordenadas que aparecen (ej. <span className="font-mono">21.1416, -98.4198</span>), o pega el enlace completo del lugar.
                                       </p>
                                       <input type="text" value={coordsTexto} onChange={e => aplicarCoordsManuales(e.target.value)}
                                         className="w-full px-3 py-2 border-2 border-gray-200 rounded-lg focus:outline-none focus:border-pier-verde text-sm font-mono"
