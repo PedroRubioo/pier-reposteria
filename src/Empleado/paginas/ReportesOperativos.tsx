@@ -150,7 +150,7 @@ const ReportesOperativos: React.FC = () => {
 
   const exportarCSV = () => {
     const filas = [
-      ['Reporte Operativo - Pier Repostería', '', '', ''],
+      ['Reporte Operativo - Pier ReposterÃ­a', '', '', ''],
       ['Periodo:', PERIODO_LABELS[periodo], '', ''],
       [''],
       ['--- KPIs ---'],
@@ -159,8 +159,8 @@ const ReportesOperativos: React.FC = () => {
       ['Ticket promedio', `$${datos.kpis.ticketPromedio}`],
       ['Clientes', `${datos.kpis.clientesNuevos}`],
       [''],
-      ['--- Ventas por período ---'],
-      ['Período', 'Ventas', 'Pedidos'],
+      ['--- Ventas por perÃ­odo ---'],
+      ['PerÃ­odo', 'Ventas', 'Pedidos'],
       ...datos.ventasPorDia.map(d => [d.dia, `$${d.ventas.toFixed(2)}`, `${d.pedidos}`]),
     ];
     const csv = filas.map(f => (Array.isArray(f) ? f : [f]).join(',')).join('\n');
@@ -187,7 +187,7 @@ const ReportesOperativos: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h2 className="text-2xl font-bold text-gray-800">Reportes Operativos</h2>
-          <p className="text-sm text-gray-500 mt-1">Estadísticas y análisis de {PERIODO_LABELS[periodo].toLowerCase()}</p>
+          <p className="text-sm text-gray-500 mt-1">EstadÃ­sticas y anÃ¡lisis de {PERIODO_LABELS[periodo].toLowerCase()}</p>
         </div>
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-1 bg-white border border-gray-200 rounded-xl p-1">
@@ -226,15 +226,15 @@ const ReportesOperativos: React.FC = () => {
         ))}
       </div>
 
-      {/* Gráfica de ventas */}
+      {/* GrÃ¡fica de ventas */}
       <div className="bg-white rounded-xl p-6 border border-gray-100 shadow-sm">
         <div className="flex items-center justify-between mb-4">
-          <h3 className="text-lg font-bold text-gray-800">Ventas por {periodo === 'semana' ? 'día' : periodo === 'mes' ? 'semana' : 'mes'}</h3>
+          <h3 className="text-lg font-bold text-gray-800">Ventas por {periodo === 'semana' ? 'dÃ­a' : periodo === 'mes' ? 'semana' : 'mes'}</h3>
           <p className="text-xs text-gray-400">{PERIODO_LABELS[periodo]}</p>
         </div>
         {datos.ventasPorDia.length === 0 ? (
           <div className="h-48 flex items-center justify-center">
-            <p className="text-sm text-gray-400">Sin datos para este período</p>
+            <p className="text-sm text-gray-400">Sin datos para este perÃ­odo</p>
           </div>
         ) : (
           <div className="flex items-end gap-3 h-48">
@@ -261,7 +261,7 @@ const ReportesOperativos: React.FC = () => {
         <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
           {[
             { icon: Package, label: 'Pedidos completados', valor: `${datos.resumen.completados}%`, bg: 'bg-green-50', color: 'text-green-700' },
-            { icon: Award, label: 'Ticket más alto', valor: `$${datos.resumen.ticketMax.toLocaleString('es-MX', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`, bg: 'bg-purple-50', color: 'text-purple-600' },
+            { icon: Award, label: 'Ticket mÃ¡s alto', valor: `$${datos.resumen.ticketMax.toLocaleString('es-MX', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`, bg: 'bg-purple-50', color: 'text-purple-600' },
             { icon: ArrowDownRight, label: 'Cancelados', valor: `${datos.resumen.reembolsos}`, bg: 'bg-red-50', color: 'text-red-600' },
           ].map((item, i) => (
             <div key={i} className={`p-4 ${item.bg} rounded-xl text-center`}>
@@ -274,7 +274,7 @@ const ReportesOperativos: React.FC = () => {
       </div>
 
       {toast && (
-        <div className="fixed bottom-6 right-6 z-50">
+        <div className="fixed bottom-6 right-6 z-50 animate-fade-in-up">
           <div className="flex items-center gap-3 px-5 py-3 rounded-xl shadow-lg border bg-green-50 border-green-200 text-green-800">
             <Download size={18} className="text-green-600" />
             <p className="text-sm font-medium">{toast.mensaje}</p>

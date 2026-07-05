@@ -5,7 +5,7 @@ import {
   ShieldCheck, ShieldX, Layers, Table2, ClipboardList
 } from 'lucide-react';
 
-// ── Tipos ──
+// â”€â”€ Tipos â”€â”€
 interface Rol {
   nombre: string;
   puede_login: boolean;
@@ -57,7 +57,7 @@ interface Resumen {
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
-// ── Mapeo de roles para UI ──
+// â”€â”€ Mapeo de roles para UI â”€â”€
 const ROL_CONFIG: Record<string, { label: string; color: string; bg: string; icon: typeof Shield; mapea: string }> = {
   rol_consulta: {
     label: 'Consulta',
@@ -67,7 +67,7 @@ const ROL_CONFIG: Record<string, { label: string; color: string; bg: string; ico
     mapea: 'Cliente'
   },
   rol_operacion: {
-    label: 'Operación',
+    label: 'OperaciÃ³n',
     color: 'text-amber-700',
     bg: 'bg-amber-50 border-amber-200',
     icon: Key,
@@ -78,28 +78,28 @@ const ROL_CONFIG: Record<string, { label: string; color: string; bg: string; ico
     color: 'text-purple-700',
     bg: 'bg-purple-50 border-purple-200',
     icon: ShieldCheck,
-    mapea: 'Gerencia / Dirección'
+    mapea: 'Gerencia / DirecciÃ³n'
   }
 };
 
 export default function SeguridadBD() {
-  // ── Estado general ──
+  // â”€â”€ Estado general â”€â”€
   const [toast, setToast] = useState<{ msg: string; tipo: 'exito' | 'error' } | null>(null);
   const [seccionAbierta, setSeccionAbierta] = useState<'roles' | 'permisos' | 'pruebas' | 'historial'>('roles');
 
-  // ── Datos ──
+  // â”€â”€ Datos â”€â”€
   const [resumen, setResumen] = useState<Resumen | null>(null);
   const [roles, setRoles] = useState<Rol[]>([]);
   const [permisos, setPermisos] = useState<Permiso[]>([]);
   const [esquemas, setEsquemas] = useState<EsquemaPermiso[]>([]);
   const [historial, setHistorial] = useState<HistorialItem[]>([]);
 
-  // ── Loading ──
+  // â”€â”€ Loading â”€â”€
   const [cargandoRoles, setCargandoRoles] = useState(false);
   const [cargandoPermisos, setCargandoPermisos] = useState(false);
   const [cargandoHistorial, setCargandoHistorial] = useState(false);
 
-  // ── Prueba de acceso ──
+  // â”€â”€ Prueba de acceso â”€â”€
   const [rolPrueba, setRolPrueba] = useState('rol_consulta');
   const [operacionPrueba, setOperacionPrueba] = useState('SELECT');
   const [tablaPrueba, setTablaPrueba] = useState('tblproductos');
@@ -107,7 +107,7 @@ export default function SeguridadBD() {
   const [resultadoPrueba, setResultadoPrueba] = useState<ResultadoPrueba | null>(null);
   const [tablasDisponibles, setTablasDisponibles] = useState<string[]>([]);
 
-  // ── Filtro de permisos ──
+  // â”€â”€ Filtro de permisos â”€â”€
   const [filtroRol, setFiltroRol] = useState<string>('todos');
 
   const mostrarToast = (msg: string, tipo: 'exito' | 'error') => {
@@ -121,7 +121,7 @@ export default function SeguridadBD() {
     'Content-Type': 'application/json'
   });
 
-  // ── Cargar resumen al montar ──
+  // â”€â”€ Cargar resumen al montar â”€â”€
   useEffect(() => {
     cargarResumen();
     cargarRoles();
@@ -220,10 +220,10 @@ export default function SeguridadBD() {
     }
   };
 
-  // ── Permisos filtrados ──
+  // â”€â”€ Permisos filtrados â”€â”€
   const permisosFiltrados = filtroRol === 'todos' ? permisos : permisos.filter(p => p.rol === filtroRol);
 
-  // ── Agrupar permisos por esquema ──
+  // â”€â”€ Agrupar permisos por esquema â”€â”€
   const permisosAgrupados = permisosFiltrados.reduce((acc, p) => {
     if (!acc[p.esquema]) acc[p.esquema] = [];
     acc[p.esquema].push(p);
@@ -232,9 +232,9 @@ export default function SeguridadBD() {
 
   return (
     <div className="space-y-6">
-      {/* ══════════════════════════════════════════ */}
+      {/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */}
       {/* HEADER                                    */}
-      {/* ══════════════════════════════════════════ */}
+      {/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */}
       <div className="bg-gradient-to-r from-[#2d1b4e] to-[#5a3d7a] rounded-2xl p-6 text-white">
         <div className="flex items-center justify-between">
           <div>
@@ -245,7 +245,7 @@ export default function SeguridadBD() {
               <h1 className="text-2xl font-bold">Seguridad de Base de Datos</h1>
             </div>
             <p className="text-white/70 text-sm">
-              Administración de roles, permisos GRANT/REVOKE y pruebas de acceso — PostgreSQL Neon
+              AdministraciÃ³n de roles, permisos GRANT/REVOKE y pruebas de acceso â€” PostgreSQL Neon
             </p>
           </div>
           <div className="hidden md:flex items-center gap-4">
@@ -273,9 +273,9 @@ export default function SeguridadBD() {
         </div>
       </div>
 
-      {/* ══════════════════════════════════════════ */}
-      {/* SECCIÓN 1: ROLES DE BD                   */}
-      {/* ══════════════════════════════════════════ */}
+      {/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */}
+      {/* SECCIÃ“N 1: ROLES DE BD                   */}
+      {/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */}
       <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
         <button
           onClick={() => { setSeccionAbierta(seccionAbierta === 'roles' ? 'roles' : 'roles'); cargarRoles(); }}
@@ -287,7 +287,7 @@ export default function SeguridadBD() {
             </div>
             <div className="text-left">
               <h3 className="font-bold text-gray-800">Roles de Base de Datos</h3>
-              <p className="text-xs text-gray-500">3 roles PostgreSQL con principio de mínimo privilegio</p>
+              <p className="text-xs text-gray-500">3 roles PostgreSQL con principio de mÃ­nimo privilegio</p>
             </div>
           </div>
           {seccionAbierta === 'roles' ? <ChevronUp size={18} className="text-gray-400" /> : <ChevronDown size={18} className="text-gray-400" />}
@@ -335,8 +335,8 @@ export default function SeguridadBD() {
                           <span>{rol.crear_roles ? <Check size={16} className="text-green-600" /> : <X size={16} className="text-red-500" />}</span>
                         </div>
                         <div className="flex justify-between">
-                          <span className="text-gray-600">Máx. conexiones:</span>
-                          <span className="font-semibold text-gray-800">{rol.limite_conexiones === -1 ? 'Sin límite' : rol.limite_conexiones}</span>
+                          <span className="text-gray-600">MÃ¡x. conexiones:</span>
+                          <span className="font-semibold text-gray-800">{rol.limite_conexiones === -1 ? 'Sin lÃ­mite' : rol.limite_conexiones}</span>
                         </div>
                       </div>
 
@@ -378,9 +378,9 @@ export default function SeguridadBD() {
         )}
       </div>
 
-      {/* ══════════════════════════════════════════ */}
-      {/* SECCIÓN 2: PERMISOS GRANT/REVOKE          */}
-      {/* ══════════════════════════════════════════ */}
+      {/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */}
+      {/* SECCIÃ“N 2: PERMISOS GRANT/REVOKE          */}
+      {/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */}
       <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
         <button
           onClick={() => { setSeccionAbierta(seccionAbierta === 'permisos' ? 'roles' : 'permisos'); if (permisos.length === 0) cargarPermisos(); }}
@@ -410,7 +410,7 @@ export default function SeguridadBD() {
                 <div className="flex items-center gap-2 mb-4">
                   <span className="text-sm text-gray-600">Filtrar por rol:</span>
                   <div className="flex gap-1">
-                    {[{ key: 'todos', label: 'Todos' }, { key: 'rol_consulta', label: 'Consulta' }, { key: 'rol_operacion', label: 'Operación' }, { key: 'rol_admin', label: 'Admin' }].map(f => (
+                    {[{ key: 'todos', label: 'Todos' }, { key: 'rol_consulta', label: 'Consulta' }, { key: 'rol_operacion', label: 'OperaciÃ³n' }, { key: 'rol_admin', label: 'Admin' }].map(f => (
                       <button
                         key={f.key}
                         onClick={() => setFiltroRol(f.key)}
@@ -520,9 +520,9 @@ export default function SeguridadBD() {
         )}
       </div>
 
-      {/* ══════════════════════════════════════════ */}
-      {/* SECCIÓN 3: PRUEBAS DE ACCESO              */}
-      {/* ══════════════════════════════════════════ */}
+      {/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */}
+      {/* SECCIÃ“N 3: PRUEBAS DE ACCESO              */}
+      {/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */}
       <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
         <button
           onClick={() => setSeccionAbierta(seccionAbierta === 'pruebas' ? 'roles' : 'pruebas')}
@@ -558,9 +558,9 @@ export default function SeguridadBD() {
                 </select>
               </div>
 
-              {/* Seleccionar Operación */}
+              {/* Seleccionar OperaciÃ³n */}
               <div>
-                <label className="block text-xs font-semibold text-gray-600 mb-1.5">Operación SQL</label>
+                <label className="block text-xs font-semibold text-gray-600 mb-1.5">OperaciÃ³n SQL</label>
                 <select
                   value={operacionPrueba}
                   onChange={(e) => setOperacionPrueba(e.target.value)}
@@ -588,10 +588,10 @@ export default function SeguridadBD() {
               </div>
             </div>
 
-            {/* Botón ejecutar */}
+            {/* BotÃ³n ejecutar */}
             <div className="flex items-center justify-between">
               <p className="text-xs text-gray-500">
-                La prueba usa <span className="font-mono bg-gray-100 px-1 rounded">has_table_privilege()</span> — no ejecuta queries reales
+                La prueba usa <span className="font-mono bg-gray-100 px-1 rounded">has_table_privilege()</span> â€” no ejecuta queries reales
               </p>
               <button
                 onClick={probarAcceso}
@@ -631,14 +631,14 @@ export default function SeguridadBD() {
                       Rol: {resultadoPrueba.rol}
                     </span>
                     <span className="px-2 py-0.5 bg-white/80 rounded text-xs font-mono">
-                      {resultadoPrueba.operacion} → {resultadoPrueba.tabla}
+                      {resultadoPrueba.operacion} â†’ {resultadoPrueba.tabla}
                     </span>
                   </div>
                 </div>
               </div>
             )}
 
-            {/* Pruebas rápidas sugeridas */}
+            {/* Pruebas rÃ¡pidas sugeridas */}
             <div className="pt-4 border-t border-gray-100">
               <h4 className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-3">Pruebas sugeridas</h4>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
@@ -647,8 +647,8 @@ export default function SeguridadBD() {
                   { rol: 'rol_consulta', op: 'INSERT', tabla: 'tblproductos', expect: false, desc: 'Cliente intenta insertar producto' },
                   { rol: 'rol_operacion', op: 'UPDATE', tabla: 'tblpedidos', expect: true, desc: 'Empleado actualiza pedido' },
                   { rol: 'rol_operacion', op: 'DELETE', tabla: 'tblpedidos', expect: false, desc: 'Empleado intenta eliminar pedido' },
-                  { rol: 'rol_operacion', op: 'SELECT', tabla: 'tblauditoria', expect: false, desc: 'Empleado intenta ver auditoría' },
-                  { rol: 'rol_admin', op: 'DELETE', tabla: 'tblauditoria', expect: true, desc: 'Admin elimina en auditoría' },
+                  { rol: 'rol_operacion', op: 'SELECT', tabla: 'tblauditoria', expect: false, desc: 'Empleado intenta ver auditorÃ­a' },
+                  { rol: 'rol_admin', op: 'DELETE', tabla: 'tblauditoria', expect: true, desc: 'Admin elimina en auditorÃ­a' },
                 ].map((test, i) => (
                   <button
                     key={i}
@@ -666,7 +666,7 @@ export default function SeguridadBD() {
                     )}
                     <div>
                       <p className="text-xs font-medium text-gray-700">{test.desc}</p>
-                      <p className="text-[10px] text-gray-400 font-mono">{test.rol} → {test.op} core.{test.tabla}</p>
+                      <p className="text-[10px] text-gray-400 font-mono">{test.rol} â†’ {test.op} core.{test.tabla}</p>
                     </div>
                   </button>
                 ))}
@@ -676,9 +676,9 @@ export default function SeguridadBD() {
         )}
       </div>
 
-      {/* ══════════════════════════════════════════ */}
-      {/* SECCIÓN 4: HISTORIAL DE PRUEBAS           */}
-      {/* ══════════════════════════════════════════ */}
+      {/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */}
+      {/* SECCIÃ“N 4: HISTORIAL DE PRUEBAS           */}
+      {/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */}
       <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
         <button
           onClick={() => { setSeccionAbierta(seccionAbierta === 'historial' ? 'roles' : 'historial'); cargarHistorial(); }}
@@ -709,7 +709,7 @@ export default function SeguridadBD() {
                     <tr className="bg-gray-50">
                       <th className="px-3 py-2 text-left text-xs font-semibold text-gray-600">Fecha</th>
                       <th className="px-3 py-2 text-left text-xs font-semibold text-gray-600">Rol</th>
-                      <th className="px-3 py-2 text-left text-xs font-semibold text-gray-600">Operación</th>
+                      <th className="px-3 py-2 text-left text-xs font-semibold text-gray-600">OperaciÃ³n</th>
                       <th className="px-3 py-2 text-left text-xs font-semibold text-gray-600">Tabla</th>
                       <th className="px-3 py-2 text-center text-xs font-semibold text-gray-600">Resultado</th>
                     </tr>
@@ -746,7 +746,7 @@ export default function SeguridadBD() {
             ) : (
               <div className="text-center py-8">
                 <FileText size={32} className="mx-auto text-gray-300 mb-2" />
-                <p className="text-sm text-gray-500">No hay pruebas registradas aún</p>
+                <p className="text-sm text-gray-500">No hay pruebas registradas aÃºn</p>
                 <p className="text-xs text-gray-400">Ejecuta una prueba de acceso para generar registros</p>
               </div>
             )}
@@ -754,9 +754,9 @@ export default function SeguridadBD() {
         )}
       </div>
 
-      {/* ══════════════════════════════════════════ */}
+      {/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */}
       {/* INFO: ACCESO LOCAL VS REMOTO              */}
-      {/* ══════════════════════════════════════════ */}
+      {/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */}
       <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
         <h3 className="font-bold text-gray-800 mb-4 flex items-center gap-2">
           <Server size={16} className="text-gray-500" />
@@ -766,18 +766,18 @@ export default function SeguridadBD() {
           <div className="p-4 bg-blue-50 rounded-xl border border-blue-100">
             <div className="flex items-center gap-2 mb-2">
               <div className="w-2 h-2 bg-blue-500 rounded-full" />
-              <h4 className="font-semibold text-blue-800 text-sm">Conexión Local</h4>
+              <h4 className="font-semibold text-blue-800 text-sm">ConexiÃ³n Local</h4>
             </div>
-            <p className="text-xs text-blue-700">pgAdmin 4 → <span className="font-mono">localhost:5432</span></p>
+            <p className="text-xs text-blue-700">pgAdmin 4 â†’ <span className="font-mono">localhost:5432</span></p>
             <p className="text-xs text-blue-600 mt-1">PostgreSQL 18 instalado localmente. Sin SSL requerido. Desarrollo y pruebas.</p>
           </div>
           <div className="p-4 bg-green-50 rounded-xl border border-green-100">
             <div className="flex items-center gap-2 mb-2">
               <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse" />
-              <h4 className="font-semibold text-green-800 text-sm">Conexión Remota (Producción)</h4>
+              <h4 className="font-semibold text-green-800 text-sm">ConexiÃ³n Remota (ProducciÃ³n)</h4>
             </div>
-            <p className="text-xs text-green-700">pgAdmin 4 / Backend → <span className="font-mono">Neon PostgreSQL</span></p>
-            <p className="text-xs text-green-600 mt-1">SSL requerido (<span className="font-mono">sslmode=require</span>). Producción en la nube. Acceso vía endpoint pooler.</p>
+            <p className="text-xs text-green-700">pgAdmin 4 / Backend â†’ <span className="font-mono">Neon PostgreSQL</span></p>
+            <p className="text-xs text-green-600 mt-1">SSL requerido (<span className="font-mono">sslmode=require</span>). ProducciÃ³n en la nube. Acceso vÃ­a endpoint pooler.</p>
           </div>
         </div>
       </div>

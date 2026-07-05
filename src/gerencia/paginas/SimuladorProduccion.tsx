@@ -65,7 +65,7 @@ const SimuladorProduccion = () => {
 
       {/* Toast */}
       {toast && (
-        <div className="fixed bottom-6 right-6 z-50">
+        <div className="fixed bottom-6 right-6 z-50 animate-fade-in-up">
           <div className={`flex items-center gap-3 px-5 py-3 rounded-xl shadow-lg border ${
             toast.tipo === 'exito' ? 'bg-green-50 border-green-200 text-green-800' : 'bg-red-50 border-red-200 text-red-800'
           }`}>

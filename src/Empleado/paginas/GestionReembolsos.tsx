@@ -15,8 +15,8 @@ interface Reembolso {
 }
 
 const MOTIVOS: Record<string, string> = {
-  producto_danado: 'Producto dañado', no_satisfecho: 'No satisfecho',
-  pedido_incorrecto: 'Pedido incorrecto', tardanza: 'Tardanza en preparación',
+  producto_danado: 'Producto daÃ±ado', no_satisfecho: 'No satisfecho',
+  pedido_incorrecto: 'Pedido incorrecto', tardanza: 'Tardanza en preparaciÃ³n',
 };
 
 
@@ -36,7 +36,7 @@ const GestionReembolsos = () => {
   };
   useEffect(() => { cargarReembolsos(); }, []);
 
-  // Datos al momento: se refrescan solos sin recargar la página
+  // Datos al momento: se refrescan solos sin recargar la pÃ¡gina
   useAutoRefresh(cargarReembolsos, 30000);
 
   const [busqueda, setBusqueda] = useState('');
@@ -65,7 +65,7 @@ const GestionReembolsos = () => {
     if (!modalAccion) return;
     const { reembolso, accion } = modalAccion;
     if (accion === 'rechazar' && justificacion.length < 20) {
-      mostrarToast('La justificación debe tener al menos 20 caracteres', 'error');
+      mostrarToast('La justificaciÃ³n debe tener al menos 20 caracteres', 'error');
       return;
     }
     fetch(`${API_URL}/api/reembolsos/${reembolso.id}`, { method: 'PUT', headers: authHeaders(), body: JSON.stringify({ estado: accion === 'aprobar' ? 'aprobado' : 'rechazado', respuesta_admin: accion === 'aprobar' ? justificacion || 'Reembolso aprobado' : undefined, justificacion_rechazo: accion === 'rechazar' ? justificacion : undefined }) }).catch(() => {});
@@ -90,7 +90,7 @@ const GestionReembolsos = () => {
   const getEstadoStyle = (estado: string) => {
     switch (estado) {
       case 'pendiente': return { color: 'bg-yellow-50 text-yellow-700', dot: 'bg-yellow-500', label: 'Pendiente' };
-      case 'en_revision': return { color: 'bg-blue-50 text-blue-700', dot: 'bg-blue-500', label: 'En revisión' };
+      case 'en_revision': return { color: 'bg-blue-50 text-blue-700', dot: 'bg-blue-500', label: 'En revisiÃ³n' };
       case 'aprobado': return { color: 'bg-green-50 text-green-700', dot: 'bg-green-500', label: 'Aprobado' };
       case 'rechazado': return { color: 'bg-red-50 text-red-600', dot: 'bg-red-500', label: 'Rechazado' };
       case 'procesado': return { color: 'bg-purple-50 text-purple-700', dot: 'bg-purple-500', label: 'Procesado' };
@@ -102,7 +102,7 @@ const GestionReembolsos = () => {
 
   return (
     <div className="space-y-6">
-      <h2 className="text-2xl font-bold text-gray-800">Gestión de Reembolsos</h2>
+      <h2 className="text-2xl font-bold text-gray-800">GestiÃ³n de Reembolsos</h2>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {[
@@ -130,7 +130,7 @@ const GestionReembolsos = () => {
           className="px-4 py-2.5 border border-gray-200 rounded-xl text-sm bg-white focus:outline-none focus:border-pier-verde cursor-pointer">
           <option value="todos">Todos</option>
           <option value="pendiente">Pendientes</option>
-          <option value="en_revision">En revisión</option>
+          <option value="en_revision">En revisiÃ³n</option>
           <option value="aprobado">Aprobados</option>
           <option value="rechazado">Rechazados</option>
           <option value="procesado">Procesados</option>
@@ -149,7 +149,7 @@ const GestionReembolsos = () => {
                   <th className="text-left px-6 py-3.5 text-xs font-semibold text-gray-500 uppercase hidden md:table-cell">Cliente</th>
                   <th className="text-left px-6 py-3.5 text-xs font-semibold text-gray-500 uppercase hidden lg:table-cell">Motivo</th>
                   <th className="text-right px-6 py-3.5 text-xs font-semibold text-gray-500 uppercase">Monto</th>
-                  <th className="text-center px-6 py-3.5 text-xs font-semibold text-gray-500 uppercase hidden md:table-cell">Política</th>
+                  <th className="text-center px-6 py-3.5 text-xs font-semibold text-gray-500 uppercase hidden md:table-cell">PolÃ­tica</th>
                   <th className="text-center px-6 py-3.5 text-xs font-semibold text-gray-500 uppercase">Estado</th>
                   <th className="text-right px-6 py-3.5 text-xs font-semibold text-gray-500 uppercase">Acciones</th>
                 </tr>
@@ -211,16 +211,16 @@ const GestionReembolsos = () => {
                 <div><p className="text-xs text-gray-500">Monto</p><p className="text-lg font-bold text-gray-800">${modalDetalle.monto.toLocaleString('es-MX')}</p></div>
               </div>
               <div><p className="text-xs text-gray-500 mb-1">Motivo</p><span className="text-sm bg-gray-100 px-3 py-1.5 rounded-lg inline-block">{MOTIVOS[modalDetalle.motivo]}</span></div>
-              <div><p className="text-xs text-gray-500 mb-1">Descripción del cliente</p><p className="text-sm text-gray-700 bg-gray-50 p-3 rounded-xl">{modalDetalle.descripcion}</p></div>
+              <div><p className="text-xs text-gray-500 mb-1">DescripciÃ³n del cliente</p><p className="text-sm text-gray-700 bg-gray-50 p-3 rounded-xl">{modalDetalle.descripcion}</p></div>
               <div className={`p-3 rounded-xl border ${modalDetalle.cumple_politica ? 'bg-green-50 border-green-100' : 'bg-red-50 border-red-100'}`}>
                 <p className={`text-sm font-semibold ${modalDetalle.cumple_politica ? 'text-green-700' : 'text-red-600'}`}>
-                  {modalDetalle.cumple_politica ? 'Cumple con la política de reembolso' : 'No cumple con la política de reembolso'}
+                  {modalDetalle.cumple_politica ? 'Cumple con la polÃ­tica de reembolso' : 'No cumple con la polÃ­tica de reembolso'}
                 </p>
-                <p className="text-xs text-gray-500 mt-1">Días desde compra: {modalDetalle.dias_desde_compra} | Máximo permitido: mismo día</p>
+                <p className="text-xs text-gray-500 mt-1">DÃ­as desde compra: {modalDetalle.dias_desde_compra} | MÃ¡ximo permitido: mismo dÃ­a</p>
               </div>
               {(modalDetalle.fotos_evidencia || []).length > 0 && (
                 <div>
-                  <p className="text-xs text-gray-500 mb-2 flex items-center gap-1"><Camera size={12} /> Evidencia fotográfica ({(modalDetalle.fotos_evidencia || []).length})</p>
+                  <p className="text-xs text-gray-500 mb-2 flex items-center gap-1"><Camera size={12} /> Evidencia fotogrÃ¡fica ({(modalDetalle.fotos_evidencia || []).length})</p>
                   <div className="flex gap-2">
                     {(modalDetalle.fotos_evidencia || []).map((foto, i) => (
                       <button key={i} type="button" onClick={() => setFotoAmpliada(foto)} className="block">
@@ -232,7 +232,7 @@ const GestionReembolsos = () => {
               )}
               {modalDetalle.estado === 'rechazado' && modalDetalle.justificacion_rechazo && (
                 <div className="p-3 bg-red-50 rounded-xl border border-red-100">
-                  <p className="text-xs font-semibold text-red-600 mb-1">Justificación del rechazo</p>
+                  <p className="text-xs font-semibold text-red-600 mb-1">JustificaciÃ³n del rechazo</p>
                   <p className="text-sm text-gray-700">{modalDetalle.justificacion_rechazo}</p>
                 </div>
               )}
@@ -253,7 +253,7 @@ const GestionReembolsos = () => {
         </div>
       )}
 
-      {/* Modal Confirmar Acción */}
+      {/* Modal Confirmar AcciÃ³n */}
       {modalAccion && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setModalAccion(null)} />
@@ -262,19 +262,19 @@ const GestionReembolsos = () => {
               {modalAccion.accion === 'aprobar' ? 'Aprobar reembolso' : 'Rechazar reembolso'}
             </h3>
             <p className="text-sm text-gray-500 mb-4">
-              Pedido <span className="font-bold">{modalAccion.reembolso.pedido_numero}</span> — ${modalAccion.reembolso.monto}
+              Pedido <span className="font-bold">{modalAccion.reembolso.pedido_numero}</span> â€” ${modalAccion.reembolso.monto}
             </p>
             {modalAccion.accion === 'rechazar' && (
               <div className="mb-4">
-                <label className="block text-sm font-semibold text-gray-700 mb-1.5">Justificación del rechazo <span className="text-red-500">*</span></label>
+                <label className="block text-sm font-semibold text-gray-700 mb-1.5">JustificaciÃ³n del rechazo <span className="text-red-500">*</span></label>
                 <textarea value={justificacion} onChange={(e) => setJustificacion(e.target.value)}
-                  rows={3} placeholder="Explica el motivo del rechazo (mín. 20 caracteres)..."
+                  rows={3} placeholder="Explica el motivo del rechazo (mÃ­n. 20 caracteres)..."
                   className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-pier-verde focus:ring-1 focus:ring-pier-verde resize-none" />
-                <p className="text-xs text-gray-400 mt-1">{justificacion.length}/20 caracteres mínimo</p>
+                <p className="text-xs text-gray-400 mt-1">{justificacion.length}/20 caracteres mÃ­nimo</p>
               </div>
             )}
             {modalAccion.accion === 'aprobar' && (
-              <p className="text-sm text-gray-600 mb-4 p-3 bg-green-50 rounded-xl">Se procesará el reembolso de <span className="font-bold">${modalAccion.reembolso.monto}</span> mediante Stripe al método de pago original.</p>
+              <p className="text-sm text-gray-600 mb-4 p-3 bg-green-50 rounded-xl">Se procesarÃ¡ el reembolso de <span className="font-bold">${modalAccion.reembolso.monto}</span> mediante Stripe al mÃ©todo de pago original.</p>
             )}
             <div className="flex gap-3">
               <button onClick={() => setModalAccion(null)} className="flex-1 px-4 py-2.5 text-sm font-medium text-gray-700 bg-gray-100 rounded-xl hover:bg-gray-200">Cancelar</button>
@@ -303,7 +303,7 @@ const GestionReembolsos = () => {
       )}
 
       {toast && (
-        <div className="fixed bottom-6 right-6 z-50">
+        <div className="fixed bottom-6 right-6 z-50 animate-fade-in-up">
           <div className={`flex items-center gap-3 px-5 py-3 rounded-xl shadow-lg border ${toast.tipo === 'exito' ? 'bg-green-50 border-green-200 text-green-800' : 'bg-red-50 border-red-200 text-red-800'}`}>
             {toast.tipo === 'exito' ? <Check size={18} className="text-green-600" /> : <AlertTriangle size={18} className="text-red-600" />}
             <p className="text-sm font-medium">{toast.mensaje}</p>

@@ -30,15 +30,55 @@ html.tema-cambiando *::after {
   body {
     @apply bg-pier-arena font-body text-gray-700;
   }
+
+  /* Desplazamiento suave en anclas y "volver arriba" (respeta accesibilidad) */
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
+  }
+
+  /* La selección de texto viste los colores del tema activo */
+  ::selection {
+    background-color: rgb(var(--pier-verde) / 0.25);
+    color: rgb(var(--pier-verde-oscuro));
+  }
+
+  /* Scrollbar delgado y tematizado (toque moderno, discreto) */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(var(--pier-verde) / 0.35) transparent;
+  }
+  *::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  *::-webkit-scrollbar-thumb {
+    background-color: rgb(var(--pier-verde) / 0.35);
+    border-radius: 9999px;
+  }
+  *::-webkit-scrollbar-thumb:hover {
+    background-color: rgb(var(--pier-verde) / 0.55);
+  }
+
+  /* Anillo de enfoque visible solo al navegar con teclado (accesibilidad moderna) */
+  :focus-visible {
+    outline: 2px solid rgb(var(--pier-verde) / 0.7);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
 }
 
 @layer components {
   .btn-primary {
-    @apply bg-gradient-to-r from-pier-dorado to-pier-dorado-oscuro text-white px-8 py-3 rounded-full font-semibold transition-all duration-300 hover:scale-105 hover:shadow-2xl;
+    @apply bg-gradient-to-r from-pier-dorado to-pier-dorado-oscuro text-white px-8 py-3 rounded-full font-semibold transition-all duration-300 hover:scale-105 hover:shadow-2xl active:scale-95;
   }
-  
+
   .btn-secondary {
-    @apply border-2 border-pier-verde text-pier-verde px-8 py-3 rounded-full font-semibold transition-all duration-300 hover:bg-pier-verde hover:text-white;
+    @apply border-2 border-pier-verde text-pier-verde px-8 py-3 rounded-full font-semibold transition-all duration-300 hover:bg-pier-verde hover:text-white active:scale-95;
   }
 }
 

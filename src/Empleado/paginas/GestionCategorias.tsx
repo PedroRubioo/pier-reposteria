@@ -31,7 +31,7 @@ interface Categoria {
   activo: boolean;
   created_at: string;
   updated_at: string;
-  // Campo calculado (no está en BD, se calcula en frontend)
+  // Campo calculado (no estÃ¡ en BD, se calcula en frontend)
   totalProductos: number;
 }
 
@@ -45,7 +45,7 @@ interface FormCategoria {
 
 
 // ============================================
-// FORMULARIO VACÍO POR DEFECTO
+// FORMULARIO VACÃO POR DEFECTO
 // ============================================
 const formVacio: FormCategoria = {
   nombre: '',
@@ -102,12 +102,12 @@ const GestionCategorias = () => {
           totalProductos: conteos[String(c.nombre)] || 0,
         })));
       }
-    } catch { console.error('Error cargando categorías'); }
+    } catch { console.error('Error cargando categorÃ­as'); }
   };
 
   useEffect(() => { cargarCategorias(); }, []);
 
-  // Datos al momento: se refrescan solos sin recargar la página
+  // Datos al momento: se refrescan solos sin recargar la pÃ¡gina
   useAutoRefresh(cargarCategorias, 60000);
 
   const [busqueda, setBusqueda] = useState('');
@@ -120,7 +120,7 @@ const GestionCategorias = () => {
   const [form, setForm] = useState<FormCategoria>(formVacio);
   const [erroresForm, setErroresForm] = useState<Partial<Record<keyof FormCategoria, string>>>({});
 
-  // Estado de confirmación de eliminar
+  // Estado de confirmaciÃ³n de eliminar
   const [modalEliminar, setModalEliminar] = useState(false);
   const [categoriaEliminar, setCategoriaEliminar] = useState<Categoria | null>(null);
 
@@ -150,7 +150,7 @@ const GestionCategorias = () => {
   }, []);
 
   // ============================================
-  // VALIDACIÓN DEL FORMULARIO
+  // VALIDACIÃ“N DEL FORMULARIO
   // ============================================
   const validarForm = (): boolean => {
     const errores: Partial<Record<keyof FormCategoria, string>> = {};
@@ -158,21 +158,21 @@ const GestionCategorias = () => {
     if (!form.nombre.trim()) {
       errores.nombre = 'El nombre es obligatorio';
     } else if (form.nombre.trim().length < 3) {
-      errores.nombre = 'Mínimo 3 caracteres';
+      errores.nombre = 'MÃ­nimo 3 caracteres';
     } else {
-      // Verificar nombre único (excepto si es edición del mismo)
+      // Verificar nombre Ãºnico (excepto si es ediciÃ³n del mismo)
       const existe = categorias.find(
         c => c.nombre.toLowerCase() === form.nombre.trim().toLowerCase() && c.id !== categoriaEditando
       );
       if (existe) {
-        errores.nombre = 'Ya existe una categoría con ese nombre';
+        errores.nombre = 'Ya existe una categorÃ­a con ese nombre';
       }
     }
 
     if (!form.descripcion.trim()) {
-      errores.descripcion = 'La descripción es obligatoria';
+      errores.descripcion = 'La descripciÃ³n es obligatoria';
     } else if (form.descripcion.trim().length < 10) {
-      errores.descripcion = 'Mínimo 10 caracteres';
+      errores.descripcion = 'MÃ­nimo 10 caracteres';
     }
 
     if (form.orden < 0) {
@@ -219,9 +219,9 @@ const GestionCategorias = () => {
       const method = modoEdicion ? 'PUT' : 'POST';
       const res = await fetch(url, { method, headers: authHeaders(), body: JSON.stringify(body) });
       const data = await res.json();
-      if (data.success) { mostrarToast(modoEdicion ? 'Categoría actualizada' : 'Categoría creada', 'exito'); cargarCategorias(); }
+      if (data.success) { mostrarToast(modoEdicion ? 'CategorÃ­a actualizada' : 'CategorÃ­a creada', 'exito'); cargarCategorias(); }
       else mostrarToast(data.message || 'Error', 'error');
-    } catch { mostrarToast('Error de conexión', 'error'); }
+    } catch { mostrarToast('Error de conexiÃ³n', 'error'); }
     setModalAbierto(false);
   };
 
@@ -239,9 +239,9 @@ const GestionCategorias = () => {
     try {
       const res = await fetch(`${API_URL}/api/categorias/${categoriaEliminar.id}`, { method: 'DELETE', headers: authHeaders() });
       const data = await res.json();
-      if (data.success) { setCategorias(prev => prev.filter(c => c.id !== categoriaEliminar.id)); mostrarToast('Categoría eliminada', 'exito'); }
+      if (data.success) { setCategorias(prev => prev.filter(c => c.id !== categoriaEliminar.id)); mostrarToast('CategorÃ­a eliminada', 'exito'); }
       else mostrarToast(data.message || 'Error', 'error');
-    } catch { mostrarToast('Error de conexión', 'error'); }
+    } catch { mostrarToast('Error de conexiÃ³n', 'error'); }
     setModalEliminar(false); setCategoriaEliminar(null);
   };
 
@@ -270,7 +270,7 @@ const GestionCategorias = () => {
   };
 
   // ============================================
-  // ESTADÍSTICAS
+  // ESTADÃSTICAS
   // ============================================
   const stats = useMemo(() => ({
     total: categorias.length,
@@ -285,13 +285,13 @@ const GestionCategorias = () => {
   return (
     <div className="space-y-6">
       {/* ============================================ */}
-      {/* HEADER CON ESTADÍSTICAS                     */}
+      {/* HEADER CON ESTADÃSTICAS                     */}
       {/* ============================================ */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-bold text-gray-800">Categorías</h2>
+          <h2 className="text-2xl font-bold text-gray-800">CategorÃ­as</h2>
           <p className="text-sm text-gray-500 mt-1">
-            Administra las categorías del catálogo de productos
+            Administra las categorÃ­as del catÃ¡logo de productos
           </p>
         </div>
         <button
@@ -299,11 +299,11 @@ const GestionCategorias = () => {
           className="flex items-center gap-2 bg-pier-verde text-white px-5 py-2.5 rounded-xl font-medium hover:bg-pier-verde-oscuro transition-colors shadow-lg shadow-pier-verde/20"
         >
           <Plus size={18} />
-          Nueva Categoría
+          Nueva CategorÃ­a
         </button>
       </div>
 
-      {/* Tarjetas de estadísticas */}
+      {/* Tarjetas de estadÃ­sticas */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <div className="bg-white rounded-xl p-4 border border-gray-100 shadow-sm">
           <div className="flex items-center gap-3">
@@ -352,16 +352,16 @@ const GestionCategorias = () => {
       </div>
 
       {/* ============================================ */}
-      {/* BARRA DE BÚSQUEDA Y FILTROS                 */}
+      {/* BARRA DE BÃšSQUEDA Y FILTROS                 */}
       {/* ============================================ */}
       <div className="bg-white rounded-xl p-4 border border-gray-100 shadow-sm">
         <div className="flex flex-col sm:flex-row gap-3">
-          {/* Búsqueda */}
+          {/* BÃºsqueda */}
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
             <input
               type="text"
-              placeholder="Buscar categorías por nombre o descripción..."
+              placeholder="Buscar categorÃ­as por nombre o descripciÃ³n..."
               value={busqueda}
               onChange={(e) => setBusqueda(e.target.value)}
               className="w-full pl-9 pr-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-pier-verde focus:ring-1 focus:ring-pier-verde transition-all"
@@ -393,20 +393,20 @@ const GestionCategorias = () => {
 
         {/* Contador de resultados */}
         <p className="text-xs text-gray-400 mt-3">
-          Mostrando {categoriasFiltradas.length} de {categorias.length} categorías
+          Mostrando {categoriasFiltradas.length} de {categorias.length} categorÃ­as
         </p>
       </div>
 
       {/* ============================================ */}
-      {/* TABLA DE CATEGORÍAS                         */}
+      {/* TABLA DE CATEGORÃAS                         */}
       {/* ============================================ */}
       <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
         {categoriasFiltradas.length === 0 ? (
           <div className="py-16 text-center">
             <Tags size={48} className="mx-auto text-gray-300 mb-4" />
-            <h3 className="text-lg font-semibold text-gray-500 mb-1">No se encontraron categorías</h3>
+            <h3 className="text-lg font-semibold text-gray-500 mb-1">No se encontraron categorÃ­as</h3>
             <p className="text-sm text-gray-400">
-              {busqueda ? 'Intenta con otro término de búsqueda' : 'Crea tu primera categoría'}
+              {busqueda ? 'Intenta con otro tÃ©rmino de bÃºsqueda' : 'Crea tu primera categorÃ­a'}
             </p>
           </div>
         ) : (
@@ -418,10 +418,10 @@ const GestionCategorias = () => {
                     Orden
                   </th>
                   <th className="text-left px-6 py-3.5 text-xs font-semibold text-gray-500 uppercase tracking-wider">
-                    Categoría
+                    CategorÃ­a
                   </th>
                   <th className="text-left px-6 py-3.5 text-xs font-semibold text-gray-500 uppercase tracking-wider hidden md:table-cell">
-                    Descripción
+                    DescripciÃ³n
                   </th>
                   <th className="text-center px-6 py-3.5 text-xs font-semibold text-gray-500 uppercase tracking-wider">
                     Productos
@@ -451,7 +451,7 @@ const GestionCategorias = () => {
                       </div>
                     </td>
 
-                    {/* Categoría (imagen + nombre) */}
+                    {/* CategorÃ­a (imagen + nombre) */}
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-3">
                         <div className="w-12 h-12 rounded-xl overflow-hidden bg-gray-100 flex-shrink-0">
@@ -471,7 +471,7 @@ const GestionCategorias = () => {
                       </div>
                     </td>
 
-                    {/* Descripción */}
+                    {/* DescripciÃ³n */}
                     <td className="px-6 py-4 hidden md:table-cell">
                       <p className="text-sm text-gray-600 line-clamp-2 max-w-xs">
                         {categoria.descripcion}
@@ -559,10 +559,10 @@ const GestionCategorias = () => {
             <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
               <div>
                 <h3 className="text-lg font-bold text-gray-800">
-                  {modoEdicion ? 'Editar Categoría' : 'Nueva Categoría'}
+                  {modoEdicion ? 'Editar CategorÃ­a' : 'Nueva CategorÃ­a'}
                 </h3>
                 <p className="text-xs text-gray-500 mt-0.5">
-                  {modoEdicion ? 'Modifica los datos de la categoría' : 'Completa los datos para crear una nueva categoría'}
+                  {modoEdicion ? 'Modifica los datos de la categorÃ­a' : 'Completa los datos para crear una nueva categorÃ­a'}
                 </p>
               </div>
               <button
@@ -578,7 +578,7 @@ const GestionCategorias = () => {
               {/* Nombre */}
               <div>
                 <label className="block text-sm font-semibold text-gray-700 mb-1.5">
-                  Nombre de la categoría <span className="text-red-500">*</span>
+                  Nombre de la categorÃ­a <span className="text-red-500">*</span>
                 </label>
                 <input
                   type="text"
@@ -587,7 +587,7 @@ const GestionCategorias = () => {
                     setForm(prev => ({ ...prev, nombre: e.target.value }));
                     if (erroresForm.nombre) setErroresForm(prev => ({ ...prev, nombre: undefined }));
                   }}
-                  placeholder="Ej: Pasteles, Cheesecakes, Cafetería..."
+                  placeholder="Ej: Pasteles, Cheesecakes, CafeterÃ­a..."
                   className={`w-full px-4 py-2.5 border rounded-xl text-sm focus:outline-none transition-all ${
                     erroresForm.nombre
                       ? 'border-red-300 focus:border-red-500 focus:ring-1 focus:ring-red-500'
@@ -602,10 +602,10 @@ const GestionCategorias = () => {
                 )}
               </div>
 
-              {/* Descripción */}
+              {/* DescripciÃ³n */}
               <div>
                 <label className="block text-sm font-semibold text-gray-700 mb-1.5">
-                  Descripción <span className="text-red-500">*</span>
+                  DescripciÃ³n <span className="text-red-500">*</span>
                 </label>
                 <textarea
                   value={form.descripcion}
@@ -613,7 +613,7 @@ const GestionCategorias = () => {
                     setForm(prev => ({ ...prev, descripcion: e.target.value }));
                     if (erroresForm.descripcion) setErroresForm(prev => ({ ...prev, descripcion: undefined }));
                   }}
-                  placeholder="Describe brevemente esta categoría de productos..."
+                  placeholder="Describe brevemente esta categorÃ­a de productos..."
                   rows={3}
                   className={`w-full px-4 py-2.5 border rounded-xl text-sm focus:outline-none transition-all resize-none ${
                     erroresForm.descripcion
@@ -637,7 +637,7 @@ const GestionCategorias = () => {
               {/* Imagen */}
               <div>
                 <label className="block text-sm font-semibold text-gray-700 mb-1.5">
-                  Imagen de la categoría
+                  Imagen de la categorÃ­a
                 </label>
                 <div className="flex items-center gap-4">
                   {/* Preview */}
@@ -684,7 +684,7 @@ const GestionCategorias = () => {
                 {/* Orden */}
                 <div>
                   <label className="block text-sm font-semibold text-gray-700 mb-1.5">
-                    Orden de visualización
+                    Orden de visualizaciÃ³n
                   </label>
                   <input
                     type="number"
@@ -741,7 +741,7 @@ const GestionCategorias = () => {
                 className="flex items-center gap-2 px-5 py-2.5 text-sm font-medium text-white bg-pier-verde rounded-xl hover:bg-pier-verde-oscuro transition-all shadow-lg shadow-pier-verde/20"
               >
                 <Check size={16} />
-                {modoEdicion ? 'Guardar Cambios' : 'Crear Categoría'}
+                {modoEdicion ? 'Guardar Cambios' : 'Crear CategorÃ­a'}
               </button>
             </div>
           </div>
@@ -764,11 +764,11 @@ const GestionCategorias = () => {
             </div>
 
             <h3 className="text-lg font-bold text-gray-800 mb-2">
-              Eliminar categoría
+              Eliminar categorÃ­a
             </h3>
 
             <p className="text-sm text-gray-500 mb-1">
-              ¿Estás seguro de eliminar la categoría
+              Â¿EstÃ¡s seguro de eliminar la categorÃ­a
             </p>
             <p className="text-sm font-bold text-gray-800 mb-1">
               "{categoriaEliminar.nombre}"?
@@ -778,14 +778,14 @@ const GestionCategorias = () => {
               <div className="mt-3 p-3 bg-amber-50 rounded-xl border border-amber-100">
                 <p className="text-xs text-amber-700 flex items-center justify-center gap-1.5">
                   <AlertTriangle size={14} />
-                  Esta categoría tiene {categoriaEliminar.totalProductos} productos asociados.
+                  Esta categorÃ­a tiene {categoriaEliminar.totalProductos} productos asociados.
                   No se puede eliminar.
                 </p>
               </div>
             )}
 
             <p className="text-xs text-gray-400 mt-3">
-              Esta acción no se puede deshacer.
+              Esta acciÃ³n no se puede deshacer.
             </p>
 
             <div className="flex gap-3 mt-6">
@@ -815,7 +815,7 @@ const GestionCategorias = () => {
       {/* TOAST DE FEEDBACK                           */}
       {/* ============================================ */}
       {toast && (
-        <div className="fixed bottom-6 right-6 z-50 animate-in slide-in-from-bottom-5">
+        <div className="fixed bottom-6 right-6 z-50 animate-fade-in-up animate-in slide-in-from-bottom-5">
           <div className={`flex items-center gap-3 px-5 py-3 rounded-xl shadow-lg border ${
             toast.tipo === 'exito'
               ? 'bg-green-50 border-green-200 text-green-800'

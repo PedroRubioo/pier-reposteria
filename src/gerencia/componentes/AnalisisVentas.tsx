@@ -373,7 +373,7 @@ const AnalisisVentas = ({ productos }: Props) => {
               <div className="bg-gradient-to-br from-green-50 to-white rounded-xl border border-green-100 p-4">
                 <div className="flex items-center gap-2 mb-1"><Trophy size={14} className="text-green-600" /><span className="text-xs font-semibold text-green-700 uppercase">Dia con mayor venta</span></div>
                 <p className="text-2xl font-bold text-gray-800">{fmtFecha(data.dia_top.dia)}</p>
-                <p className="text-xs text-gray-500">{data.dia_top.pedidos} pedidos · {fmt(data.dia_top.ingresos)}</p>
+                <p className="text-xs text-gray-500">{data.dia_top.pedidos} pedidos Â· {fmt(data.dia_top.ingresos)}</p>
               </div>
             )}
             {diaSemanaTop && (
@@ -461,7 +461,7 @@ const AnalisisVentas = ({ productos }: Props) => {
               )}
             </div>
 
-            {/* Hora del día */}
+            {/* Hora del dÃ­a */}
             <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
               <h4 className="font-bold text-gray-800 mb-4 flex items-center gap-2">
                 <Clock size={16} className="text-amber-500" /> Pedidos por hora del dia
@@ -492,7 +492,7 @@ const AnalisisVentas = ({ productos }: Props) => {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {/* Distribución por categoría (donut) */}
+            {/* DistribuciÃ³n por categorÃ­a (donut) */}
             <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
               <h4 className="font-bold text-gray-800 mb-4">Distribucion por categoria</h4>
               {data.ventas_por_categoria.length === 0 ? (
@@ -598,7 +598,7 @@ const AnalisisVentas = ({ productos }: Props) => {
               <div className="flex flex-wrap gap-2">
                 {data.productos_sin_ventas.map(p => (
                   <span key={p.id} className="px-3 py-1 bg-white border border-red-200 rounded-full text-xs text-gray-700">
-                    {p.nombre} <span className="text-gray-400">· {p.categoria}</span>
+                    {p.nombre} <span className="text-gray-400">Â· {p.categoria}</span>
                   </span>
                 ))}
               </div>
@@ -609,7 +609,7 @@ const AnalisisVentas = ({ productos }: Props) => {
 
       {/* Toast */}
       {toast && (
-        <div className="fixed bottom-6 right-6 z-50">
+        <div className="fixed bottom-6 right-6 z-50 animate-fade-in-up">
           <div className={`flex items-center gap-3 px-5 py-3 rounded-xl shadow-lg border ${
             toast.tipo === 'exito' ? 'bg-green-50 border-green-200 text-green-800' : 'bg-red-50 border-red-200 text-red-800'
           }`}>
@@ -685,11 +685,11 @@ const Donut = ({ data, total }: { data: Array<{ label: string; value: number; co
   );
 };
 
-// ═══════════════════════════════════════════════════════════════════
-// SECCIÓN DE PREDICCIÓN (Modelo Exponencial dT/dt = KT)
-// Se muestra solo cuando el usuario selecciona un producto específico
-// Predice 3 meses usando la fórmula del backend (coincide con Excel)
-// ═══════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+// SECCIÃ“N DE PREDICCIÃ“N (Modelo Exponencial dT/dt = KT)
+// Se muestra solo cuando el usuario selecciona un producto especÃ­fico
+// Predice 3 meses usando la fÃ³rmula del backend (coincide con Excel)
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 interface PrediccionSectionProps {
   productoId: string;
   productoNombre: string;
@@ -734,7 +734,7 @@ const PrediccionSection = ({ productoId, productoNombre, prediccion, cargando, r
   const tendColor = tendencia === 'subiendo' ? 'text-green-600' : tendencia === 'bajando' ? 'text-red-500' : 'text-gray-500';
   const tendBg = tendencia === 'subiendo' ? 'bg-green-50' : tendencia === 'bajando' ? 'bg-red-50' : 'bg-gray-50';
 
-  // Encontrar T0 y Tf del histórico
+  // Encontrar T0 y Tf del histÃ³rico
   const T0 = ventas_total.find(v => v.unidades > 0);
   const Tf = ventas_total[ventas_total.length - 1];
 
@@ -744,7 +744,7 @@ const PrediccionSection = ({ productoId, productoNombre, prediccion, cargando, r
   const totalUnidadesGrande = ventas_grande.reduce((a, v) => a + v.unidades, 0);
   const totalIngresosPeriodo = ventas_total.reduce((a, v) => a + v.ingresos, 0);
 
-  // Combinar histórico + predicciones para la gráfica
+  // Combinar histÃ³rico + predicciones para la grÃ¡fica
   const todosLosMeses = [
     ...ventas_total.map(v => ({ ...v, esPred: false, unidades_pred: 0 })),
     ...mesesFuturo.map(m => ({
@@ -762,7 +762,7 @@ const PrediccionSection = ({ productoId, productoNombre, prediccion, cargando, r
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div className="flex items-center gap-2">
           <Sparkles size={18} className="text-indigo-500" />
-          <h4 className="font-bold text-gray-800">Modelo Predictivo — {productoNombre}</h4>
+          <h4 className="font-bold text-gray-800">Modelo Predictivo â€” {productoNombre}</h4>
         </div>
         <div className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold ${tendBg} ${tendColor}`}>
           <TendIcon size={14} />
@@ -775,7 +775,7 @@ const PrediccionSection = ({ productoId, productoNombre, prediccion, cargando, r
           <RefreshCw size={16} className="animate-spin text-blue-500" />
           <div>
             <p className="font-semibold">Actualizando prediccion automaticamente...</p>
-            <p className="text-xs text-blue-600">Intento {reintento} de 6 · esperando al servidor (~8s)</p>
+            <p className="text-xs text-blue-600">Intento {reintento} de 6 Â· esperando al servidor (~8s)</p>
           </div>
         </div>
       )}
@@ -789,7 +789,7 @@ const PrediccionSection = ({ productoId, productoNombre, prediccion, cargando, r
           </div>
           <p className="text-2xl font-bold text-gray-800">{totalUnidadesPeriodo}</p>
           {tiene_dos_precios && (
-            <p className="text-[10px] text-gray-500">Chico: {totalUnidadesChico} · Grande: {totalUnidadesGrande}</p>
+            <p className="text-[10px] text-gray-500">Chico: {totalUnidadesChico} Â· Grande: {totalUnidadesGrande}</p>
           )}
           <p className="text-[10px] text-gray-400 mt-1">Periodo seleccionado</p>
         </div>
@@ -807,7 +807,7 @@ const PrediccionSection = ({ productoId, productoNombre, prediccion, cargando, r
             <span className="text-[10px] font-bold text-blue-700 uppercase tracking-wide">Meses de datos</span>
           </div>
           <p className="text-2xl font-bold text-gray-800">{ventas_total.length}</p>
-          <p className="text-[10px] text-gray-400 mt-1">{T0?.mes_label ?? '—'} → {Tf?.mes_label ?? '—'}</p>
+          <p className="text-[10px] text-gray-400 mt-1">{T0?.mes_label ?? 'â€”'} â†’ {Tf?.mes_label ?? 'â€”'}</p>
         </div>
         <div className={`bg-white/70 backdrop-blur-sm rounded-xl p-4 border ${tendBg.replace('bg-', 'border-').replace('-50', '-100')}`}>
           <div className="flex items-center gap-2 mb-1">
@@ -833,7 +833,7 @@ const PrediccionSection = ({ productoId, productoNombre, prediccion, cargando, r
           <div className="text-center md:text-left">
             <p className="text-[11px] text-gray-500">Mes inicial</p>
             <p className="text-xl font-bold text-gray-800">{T0?.unidades ?? 0} <span className="text-xs font-normal text-gray-400">unidades</span></p>
-            <p className="text-[10px] text-gray-400 capitalize">{T0?.mes_label ?? '—'}</p>
+            <p className="text-[10px] text-gray-400 capitalize">{T0?.mes_label ?? 'â€”'}</p>
           </div>
           <div className="text-center">
             <div className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold ${tendBg} ${tendColor}`}>
@@ -844,7 +844,7 @@ const PrediccionSection = ({ productoId, productoNombre, prediccion, cargando, r
           <div className="text-center md:text-right">
             <p className="text-[11px] text-gray-500">Mes mas reciente</p>
             <p className="text-xl font-bold text-gray-800">{Tf?.unidades ?? 0} <span className="text-xs font-normal text-gray-400">unidades</span></p>
-            <p className="text-[10px] text-gray-400 capitalize">{Tf?.mes_label ?? '—'}</p>
+            <p className="text-[10px] text-gray-400 capitalize">{Tf?.mes_label ?? 'â€”'}</p>
           </div>
         </div>
       </div>
@@ -865,11 +865,11 @@ const PrediccionSection = ({ productoId, productoNombre, prediccion, cargando, r
           const shade = i === 0 ? 'from-indigo-600 to-purple-600' : i === 1 ? 'from-indigo-500 to-purple-500' : 'from-indigo-400 to-purple-400';
           return (
             <div key={m.mes} className={`bg-gradient-to-br ${shade} rounded-xl p-4 text-white shadow-md`}>
-              <p className="text-[10px] text-white/80 uppercase tracking-wide">Prediccion · Mes {m.offset}</p>
+              <p className="text-[10px] text-white/80 uppercase tracking-wide">Prediccion Â· Mes {m.offset}</p>
               <p className="text-xs capitalize font-semibold text-white/90">{m.mes_label}</p>
               <p className="text-3xl font-bold mt-1">{m.unidades} <span className="text-sm font-normal text-white/80">uds</span></p>
               {tiene_dos_precios && (
-                <p className="text-[10px] text-white/80 mt-1">Chico: {m.unidades_chico} · Grande: {m.unidades_grande}</p>
+                <p className="text-[10px] text-white/80 mt-1">Chico: {m.unidades_chico} Â· Grande: {m.unidades_grande}</p>
               )}
               <p className="text-[10px] text-white/80 mt-1">Ingreso estimado: {fmt(m.ingresos_estimados)}</p>
             </div>
@@ -878,7 +878,7 @@ const PrediccionSection = ({ productoId, productoNombre, prediccion, cargando, r
       </div>
       )}
 
-      {/* Gráfica histórico + predicción */}
+      {/* GrÃ¡fica histÃ³rico + predicciÃ³n */}
       <div className="bg-white rounded-xl p-4 border border-indigo-100">
         <div className="flex items-center gap-2 mb-3">
           <Activity size={14} className="text-indigo-500" />
@@ -910,7 +910,7 @@ const PrediccionSection = ({ productoId, productoNombre, prediccion, cargando, r
         </div>
       </div>
 
-      {/* Desglose por presentación si aplica */}
+      {/* Desglose por presentaciÃ³n si aplica */}
       {tiene_dos_precios && ventas_grande.length > 0 && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div className="bg-white/70 rounded-xl p-3 border border-purple-100">

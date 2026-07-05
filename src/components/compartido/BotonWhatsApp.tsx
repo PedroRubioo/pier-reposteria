@@ -7,13 +7,13 @@ interface BotonWhatsAppProps {
 }
 
 const BotonWhatsApp: React.FC<BotonWhatsAppProps> = ({ 
-  telefono = '527711234567', // Número de Pier Repostería
-  mensaje = '¡Hola! Me gustaría hacer un pedido en Pier Repostería 🍰' 
+  telefono = '527711234567', // NÃºmero de Pier ReposterÃ­a
+  mensaje = 'Â¡Hola! Me gustarÃ­a hacer un pedido en Pier ReposterÃ­a ðŸ°' 
 }) => {
   const [isHovered, setIsHovered] = useState(false);
   const [showTooltip, setShowTooltip] = useState(true);
 
-  // Ocultar tooltip después de 5 segundos
+  // Ocultar tooltip despuÃ©s de 5 segundos
   React.useEffect(() => {
     const timer = setTimeout(() => {
       setShowTooltip(false);
@@ -27,7 +27,7 @@ const BotonWhatsApp: React.FC<BotonWhatsAppProps> = ({
   };
 
   return (
-    <div className="fixed bottom-6 right-6 z-50 flex items-center gap-3">
+    <div className="fixed bottom-6 right-6 z-50 animate-fade-in-up flex items-center gap-3">
       {/* Tooltip */}
       {(showTooltip || isHovered) && (
         <div 
@@ -37,7 +37,7 @@ const BotonWhatsApp: React.FC<BotonWhatsAppProps> = ({
         >
           <div className="flex items-center gap-2">
             <p className="text-sm text-gray-700 font-medium whitespace-nowrap">
-              ¿Necesitas ayuda? 💬
+              Â¿Necesitas ayuda? ðŸ’¬
             </p>
             {showTooltip && (
               <button 
@@ -51,7 +51,7 @@ const BotonWhatsApp: React.FC<BotonWhatsAppProps> = ({
         </div>
       )}
 
-      {/* Botón WhatsApp */}
+      {/* BotÃ³n WhatsApp */}
       <button
         onClick={handleClick}
         onMouseEnter={() => setIsHovered(true)}

@@ -316,7 +316,7 @@ const ReportesAuditoria: React.FC = () => {
     cargarAuditoria();
   }, [cargarAuditoria]);
 
-  // Datos al momento: se refrescan solos sin recargar la página
+  // Datos al momento: se refrescan solos sin recargar la pÃ¡gina
   useAutoRefresh(() => {
     cargarDatosReportes(true);
     cargarAuditoria(true);
@@ -376,7 +376,7 @@ const ReportesAuditoria: React.FC = () => {
         <div className="flex items-center gap-1 bg-white border border-gray-200 rounded-xl p-1 w-fit">
           {(['trimestre', 'semestre', 'anual'] as const).map(p => (
             <button key={p} onClick={() => setPeriodo(p)} className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${periodo === p ? 'bg-[#2d1b4e] text-white' : 'text-gray-600 hover:bg-gray-100'}`}>
-              {p === 'trimestre' ? 'Trimestre' : p === 'semestre' ? 'Semestre' : 'Año'}
+              {p === 'trimestre' ? 'Trimestre' : p === 'semestre' ? 'Semestre' : 'AÃ±o'}
             </button>
           ))}
         </div>
@@ -490,7 +490,7 @@ const ReportesAuditoria: React.FC = () => {
       </>)}
 
       {toast && (
-        <div className="fixed bottom-6 right-6 z-50">
+        <div className="fixed bottom-6 right-6 z-50 animate-fade-in-up">
           <div className="flex items-center gap-3 px-5 py-3 rounded-xl shadow-lg border bg-green-50 border-green-200 text-green-800">
             <Download size={18} className="text-green-600" /><p className="text-sm font-medium">{toast}</p>
           </div>

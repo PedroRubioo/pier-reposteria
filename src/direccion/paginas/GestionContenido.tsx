@@ -15,7 +15,7 @@ const authHeaders = (): Record<string, string> => ({
   'Content-Type': 'application/json',
 });
 
-// ── Tipos ──────────────────────────────────────────────
+// â”€â”€ Tipos â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 type TabKey = 'contacto' | 'faq' | 'legales' | 'nosotros' | 'inicio' | 'personalizacion';
 
@@ -121,14 +121,14 @@ interface TabDef {
   icon: typeof Phone;
 }
 
-// ── Defaults ───────────────────────────────────────────
+// â”€â”€ Defaults â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 const DEFAULT_CONTACTO: ContactoData = {
   telefono: '',
   email: '',
   whatsapp: '',
   direccion: { calle: '', ciudad: '' },
-  horarios: [{ sucursal: 'Principal', horario: 'Lun-Sáb 9:00-20:00' }],
+  horarios: [{ sucursal: 'Principal', horario: 'Lun-SÃ¡b 9:00-20:00' }],
   redes_sociales: { facebook: '', instagram: '' },
 };
 
@@ -162,10 +162,10 @@ const TABS: TabDef[] = [
   { key: 'legales', label: 'Legales', icon: FileText },
   { key: 'nosotros', label: 'Nosotros', icon: Users },
   { key: 'inicio', label: 'Inicio', icon: Home },
-  { key: 'personalizacion', label: 'Personalización', icon: Palette },
+  { key: 'personalizacion', label: 'PersonalizaciÃ³n', icon: Palette },
 ];
 
-// ── Helpers ────────────────────────────────────────────
+// â”€â”€ Helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 const fetchSeccion = async (seccion: string): Promise<Record<string, unknown> | null> => {
   try {
@@ -194,7 +194,7 @@ const putClave = async (seccion: string, clave: string, valor: unknown): Promise
   }
 };
 
-// ── Componente ─────────────────────────────────────────
+// â”€â”€ Componente â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 const GestionContenido = () => {
   const [tab, setTab] = useState<TabKey>('contacto');
@@ -233,7 +233,7 @@ const GestionContenido = () => {
     setTimeout(() => setToast(null), 3000);
   }, []);
 
-  // ── Cargar seccin ──
+  // â”€â”€ Cargar seccin â”€â”€
 
   const cargarSeccion = useCallback(async (seccion: TabKey) => {
     if (loaded.has(seccion)) return;
@@ -295,7 +295,7 @@ const GestionContenido = () => {
               ? { ...prev.testimonios_config, ...(config.testimonios_config as Partial<TestimoniosConfig>) }
               : prev.testimonios_config,
           }));
-          // Cargar temporadas desde sección 'promociones'
+          // Cargar temporadas desde secciÃ³n 'promociones'
           fetchSeccion('promociones').then(promoConfig => {
             if (promoConfig && Array.isArray(promoConfig.temporadas)) {
               setTemporadas(promoConfig.temporadas as string[]);
@@ -314,7 +314,7 @@ const GestionContenido = () => {
     cargarSeccion(tab);
   }, [tab, cargarSeccion]);
 
-  // ── Guardar funciones ──
+  // â”€â”€ Guardar funciones â”€â”€
 
   const guardarContacto = async () => {
     setGuardando(true);
@@ -373,7 +373,7 @@ const GestionContenido = () => {
       const result = await putClave('nosotros', clave, valor);
       if (!result) ok = false;
     }
-    mostrarToast(ok ? 'Sección Nosotros guardada' : 'Error al guardar Nosotros', ok ? 'exito' : 'error');
+    mostrarToast(ok ? 'SecciÃ³n Nosotros guardada' : 'Error al guardar Nosotros', ok ? 'exito' : 'error');
     setGuardando(false);
   };
 
@@ -383,14 +383,14 @@ const GestionContenido = () => {
       { clave: 'hero', valor: inicio.hero },
       { clave: 'testimonios_config', valor: inicio.testimonios_config },
     ];
-    // Guardar temporadas en sección 'promociones'
+    // Guardar temporadas en secciÃ³n 'promociones'
     await putClave('promociones', 'temporadas', temporadas);
     let ok = true;
     for (const { clave, valor } of campos) {
       const result = await putClave('inicio', clave, valor);
       if (!result) ok = false;
     }
-    mostrarToast(ok ? 'Página de inicio guardada' : 'Error al guardar Inicio', ok ? 'exito' : 'error');
+    mostrarToast(ok ? 'PÃ¡gina de inicio guardada' : 'Error al guardar Inicio', ok ? 'exito' : 'error');
     setGuardando(false);
   };
 
@@ -404,10 +404,10 @@ const GestionContenido = () => {
     }
   };
 
-  // ── FAQ helpers ──
+  // â”€â”€ FAQ helpers â”€â”€
 
   const agregarPregunta = async () => {
-    if (!faqDraft.categoria.trim()) { mostrarToast('Selecciona una categoría', 'error'); return; }
+    if (!faqDraft.categoria.trim()) { mostrarToast('Selecciona una categorÃ­a', 'error'); return; }
     if (!faqDraft.pregunta.trim() || !faqDraft.respuesta.trim()) { mostrarToast('Pregunta y respuesta son requeridas', 'error'); return; }
     const nuevasPreguntas = [...faq.preguntas, { ...faqDraft }];
     setFaq({ preguntas: nuevasPreguntas });
@@ -437,7 +437,7 @@ const GestionContenido = () => {
 
   const categoriasUnicas = [...new Set([...faq.preguntas.map(p => p.categoria || 'General'), ...(faqDraft.categoria ? [faqDraft.categoria] : [])])];
 
-  // ── Render ──
+  // â”€â”€ Render â”€â”€
 
   if (cargando && !loaded.has(tab)) {
     return (
@@ -454,8 +454,8 @@ const GestionContenido = () => {
     <div className="space-y-6">
       {/* Header */}
       <div>
-        <h2 className="text-2xl font-bold text-gray-800">Gestión de Contenido</h2>
-        <p className="text-sm text-gray-500 mt-1">Administra el contenido dinámico del sitio público</p>
+        <h2 className="text-2xl font-bold text-gray-800">GestiÃ³n de Contenido</h2>
+        <p className="text-sm text-gray-500 mt-1">Administra el contenido dinÃ¡mico del sitio pÃºblico</p>
       </div>
 
       {/* Tabs */}
@@ -477,12 +477,12 @@ const GestionContenido = () => {
         })}
       </div>
 
-      {/* ════════ TAB: CONTACTO ════════ */}
+      {/* â•â•â•â•â•â•â•â• TAB: CONTACTO â•â•â•â•â•â•â•â• */}
       {tab === 'contacto' && (
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm">
           <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
             <h3 className="font-bold text-gray-800 flex items-center gap-2">
-              <Phone size={18} className="text-purple-600" /> Información de Contacto
+              <Phone size={18} className="text-purple-600" /> InformaciÃ³n de Contacto
             </h3>
             <button
               disabled={guardando}
@@ -497,7 +497,7 @@ const GestionContenido = () => {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
               <div>
                 <label className="flex items-center gap-1.5 text-sm font-semibold text-gray-700 mb-1.5">
-                  <Phone size={14} className="text-gray-400" /> Teléfono
+                  <Phone size={14} className="text-gray-400" /> TelÃ©fono
                 </label>
                 <input
                   type="text"
@@ -533,10 +533,10 @@ const GestionContenido = () => {
               </div>
             </div>
 
-            {/* Dirección */}
+            {/* DirecciÃ³n */}
             <div>
               <h4 className="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-1.5">
-                <MapPin size={14} className="text-gray-400" /> Dirección
+                <MapPin size={14} className="text-gray-400" /> DirecciÃ³n
               </h4>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
@@ -572,14 +572,14 @@ const GestionContenido = () => {
                   onClick={() => setContacto(p => ({ ...p, horarios: [...p.horarios, { sucursal: '', horario: '', descripcion: '', es_tarjeta: false, color: 'arena' }] }))}
                   className="flex items-center gap-1 text-xs font-medium text-purple-600 hover:bg-purple-50 px-3 py-1.5 rounded-lg"
                 >
-                  <Plus size={14} /> Agregar sucursal al pie de página
+                  <Plus size={14} /> Agregar sucursal al pie de pÃ¡gina
                 </button>
               </div>
-              <p className="text-[11px] text-gray-400 mb-2">Las primeras 2 se muestran como tarjetas en la página de Contacto (no se pueden eliminar). Las demás solo aparecen en el pie de página.</p>
+              <p className="text-[11px] text-gray-400 mb-2">Las primeras 2 se muestran como tarjetas en la pÃ¡gina de Contacto (no se pueden eliminar). Las demÃ¡s solo aparecen en el pie de pÃ¡gina.</p>
               <div className="space-y-3">
                 {contacto.horarios.map((h, i) => (
                   <div key={i} className={`p-3 rounded-xl border ${i < 2 ? 'bg-purple-50/50 border-purple-200' : 'bg-gray-50 border-gray-200'}`}>
-                    {i < 2 && <p className="text-[10px] font-semibold text-purple-600 mb-2">Tarjeta {i + 1} ({i === 0 ? 'color arena' : 'color verde oliva'}) — visible en página de Contacto</p>}
+                    {i < 2 && <p className="text-[10px] font-semibold text-purple-600 mb-2">Tarjeta {i + 1} ({i === 0 ? 'color arena' : 'color verde oliva'}) â€” visible en pÃ¡gina de Contacto</p>}
                     <div className="flex items-center gap-3 mb-2">
                       <input
                         type="text"
@@ -599,7 +599,7 @@ const GestionContenido = () => {
                           horarios: p.horarios.map((x, j) => j === i ? { ...x, horario: e.target.value } : x),
                         }))}
                         className="flex-1 px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-purple-500"
-                        placeholder="Lun-Sáb 9:00-20:00"
+                        placeholder="Lun-SÃ¡b 9:00-20:00"
                       />
                       {i >= 2 && (
                         <button
@@ -620,7 +620,7 @@ const GestionContenido = () => {
                             horarios: p.horarios.map((x, j) => j === i ? { ...x, descripcion: e.target.value } : x),
                           }))}
                           className="flex-1 px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-purple-500"
-                          placeholder="Descripción (ej: Especializada en pasteles)"
+                          placeholder="DescripciÃ³n (ej: Especializada en pasteles)"
                         />
                       )}
                     </div>
@@ -661,7 +661,7 @@ const GestionContenido = () => {
         </div>
       )}
 
-      {/* ════════ TAB: FAQ ════════ */}
+      {/* â•â•â•â•â•â•â•â• TAB: FAQ â•â•â•â•â•â•â•â• */}
       {tab === 'faq' && (
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm">
           <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
@@ -707,7 +707,7 @@ const GestionContenido = () => {
                               setFaqNuevaCatInput('');
                             }
                           }}
-                          placeholder="Nombre de la categoría..."
+                          placeholder="Nombre de la categorÃ­a..."
                           autoFocus
                           className="flex-1 px-3 py-2 border border-purple-300 rounded-lg text-sm focus:outline-none focus:border-purple-500"
                         />
@@ -737,7 +737,7 @@ const GestionContenido = () => {
                           onChange={e => setFaqDraft(p => ({ ...p, categoria: e.target.value }))}
                           className="flex-1 px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-purple-500 cursor-pointer"
                         >
-                          <option value="">Seleccionar categoría</option>
+                          <option value="">Seleccionar categorÃ­a</option>
                           {categoriasUnicas.map(c => <option key={c} value={c}>{c}</option>)}
                         </select>
                         <button
@@ -828,7 +828,7 @@ const GestionContenido = () => {
         </div>
       )}
 
-      {/* ════════ TAB: LEGALES ════════ */}
+      {/* â•â•â•â•â•â•â•â• TAB: LEGALES â•â•â•â•â•â•â•â• */}
       {tab === 'legales' && (
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm">
           <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
@@ -845,35 +845,35 @@ const GestionContenido = () => {
           </div>
           <div className="p-6 space-y-6">
             <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-1.5">Política de Privacidad</label>
+              <label className="block text-sm font-semibold text-gray-700 mb-1.5">PolÃ­tica de Privacidad</label>
               <textarea
                 value={legales.privacidad}
                 onChange={e => setLegales(p => ({ ...p, privacidad: e.target.value }))}
                 rows={8}
                 className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500 resize-none font-mono"
-                placeholder="Contenido de la política de privacidad..."
+                placeholder="Contenido de la polÃ­tica de privacidad..."
               />
               <p className="text-xs text-gray-400 mt-1">{legales.privacidad.length} caracteres</p>
             </div>
             <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-1.5">Términos y Condiciones</label>
+              <label className="block text-sm font-semibold text-gray-700 mb-1.5">TÃ©rminos y Condiciones</label>
               <textarea
                 value={legales.terminos}
                 onChange={e => setLegales(p => ({ ...p, terminos: e.target.value }))}
                 rows={8}
                 className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500 resize-none font-mono"
-                placeholder="Contenido de términos y condiciones..."
+                placeholder="Contenido de tÃ©rminos y condiciones..."
               />
               <p className="text-xs text-gray-400 mt-1">{legales.terminos.length} caracteres</p>
             </div>
             <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-1.5">Política de Reembolsos</label>
+              <label className="block text-sm font-semibold text-gray-700 mb-1.5">PolÃ­tica de Reembolsos</label>
               <textarea
                 value={legales.reembolsos}
                 onChange={e => setLegales(p => ({ ...p, reembolsos: e.target.value }))}
                 rows={8}
                 className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500 resize-none font-mono"
-                placeholder="Contenido de la política de reembolsos..."
+                placeholder="Contenido de la polÃ­tica de reembolsos..."
               />
               <p className="text-xs text-gray-400 mt-1">{legales.reembolsos.length} caracteres</p>
             </div>
@@ -881,7 +881,7 @@ const GestionContenido = () => {
         </div>
       )}
 
-      {/* ════════ TAB: NOSOTROS ════════ */}
+      {/* â•â•â•â•â•â•â•â• TAB: NOSOTROS â•â•â•â•â•â•â•â• */}
       {tab === 'nosotros' && (
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm">
           <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
@@ -902,7 +902,7 @@ const GestionContenido = () => {
               <h4 className="text-sm font-semibold text-gray-700 mb-3">Historia</h4>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-3">
                 <div>
-                  <label className="block text-xs text-gray-500 mb-1">Título</label>
+                  <label className="block text-xs text-gray-500 mb-1">TÃ­tulo</label>
                   <input
                     type="text"
                     value={nosotros.historia.titulo}
@@ -912,7 +912,7 @@ const GestionContenido = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-gray-500 mb-1">Año de fundación</label>
+                  <label className="block text-xs text-gray-500 mb-1">AÃ±o de fundaciÃ³n</label>
                   <input
                     type="text"
                     value={nosotros.historia.fundacion}
@@ -929,20 +929,20 @@ const GestionContenido = () => {
                   onChange={e => setNosotros(p => ({ ...p, historia: { ...p.historia, contenido: e.target.value } }))}
                   rows={5}
                   className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500 resize-none"
-                  placeholder="La historia de Pier Repostería..."
+                  placeholder="La historia de Pier ReposterÃ­a..."
                 />
               </div>
             </div>
 
-            {/* Misión */}
+            {/* MisiÃ³n */}
             <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-1.5">Misión</label>
+              <label className="block text-sm font-semibold text-gray-700 mb-1.5">MisiÃ³n</label>
               <textarea
                 value={nosotros.mision}
                 onChange={e => setNosotros(p => ({ ...p, mision: e.target.value }))}
                 rows={4}
                 className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500 resize-none"
-                placeholder="Nuestra misión es..."
+                placeholder="Nuestra misiÃ³n es..."
               />
             </div>
 
@@ -993,11 +993,11 @@ const GestionContenido = () => {
               </div>
             </div>
 
-            {/* Estadísticas */}
+            {/* EstadÃ­sticas */}
             <div>
               <div className="flex items-center justify-between mb-3">
                 <h4 className="text-sm font-semibold text-gray-700 flex items-center gap-1.5">
-                  <BarChart3 size={14} className="text-gray-400" /> Estadísticas
+                  <BarChart3 size={14} className="text-gray-400" /> EstadÃ­sticas
                 </h4>
                 <button
                   onClick={async () => {
@@ -1007,18 +1007,18 @@ const GestionContenido = () => {
                   }}
                   className="flex items-center gap-1 text-xs font-medium text-purple-600 hover:bg-purple-50 px-3 py-1.5 rounded-lg"
                 >
-                  <Plus size={14} /> Agregar estadística
+                  <Plus size={14} /> Agregar estadÃ­stica
                 </button>
               </div>
               {nosotros.estadisticas.length === 0 && (
-                <p className="text-xs text-gray-400 mb-2">No hay estadísticas. Agrega datos como "15+" / "Años de Experiencia".</p>
+                <p className="text-xs text-gray-400 mb-2">No hay estadÃ­sticas. Agrega datos como "15+" / "AÃ±os de Experiencia".</p>
               )}
               <div className="space-y-3">
                 {nosotros.estadisticas.map((est, i) => (
                   <div key={i} className="flex items-center gap-3 p-3 bg-gray-50 rounded-xl border border-gray-100">
                     <div className="flex-1 grid grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-xs text-gray-500 mb-1">Número</label>
+                        <label className="block text-xs text-gray-500 mb-1">NÃºmero</label>
                         <input
                           type="text"
                           value={est.numero}
@@ -1065,7 +1065,7 @@ const GestionContenido = () => {
             <div>
               <div className="flex items-center justify-between mb-3">
                 <h4 className="text-sm font-semibold text-gray-700 flex items-center gap-1.5">
-                  <Calendar size={14} className="text-gray-400" /> Línea de Tiempo
+                  <Calendar size={14} className="text-gray-400" /> LÃ­nea de Tiempo
                 </h4>
                 <button
                   onClick={async () => {
@@ -1079,7 +1079,7 @@ const GestionContenido = () => {
                 </button>
               </div>
               {nosotros.timeline.length === 0 && (
-                <p className="text-xs text-gray-400 mb-2">No hay eventos en la línea de tiempo.</p>
+                <p className="text-xs text-gray-400 mb-2">No hay eventos en la lÃ­nea de tiempo.</p>
               )}
               <div className="space-y-3">
                 {nosotros.timeline.map((item, i) => (
@@ -1088,7 +1088,7 @@ const GestionContenido = () => {
                       <div className="flex-1 space-y-3">
                         <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
                           <div>
-                            <label className="block text-xs text-gray-500 mb-1">Año</label>
+                            <label className="block text-xs text-gray-500 mb-1">AÃ±o</label>
                             <input
                               type="text"
                               value={item.year}
@@ -1102,7 +1102,7 @@ const GestionContenido = () => {
                             />
                           </div>
                           <div className="md:col-span-3">
-                            <label className="block text-xs text-gray-500 mb-1">Título</label>
+                            <label className="block text-xs text-gray-500 mb-1">TÃ­tulo</label>
                             <input
                               type="text"
                               value={item.title}
@@ -1117,7 +1117,7 @@ const GestionContenido = () => {
                           </div>
                         </div>
                         <div>
-                          <label className="block text-xs text-gray-500 mb-1">Descripción</label>
+                          <label className="block text-xs text-gray-500 mb-1">DescripciÃ³n</label>
                           <textarea
                             value={item.description}
                             onChange={e => {
@@ -1127,7 +1127,7 @@ const GestionContenido = () => {
                             onBlur={async () => { await putClave('nosotros', 'timeline', nosotros.timeline); }}
                             rows={2}
                             className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-purple-500 resize-none"
-                            placeholder="Descripción del evento..."
+                            placeholder="DescripciÃ³n del evento..."
                           />
                         </div>
                       </div>
@@ -1210,7 +1210,7 @@ const GestionContenido = () => {
                               }}
                               onBlur={async () => { await putClave('nosotros', 'equipo', nosotros.equipo); }}
                               className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-purple-500"
-                              placeholder="👩‍🍳"
+                              placeholder="ðŸ‘©â€ðŸ³"
                             />
                           </div>
                           <div>
@@ -1224,7 +1224,7 @@ const GestionContenido = () => {
                               }}
                               onBlur={async () => { await putClave('nosotros', 'equipo', nosotros.equipo); }}
                               className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-purple-500"
-                              placeholder="María González"
+                              placeholder="MarÃ­a GonzÃ¡lez"
                             />
                           </div>
                           <div className="md:col-span-2">
@@ -1243,7 +1243,7 @@ const GestionContenido = () => {
                           </div>
                         </div>
                         <div>
-                          <label className="block text-xs text-gray-500 mb-1">Descripción</label>
+                          <label className="block text-xs text-gray-500 mb-1">DescripciÃ³n</label>
                           <textarea
                             value={miembro.description}
                             onChange={e => {
@@ -1253,7 +1253,7 @@ const GestionContenido = () => {
                             onBlur={async () => { await putClave('nosotros', 'equipo', nosotros.equipo); }}
                             rows={2}
                             className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-purple-500 resize-none"
-                            placeholder="Descripción del miembro..."
+                            placeholder="DescripciÃ³n del miembro..."
                           />
                         </div>
                       </div>
@@ -1276,12 +1276,12 @@ const GestionContenido = () => {
         </div>
       )}
 
-      {/* ════════ TAB: INICIO ════════ */}
+      {/* â•â•â•â•â•â•â•â• TAB: INICIO â•â•â•â•â•â•â•â• */}
       {tab === 'inicio' && (
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm">
           <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
             <h3 className="font-bold text-gray-800 flex items-center gap-2">
-              <Home size={18} className="text-purple-600" /> Página de Inicio
+              <Home size={18} className="text-purple-600" /> PÃ¡gina de Inicio
             </h3>
             <button
               disabled={guardando}
@@ -1294,10 +1294,10 @@ const GestionContenido = () => {
           <div className="p-6 space-y-6">
             {/* Hero */}
             <div>
-              <h4 className="text-sm font-semibold text-gray-700 mb-3">Sección Hero</h4>
+              <h4 className="text-sm font-semibold text-gray-700 mb-3">SecciÃ³n Hero</h4>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs text-gray-500 mb-1">Título principal</label>
+                  <label className="block text-xs text-gray-500 mb-1">TÃ­tulo principal</label>
                   <input
                     type="text"
                     value={inicio.hero.titulo}
@@ -1307,13 +1307,13 @@ const GestionContenido = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-gray-500 mb-1">Subtítulo</label>
+                  <label className="block text-xs text-gray-500 mb-1">SubtÃ­tulo</label>
                   <input
                     type="text"
                     value={inicio.hero.subtitulo}
                     onChange={e => setInicio(p => ({ ...p, hero: { ...p.hero, subtitulo: e.target.value } }))}
                     className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500"
-                    placeholder="Repostería artesanal en Huejutla"
+                    placeholder="ReposterÃ­a artesanal en Huejutla"
                   />
                 </div>
               </div>
@@ -1321,7 +1321,7 @@ const GestionContenido = () => {
 
             {/* Testimonios Config */}
             <div>
-              <h4 className="text-sm font-semibold text-gray-700 mb-3">Configuración de Testimonios</h4>
+              <h4 className="text-sm font-semibold text-gray-700 mb-3">ConfiguraciÃ³n de Testimonios</h4>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs text-gray-500 mb-1">Cantidad a mostrar</label>
@@ -1338,7 +1338,7 @@ const GestionContenido = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-gray-500 mb-1">Estrellas mínimas</label>
+                  <label className="block text-xs text-gray-500 mb-1">Estrellas mÃ­nimas</label>
                   <input
                     type="number"
                     min={1}
@@ -1350,7 +1350,7 @@ const GestionContenido = () => {
                     }))}
                     className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500"
                   />
-                  <p className="text-xs text-gray-400 mt-1">Solo se mostrarán testimonios con al menos esta calificación</p>
+                  <p className="text-xs text-gray-400 mt-1">Solo se mostrarÃ¡n testimonios con al menos esta calificaciÃ³n</p>
                 </div>
               </div>
             </div>
@@ -1358,7 +1358,7 @@ const GestionContenido = () => {
             {/* Temporadas de Promociones */}
             <div>
               <h4 className="text-sm font-semibold text-gray-700 mb-3">Temporadas para Promociones</h4>
-              <p className="text-xs text-gray-400 mb-3">Las estacionales (Primavera, Verano, Otoño, Invierno) agregan el año actual automáticamente. Las demás se muestran tal cual.</p>
+              <p className="text-xs text-gray-400 mb-3">Las estacionales (Primavera, Verano, OtoÃ±o, Invierno) agregan el aÃ±o actual automÃ¡ticamente. Las demÃ¡s se muestran tal cual.</p>
               <div className="flex flex-wrap gap-2 mb-3">
                 {temporadas.map((t, i) => (
                   <div key={i} className="group flex items-center gap-1 bg-gray-100 px-3 py-1.5 rounded-lg text-sm">
@@ -1398,14 +1398,14 @@ const GestionContenido = () => {
         </div>
       )}
 
-      {/* ═══ PERSONALIZACIÓN ═══ */}
+      {/* â•â•â• PERSONALIZACIÃ“N â•â•â• */}
       {tab === 'personalizacion' && (
         <PersonalizacionSitio />
       )}
 
       {/* Toast */}
       {toast && (
-        <div className="fixed bottom-6 right-6 z-50">
+        <div className="fixed bottom-6 right-6 z-50 animate-fade-in-up">
           <div className={`flex items-center gap-3 px-5 py-3 rounded-xl shadow-lg border ${
             toast.tipo === 'exito'
               ? 'bg-green-50 border-green-200 text-green-800'

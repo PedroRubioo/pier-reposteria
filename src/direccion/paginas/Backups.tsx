@@ -9,7 +9,7 @@ interface Backup {
   id: number;
   nombre: string;
   creado: string;
-  tamaño: string;
+  tamaÃ±o: string;
   url: string;
 }
 
@@ -21,25 +21,25 @@ interface Tabla {
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
 export default function Backups() {
-  // ── Estado general ──
+  // â”€â”€ Estado general â”€â”€
   const [toast, setToast] = useState<{ msg: string; tipo: 'exito' | 'error' } | null>(null);
   const [seccionAbierta, setSeccionAbierta] = useState<'backups' | 'copias' | 'restaurar'>('backups');
 
-  // ── Backups automáticos ──
+  // â”€â”€ Backups automÃ¡ticos â”€â”€
   const [backups, setBackups] = useState<Backup[]>([]);
   const [cargando, setCargando] = useState(false);
   const [cargado, setCargado] = useState(false);
   const [eliminando, setEliminando] = useState<number | null>(null);
   const [confirmarEliminar, setConfirmarEliminar] = useState<number | null>(null);
 
-  // ── Copia de seguridad manual ──
+  // â”€â”€ Copia de seguridad manual â”€â”€
   const [generando, setGenerando] = useState(false);
   const [tablas, setTablas] = useState<Tabla[]>([]);
   const [tablasSeleccionadas, setTablasSeleccionadas] = useState<string[]>([]);
   const [cargandoTablas, setCargandoTablas] = useState(false);
   const [generandoSelectivo, setGenerandoSelectivo] = useState(false);
 
-  // ── Restaurar ──
+  // â”€â”€ Restaurar â”€â”€
   const [archivoSQL, setArchivoSQL] = useState<string>('');
   const [nombreArchivo, setNombreArchivo] = useState('');
   const [restaurando, setRestaurando] = useState(false);
@@ -57,7 +57,7 @@ export default function Backups() {
     'Content-Type': 'application/json'
   });
 
-  // ── BACKUPS AUTOMÁTICOS ──
+  // â”€â”€ BACKUPS AUTOMÃTICOS â”€â”€
   const cargarBackups = async () => {
     setCargando(true);
     try {
@@ -114,7 +114,7 @@ export default function Backups() {
     }
   };
 
-  // ── GENERAR RESPALDO MANUAL ──
+  // â”€â”€ GENERAR RESPALDO MANUAL â”€â”€
   const generarRespaldo = async () => {
     setGenerando(true);
     try {
@@ -136,7 +136,7 @@ export default function Backups() {
     }
   };
 
-  // ── TABLAS PARA BACKUP SELECTIVO ──
+  // â”€â”€ TABLAS PARA BACKUP SELECTIVO â”€â”€
   const cargarTablas = async () => {
     setCargandoTablas(true);
     try {
@@ -192,7 +192,7 @@ export default function Backups() {
     }
   };
 
-  // ── RESTAURAR ──
+  // â”€â”€ RESTAURAR â”€â”€
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -235,12 +235,12 @@ export default function Backups() {
     }
   };
 
-  // Cargar tablas cuando se abre la sección de copias
+  // Cargar tablas cuando se abre la secciÃ³n de copias
   useEffect(() => {
     if (seccionAbierta === 'copias' && tablas.length === 0) cargarTablas();
   }, [seccionAbierta]);
 
-  // ── RENDER ──
+  // â”€â”€ RENDER â”€â”€
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -252,7 +252,7 @@ export default function Backups() {
             </div>
             Respaldo de Base de Datos
           </h2>
-          <p className="text-sm text-gray-500 mt-1">Gestión completa de copias de seguridad y restauración</p>
+          <p className="text-sm text-gray-500 mt-1">GestiÃ³n completa de copias de seguridad y restauraciÃ³n</p>
         </div>
       </div>
 
@@ -276,7 +276,7 @@ export default function Backups() {
             </div>
             <div>
               <p className="text-2xl font-bold text-gray-800">Diario</p>
-              <p className="text-xs text-gray-500">Frecuencia automática</p>
+              <p className="text-xs text-gray-500">Frecuencia automÃ¡tica</p>
             </div>
           </div>
         </div>
@@ -286,16 +286,16 @@ export default function Backups() {
               <Shield size={20} className="text-green-500" />
             </div>
             <div>
-              <p className="text-2xl font-bold text-gray-800">7 días</p>
-              <p className="text-xs text-gray-500">Retención</p>
+              <p className="text-2xl font-bold text-gray-800">7 dÃ­as</p>
+              <p className="text-xs text-gray-500">RetenciÃ³n</p>
             </div>
           </div>
         </div>
       </div>
 
-      {/* ══════════════════════════════════════════ */}
-      {/* SECCIÓN 1: BACKUPS AUTOMÁTICOS            */}
-      {/* ══════════════════════════════════════════ */}
+      {/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */}
+      {/* SECCIÃ“N 1: BACKUPS AUTOMÃTICOS            */}
+      {/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */}
       <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
         <button
           onClick={() => setSeccionAbierta(seccionAbierta === 'backups' ? 'backups' : 'backups')}
@@ -306,8 +306,8 @@ export default function Backups() {
               <RefreshCw size={16} className="text-purple-600" />
             </div>
             <div className="text-left">
-              <h3 className="font-bold text-gray-800">Backups Automáticos</h3>
-              <p className="text-xs text-gray-500">GitHub Actions — generados diariamente vía pg_dump</p>
+              <h3 className="font-bold text-gray-800">Backups AutomÃ¡ticos</h3>
+              <p className="text-xs text-gray-500">GitHub Actions â€” generados diariamente vÃ­a pg_dump</p>
             </div>
           </div>
           <div className="flex items-center gap-3">
@@ -332,7 +332,7 @@ export default function Backups() {
                   <tr>
                     <th className="text-left px-6 py-3 text-xs font-semibold text-gray-500 uppercase">Nombre</th>
                     <th className="text-left px-6 py-3 text-xs font-semibold text-gray-500 uppercase">Fecha</th>
-                    <th className="text-left px-6 py-3 text-xs font-semibold text-gray-500 uppercase">Tamaño</th>
+                    <th className="text-left px-6 py-3 text-xs font-semibold text-gray-500 uppercase">TamaÃ±o</th>
                     <th className="text-right px-6 py-3 text-xs font-semibold text-gray-500 uppercase">Acciones</th>
                   </tr>
                 </thead>
@@ -347,7 +347,7 @@ export default function Backups() {
                       </td>
                       <td className="px-6 py-3 text-sm text-gray-600">{b.creado}</td>
                       <td className="px-6 py-3">
-                        <span className="text-xs font-medium bg-gray-100 px-2 py-1 rounded-lg text-gray-700">{b.tamaño}</span>
+                        <span className="text-xs font-medium bg-gray-100 px-2 py-1 rounded-lg text-gray-700">{b.tamaÃ±o}</span>
                       </td>
                       <td className="px-6 py-3">
                         <div className="flex items-center justify-end gap-2">
@@ -356,9 +356,9 @@ export default function Backups() {
                           </button>
                           {confirmarEliminar === b.id ? (
                             <div className="flex items-center gap-1">
-                              <span className="text-xs text-red-600">¿Seguro?</span>
+                              <span className="text-xs text-red-600">Â¿Seguro?</span>
                               <button onClick={() => eliminarBackup(b)} disabled={eliminando === b.id} className="px-2 py-1.5 text-xs font-medium text-white bg-red-500 rounded-lg hover:bg-red-600 disabled:opacity-50">
-                                {eliminando === b.id ? <RefreshCw size={12} className="animate-spin" /> : 'Sí'}
+                                {eliminando === b.id ? <RefreshCw size={12} className="animate-spin" /> : 'SÃ­'}
                               </button>
                               <button onClick={() => setConfirmarEliminar(null)} className="px-2 py-1.5 text-xs text-gray-600 bg-gray-100 rounded-lg hover:bg-gray-200">No</button>
                             </div>
@@ -376,7 +376,7 @@ export default function Backups() {
             </div>
             <div className="px-6 py-3 bg-gray-50/50 border-t border-gray-100">
               <p className="text-xs text-gray-500 flex items-center gap-1.5">
-                <Clock size={12} /> Backup diario a las 12:00 AM (México). Retención: 7 días.
+                <Clock size={12} /> Backup diario a las 12:00 AM (MÃ©xico). RetenciÃ³n: 7 dÃ­as.
               </p>
             </div>
           </div>
@@ -390,9 +390,9 @@ export default function Backups() {
         )}
       </div>
 
-      {/* ══════════════════════════════════════════ */}
-      {/* SECCIÓN 2: COPIAS DE SEGURIDAD MANUAL     */}
-      {/* ══════════════════════════════════════════ */}
+      {/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */}
+      {/* SECCIÃ“N 2: COPIAS DE SEGURIDAD MANUAL     */}
+      {/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */}
       <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
         <button
           onClick={() => setSeccionAbierta(seccionAbierta === 'copias' ? 'backups' : 'copias')}
@@ -404,7 +404,7 @@ export default function Backups() {
             </div>
             <div className="text-left">
               <h3 className="font-bold text-gray-800">Copias de Seguridad</h3>
-              <p className="text-xs text-gray-500">Generar respaldo completo o seleccionar tablas específicas</p>
+              <p className="text-xs text-gray-500">Generar respaldo completo o seleccionar tablas especÃ­ficas</p>
             </div>
           </div>
           {seccionAbierta === 'copias' ? <ChevronUp size={18} className="text-gray-400" /> : <ChevronDown size={18} className="text-gray-400" />}
@@ -416,7 +416,7 @@ export default function Backups() {
             <div className="flex items-center justify-between p-4 bg-purple-50/50 rounded-xl border border-purple-100">
               <div>
                 <h4 className="font-semibold text-gray-800">Respaldo completo</h4>
-                <p className="text-xs text-gray-500 mt-0.5">Ejecuta pg_dump contra Neon vía GitHub Actions (21 tablas, 3 esquemas)</p>
+                <p className="text-xs text-gray-500 mt-0.5">Ejecuta pg_dump contra Neon vÃ­a GitHub Actions (21 tablas, 3 esquemas)</p>
               </div>
               <button
                 onClick={generarRespaldo}
@@ -497,9 +497,9 @@ export default function Backups() {
         )}
       </div>
 
-      {/* ══════════════════════════════════════════ */}
-      {/* SECCIÓN 3: RESTAURAR                      */}
-      {/* ══════════════════════════════════════════ */}
+      {/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */}
+      {/* SECCIÃ“N 3: RESTAURAR                      */}
+      {/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */}
       <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
         <button
           onClick={() => setSeccionAbierta(seccionAbierta === 'restaurar' ? 'backups' : 'restaurar')}
@@ -523,9 +523,9 @@ export default function Backups() {
             <div className="flex items-start gap-3 p-4 bg-amber-50 border border-amber-200 rounded-xl">
               <AlertTriangle size={18} className="text-amber-600 flex-shrink-0 mt-0.5" />
               <div>
-                <p className="text-sm font-semibold text-amber-800">Precaución</p>
+                <p className="text-sm font-semibold text-amber-800">PrecauciÃ³n</p>
                 <p className="text-xs text-amber-700 mt-0.5">
-                  La restauración ejecuta SQL directamente en la base de datos de producción. Se recomienda generar un backup antes de restaurar. No se permiten comandos DROP DATABASE ni DROP SCHEMA.
+                  La restauraciÃ³n ejecuta SQL directamente en la base de datos de producciÃ³n. Se recomienda generar un backup antes de restaurar. No se permiten comandos DROP DATABASE ni DROP SCHEMA.
                 </p>
               </div>
             </div>
@@ -541,19 +541,19 @@ export default function Backups() {
                     <Check size={24} className="text-green-600" />
                   </div>
                   <p className="text-sm font-semibold text-green-700">{nombreArchivo}</p>
-                  <p className="text-xs text-green-600 mt-1">{(archivoSQL.length / 1024).toFixed(1)} KB — Listo para restaurar</p>
+                  <p className="text-xs text-green-600 mt-1">{(archivoSQL.length / 1024).toFixed(1)} KB â€” Listo para restaurar</p>
                   <p className="text-xs text-gray-400 mt-2">Clic para cambiar archivo</p>
                 </>
               ) : (
                 <>
                   <Upload size={32} className="mx-auto text-gray-400 mb-2" />
-                  <p className="text-sm font-medium text-gray-600">Arrastra un archivo .sql aquí</p>
+                  <p className="text-sm font-medium text-gray-600">Arrastra un archivo .sql aquÃ­</p>
                   <p className="text-xs text-gray-400 mt-1">o haz clic para buscar</p>
                 </>
               )}
             </label>
 
-            {/* Botón restaurar */}
+            {/* BotÃ³n restaurar */}
             {nombreArchivo && (
               <div className="flex items-center justify-between pt-2">
                 <button
@@ -565,14 +565,14 @@ export default function Backups() {
 
                 {confirmarRestaurar ? (
                   <div className="flex items-center gap-2">
-                    <span className="text-sm text-red-600 font-medium">¿Estás seguro?</span>
+                    <span className="text-sm text-red-600 font-medium">Â¿EstÃ¡s seguro?</span>
                     <button
                       onClick={restaurarBackup}
                       disabled={restaurando}
                       className="flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-white bg-red-500 rounded-xl hover:bg-red-600 disabled:opacity-50"
                     >
                       {restaurando ? <RefreshCw size={14} className="animate-spin" /> : <Check size={14} />}
-                      {restaurando ? 'Restaurando...' : 'Sí, restaurar'}
+                      {restaurando ? 'Restaurando...' : 'SÃ­, restaurar'}
                     </button>
                     <button
                       onClick={() => setConfirmarRestaurar(false)}

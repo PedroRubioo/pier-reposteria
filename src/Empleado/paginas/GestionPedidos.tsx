@@ -33,7 +33,7 @@ interface Repartidor {
 
 const ESTADOS = [
   { value: 'pendiente', label: 'Pendiente', color: 'bg-yellow-50 text-yellow-700', dot: 'bg-yellow-500' },
-  { value: 'en_preparacion', label: 'En preparación', color: 'bg-blue-50 text-blue-700', dot: 'bg-blue-500' },
+  { value: 'en_preparacion', label: 'En preparaciÃ³n', color: 'bg-blue-50 text-blue-700', dot: 'bg-blue-500' },
   { value: 'listo', label: 'Listo', color: 'bg-green-50 text-green-700', dot: 'bg-green-500' },
   { value: 'asignado', label: 'Asignado a repartidor', color: 'bg-indigo-50 text-indigo-700', dot: 'bg-indigo-500' },
   { value: 'en_camino', label: 'En camino', color: 'bg-amber-50 text-amber-700', dot: 'bg-amber-500' },
@@ -45,7 +45,7 @@ const ESTADOS = [
 
 // Flujo pickup: el pedido termina cuando el cliente lo recoge.
 // Flujo domicilio: el pedido nace "listo" (stock validado al pagar) y los
-// repartidores lo aceptan desde su panel; la asignación manual y el aviso
+// repartidores lo aceptan desde su panel; la asignaciÃ³n manual y el aviso
 // de demora son respaldos del empleado cuando nadie lo toma.
 const SIGUIENTE_ESTADO: Record<string, string> = {
   pendiente: 'en_preparacion', en_preparacion: 'listo', listo: 'completado',
@@ -55,12 +55,12 @@ const SIGUIENTE_ESTADO_DOMICILIO: Record<string, string> = {
 };
 
 const NOTAS_RAPIDAS_CANCELACION = [
-  'El cliente nos solicitó amablemente la cancelación de su pedido. Agradecemos su preferencia.',
+  'El cliente nos solicitÃ³ amablemente la cancelaciÃ³n de su pedido. Agradecemos su preferencia.',
   'Lamentamos informar que el producto solicitado no se encuentra disponible por el momento.',
   'El pedido no fue recogido dentro del horario establecido.',
   'Hubo un inconveniente con los detalles del pedido. Nos disculpamos por las molestias.',
-  'Se presentó un problema al procesar el pago. Le invitamos a intentarlo nuevamente.',
-  'Algunos ingredientes necesarios no están disponibles temporalmente.',
+  'Se presentÃ³ un problema al procesar el pago. Le invitamos a intentarlo nuevamente.',
+  'Algunos ingredientes necesarios no estÃ¡n disponibles temporalmente.',
 ];
 
 const GestionPedidos = () => {
@@ -85,7 +85,7 @@ const GestionPedidos = () => {
   }, []);
 
   // Los items de un pedido no cambian: se cachean para que el refresco
-  // automático haga UNA petición (la lista) y no una por pedido
+  // automÃ¡tico haga UNA peticiÃ³n (la lista) y no una por pedido
   const itemsCacheRef = useRef<Record<number, PedidoProducto[]>>({});
 
   const cargarPedidos = useCallback(async (silencioso = false) => {
@@ -131,7 +131,7 @@ const GestionPedidos = () => {
       if (data.success) {
         setPedidos(prev => prev.map(p => p.id === pedido.id ? { ...p, estado: nuevoEstado as EstadoPedido, updated_at: new Date().toISOString() } : p));
         const estadoLabel = ESTADOS.find(e => e.value === nuevoEstado)?.label || nuevoEstado;
-        mostrarToast(`Pedido ${pedido.numero} → ${estadoLabel}`, 'exito');
+        mostrarToast(`Pedido ${pedido.numero} â†’ ${estadoLabel}`, 'exito');
       } else { mostrarToast(data.message, 'error'); }
     } catch { mostrarToast('Error al cambiar estado', 'error'); }
     setModalCambioEstado(null);
@@ -183,7 +183,7 @@ const GestionPedidos = () => {
 
   const cancelarPedido = async () => {
     if (!modalCancelar) return;
-    if (notaCancelacion.trim().length < 5) { mostrarToast('Escribe un motivo de cancelación (mín. 5 caracteres)', 'error'); return; }
+    if (notaCancelacion.trim().length < 5) { mostrarToast('Escribe un motivo de cancelaciÃ³n (mÃ­n. 5 caracteres)', 'error'); return; }
     try {
       const res = await fetch(`${API_URL}/api/pedidos/${modalCancelar.id}/estado`, {
         method: 'PUT', headers: authHeaders(),
@@ -224,7 +224,7 @@ const GestionPedidos = () => {
     const manana = new Date(); manana.setDate(hoy.getDate() + 1);
     const hora = fecha.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
     if (fecha.toDateString() === hoy.toDateString()) return { texto: `Hoy ${hora}`, urgente: true };
-    if (fecha.toDateString() === manana.toDateString()) return { texto: `Mañana ${hora}`, urgente: false };
+    if (fecha.toDateString() === manana.toDateString()) return { texto: `MaÃ±ana ${hora}`, urgente: false };
     return { texto: `${fecha.toLocaleDateString('es-MX', { day: '2-digit', month: 'short' })} ${hora}`, urgente: false };
   };
 
@@ -236,13 +236,13 @@ const GestionPedidos = () => {
 
   return (
     <div className="space-y-6">
-      <h2 className="text-2xl font-bold text-gray-800">Gestión de Pedidos</h2>
+      <h2 className="text-2xl font-bold text-gray-800">GestiÃ³n de Pedidos</h2>
 
       {/* Stats */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
         {[
           { val: stats.pendientes, label: 'Pendientes', color: 'bg-yellow-50 text-yellow-600', icon: Clock },
-          { val: stats.en_preparacion, label: 'En preparación', color: 'bg-blue-50 text-blue-600', icon: Package },
+          { val: stats.en_preparacion, label: 'En preparaciÃ³n', color: 'bg-blue-50 text-blue-600', icon: Package },
           { val: stats.listos, label: 'Listos', color: 'bg-green-50 text-green-600', icon: Check },
           { val: stats.en_reparto, label: 'En reparto', color: 'bg-amber-50 text-amber-600', icon: Bike },
           { val: stats.completados, label: 'Completados', color: 'bg-gray-100 text-gray-600', icon: ClipboardList },
@@ -256,11 +256,11 @@ const GestionPedidos = () => {
         ))}
       </div>
 
-      {/* Búsqueda y filtros */}
+      {/* BÃºsqueda y filtros */}
       <div className="bg-white rounded-xl p-4 border border-gray-100 shadow-sm flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
-          <input type="text" placeholder="Buscar por número o cliente..." value={busqueda} onChange={(e) => setBusqueda(e.target.value)}
+          <input type="text" placeholder="Buscar por nÃºmero o cliente..." value={busqueda} onChange={(e) => setBusqueda(e.target.value)}
             className="w-full pl-9 pr-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-pier-verde focus:ring-1 focus:ring-pier-verde" />
         </div>
         <select value={filtroEstado} onChange={(e) => setFiltroEstado(e.target.value)}
@@ -312,15 +312,15 @@ const GestionPedidos = () => {
               {/* Detalle expandido */}
               <div className={`overflow-hidden transition-all duration-300 ${expandido ? 'max-h-[600px]' : 'max-h-0'}`}>
                 <div className="px-4 pb-4 border-t border-gray-100 pt-3 space-y-3">
-                  <div className="flex items-center gap-2 text-sm text-gray-600"><User size={14} /> {pedido.cliente_nombre} {pedido.cliente_apellido || ''} · {pedido.cliente_email}</div>
-                  <div className="flex items-center gap-2 text-sm text-gray-600"><CreditCard size={14} /> {pedido.metodo_pago || 'Sin definir'} · Pago: {pedido.estado_pago || 'pendiente'}</div>
+                  <div className="flex items-center gap-2 text-sm text-gray-600"><User size={14} /> {pedido.cliente_nombre} {pedido.cliente_apellido || ''} Â· {pedido.cliente_email}</div>
+                  <div className="flex items-center gap-2 text-sm text-gray-600"><CreditCard size={14} /> {pedido.metodo_pago || 'Sin definir'} Â· Pago: {pedido.estado_pago || 'pendiente'}</div>
                   <div className="text-xs text-gray-400">Creado: {formatearFecha(pedido.created_at)}</div>
 
                   {esDomicilio && pedido.direccion_entrega && (
                     <div className="bg-blue-50 rounded-lg p-3 text-sm text-blue-800">
                       <MapPin size={14} className="inline mr-1" /> <strong>Entrega a domicilio:</strong> {pedido.direccion_entrega.calle_numero}, {pedido.direccion_entrega.colonia} ({pedido.direccion_entrega.zona})
                       {pedido.direccion_entrega.referencias && <span className="block text-xs mt-1 ml-5">{pedido.direccion_entrega.referencias}</span>}
-                      <span className="block text-xs mt-1 ml-5">Envío cobrado: ${parseFloat(pedido.costo_envio).toLocaleString('es-MX')}</span>
+                      <span className="block text-xs mt-1 ml-5">EnvÃ­o cobrado: ${parseFloat(pedido.costo_envio).toLocaleString('es-MX')}</span>
                     </div>
                   )}
                   {esDomicilio && pedido.estado === 'listo' && (() => {
@@ -329,7 +329,7 @@ const GestionPedidos = () => {
                     return (
                       <div className={`rounded-lg p-3 text-sm ${tardado ? 'bg-red-50 text-red-700' : 'bg-amber-50 text-amber-800'}`}>
                         <Bike size={14} className="inline mr-1" />
-                        <strong>Esperando repartidor</strong> · hace {min} min{tardado ? ' — ningún repartidor lo ha aceptado' : ' (los repartidores lo ven en su panel)'}
+                        <strong>Esperando repartidor</strong> Â· hace {min} min{tardado ? ' â€” ningÃºn repartidor lo ha aceptado' : ' (los repartidores lo ven en su panel)'}
                       </div>
                     );
                   })()}
@@ -339,14 +339,14 @@ const GestionPedidos = () => {
                     </div>
                   )}
                   {pedido.notas && <div className="bg-amber-50 rounded-lg p-3 text-sm text-amber-800"><AlertTriangle size={14} className="inline mr-1" /> <strong>Notas:</strong> {pedido.notas}</div>}
-                  {pedido.nota_cancelacion && <div className="bg-red-50 rounded-lg p-3 text-sm text-red-700"><XCircle size={14} className="inline mr-1" /> <strong>Cancelación:</strong> {pedido.nota_cancelacion}</div>}
+                  {pedido.nota_cancelacion && <div className="bg-red-50 rounded-lg p-3 text-sm text-red-700"><XCircle size={14} className="inline mr-1" /> <strong>CancelaciÃ³n:</strong> {pedido.nota_cancelacion}</div>}
 
                   {/* Items */}
                   <div className="bg-gray-50 rounded-lg p-3">
                     <p className="text-xs font-bold text-gray-500 mb-2">Productos:</p>
                     {items.map((item, idx) => (
                       <div key={idx} className="flex justify-between text-sm py-1 border-b border-gray-100 last:border-0">
-                        <span className="text-gray-700">{item.nombre} ({item.tamano}) × {item.cantidad}</span>
+                        <span className="text-gray-700">{item.nombre} ({item.tamano}) Ã— {item.cantidad}</span>
                         <span className="font-semibold">${item.subtotal.toLocaleString('es-MX')}</span>
                       </div>
                     ))}
@@ -397,7 +397,7 @@ const GestionPedidos = () => {
             <p className="text-gray-600 mb-2">Pedido <strong>{modalCambioEstado.pedido.numero}</strong></p>
             <p className="text-gray-600 mb-6">
               <span className={`px-2 py-1 rounded-full text-xs font-semibold ${ESTADOS.find(e => e.value === modalCambioEstado.pedido.estado)?.color}`}>{ESTADOS.find(e => e.value === modalCambioEstado.pedido.estado)?.label}</span>
-              <span className="mx-2">→</span>
+              <span className="mx-2">â†’</span>
               <span className={`px-2 py-1 rounded-full text-xs font-semibold ${ESTADOS.find(e => e.value === modalCambioEstado.nuevoEstado)?.color}`}>{ESTADOS.find(e => e.value === modalCambioEstado.nuevoEstado)?.label}</span>
             </p>
             <div className="flex gap-3">
@@ -414,12 +414,12 @@ const GestionPedidos = () => {
           <div className="bg-white rounded-2xl p-6 w-full max-w-lg shadow-2xl" onClick={e => e.stopPropagation()}>
             <h3 className="text-lg font-bold text-red-600 mb-4 flex items-center gap-2"><XCircle size={20} /> Cancelar pedido {modalCancelar.numero}</h3>
             <div className="mb-4">
-              <label className="block text-sm font-semibold text-gray-700 mb-2">Motivo de cancelación *</label>
-              <textarea value={notaCancelacion} onChange={e => setNotaCancelacion(e.target.value)} rows={3} placeholder="Explica el motivo de la cancelación..."
+              <label className="block text-sm font-semibold text-gray-700 mb-2">Motivo de cancelaciÃ³n *</label>
+              <textarea value={notaCancelacion} onChange={e => setNotaCancelacion(e.target.value)} rows={3} placeholder="Explica el motivo de la cancelaciÃ³n..."
                 className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl text-sm focus:outline-none focus:border-red-400 resize-none" />
             </div>
             <div className="mb-4">
-              <p className="text-xs font-semibold text-gray-500 mb-2">Notas rápidas:</p>
+              <p className="text-xs font-semibold text-gray-500 mb-2">Notas rÃ¡pidas:</p>
               <div className="flex flex-wrap gap-1">
                 {NOTAS_RAPIDAS_CANCELACION.map((nota, i) => (
                   <button key={i} onClick={() => setNotaCancelacion(nota)} className="text-xs bg-gray-100 hover:bg-gray-200 text-gray-600 px-2 py-1 rounded-full transition-colors">{nota.substring(0, 40)}...</button>
@@ -439,12 +439,12 @@ const GestionPedidos = () => {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50" onClick={() => { if (!asignando) setModalAsignar(null); }}>
           <div className="bg-white rounded-2xl p-6 w-full max-w-md shadow-2xl" onClick={e => e.stopPropagation()}>
             <h3 className="text-lg font-bold text-gray-800 mb-1 flex items-center gap-2"><Bike size={20} className="text-[#1a2744]" /> Asignar repartidor</h3>
-            <p className="text-sm text-gray-500 mb-4">Pedido <strong>{modalAsignar.numero}</strong> · {modalAsignar.direccion_entrega?.colonia}</p>
+            <p className="text-sm text-gray-500 mb-4">Pedido <strong>{modalAsignar.numero}</strong> Â· {modalAsignar.direccion_entrega?.colonia}</p>
             {cargandoRepartidores ? (
               <div className="flex items-center justify-center py-10"><Loader2 size={24} className="animate-spin text-[#1a2744]" /></div>
             ) : repartidores.length === 0 ? (
               <div className="py-8 text-center text-sm text-gray-400">
-                No hay repartidores registrados.<br />Dirección General puede asignar el rol desde Usuarios y Roles.
+                No hay repartidores registrados.<br />DirecciÃ³n General puede asignar el rol desde Usuarios y Roles.
               </div>
             ) : (
               <div className="space-y-2 mb-5 max-h-64 overflow-y-auto">
@@ -456,7 +456,7 @@ const GestionPedidos = () => {
                       className={`w-full flex items-center justify-between p-3 rounded-xl border-2 text-left transition-all ${seleccionado ? 'border-[#1a2744] bg-[#1a2744]/5' : r.disponible ? 'border-gray-200 hover:border-gray-300' : 'border-gray-100 bg-gray-50 opacity-60 cursor-not-allowed'}`}>
                       <div>
                         <p className="text-sm font-bold text-gray-800">{r.nombre} {r.apellido}</p>
-                        <p className="text-[11px] text-gray-500">{activas} entrega{activas !== 1 ? 's' : ''} activa{activas !== 1 ? 's' : ''}{r.telefono ? ` · ${r.telefono}` : ''}</p>
+                        <p className="text-[11px] text-gray-500">{activas} entrega{activas !== 1 ? 's' : ''} activa{activas !== 1 ? 's' : ''}{r.telefono ? ` Â· ${r.telefono}` : ''}</p>
                       </div>
                       {r.disponible
                         ? (seleccionado ? <Check size={16} className="text-[#1a2744]" /> : <span className="text-[10px] bg-green-50 text-green-700 px-2 py-0.5 rounded-full font-semibold">Disponible</span>)
@@ -480,7 +480,7 @@ const GestionPedidos = () => {
 
       {/* Toast */}
       {toast && (
-        <div className="fixed bottom-6 right-6 z-50">
+        <div className="fixed bottom-6 right-6 z-50 animate-fade-in-up">
           <div className={`flex items-center gap-3 px-5 py-3 rounded-xl shadow-lg border ${toast.tipo === 'exito' ? 'bg-green-50 border-green-200 text-green-800' : 'bg-red-50 border-red-200 text-red-800'}`}>
             {toast.tipo === 'exito' ? <Check size={18} /> : <AlertCircle size={18} />}
             <p className="text-sm font-medium">{toast.mensaje}</p>

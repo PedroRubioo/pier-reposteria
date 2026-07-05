@@ -32,7 +32,7 @@ interface Producto {
   updated_at: string;
   rating: number;
   reviews: number;
-  // Campos JSONB/numéricos que el backend devuelve y antes se leían con casts
+  // Campos JSONB/numÃ©ricos que el backend devuelve y antes se leÃ­an con casts
   imagenes?: string | ImagenGaleria[];
   ingredientes?: string | string[];
   stock_online?: number;
@@ -75,7 +75,7 @@ const CATEGORIAS = [
   { id: 2, nombre: 'Cheesecakes' },
   { id: 3, nombre: 'Pays' },
   { id: 4, nombre: 'Postres' },
-  { id: 5, nombre: 'Cafetería' },
+  { id: 5, nombre: 'CafeterÃ­a' },
 ];
 interface OpcionCategoria {
   id: number;
@@ -112,7 +112,7 @@ const GestionProductos = () => {
   const [categoriasAPI, setCategoriasAPI] = useState<{id:number;nombre:string}[]>([]);
   const [promosPorProducto, setPromosPorProducto] = useState<Record<number, PromoActiva[]>>({});
 
-  // Opciones dinámicas por categoría
+  // Opciones dinÃ¡micas por categorÃ­a
   const [tiposCategoria, setTiposCategoria] = useState<OpcionCategoria[]>([]);
   const [saboresCategoria, setSaboresCategoria] = useState<OpcionCategoria[]>([]);
   const [cargandoOpciones, setCargandoOpciones] = useState(false);
@@ -123,7 +123,7 @@ const GestionProductos = () => {
   const getToken = () => localStorage.getItem('pierreposteria_token');
   const authHeaders = () => ({ 'Authorization': `Bearer ${getToken()}`, 'Content-Type': 'application/json' });
 
-  // Cargar opciones cuando cambia la categoría del form
+  // Cargar opciones cuando cambia la categorÃ­a del form
   const cargarOpcionesCategoria = useCallback(async (categoriaId: number) => {
     if (!categoriaId) { setTiposCategoria([]); setSaboresCategoria([]); return; }
     setCargandoOpciones(true);
@@ -144,7 +144,7 @@ const GestionProductos = () => {
         });
         const data = await res.json();
         if (data.success) {
-          mostrarToast('Opción actualizada', 'exito');
+          mostrarToast('OpciÃ³n actualizada', 'exito');
           cargarOpcionesCategoria(form.categoria_id);
         } else mostrarToast(data.message, 'error');
       } else {
@@ -154,14 +154,14 @@ const GestionProductos = () => {
         });
         const data = await res.json();
         if (data.success) {
-          mostrarToast('Opción creada', 'exito');
+          mostrarToast('OpciÃ³n creada', 'exito');
           cargarOpcionesCategoria(form.categoria_id);
-          // Auto-seleccionar la nueva opción
+          // Auto-seleccionar la nueva opciÃ³n
           if (modalAgregarOpcion.tipo === 'tipo') setForm(p => ({ ...p, tipo: nombreNuevaOpcion.trim() }));
           else setForm(p => ({ ...p, sabor: nombreNuevaOpcion.trim() }));
         } else mostrarToast(data.message, 'error');
       }
-    } catch { mostrarToast('Error de conexión', 'error'); }
+    } catch { mostrarToast('Error de conexiÃ³n', 'error'); }
     setModalAgregarOpcion(null); setNombreNuevaOpcion('');
   };
 
@@ -170,9 +170,9 @@ const GestionProductos = () => {
       const res = await fetch(`${API_URL}/api/categoria-opciones/${id}`, { method: 'DELETE', headers: authHeaders() });
       const data = await res.json();
       if (data.success) {
-        mostrarToast('Opción eliminada', 'exito');
+        mostrarToast('OpciÃ³n eliminada', 'exito');
         cargarOpcionesCategoria(form.categoria_id);
-        // Limpiar selección si era la eliminada
+        // Limpiar selecciÃ³n si era la eliminada
         if (tipo === 'tipo') {
           const eliminada = tiposCategoria.find(t => t.id === id);
           if (eliminada && form.tipo === eliminada.nombre) setForm(p => ({ ...p, tipo: '' }));
@@ -181,7 +181,7 @@ const GestionProductos = () => {
           if (eliminada && form.sabor === eliminada.nombre) setForm(p => ({ ...p, sabor: '' }));
         }
       } else mostrarToast(data.message, 'error');
-    } catch { mostrarToast('Error de conexión', 'error'); }
+    } catch { mostrarToast('Error de conexiÃ³n', 'error'); }
   };
 
   const [subiendoImagen, setSubiendoImagen] = useState(false);
@@ -232,7 +232,7 @@ const GestionProductos = () => {
           headers: authHeaders(),
           body: JSON.stringify({ public_id: img.public_id })
         });
-      } catch { /* silenciar error de eliminación en Cloudinary */ }
+      } catch { /* silenciar error de eliminaciÃ³n en Cloudinary */ }
     }
     setForm(p => ({ ...p, imagenes: p.imagenes.filter((_, i) => i !== index) }));
   };
@@ -271,7 +271,7 @@ const GestionProductos = () => {
           if (p.tipo === 'relampago') { entry.label = `-${p.descuento_porcentaje}%`; entry.detalle = `$${p.precio_oferta} (era $${p.precio_original})`; }
           else if (p.tipo === 'banner') { entry.label = 'Banner'; entry.detalle = String(p.titulo_banner || ''); }
           else if (p.tipo === 'temporada') { entry.label = String(p.nombre_temporada || 'Temporada'); entry.detalle = ''; }
-          else if (p.tipo === 'destacado') { entry.label = String(p.badge_destacado || 'Destacado'); entry.detalle = 'Sin expiración'; }
+          else if (p.tipo === 'destacado') { entry.label = String(p.badge_destacado || 'Destacado'); entry.detalle = 'Sin expiraciÃ³n'; }
           else if (p.tipo === 'nuevo') { entry.label = 'Nuevo'; entry.detalle = ''; }
           if (!map[pid]) map[pid] = [];
           map[pid].push(entry);
@@ -283,7 +283,7 @@ const GestionProductos = () => {
 
   useEffect(() => { cargarProductos(); }, []);
 
-  // Datos al momento: se refrescan solos sin recargar la página
+  // Datos al momento: se refrescan solos sin recargar la pÃ¡gina
   useAutoRefresh(cargarProductos, 60000);
 
   const [busqueda, setBusqueda] = useState('');
@@ -329,10 +329,10 @@ const GestionProductos = () => {
   const validarForm = (): boolean => {
     const err: Partial<Record<keyof FormProducto, string>> = {};
     if (!form.nombre.trim()) err.nombre = 'El nombre es obligatorio';
-    else if (form.nombre.trim().length < 3) err.nombre = 'Mínimo 3 caracteres';
+    else if (form.nombre.trim().length < 3) err.nombre = 'MÃ­nimo 3 caracteres';
     else { const existe = productos.find(p => p.nombre.toLowerCase() === form.nombre.trim().toLowerCase() && p.id !== productoEditando); if (existe) err.nombre = 'Ya existe un producto con ese nombre'; }
-    if (!form.descripcion.trim()) err.descripcion = 'La descripción es obligatoria';
-    if (form.categoria_id === 0) err.categoria_id = 'Selecciona una categoría';
+    if (!form.descripcion.trim()) err.descripcion = 'La descripciÃ³n es obligatoria';
+    if (form.categoria_id === 0) err.categoria_id = 'Selecciona una categorÃ­a';
     if (!form.precio_chico || form.precio_chico <= 0) err.precio_chico = 'El precio debe ser mayor a $0';
     if (form.precio_grande !== null && form.precio_grande <= 0) err.precio_grande = 'Debe ser mayor a $0';
     if (form.precio_grande !== null && form.precio_chico && form.precio_grande <= form.precio_chico) err.precio_grande = 'Debe ser mayor al precio chico';
@@ -379,7 +379,7 @@ const GestionProductos = () => {
   const guardarProducto = async () => {
     if (!validarForm()) return;
     try {
-      const tamanoAuto = form.precio_grande ? 'Chico y Grande' : 'Único';
+      const tamanoAuto = form.precio_grande ? 'Chico y Grande' : 'Ãšnico';
       const body = {
         nombre: form.nombre.trim(), descripcion: form.descripcion.trim(), categoria_id: form.categoria_id,
         precio_chico: form.precio_chico, precio_grande: form.precio_grande, imagen_url: form.imagen_url,
@@ -397,7 +397,7 @@ const GestionProductos = () => {
         mostrarToast(modoEdicion ? `Producto actualizado` : `Producto creado`, 'exito');
         cargarProductos();
       } else { mostrarToast(data.message || 'Error', 'error'); }
-    } catch { mostrarToast('Error de conexión', 'error'); }
+    } catch { mostrarToast('Error de conexiÃ³n', 'error'); }
     setModalAbierto(false);
   };
 
@@ -409,7 +409,7 @@ const GestionProductos = () => {
       const data = await res.json();
       if (data.success) { setProductos(prev => prev.filter(p => p.id !== productoEliminar.id)); mostrarToast(`Producto eliminado`, 'exito'); }
       else mostrarToast(data.message || 'Error', 'error');
-    } catch { mostrarToast('Error de conexión', 'error'); }
+    } catch { mostrarToast('Error de conexiÃ³n', 'error'); }
     setModalEliminar(false); setProductoEliminar(null);
   };
   const toggleEstado = async (id: number) => {
@@ -441,7 +441,7 @@ const GestionProductos = () => {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h2 className="text-2xl font-bold text-gray-800">Productos</h2>
-          <p className="text-sm text-gray-500 mt-1">Administra el catálogo de productos de Pier Repostería</p>
+          <p className="text-sm text-gray-500 mt-1">Administra el catÃ¡logo de productos de Pier ReposterÃ­a</p>
         </div>
         <button onClick={abrirCrear} className="flex items-center gap-2 bg-pier-verde text-white px-5 py-2.5 rounded-xl font-medium hover:bg-pier-verde-oscuro transition-colors shadow-lg shadow-pier-verde/20">
           <Plus size={18} /> Nuevo Producto
@@ -455,7 +455,7 @@ const GestionProductos = () => {
           { icon: Eye, bg: 'bg-green-50', color: 'text-green-600', val: stats.activos, label: 'Activos' },
           { icon: EyeOff, bg: 'bg-gray-100', color: 'text-gray-500', val: stats.inactivos, label: 'Inactivos' },
           { icon: Star, bg: 'bg-pier-dorado/10', color: 'text-pier-dorado', val: stats.populares, label: 'Populares' },
-          { icon: Tag, bg: 'bg-blue-50', color: 'text-blue-600', val: stats.categorias, label: 'Categorías' },
+          { icon: Tag, bg: 'bg-blue-50', color: 'text-blue-600', val: stats.categorias, label: 'CategorÃ­as' },
         ].map((s, i) => (
           <div key={i} className="bg-white rounded-xl p-4 border border-gray-100 shadow-sm">
             <div className="flex items-center gap-3">
@@ -477,7 +477,7 @@ const GestionProductos = () => {
           </div>
           <select value={filtroCategoria} onChange={(e) => handleFiltroCategoria(parseInt(e.target.value))}
             className="px-4 py-2.5 border border-gray-200 rounded-xl text-sm bg-white focus:outline-none focus:border-pier-verde cursor-pointer">
-            <option value={0}>Todas las categorías</option>
+            <option value={0}>Todas las categorÃ­as</option>
             {(categoriasAPI.length > 0 ? categoriasAPI : CATEGORIAS).map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
           </select>
           <select value={filtroEstado} onChange={(e) => handleFiltroEstado(e.target.value as typeof filtroEstado)}
@@ -499,7 +499,7 @@ const GestionProductos = () => {
                 <thead>
                   <tr className="bg-gray-50 border-b border-gray-100">
                     <th className="text-left px-6 py-3.5 text-xs font-semibold text-gray-500 uppercase tracking-wider">Producto</th>
-                    <th className="text-left px-6 py-3.5 text-xs font-semibold text-gray-500 uppercase tracking-wider hidden md:table-cell">Categoría</th>
+                    <th className="text-left px-6 py-3.5 text-xs font-semibold text-gray-500 uppercase tracking-wider hidden md:table-cell">CategorÃ­a</th>
                     <th className="text-right px-6 py-3.5 text-xs font-semibold text-gray-500 uppercase tracking-wider">Precio</th>
                     <th className="text-center px-6 py-3.5 text-xs font-semibold text-gray-500 uppercase tracking-wider hidden md:table-cell">Stock</th>
                     <th className="text-center px-6 py-3.5 text-xs font-semibold text-gray-500 uppercase tracking-wider hidden lg:table-cell">Promos</th>
@@ -561,7 +561,7 @@ const GestionProductos = () => {
                               })}
                             </div>
                           ) : (
-                            <span className="text-xs text-gray-300">—</span>
+                            <span className="text-xs text-gray-300">â€”</span>
                           )}
                         </td>
                         <td className="px-6 py-4 text-center">
@@ -596,7 +596,7 @@ const GestionProductos = () => {
             </div>
             {totalPaginas > 1 && (
               <div className="flex items-center justify-between px-6 py-4 border-t border-gray-100">
-                <p className="text-xs text-gray-500">Página {paginaActual} de {totalPaginas}</p>
+                <p className="text-xs text-gray-500">PÃ¡gina {paginaActual} de {totalPaginas}</p>
                 <div className="flex items-center gap-1">
                   <button onClick={() => setPaginaActual(p => Math.max(1, p - 1))} disabled={paginaActual === 1}
                     className="p-2 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed"><ChevronLeft size={16} /></button>
@@ -627,13 +627,13 @@ const GestionProductos = () => {
             </div>
 
             <div className="px-6 py-5 space-y-5 overflow-y-auto flex-1">
-              {/* Promos activas del producto (solo en edición) */}
+              {/* Promos activas del producto (solo en ediciÃ³n) */}
               {modoEdicion && productoEditando && promosPorProducto[productoEditando] && (
                 <div className="p-4 bg-pier-arena/30 rounded-xl border border-pier-dorado/20">
                   <div className="flex items-center justify-between mb-2">
                     <p className="text-sm font-semibold text-gray-700">Promociones activas</p>
                     <Link to="/empleado/promociones" className="text-xs text-pier-verde hover:text-pier-verde-oscuro font-medium">
-                      Gestionar en Promociones →
+                      Gestionar en Promociones â†’
                     </Link>
                   </div>
                   <div className="flex flex-wrap gap-2">
@@ -641,7 +641,7 @@ const GestionProductos = () => {
                       const Icon = PROMO_ICON[pr.tipo];
                       return (
                         <span key={i} className={`inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg font-medium ${PROMO_COLOR[pr.tipo]}`}>
-                          <Icon size={12} /> {pr.label} <span className="text-gray-400">·</span> <span className="font-normal">{pr.detalle}</span>
+                          <Icon size={12} /> {pr.label} <span className="text-gray-400">Â·</span> <span className="font-normal">{pr.detalle}</span>
                         </span>
                       );
                     })}
@@ -657,9 +657,9 @@ const GestionProductos = () => {
                 {erroresForm.nombre && <p className="text-xs text-red-500 mt-1 flex items-center gap-1"><AlertTriangle size={12} /> {erroresForm.nombre}</p>}
               </div>
 
-              {/* Descripción */}
+              {/* DescripciÃ³n */}
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1.5">Descripción <span className="text-red-500">*</span></label>
+                <label className="block text-sm font-semibold text-gray-700 mb-1.5">DescripciÃ³n <span className="text-red-500">*</span></label>
                 <textarea value={form.descripcion} onChange={(e) => { setForm(p => ({ ...p, descripcion: e.target.value })); if (erroresForm.descripcion) setErroresForm(p => ({ ...p, descripcion: undefined })); }}
                   placeholder="Describe el producto..." rows={3} className={`w-full px-4 py-2.5 border rounded-xl text-sm focus:outline-none resize-none ${erroresForm.descripcion ? 'border-red-300 focus:border-red-500 focus:ring-1 focus:ring-red-500' : 'border-gray-200 focus:border-pier-verde focus:ring-1 focus:ring-pier-verde'}`} />
                 {erroresForm.descripcion && <p className="text-xs text-red-500 mt-1 flex items-center gap-1"><AlertTriangle size={12} /> {erroresForm.descripcion}</p>}
@@ -695,9 +695,9 @@ const GestionProductos = () => {
                 )}
               </div>
 
-              {/* Categoría */}
+              {/* CategorÃ­a */}
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1.5">Categoría <span className="text-red-500">*</span></label>
+                <label className="block text-sm font-semibold text-gray-700 mb-1.5">CategorÃ­a <span className="text-red-500">*</span></label>
                 <select value={form.categoria_id} onChange={(e) => {
                   const catId = parseInt(e.target.value);
                   setForm(p => ({ ...p, categoria_id: catId, tipo: '', sabor: '' }));
@@ -705,13 +705,13 @@ const GestionProductos = () => {
                   cargarOpcionesCategoria(catId);
                 }}
                   className={`w-full px-4 py-2.5 border rounded-xl text-sm focus:outline-none cursor-pointer ${erroresForm.categoria_id ? 'border-red-300' : 'border-gray-200 focus:border-pier-verde'}`}>
-                  <option value={0}>Seleccionar categoría</option>
+                  <option value={0}>Seleccionar categorÃ­a</option>
                   {(categoriasAPI.length > 0 ? categoriasAPI : CATEGORIAS).map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
                 </select>
                 {erroresForm.categoria_id && <p className="text-xs text-red-500 mt-1 flex items-center gap-1"><AlertTriangle size={12} /> {erroresForm.categoria_id}</p>}
               </div>
 
-              {/* Sabor + Tipo (dinámicos por categoría) */}
+              {/* Sabor + Tipo (dinÃ¡micos por categorÃ­a) */}
               {form.categoria_id > 0 && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {/* Sabor */}
@@ -738,7 +738,7 @@ const GestionProductos = () => {
                                 className="text-[11px] text-blue-500 hover:text-blue-700 font-medium flex items-center gap-1">
                                 <Edit3 size={10} /> Editar
                               </button>
-                              <button type="button" onClick={() => { const op = saboresCategoria.find(s => s.nombre === form.sabor); if (op && confirm(`¿Eliminar sabor "${op.nombre}"?`)) eliminarOpcion(op.id, 'sabor'); }}
+                              <button type="button" onClick={() => { const op = saboresCategoria.find(s => s.nombre === form.sabor); if (op && confirm(`Â¿Eliminar sabor "${op.nombre}"?`)) eliminarOpcion(op.id, 'sabor'); }}
                                 className="text-[11px] text-red-400 hover:text-red-600 font-medium flex items-center gap-1">
                                 <Trash2 size={10} /> Eliminar
                               </button>
@@ -773,7 +773,7 @@ const GestionProductos = () => {
                                 className="text-[11px] text-blue-500 hover:text-blue-700 font-medium flex items-center gap-1">
                                 <Edit3 size={10} /> Editar
                               </button>
-                              <button type="button" onClick={() => { const op = tiposCategoria.find(t => t.nombre === form.tipo); if (op && confirm(`¿Eliminar tipo "${op.nombre}"?`)) eliminarOpcion(op.id, 'tipo'); }}
+                              <button type="button" onClick={() => { const op = tiposCategoria.find(t => t.nombre === form.tipo); if (op && confirm(`Â¿Eliminar tipo "${op.nombre}"?`)) eliminarOpcion(op.id, 'tipo'); }}
                                 className="text-[11px] text-red-400 hover:text-red-600 font-medium flex items-center gap-1">
                                 <Trash2 size={10} /> Eliminar
                               </button>
@@ -790,7 +790,7 @@ const GestionProductos = () => {
               {/* Precios */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-1.5">Precio (Chico/Único) <span className="text-red-500">*</span></label>
+                  <label className="block text-sm font-semibold text-gray-700 mb-1.5">Precio (Chico/Ãšnico) <span className="text-red-500">*</span></label>
                   <div className="relative">
                     <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
                     <input type="number" value={form.precio_chico || ''} onChange={(e) => { setForm(p => ({ ...p, precio_chico: parseFloat(e.target.value) || 0 })); if (erroresForm.precio_chico) setErroresForm(p => ({ ...p, precio_chico: undefined })); }}
@@ -803,26 +803,26 @@ const GestionProductos = () => {
                   <div className="relative">
                     <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
                     <input type="number" value={form.precio_grande ?? ''} onChange={(e) => { setForm(p => ({ ...p, precio_grande: e.target.value === '' ? null : parseFloat(e.target.value) || 0 })); if (erroresForm.precio_grande) setErroresForm(p => ({ ...p, precio_grande: undefined })); }}
-                      placeholder="Dejar vacío si no aplica" min={0} step={5} className={`w-full pl-9 pr-4 py-2.5 border rounded-xl text-sm focus:outline-none ${erroresForm.precio_grande ? 'border-red-300' : 'border-gray-200 focus:border-pier-verde'}`} />
+                      placeholder="Dejar vacÃ­o si no aplica" min={0} step={5} className={`w-full pl-9 pr-4 py-2.5 border rounded-xl text-sm focus:outline-none ${erroresForm.precio_grande ? 'border-red-300' : 'border-gray-200 focus:border-pier-verde'}`} />
                   </div>
                   {erroresForm.precio_grande && <p className="text-xs text-red-500 mt-1 flex items-center gap-1"><AlertTriangle size={12} /> {erroresForm.precio_grande}</p>}
                 </div>
               </div>
 
-              {/* Stock + Tamaño auto */}
+              {/* Stock + TamaÃ±o auto */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-semibold text-gray-700 mb-1.5">Stock disponible (online)</label>
                   <input type="number" value={form.stock_online} onChange={(e) => setForm(p => ({ ...p, stock_online: parseInt(e.target.value) || 0 }))}
-                    placeholder="0 = sin límite" min={0} className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-pier-verde focus:ring-1 focus:ring-pier-verde" />
-                  <p className="text-[11px] text-gray-400 mt-1">0 = sin límite de stock</p>
+                    placeholder="0 = sin lÃ­mite" min={0} className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-pier-verde focus:ring-1 focus:ring-pier-verde" />
+                  <p className="text-[11px] text-gray-400 mt-1">0 = sin lÃ­mite de stock</p>
                 </div>
                 <div className="flex items-end">
                   <div className="w-full p-3 bg-gray-50 rounded-xl border border-gray-100">
                     <p className="text-xs text-gray-500">
-                      <span className="font-semibold text-gray-700">Tamaño:</span>{' '}
-                      {form.precio_grande ? 'Chico y Grande' : 'Único'}
-                      <span className="text-gray-400"> — automático según precios</span>
+                      <span className="font-semibold text-gray-700">TamaÃ±o:</span>{' '}
+                      {form.precio_grande ? 'Chico y Grande' : 'Ãšnico'}
+                      <span className="text-gray-400"> â€” automÃ¡tico segÃºn precios</span>
                     </p>
                   </div>
                 </div>
@@ -857,15 +857,15 @@ const GestionProductos = () => {
                 </div>
               </div>
 
-              {/* Galería de imágenes */}
+              {/* GalerÃ­a de imÃ¡genes */}
               <div>
                 <label className="block text-sm font-semibold text-gray-700 mb-1.5">
-                  Galería de imágenes <span className="text-gray-400 font-normal">({form.imagenes.length}/7 — opcional)</span>
+                  GalerÃ­a de imÃ¡genes <span className="text-gray-400 font-normal">({form.imagenes.length}/7 â€” opcional)</span>
                 </label>
                 <div className="grid grid-cols-4 gap-2">
                   {form.imagenes.map((img, idx) => (
                     <div key={idx} className="relative w-full aspect-square rounded-xl overflow-hidden bg-gray-100 border-2 border-gray-200 group">
-                      <img src={img.url} alt={`Galería ${idx + 1}`} className="w-full h-full object-cover" />
+                      <img src={img.url} alt={`GalerÃ­a ${idx + 1}`} className="w-full h-full object-cover" />
                       <button type="button" onClick={() => eliminarImagenGaleria(idx)}
                         className="absolute top-1 right-1 w-6 h-6 bg-red-500 text-white rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity shadow-lg">
                         <X size={12} />
@@ -937,7 +937,7 @@ const GestionProductos = () => {
                     <div className="flex items-start gap-2 mt-2">
                       <Info size={14} className="text-purple-500 mt-0.5 flex-shrink-0" />
                       <p className="text-xs text-purple-700">
-                        El badge <span className="font-bold">"Nuevo"</span> aparecerá junto al producto por <span className="font-bold">14 días</span> y se retirará automáticamente.
+                        El badge <span className="font-bold">"Nuevo"</span> aparecerÃ¡ junto al producto por <span className="font-bold">14 dÃ­as</span> y se retirarÃ¡ automÃ¡ticamente.
                         Puedes quitarlo antes desde la tabla de productos o desde Promociones.
                       </p>
                     </div>
@@ -945,11 +945,11 @@ const GestionProductos = () => {
                 </div>
               )}
 
-              {/* Link a promociones (solo en edición) */}
+              {/* Link a promociones (solo en ediciÃ³n) */}
               {modoEdicion && (
                 <Link to="/empleado/promociones"
                   className="flex items-center justify-center gap-2 p-3 border-2 border-dashed border-gray-200 rounded-xl text-gray-500 hover:border-pier-verde hover:text-pier-verde transition-colors text-sm font-medium">
-                  <Megaphone size={16} /> Agregar oferta relámpago, temporada o destacado desde Promociones
+                  <Megaphone size={16} /> Agregar oferta relÃ¡mpago, temporada o destacado desde Promociones
                 </Link>
               )}
             </div>
@@ -972,8 +972,8 @@ const GestionProductos = () => {
           <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 text-center">
             <div className="w-14 h-14 bg-red-50 rounded-full flex items-center justify-center mx-auto mb-4"><Trash2 size={24} className="text-red-500" /></div>
             <h3 className="text-lg font-bold text-gray-800 mb-2">Eliminar producto</h3>
-            <p className="text-sm text-gray-500 mb-1">¿Eliminar <span className="font-bold">"{productoEliminar.nombre}"</span>?</p>
-            <p className="text-xs text-gray-400 mt-3">Esta acción no se puede deshacer.</p>
+            <p className="text-sm text-gray-500 mb-1">Â¿Eliminar <span className="font-bold">"{productoEliminar.nombre}"</span>?</p>
+            <p className="text-xs text-gray-400 mt-3">Esta acciÃ³n no se puede deshacer.</p>
             <div className="flex gap-3 mt-6">
               <button onClick={() => { setModalEliminar(false); setProductoEliminar(null); }} className="flex-1 px-4 py-2.5 text-sm font-medium text-gray-700 bg-gray-100 rounded-xl hover:bg-gray-200">Cancelar</button>
               <button onClick={eliminarProducto} className="flex-1 px-4 py-2.5 text-sm font-medium bg-red-500 text-white rounded-xl hover:bg-red-600">Eliminar</button>
@@ -982,7 +982,7 @@ const GestionProductos = () => {
         </div>
       )}
 
-      {/* MODAL AGREGAR/EDITAR OPCIÓN */}
+      {/* MODAL AGREGAR/EDITAR OPCIÃ“N */}
       {modalAgregarOpcion && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => { setModalAgregarOpcion(null); setNombreNuevaOpcion(''); }} />
@@ -991,7 +991,7 @@ const GestionProductos = () => {
               {modalAgregarOpcion.editando ? 'Editar' : 'Agregar'} {modalAgregarOpcion.tipo === 'tipo' ? 'tipo de producto' : 'sabor'}
             </h3>
             <p className="text-xs text-gray-500 mb-3">
-              Categoría: <span className="font-semibold">{(categoriasAPI.length > 0 ? categoriasAPI : CATEGORIAS).find(c => c.id === form.categoria_id)?.nombre}</span>
+              CategorÃ­a: <span className="font-semibold">{(categoriasAPI.length > 0 ? categoriasAPI : CATEGORIAS).find(c => c.id === form.categoria_id)?.nombre}</span>
             </p>
             <input type="text" value={nombreNuevaOpcion} onChange={(e) => setNombreNuevaOpcion(e.target.value)}
               placeholder={`Nombre del ${modalAgregarOpcion.tipo === 'tipo' ? 'tipo' : 'sabor'}...`}
@@ -1012,7 +1012,7 @@ const GestionProductos = () => {
 
       {/* Toast */}
       {toast && (
-        <div className="fixed bottom-6 right-6 z-50">
+        <div className="fixed bottom-6 right-6 z-50 animate-fade-in-up">
           <div className={`flex items-center gap-3 px-5 py-3 rounded-xl shadow-lg border ${toast.tipo === 'exito' ? 'bg-green-50 border-green-200 text-green-800' : 'bg-red-50 border-red-200 text-red-800'}`}>
             {toast.tipo === 'exito' ? <Check size={18} className="text-green-600" /> : <AlertTriangle size={18} className="text-red-600" />}
             <p className="text-sm font-medium">{toast.mensaje}</p>

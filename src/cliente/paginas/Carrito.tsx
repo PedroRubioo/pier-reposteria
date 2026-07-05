@@ -99,8 +99,8 @@ const Carrito = () => {
         <div className="max-w-4xl mx-auto px-4 text-center">
           <div className="bg-white rounded-3xl shadow-xl p-12">
             <div className="w-24 h-24 bg-pier-verde/10 rounded-full flex items-center justify-center mx-auto mb-6"><ShoppingCart size={48} className="text-pier-verde" /></div>
-            <h1 className="text-3xl font-heading font-bold text-pier-verde-oscuro mb-4">Tu carrito está vacío</h1>
-            <p className="text-gray-600 mb-8">Parece que aún no has agregado productos a tu carrito. ¡Explora nuestro catálogo!</p>
+            <h1 className="text-3xl font-heading font-bold text-pier-verde-oscuro mb-4">Tu carrito estÃ¡ vacÃ­o</h1>
+            <p className="text-gray-600 mb-8">Parece que aÃºn no has agregado productos a tu carrito. Â¡Explora nuestro catÃ¡logo!</p>
             <Link to="/cliente/productos" className="inline-flex items-center gap-2 bg-gradient-to-r from-pier-verde to-pier-verde-oscuro text-white px-8 py-4 rounded-full font-bold hover:shadow-xl hover:scale-105 transition-all"><ShoppingBag size={20} /> Ver Productos</Link>
           </div>
         </div>
@@ -161,14 +161,14 @@ const Carrito = () => {
               <div className="space-y-4 mb-6">
                 {carrito.items.map(item => (
                   <div key={item.carrito_item_id} className="flex justify-between text-sm">
-                    <span className="text-gray-600">{item.nombre} × {item.cantidad}</span>
+                    <span className="text-gray-600">{item.nombre} Ã— {item.cantidad}</span>
                     <span className="font-semibold">${parseFloat(item.subtotal).toLocaleString('es-MX')}</span>
                   </div>
                 ))}
               </div>
               <div className="border-t border-gray-200 pt-4 mb-6">
                 <div className="flex justify-between items-center"><span className="text-gray-600">Subtotal</span><span className="font-bold text-xl">${carrito.total.toLocaleString('es-MX')}</span></div>
-                <p className="text-sm text-gray-500 mt-2">* Recoger en sucursal (sin costo de envío)</p>
+                <p className="text-sm text-gray-500 mt-2">* Recoger en sucursal (sin costo de envÃ­o)</p>
               </div>
               <div className="bg-pier-arena/50 rounded-xl p-4 mb-6">
                 <div className="flex justify-between items-center"><span className="text-lg font-bold text-pier-verde-oscuro">Total</span><span className="text-2xl font-bold text-pier-verde">${carrito.total.toLocaleString('es-MX')}</span></div>
@@ -181,7 +181,7 @@ const Carrito = () => {
       </div>
 
       {toast && (
-        <div className="fixed bottom-6 right-6 z-50">
+        <div className="fixed bottom-6 right-6 z-50 animate-fade-in-up">
           <div className={`flex items-center gap-3 px-5 py-3 rounded-xl shadow-lg border ${toast.tipo === 'exito' ? 'bg-green-50 border-green-200 text-green-800' : 'bg-red-50 border-red-200 text-red-800'}`}>
             {toast.tipo === 'exito' ? <Check size={18} className="text-green-600" /> : <AlertCircle size={18} className="text-red-600" />}
             <p className="text-sm font-medium">{toast.msg}</p>

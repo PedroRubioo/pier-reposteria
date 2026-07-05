@@ -76,7 +76,7 @@ const GestionPagos = () => {
 
   useEffect(() => { cargarPagos(); }, []);
 
-  // Datos al momento: se refrescan solos sin recargar la página
+  // Datos al momento: se refrescan solos sin recargar la pÃ¡gina
   useAutoRefresh(cargarPagos, 30000);
 
   const cargarProductosPago = async (pedidoId: number) => {
@@ -138,7 +138,7 @@ const GestionPagos = () => {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-2xl font-bold text-gray-800">Gestión de Pagos</h2>
+        <h2 className="text-2xl font-bold text-gray-800">GestiÃ³n de Pagos</h2>
         <p className="text-sm text-gray-500 mt-1">Historial de transacciones y pagos de Stripe</p>
       </div>
 
@@ -209,7 +209,7 @@ const GestionPagos = () => {
                         <span className="text-[10px] px-2 py-0.5 rounded-full bg-pier-dorado/10 text-pier-dorado font-semibold">{pago.codigo_descuento}</span>
                       )}
                     </div>
-                    <p className="text-xs text-gray-400">{pago.cliente_nombre} · {pago.metodo_pago} · {formatFechaHora(pago.created_at)}</p>
+                    <p className="text-xs text-gray-400">{pago.cliente_nombre} Â· {pago.metodo_pago} Â· {formatFechaHora(pago.created_at)}</p>
                   </div>
                 </div>
                 <div className="flex items-center gap-3">
@@ -228,7 +228,7 @@ const GestionPagos = () => {
                   {/* Info del pago */}
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                     <div><p className="text-xs text-gray-500">Cliente</p><p className="text-sm font-medium">{pago.cliente_nombre}</p><p className="text-xs text-gray-400">{pago.cliente_email}</p></div>
-                    <div><p className="text-xs text-gray-500">Método de pago</p><p className="text-sm font-medium flex items-center gap-1.5"><CreditCard size={13} className="text-gray-400" />{pago.metodo_pago}</p></div>
+                    <div><p className="text-xs text-gray-500">MÃ©todo de pago</p><p className="text-sm font-medium flex items-center gap-1.5"><CreditCard size={13} className="text-gray-400" />{pago.metodo_pago}</p></div>
                     <div><p className="text-xs text-gray-500">Fecha</p><p className="text-sm font-medium">{formatFechaHora(pago.created_at)}</p></div>
                     <div>
                       <p className="text-xs text-gray-500">Ref. Stripe</p>
@@ -280,13 +280,13 @@ const GestionPagos = () => {
                   {/* Reembolso info */}
                   {pago.estado === 'reembolsado' && pago.reembolsado_at && (
                     <div className="p-3 bg-purple-50 rounded-xl border border-purple-100">
-                      <p className="text-xs text-purple-700">Reembolsado el {formatFechaHora(pago.reembolsado_at)} al método de pago original ({pago.metodo_pago})</p>
+                      <p className="text-xs text-purple-700">Reembolsado el {formatFechaHora(pago.reembolsado_at)} al mÃ©todo de pago original ({pago.metodo_pago})</p>
                     </div>
                   )}
 
                   {pago.estado === 'fallido' && (
                     <div className="p-3 bg-red-50 rounded-xl border border-red-100">
-                      <p className="text-xs text-red-700">El pago fue rechazado por el banco emisor. El cliente puede intentar nuevamente con otro método de pago.</p>
+                      <p className="text-xs text-red-700">El pago fue rechazado por el banco emisor. El cliente puede intentar nuevamente con otro mÃ©todo de pago.</p>
                     </div>
                   )}
 
@@ -305,10 +305,10 @@ const GestionPagos = () => {
         })}
       </div>
 
-      {/* Paginación */}
+      {/* PaginaciÃ³n */}
       {totalPaginas > 1 && (
         <div className="bg-white rounded-xl p-4 border border-gray-100 shadow-sm flex items-center justify-between">
-          <p className="text-xs text-gray-500">Página {paginaActual} de {totalPaginas} · {pagosFiltrados.length} pagos</p>
+          <p className="text-xs text-gray-500">PÃ¡gina {paginaActual} de {totalPaginas} Â· {pagosFiltrados.length} pagos</p>
           <div className="flex items-center gap-1">
             <button onClick={() => setPaginaActual(p => Math.max(1, p - 1))} disabled={paginaActual === 1}
               className="p-2 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed"><ChevronLeft size={16} /></button>
@@ -324,7 +324,7 @@ const GestionPagos = () => {
 
       {/* Toast */}
       {toast && (
-        <div className="fixed bottom-6 right-6 z-50">
+        <div className="fixed bottom-6 right-6 z-50 animate-fade-in-up">
           <div className={`flex items-center gap-3 px-5 py-3 rounded-xl shadow-lg border ${
             toast.tipo === 'exito' ? 'bg-green-50 border-green-200 text-green-800' : 'bg-red-50 border-red-200 text-red-800'
           }`}>

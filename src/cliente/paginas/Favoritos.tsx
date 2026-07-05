@@ -80,8 +80,8 @@ const Favoritos = () => {
         <div className="max-w-4xl mx-auto px-4 text-center">
           <div className="bg-white rounded-3xl shadow-xl p-12">
             <div className="w-24 h-24 bg-red-50 rounded-full flex items-center justify-center mx-auto mb-6"><Heart size={48} className="text-red-400" /></div>
-            <h1 className="text-3xl font-heading font-bold text-pier-verde-oscuro mb-4">No tienes favoritos aún</h1>
-            <p className="text-gray-600 mb-8">Explora nuestros productos y guarda tus favoritos para encontrarlos fácilmente.</p>
+            <h1 className="text-3xl font-heading font-bold text-pier-verde-oscuro mb-4">No tienes favoritos aÃºn</h1>
+            <p className="text-gray-600 mb-8">Explora nuestros productos y guarda tus favoritos para encontrarlos fÃ¡cilmente.</p>
             <Link to="/cliente/productos" className="inline-flex items-center gap-2 bg-gradient-to-r from-pier-verde to-pier-verde-oscuro text-white px-8 py-4 rounded-full font-bold hover:shadow-xl hover:scale-105 transition-all"><ShoppingBag size={20} /> Ver Productos</Link>
           </div>
         </div>
@@ -138,7 +138,7 @@ const Favoritos = () => {
       </section>
 
       {toast && (
-        <div className="fixed bottom-6 right-6 z-50">
+        <div className="fixed bottom-6 right-6 z-50 animate-fade-in-up">
           <div className={`flex items-center gap-3 px-5 py-3 rounded-xl shadow-lg border ${toast.tipo === 'exito' ? 'bg-green-50 border-green-200 text-green-800' : 'bg-red-50 border-red-200 text-red-800'}`}>
             {toast.tipo === 'exito' ? <Check size={18} className="text-green-600" /> : <AlertCircle size={18} className="text-red-600" />}
             <p className="text-sm font-medium">{toast.msg}</p>

@@ -21,18 +21,18 @@ const getHeaders = () => ({
 });
 
 const slidesInicial: SlideCarrusel[] = [
-  { id: 1, titulo: 'Endulzando momentos', subtitulo: 'Repostería artesanal hecha con amor en Huejutla', cta: 'Ver catálogo', imagen: '/images/hero-1.jpg', activo: true, orden: 1 },
-  { id: 2, titulo: 'Nuevos sabores de temporada', subtitulo: 'Descubre nuestra colección especial', cta: 'Explorar', imagen: '/images/hero-2.jpg', activo: true, orden: 2 },
-  { id: 3, titulo: 'Pedidos en línea', subtitulo: 'Paga online, recoge en sucursal', cta: 'Hacer pedido', imagen: '/images/hero-3.jpg', activo: true, orden: 3 },
+  { id: 1, titulo: 'Endulzando momentos', subtitulo: 'ReposterÃ­a artesanal hecha con amor en Huejutla', cta: 'Ver catÃ¡logo', imagen: '/images/hero-1.jpg', activo: true, orden: 1 },
+  { id: 2, titulo: 'Nuevos sabores de temporada', subtitulo: 'Descubre nuestra colecciÃ³n especial', cta: 'Explorar', imagen: '/images/hero-2.jpg', activo: true, orden: 2 },
+  { id: 3, titulo: 'Pedidos en lÃ­nea', subtitulo: 'Paga online, recoge en sucursal', cta: 'Hacer pedido', imagen: '/images/hero-3.jpg', activo: true, orden: 3 },
   { id: 4, titulo: 'Cheesecakes artesanales', subtitulo: 'Los mejores cheesecakes de la Huasteca', cta: 'Ver cheesecakes', imagen: '/images/hero-4.jpg', activo: false, orden: 4 },
 ];
 
-// El catálogo de temas vive en src/temas/catalogo.ts (única fuente de verdad):
-// aquí solo se elige cuál está activo o si el sitio se viste solo por calendario.
+// El catÃ¡logo de temas vive en src/temas/catalogo.ts (Ãºnica fuente de verdad):
+// aquÃ­ solo se elige cuÃ¡l estÃ¡ activo o si el sitio se viste solo por calendario.
 
 const bannersInicial: BannerPromo[] = [
-  { id: 1, titulo: '¡Envío gratis en tu primer pedido!', texto: 'Regístrate y obtén envío gratis en tu primera compra.', tipo: 'hero', activo: true },
-  { id: 2, titulo: 'Código: TRESLECHES20', texto: '20% de descuento en todos los Tres Leches.', tipo: 'lateral', activo: true },
+  { id: 1, titulo: 'Â¡EnvÃ­o gratis en tu primer pedido!', texto: 'RegÃ­strate y obtÃ©n envÃ­o gratis en tu primera compra.', tipo: 'hero', activo: true },
+  { id: 2, titulo: 'CÃ³digo: TRESLECHES20', texto: '20% de descuento en todos los Tres Leches.', tipo: 'lateral', activo: true },
   { id: 3, titulo: 'Recoge en sucursal', texto: 'Haz tu pedido online y recoge cuando quieras.', tipo: 'footer', activo: true },
 ];
 
@@ -82,7 +82,7 @@ const PersonalizacionSitio: React.FC = () => {
         const res = await fetch(`${API_URL}/api/configuracion/personalizacion`, {
           headers: getHeaders(),
         });
-        if (!res.ok) throw new Error('Error al cargar configuración');
+        if (!res.ok) throw new Error('Error al cargar configuraciÃ³n');
 
         const data: ConfiguracionResponse = await res.json();
         if (data.success && data.configuracion) {
@@ -116,7 +116,7 @@ const PersonalizacionSitio: React.FC = () => {
             }
           }
 
-          // Tema activo y modo automático
+          // Tema activo y modo automÃ¡tico
           if (config.tema_activo) {
             const id = limpiarValor(String(config.tema_activo));
             if (temaPorId(id)) setTemaActivoId(id);
@@ -139,7 +139,7 @@ const PersonalizacionSitio: React.FC = () => {
   const activarTema = async (id: string) => {
     setTemaActivoId(id);
     const tema = temaPorId(id);
-    // Elegir a mano apaga el modo automático (la elección manual manda)
+    // Elegir a mano apaga el modo automÃ¡tico (la elecciÃ³n manual manda)
     const okTema = await guardarConfiguracion('tema_activo', id);
     let okAuto = true;
     if (modoAuto) {
@@ -147,7 +147,7 @@ const PersonalizacionSitio: React.FC = () => {
       okAuto = await guardarConfiguracion('modo_auto', false);
     }
     if (okTema && okAuto) {
-      mostrarToast(`Tema "${tema?.nombre}" activado: el sitio cambiará en menos de un minuto`, 'exito');
+      mostrarToast(`Tema "${tema?.nombre}" activado: el sitio cambiarÃ¡ en menos de un minuto`, 'exito');
     } else {
       mostrarToast('Error al guardar el tema', 'error');
     }
@@ -159,11 +159,11 @@ const PersonalizacionSitio: React.FC = () => {
     const ok = await guardarConfiguracion('modo_auto', nuevo);
     if (ok) {
       mostrarToast(nuevo
-        ? `Modo automático activado: hoy corresponde "${temaDeHoy.nombre}"`
-        : 'Modo automático desactivado: se usa el tema elegido a mano', 'exito');
+        ? `Modo automÃ¡tico activado: hoy corresponde "${temaDeHoy.nombre}"`
+        : 'Modo automÃ¡tico desactivado: se usa el tema elegido a mano', 'exito');
     } else {
       setModoAuto(!nuevo);
-      mostrarToast('Error al guardar el modo automático', 'error');
+      mostrarToast('Error al guardar el modo automÃ¡tico', 'error');
     }
   };
 
@@ -232,7 +232,7 @@ const PersonalizacionSitio: React.FC = () => {
       <div className="flex items-center justify-center min-h-[400px]">
         <div className="flex flex-col items-center gap-3">
           <Loader2 size={36} className="text-[#2d1b4e] animate-spin" />
-          <p className="text-sm text-gray-500">Cargando configuración...</p>
+          <p className="text-sm text-gray-500">Cargando configuraciÃ³n...</p>
         </div>
       </div>
     );
@@ -241,8 +241,8 @@ const PersonalizacionSitio: React.FC = () => {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-2xl font-bold text-gray-800">Personalización del Sitio</h2>
-        <p className="text-sm text-gray-500 mt-1">Modifica el aspecto visual de la página pública</p>
+        <h2 className="text-2xl font-bold text-gray-800">PersonalizaciÃ³n del Sitio</h2>
+        <p className="text-sm text-gray-500 mt-1">Modifica el aspecto visual de la pÃ¡gina pÃºblica</p>
       </div>
 
       {/* Tema vigente */}
@@ -253,7 +253,7 @@ const PersonalizacionSitio: React.FC = () => {
           <div className="flex items-center gap-3 bg-white border border-gray-100 rounded-xl p-3 shadow-sm">
             <div className="w-8 h-8 rounded-lg flex items-center justify-center text-lg" style={{ background: gradienteDe(vigente) }}>{vigente.emoji}</div>
             <p className="text-sm text-gray-700">
-              {modoAuto ? <>Automático por temporada · hoy viste: <span className="font-bold">{vigente.nombre}</span></> : <>Tema activo: <span className="font-bold">{vigente.nombre}</span></>}
+              {modoAuto ? <>AutomÃ¡tico por temporada Â· hoy viste: <span className="font-bold">{vigente.nombre}</span></> : <>Tema activo: <span className="font-bold">{vigente.nombre}</span></>}
             </p>
             <div className="flex items-center gap-2 ml-auto">
               <div className="w-4 h-4 rounded-full border" style={{ backgroundColor: vigente.colores.verde }} />
@@ -281,7 +281,7 @@ const PersonalizacionSitio: React.FC = () => {
       {/* Carrusel */}
       {seccion === 'carrusel' && (
         <div className="space-y-3">
-          <p className="text-xs text-gray-400">Arrastra para reordenar los slides del carrusel 3D de la página de inicio.</p>
+          <p className="text-xs text-gray-400">Arrastra para reordenar los slides del carrusel 3D de la pÃ¡gina de inicio.</p>
           {[...slides].sort((a, b) => a.orden - b.orden).map(s => (
             <div key={s.id} className={`bg-white rounded-xl border shadow-sm p-4 ${s.activo ? 'border-gray-100' : 'border-gray-200 opacity-60'}`}>
               <div className="flex items-center gap-4">
@@ -295,7 +295,7 @@ const PersonalizacionSitio: React.FC = () => {
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-semibold text-gray-800">{s.titulo}</p>
                   <p className="text-xs text-gray-400 truncate">{s.subtitulo}</p>
-                  <p className="text-[10px] text-purple-500 mt-0.5">CTA: "{s.cta}" · {s.imagen}</p>
+                  <p className="text-[10px] text-purple-500 mt-0.5">CTA: "{s.cta}" Â· {s.imagen}</p>
                 </div>
                 <div className="flex items-center gap-2">
                   <button onClick={() => setEditandoSlide({...s})} className="text-xs text-purple-600 hover:bg-purple-50 px-3 py-1.5 rounded-lg font-medium">Editar</button>
@@ -313,17 +313,17 @@ const PersonalizacionSitio: React.FC = () => {
       {/* Temas */}
       {seccion === 'temas' && (
         <div className="space-y-4">
-          {/* Modo automático por calendario */}
+          {/* Modo automÃ¡tico por calendario */}
           <div className={`flex items-center justify-between bg-white border-2 rounded-xl p-4 shadow-sm transition-colors ${modoAuto ? 'border-purple-300' : 'border-gray-100'}`}>
             <div className="flex items-center gap-3">
               <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${modoAuto ? 'bg-purple-100' : 'bg-gray-100'}`}>
                 <CalendarClock size={20} className={modoAuto ? 'text-purple-600' : 'text-gray-400'} />
               </div>
               <div>
-                <p className="text-sm font-bold text-gray-800">Cambiar automáticamente por temporada</p>
+                <p className="text-sm font-bold text-gray-800">Cambiar automÃ¡ticamente por temporada</p>
                 <p className="text-xs text-gray-500">
                   {modoAuto
-                    ? <>El sitio se viste solo según el calendario · hoy: <span className="font-semibold">{temaDeHoy.emoji} {temaDeHoy.nombre}</span></>
+                    ? <>El sitio se viste solo segÃºn el calendario Â· hoy: <span className="font-semibold">{temaDeHoy.emoji} {temaDeHoy.nombre}</span></>
                     : 'Apagado: se usa el tema que elijas a mano'}
                 </p>
               </div>
@@ -402,13 +402,13 @@ const PersonalizacionSitio: React.FC = () => {
               <button onClick={() => setEditandoSlide(null)} className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg"><X size={18} /></button>
             </div>
             <div className="space-y-4">
-              <div><label className="block text-sm font-semibold text-gray-700 mb-1">Título</label>
+              <div><label className="block text-sm font-semibold text-gray-700 mb-1">TÃ­tulo</label>
                 <input type="text" value={editandoSlide.titulo} onChange={(e) => setEditandoSlide(p => p ? { ...p, titulo: e.target.value } : p)}
                   className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-purple-500" /></div>
-              <div><label className="block text-sm font-semibold text-gray-700 mb-1">Subtítulo</label>
+              <div><label className="block text-sm font-semibold text-gray-700 mb-1">SubtÃ­tulo</label>
                 <input type="text" value={editandoSlide.subtitulo} onChange={(e) => setEditandoSlide(p => p ? { ...p, subtitulo: e.target.value } : p)}
                   className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-purple-500" /></div>
-              <div><label className="block text-sm font-semibold text-gray-700 mb-1">Texto del botón (CTA)</label>
+              <div><label className="block text-sm font-semibold text-gray-700 mb-1">Texto del botÃ³n (CTA)</label>
                 <input type="text" value={editandoSlide.cta} onChange={(e) => setEditandoSlide(p => p ? { ...p, cta: e.target.value } : p)}
                   className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-purple-500" /></div>
               <div><label className="block text-sm font-semibold text-gray-700 mb-1">Ruta de imagen</label>
@@ -442,15 +442,15 @@ const PersonalizacionSitio: React.FC = () => {
                 <div className="flex-1 p-3 rounded-xl text-center text-white text-xs font-bold" style={{ backgroundColor: previewTema.colores.dorado }}>Acento</div>
                 <div className="flex-1 p-3 rounded-xl text-center text-xs font-bold border" style={{ backgroundColor: previewTema.colores.arena }}>Fondo</div>
               </div>
-              {/* Mini-vista de cómo se verá el sitio con este tema */}
+              {/* Mini-vista de cÃ³mo se verÃ¡ el sitio con este tema */}
               <div className="rounded-xl border border-gray-100 overflow-hidden mb-4">
                 <div className="px-4 py-3" style={{ backgroundColor: previewTema.colores.arena }}>
                   <div className="h-2.5 w-24 rounded-full mb-2" style={{ backgroundColor: previewTema.colores.verdeOscuro }} />
                   <div className="h-2 w-40 rounded-full mb-3" style={{ backgroundColor: previewTema.colores.verdeClaro }} />
-                  <div className="inline-block px-4 py-1.5 rounded-full text-[10px] font-bold text-white" style={{ background: `linear-gradient(90deg, ${previewTema.colores.dorado}, ${previewTema.colores.doradoOscuro})` }}>Botón de acción</div>
+                  <div className="inline-block px-4 py-1.5 rounded-full text-[10px] font-bold text-white" style={{ background: `linear-gradient(90deg, ${previewTema.colores.dorado}, ${previewTema.colores.doradoOscuro})` }}>BotÃ³n de acciÃ³n</div>
                 </div>
               </div>
-              <p className="text-[10px] text-gray-400 mb-4">Al activarlo, TODO el sitio público y del cliente cambia de colores con una transición suave{previewTema.decoracion !== 'ninguna' ? ' e incluye decoración animada de temporada' : ''}. Tarda menos de un minuto en reflejarse.</p>
+              <p className="text-[10px] text-gray-400 mb-4">Al activarlo, TODO el sitio pÃºblico y del cliente cambia de colores con una transiciÃ³n suave{previewTema.decoracion !== 'ninguna' ? ' e incluye decoraciÃ³n animada de temporada' : ''}. Tarda menos de un minuto en reflejarse.</p>
               <div className="flex gap-3">
                 <button onClick={() => setPreviewTema(null)} className="flex-1 px-4 py-2.5 text-sm font-medium text-gray-700 bg-gray-100 rounded-xl hover:bg-gray-200">Cerrar</button>
                 {previewTema.id !== temaActivoId && (
@@ -464,7 +464,7 @@ const PersonalizacionSitio: React.FC = () => {
       )}
 
       {toast && (
-        <div className="fixed bottom-6 right-6 z-50">
+        <div className="fixed bottom-6 right-6 z-50 animate-fade-in-up">
           <div className={`flex items-center gap-3 px-5 py-3 rounded-xl shadow-lg border ${toast.tipo === 'exito' ? 'bg-green-50 border-green-200 text-green-800' : 'bg-red-50 border-red-200 text-red-800'}`}>
             {toast.tipo === 'exito' ? <Check size={18} className="text-green-600" /> : <AlertTriangle size={18} className="text-red-600" />}
             <p className="text-sm font-medium">{toast.msg}</p>

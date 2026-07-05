@@ -60,7 +60,7 @@ const SorteosRifas: React.FC = () => {
         mostrarToast('Error al cargar historial de sorteos', 'error');
       }
     } catch {
-      mostrarToast('Error de conexión al cargar sorteos', 'error');
+      mostrarToast('Error de conexiÃ³n al cargar sorteos', 'error');
     } finally {
       setCargandoHistorial(false);
     }
@@ -96,7 +96,7 @@ const SorteosRifas: React.FC = () => {
       }
       sorteoId = data.sorteo.id;
     } catch {
-      mostrarToast('Error de conexión al crear el sorteo', 'error');
+      mostrarToast('Error de conexiÃ³n al crear el sorteo', 'error');
       setGirando(false);
       return;
     }
@@ -138,13 +138,13 @@ const SorteosRifas: React.FC = () => {
       });
       setGirando(false);
       setTextoAnimacion('');
-      mostrarToast(`${data.ganador.nombre} ganó el sorteo`, 'exito');
+      mostrarToast(`${data.ganador.nombre} ganÃ³ el sorteo`, 'exito');
       await cargarHistorial();
     } catch {
       if (intervalo.current) clearInterval(intervalo.current);
       setGirando(false);
       setTextoAnimacion('');
-      mostrarToast('Error de conexión al ejecutar el sorteo', 'error');
+      mostrarToast('Error de conexiÃ³n al ejecutar el sorteo', 'error');
     }
   };
 
@@ -173,7 +173,7 @@ const SorteosRifas: React.FC = () => {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Panel principal */}
         <div className="lg:col-span-2 space-y-6">
-          {/* Configuración */}
+          {/* ConfiguraciÃ³n */}
           <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-6">
             <h3 className="font-bold text-gray-800 mb-4 flex items-center gap-2">
               <Gift size={18} className="text-purple-600" /> Nuevo sorteo
@@ -185,7 +185,7 @@ const SorteosRifas: React.FC = () => {
                   type="text"
                   value={nombre}
                   onChange={(e) => setNombre(e.target.value)}
-                  placeholder="Ej: Sorteo Día de las Madres"
+                  placeholder="Ej: Sorteo DÃ­a de las Madres"
                   className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500"
                   disabled={girando}
                 />
@@ -204,7 +204,7 @@ const SorteosRifas: React.FC = () => {
             </div>
             <div className="flex items-center gap-4">
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1.5">Pedidos mínimos para participar</label>
+                <label className="block text-sm font-semibold text-gray-700 mb-1.5">Pedidos mÃ­nimos para participar</label>
                 <input
                   type="number"
                   value={minPedidos}
@@ -217,16 +217,16 @@ const SorteosRifas: React.FC = () => {
             </div>
             <div className="mt-3 flex items-start gap-2 text-xs text-gray-400">
               <Info size={14} className="mt-0.5 shrink-0" />
-              <span>Los participantes se calculan automáticamente del sistema (clientes activos con {minPedidos}+ pedidos completados)</span>
+              <span>Los participantes se calculan automÃ¡ticamente del sistema (clientes activos con {minPedidos}+ pedidos completados)</span>
             </div>
           </div>
 
-          {/* Área de sorteo */}
+          {/* Ãrea de sorteo */}
           <div className={`bg-white rounded-2xl border-2 shadow-sm p-8 text-center transition-all ${girando ? 'border-purple-400 bg-purple-50/30' : ganador ? 'border-green-400 bg-green-50/30' : 'border-gray-100'}`}>
             {!textoAnimacion && !ganador && (
               <div className="py-8">
                 <Gift size={64} className="mx-auto text-gray-300 mb-4" />
-                <p className="text-gray-500 text-lg">Configura el sorteo y presiona el botón</p>
+                <p className="text-gray-500 text-lg">Configura el sorteo y presiona el botÃ³n</p>
               </div>
             )}
 
@@ -322,7 +322,7 @@ const SorteosRifas: React.FC = () => {
                         )}
                       </div>
                     ) : (
-                      <p className="text-[10px] text-gray-400 mt-1 italic">Sin ganador aún</p>
+                      <p className="text-[10px] text-gray-400 mt-1 italic">Sin ganador aÃºn</p>
                     )}
                   </div>
                 ))}
@@ -333,7 +333,7 @@ const SorteosRifas: React.FC = () => {
       </div>
 
       {toast && (
-        <div className="fixed bottom-6 right-6 z-50">
+        <div className="fixed bottom-6 right-6 z-50 animate-fade-in-up">
           <div className={`flex items-center gap-3 px-5 py-3 rounded-xl shadow-lg border ${toast.tipo === 'exito' ? 'bg-green-50 border-green-200 text-green-800' : 'bg-red-50 border-red-200 text-red-800'}`}>
             {toast.tipo === 'exito' ? <Check size={18} className="text-green-600" /> : <AlertTriangle size={18} className="text-red-600" />}
             <p className="text-sm font-medium">{toast.msg}</p>

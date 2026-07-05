@@ -47,39 +47,39 @@ const TIPOS_PROMO = [
   {
     value: 'nuevo' as TipoPromocion, label: 'Producto Nuevo', icon: Sparkles,
     color: 'bg-purple-50 text-purple-700 border-purple-200', iconColor: 'text-purple-500', bgColor: 'bg-purple-500',
-    descripcion: 'Badge "Nuevo" visible por máximo 14 días. Se retira automáticamente.',
+    descripcion: 'Badge "Nuevo" visible por mÃ¡ximo 14 dÃ­as. Se retira automÃ¡ticamente.',
   },
   {
-    value: 'relampago' as TipoPromocion, label: 'Oferta Relámpago', icon: Zap,
+    value: 'relampago' as TipoPromocion, label: 'Oferta RelÃ¡mpago', icon: Zap,
     color: 'bg-red-50 text-red-700 border-red-200', iconColor: 'text-red-500', bgColor: 'bg-red-500',
-    descripcion: 'Descuento por tiempo limitado (máx. 72 horas). Con temporizador visible.',
+    descripcion: 'Descuento por tiempo limitado (mÃ¡x. 72 horas). Con temporizador visible.',
   },
   {
     value: 'temporada' as TipoPromocion, label: 'De Temporada', icon: Leaf,
     color: 'bg-orange-50 text-orange-700 border-orange-200', iconColor: 'text-orange-500', bgColor: 'bg-orange-500',
-    descripcion: 'Producto de temporada con duración de semanas o meses.',
+    descripcion: 'Producto de temporada con duraciÃ³n de semanas o meses.',
   },
   {
     value: 'destacado' as TipoPromocion, label: 'Destacado', icon: TrendingUp,
     color: 'bg-amber-50 text-amber-700 border-amber-200', iconColor: 'text-amber-500', bgColor: 'bg-amber-500',
-    descripcion: 'Badge especial sin fecha límite. Máximo 6 productos destacados a la vez.',
+    descripcion: 'Badge especial sin fecha lÃ­mite. MÃ¡ximo 6 productos destacados a la vez.',
   },
   {
     value: 'banner' as TipoPromocion, label: 'Banner Promocional', icon: Megaphone,
     color: 'bg-green-50 text-green-700 border-green-200', iconColor: 'text-green-600', bgColor: 'bg-pier-verde',
-    descripcion: 'Promoción principal del dashboard. Solo 1 banner activo a la vez.',
+    descripcion: 'PromociÃ³n principal del dashboard. Solo 1 banner activo a la vez.',
   },
 ];
 
 const BADGES_DESTACADO: { value: BadgeDestacado; label: string; color: string }[] = [
-  { value: 'mas_vendido', label: 'Más vendido', color: 'bg-red-500' },
+  { value: 'mas_vendido', label: 'MÃ¡s vendido', color: 'bg-red-500' },
   { value: 'popular', label: 'Popular', color: 'bg-pier-dorado' },
   { value: 'favorito', label: 'Favorito', color: 'bg-pink-500' },
   { value: 'premium', label: 'Premium', color: 'bg-purple-500' },
 ];
 
-const ESTACIONALES = ['Primavera', 'Verano', 'Otoño', 'Invierno'];
-const TEMPORADAS_DEFAULT = ['Primavera', 'Verano', 'Otoño', 'Invierno', 'San Valentín', 'Día de las Madres', 'Día de Muertos', 'Navidad', 'Año Nuevo'];
+const ESTACIONALES = ['Primavera', 'Verano', 'OtoÃ±o', 'Invierno'];
+const TEMPORADAS_DEFAULT = ['Primavera', 'Verano', 'OtoÃ±o', 'Invierno', 'San ValentÃ­n', 'DÃ­a de las Madres', 'DÃ­a de Muertos', 'Navidad', 'AÃ±o Nuevo'];
 
 
 
@@ -118,7 +118,7 @@ const GestionPromociones = () => {
   };
   useEffect(() => { cargarPromociones(); }, []);
 
-  // Datos al momento: se refrescan solos sin recargar la página
+  // Datos al momento: se refrescan solos sin recargar la pÃ¡gina
   useAutoRefresh(cargarPromociones, 60000);
 
   const [busqueda, setBusqueda] = useState('');
@@ -187,13 +187,13 @@ const GestionPromociones = () => {
   const productoSeleccionado = productosDisponibles.find(p => p.id === formProductoId) as {id: number; nombre: string; precio_chico: string; imagen_url: string | null} | undefined;
 
   const validarCreacion = (): string | null => {
-    if (!formTipo) return 'Selecciona un tipo de promoción';
+    if (!formTipo) return 'Selecciona un tipo de promociÃ³n';
     if (!formProductoId) return 'Selecciona un producto';
     if (formTipo === 'relampago') {
       if (!formDescuento || Number(formDescuento) < 1 || Number(formDescuento) > 90) return 'El descuento debe ser entre 1% y 90%';
       if (!formFechaInicio || !formFechaFin) return 'Define fecha de inicio y fin';
       const horas = (new Date(formFechaFin).getTime() - new Date(formFechaInicio).getTime()) / (1000 * 60 * 60);
-      if (horas > 72) return 'La oferta relámpago no puede durar más de 72 horas';
+      if (horas > 72) return 'La oferta relÃ¡mpago no puede durar mÃ¡s de 72 horas';
       if (horas < 1) return 'La oferta debe durar al menos 1 hora';
     }
     if (formTipo === 'temporada') {
@@ -204,15 +204,15 @@ const GestionPromociones = () => {
     if (formTipo === 'destacado') {
       if (!formBadge) return 'Selecciona un tipo de badge';
       if (formDescuento && (Number(formDescuento) < 1 || Number(formDescuento) > 90)) return 'El descuento debe ser entre 1% y 90%';
-      if (stats.destacados >= 6) return 'Ya hay 6 productos destacados (máximo). Retira uno primero.';
+      if (stats.destacados >= 6) return 'Ya hay 6 productos destacados (mÃ¡ximo). Retira uno primero.';
     }
     if (formTipo === 'banner') {
-      if (!formTituloBanner) return 'Escribe un título para el banner';
+      if (!formTituloBanner) return 'Escribe un tÃ­tulo para el banner';
       if (!formFechaInicio || !formFechaFin) return 'Define las fechas del banner';
       if (formDescuentoBanner && (Number(formDescuentoBanner) < 1 || Number(formDescuentoBanner) > 90)) return 'El descuento debe ser entre 1% y 90%';
-      if (formCodigoDescuento && formCodigoDescuento.length < 5) return 'El código debe tener al menos 5 caracteres';
-      if (formCodigoDescuento && !formDescuentoBanner) return 'Si defines un código, indica el porcentaje de descuento';
-      if (stats.banner >= 1) return 'Ya hay un banner activo. Desactívalo o elimínalo primero.';
+      if (formCodigoDescuento && formCodigoDescuento.length < 5) return 'El cÃ³digo debe tener al menos 5 caracteres';
+      if (formCodigoDescuento && !formDescuentoBanner) return 'Si defines un cÃ³digo, indica el porcentaje de descuento';
+      if (stats.banner >= 1) return 'Ya hay un banner activo. DesactÃ­valo o elimÃ­nalo primero.';
     }
     return null;
   };
@@ -265,9 +265,9 @@ const GestionPromociones = () => {
         body: JSON.stringify(body)
       });
       const data = await res.json();
-      if (data.success) { mostrarToast('Promoción creada', 'exito'); }
+      if (data.success) { mostrarToast('PromociÃ³n creada', 'exito'); }
       else mostrarToast(data.message || 'Error al crear', 'error');
-    } catch { mostrarToast('Error de conexión', 'error'); }
+    } catch { mostrarToast('Error de conexiÃ³n', 'error'); }
     resetForm(); setModalCrear(false); cargarPromociones();
   };
 
@@ -283,7 +283,7 @@ const GestionPromociones = () => {
       const data = await res.json();
       if (data.success) { mostrarToast('Estado actualizado', 'exito'); cargarPromociones(); }
       else mostrarToast(data.message || 'Error', 'error');
-    } catch { mostrarToast('Error de conexión', 'error'); }
+    } catch { mostrarToast('Error de conexiÃ³n', 'error'); }
   };
 
   const abrirEdicion = (promo: Promocion) => {
@@ -325,9 +325,9 @@ const GestionPromociones = () => {
         body: JSON.stringify(body)
       });
       const data = await res.json();
-      if (data.success) { mostrarToast('Promoción actualizada', 'exito'); cargarPromociones(); }
+      if (data.success) { mostrarToast('PromociÃ³n actualizada', 'exito'); cargarPromociones(); }
       else mostrarToast(data.message || 'Error', 'error');
-    } catch { mostrarToast('Error de conexión', 'error'); }
+    } catch { mostrarToast('Error de conexiÃ³n', 'error'); }
     setEditandoPromo(null);
   };
 
@@ -339,9 +339,9 @@ const GestionPromociones = () => {
         headers: { 'Authorization': `Bearer ${localStorage.getItem('pierreposteria_token')}` }
       });
       const data = await res.json();
-      if (data.success) { mostrarToast('Promoción eliminada', 'exito'); cargarPromociones(); }
+      if (data.success) { mostrarToast('PromociÃ³n eliminada', 'exito'); cargarPromociones(); }
       else mostrarToast(data.message || 'Error', 'error');
-    } catch { mostrarToast('Error de conexión', 'error'); }
+    } catch { mostrarToast('Error de conexiÃ³n', 'error'); }
     setModalEliminar(null);
   };
 
@@ -359,12 +359,12 @@ const GestionPromociones = () => {
     <div className="space-y-6">
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
-          <h2 className="text-2xl font-bold text-gray-800">Gestión de Promociones</h2>
+          <h2 className="text-2xl font-bold text-gray-800">GestiÃ³n de Promociones</h2>
           <p className="text-sm text-gray-500 mt-1">Administra ofertas, novedades, productos de temporada y destacados</p>
         </div>
         <button onClick={() => { resetForm(); setModalCrear(true); }}
           className="flex items-center gap-2 bg-pier-verde text-white px-5 py-2.5 rounded-xl text-sm font-medium hover:bg-pier-verde-oscuro transition-colors">
-          <Plus size={18} /> Nueva promoción
+          <Plus size={18} /> Nueva promociÃ³n
         </button>
       </div>
 
@@ -410,7 +410,7 @@ const GestionPromociones = () => {
           <div className="bg-white rounded-xl py-16 text-center border border-gray-100">
             <Tag size={48} className="mx-auto text-gray-300 mb-4" />
             <h3 className="text-lg font-semibold text-gray-500">No hay promociones</h3>
-            <p className="text-sm text-gray-400 mt-1">Crea una nueva promoción para empezar</p>
+            <p className="text-sm text-gray-400 mt-1">Crea una nueva promociÃ³n para empezar</p>
           </div>
         ) : promosFiltradas.map(promo => {
           const tipoConfig = getTipoConfig(promo.tipo);
@@ -427,7 +427,7 @@ const GestionPromociones = () => {
                       {promo.estado === 'pausada' && <span className="text-[10px] px-2 py-0.5 rounded-full bg-gray-100 text-gray-500 font-semibold">Pausada</span>}
                     </div>
                     <p className="text-xs text-gray-400 mt-0.5">
-                      {promo.tipo === 'nuevo' && promo.fecha_expiracion_nuevo && `${diasRestantesNuevo(promo.fecha_expiracion_nuevo)} días restantes`}
+                      {promo.tipo === 'nuevo' && promo.fecha_expiracion_nuevo && `${diasRestantesNuevo(promo.fecha_expiracion_nuevo)} dÃ­as restantes`}
                       {promo.tipo === 'relampago' && promo.fecha_fin && tiempoRestanteRelampago(promo.fecha_fin)}
                       {promo.tipo === 'temporada' && promo.nombre_temporada}
                       {promo.tipo === 'destacado' && promo.badge_destacado && BADGES_DESTACADO.find(b => b.value === promo.badge_destacado)?.label}
@@ -442,13 +442,13 @@ const GestionPromociones = () => {
               </div>
               {isExp && (
                 <div className="border-t border-gray-100 p-4 bg-gray-50/50 space-y-3">
-                  {/* Info específica del tipo */}
+                  {/* Info especÃ­fica del tipo */}
                   {promo.tipo === 'nuevo' && promo.fecha_expiracion_nuevo && (
                     <div className="flex items-start gap-2 p-3 bg-purple-50 rounded-xl">
                       <Info size={16} className="text-purple-500 mt-0.5 flex-shrink-0" />
                       <div className="text-sm text-purple-700">
                         <p className="font-semibold">Badge "Nuevo" activo</p>
-                        <p>Se retirará automáticamente el {formatFecha(promo.fecha_expiracion_nuevo)} ({diasRestantesNuevo(promo.fecha_expiracion_nuevo)} días restantes)</p>
+                        <p>Se retirarÃ¡ automÃ¡ticamente el {formatFecha(promo.fecha_expiracion_nuevo)} ({diasRestantesNuevo(promo.fecha_expiracion_nuevo)} dÃ­as restantes)</p>
                       </div>
                     </div>
                   )}
@@ -462,7 +462,7 @@ const GestionPromociones = () => {
                       <span className={`${BADGES_DESTACADO.find(b => b.value === promo.badge_destacado)?.color} text-white text-xs font-bold px-3 py-1.5 rounded-full`}>
                         {BADGES_DESTACADO.find(b => b.value === promo.badge_destacado)?.label}
                       </span>
-                      <span className="text-xs text-gray-500">Sin fecha de expiración</span>
+                      <span className="text-xs text-gray-500">Sin fecha de expiraciÃ³n</span>
                     </div>
                   )}
 
@@ -513,7 +513,7 @@ const GestionPromociones = () => {
                           {promo.descuento_porcentaje_banner && <span className="text-xs text-white/70">= {promo.descuento_porcentaje_banner}% desc.</span>}
                         </div>
                       )}
-                      <p className="text-white/60 text-xs mt-2">{formatFecha(promo.fecha_inicio)} — {formatFecha(promo.fecha_fin)}</p>
+                      <p className="text-white/60 text-xs mt-2">{formatFecha(promo.fecha_inicio)} â€” {formatFecha(promo.fecha_fin)}</p>
                     </div>
                   )}
                   <div className="flex items-center justify-between pt-2 border-t border-gray-100">
@@ -555,13 +555,13 @@ const GestionPromociones = () => {
           <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setModalCrear(false)} />
           <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] flex flex-col">
             <div className="flex items-center justify-between p-6 pb-4 border-b border-gray-100">
-              <h3 className="text-lg font-bold text-gray-800">Nueva Promoción</h3>
+              <h3 className="text-lg font-bold text-gray-800">Nueva PromociÃ³n</h3>
               <button onClick={() => setModalCrear(false)} className="text-gray-400 hover:text-gray-600"><X size={20} /></button>
             </div>
             <div className="p-6 overflow-y-auto flex-1 space-y-5">
               {/* Tipo */}
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">Tipo de promoción</label>
+                <label className="block text-sm font-semibold text-gray-700 mb-2">Tipo de promociÃ³n</label>
                 <div className="grid grid-cols-1 gap-2">
                   {TIPOS_PROMO.map(tipo => (
                     <button key={tipo.value} onClick={() => setFormTipo(tipo.value)}
@@ -600,7 +600,7 @@ const GestionPromociones = () => {
                   </div>
                 </div>
               )}
-              {/* Campos específicos */}
+              {/* Campos especÃ­ficos */}
               {formTipo && formProductoId && (
                 <>
                   {formTipo === 'nuevo' && (
@@ -608,8 +608,8 @@ const GestionPromociones = () => {
                       <div className="flex items-start gap-2">
                         <Info size={18} className="text-purple-500 mt-0.5 flex-shrink-0" />
                         <div className="text-sm text-purple-700">
-                          <p className="font-semibold mb-1">Información importante</p>
-                          <p>El badge "Nuevo" se mostrará por <span className="font-bold">14 días</span> a partir de ahora y se retirará automáticamente.</p>
+                          <p className="font-semibold mb-1">InformaciÃ³n importante</p>
+                          <p>El badge "Nuevo" se mostrarÃ¡ por <span className="font-bold">14 dÃ­as</span> a partir de ahora y se retirarÃ¡ automÃ¡ticamente.</p>
                           <p className="mt-1">Puedes pausarlo o eliminarlo antes si lo necesitas.</p>
                         </div>
                       </div>
@@ -632,12 +632,12 @@ const GestionPromociones = () => {
                         <div><label className="block text-xs font-semibold text-gray-700 mb-1.5">Inicio</label>
                           <input type="datetime-local" value={formFechaInicio} onChange={(e) => setFormFechaInicio(e.target.value)}
                             className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-pier-verde" /></div>
-                        <div><label className="block text-xs font-semibold text-gray-700 mb-1.5">Fin (máx. 72h)</label>
+                        <div><label className="block text-xs font-semibold text-gray-700 mb-1.5">Fin (mÃ¡x. 72h)</label>
                           <input type="datetime-local" value={formFechaFin} onChange={(e) => setFormFechaFin(e.target.value)}
                             className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-pier-verde" /></div>
                       </div>
                       <div className="p-3 bg-red-50 rounded-xl border border-red-100">
-                        <p className="text-xs text-red-700 flex items-center gap-1.5"><Timer size={14} /> La oferta se desactivará automáticamente al vencer. Duración máxima: 72 horas.</p>
+                        <p className="text-xs text-red-700 flex items-center gap-1.5"><Timer size={14} /> La oferta se desactivarÃ¡ automÃ¡ticamente al vencer. DuraciÃ³n mÃ¡xima: 72 horas.</p>
                       </div>
                     </div>
                   )}
@@ -663,7 +663,7 @@ const GestionPromociones = () => {
                             className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-pier-verde" /></div>
                       </div>
                       <div>
-                        <label className="block text-xs font-semibold text-gray-700 mb-1.5">Descuento (%) <span className="text-gray-400 font-normal">— opcional</span></label>
+                        <label className="block text-xs font-semibold text-gray-700 mb-1.5">Descuento (%) <span className="text-gray-400 font-normal">â€” opcional</span></label>
                         <input type="number" min="1" max="90" value={formDescuento} onChange={(e) => setFormDescuento(e.target.value)}
                           placeholder="Ej: 15" className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-pier-verde" />
                         {productoSeleccionado && formDescuento && (
@@ -674,7 +674,7 @@ const GestionPromociones = () => {
                         )}
                       </div>
                       <div className="p-3 bg-orange-50 rounded-xl border border-orange-100">
-                        <p className="text-xs text-orange-700">El badge "Temporada" se retirará automáticamente al finalizar las fechas.</p>
+                        <p className="text-xs text-orange-700">El badge "Temporada" se retirarÃ¡ automÃ¡ticamente al finalizar las fechas.</p>
                       </div>
                     </div>
                   )}
@@ -699,7 +699,7 @@ const GestionPromociones = () => {
                         </div>
                       )}
                       <div>
-                        <label className="block text-xs font-semibold text-gray-700 mb-1.5">Descuento (%) <span className="text-gray-400 font-normal">— opcional</span></label>
+                        <label className="block text-xs font-semibold text-gray-700 mb-1.5">Descuento (%) <span className="text-gray-400 font-normal">â€” opcional</span></label>
                         <input type="number" min="1" max="90" value={formDescuento} onChange={(e) => setFormDescuento(e.target.value)}
                           placeholder="Ej: 10" className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-pier-verde" />
                         {productoSeleccionado && formDescuento && (
@@ -710,28 +710,28 @@ const GestionPromociones = () => {
                         )}
                       </div>
                       <div className="p-3 bg-blue-50 rounded-xl border border-blue-100">
-                        <p className="text-xs text-blue-700">Sin fecha de expiración. Se muestra hasta que lo retires manualmente.</p>
+                        <p className="text-xs text-blue-700">Sin fecha de expiraciÃ³n. Se muestra hasta que lo retires manualmente.</p>
                       </div>
                     </div>
                   )}
                   {formTipo === 'banner' && (
                     <div className="space-y-3">
-                      <div><label className="block text-xs font-semibold text-gray-700 mb-1.5">Título <span className="text-red-500">*</span></label>
+                      <div><label className="block text-xs font-semibold text-gray-700 mb-1.5">TÃ­tulo <span className="text-red-500">*</span></label>
                         <input type="text" value={formTituloBanner} onChange={(e) => setFormTituloBanner(e.target.value)}
                           placeholder="Ej: Semana del Tres Leches" className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-pier-verde" /></div>
                       <div className="grid grid-cols-2 gap-3">
-                        <div><label className="block text-xs font-semibold text-gray-700 mb-1.5">Subtítulo</label>
+                        <div><label className="block text-xs font-semibold text-gray-700 mb-1.5">SubtÃ­tulo</label>
                           <input type="text" value={formSubtituloBanner} onChange={(e) => setFormSubtituloBanner(e.target.value)}
-                            placeholder="Ej: ¡No te lo pierdas!" className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-pier-verde" /></div>
+                            placeholder="Ej: Â¡No te lo pierdas!" className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-pier-verde" /></div>
                         <div><label className="block text-xs font-semibold text-gray-700 mb-1.5">Descuento (%)</label>
                           <input type="number" min="1" max="90" value={formDescuentoBanner} onChange={(e) => setFormDescuentoBanner(e.target.value)}
                             placeholder="Ej: 20" className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-pier-verde" />
-                          {formDescuentoBanner && <p className="text-xs text-green-600 mt-1 font-medium">{formDescuentoBanner}% de descuento se aplicará con el código</p>}
+                          {formDescuentoBanner && <p className="text-xs text-green-600 mt-1 font-medium">{formDescuentoBanner}% de descuento se aplicarÃ¡ con el cÃ³digo</p>}
                         </div>
                       </div>
                       <div className="grid grid-cols-2 gap-3">
                         <div>
-                          <label className="block text-xs font-semibold text-gray-700 mb-1.5">Código de descuento</label>
+                          <label className="block text-xs font-semibold text-gray-700 mb-1.5">CÃ³digo de descuento</label>
                           <div className="flex gap-2">
                             <div className="relative flex-1">
                               <input type="text" value={formCodigoDescuento} maxLength={20} minLength={5}
@@ -744,12 +744,12 @@ const GestionPromociones = () => {
                                 }`} />
                             </div>
                             <button type="button" onClick={() => setFormCodigoDescuento(generarCodigoAleatorio())}
-                              className="px-3 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-600 rounded-xl text-xs font-medium transition-colors whitespace-nowrap" title="Generar código aleatorio">
+                              className="px-3 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-600 rounded-xl text-xs font-medium transition-colors whitespace-nowrap" title="Generar cÃ³digo aleatorio">
                               <Zap size={14} />
                             </button>
                           </div>
                           <div className="flex items-center justify-between mt-1">
-                            <p className="text-[10px] text-gray-400">Solo letras, números y guiones · 5 a 20 caracteres</p>
+                            <p className="text-[10px] text-gray-400">Solo letras, nÃºmeros y guiones Â· 5 a 20 caracteres</p>
                             {formCodigoDescuento && (
                               <p className={`text-[10px] font-medium ${formCodigoDescuento.length < 5 ? 'text-red-500' : 'text-green-600'}`}>
                                 {formCodigoDescuento.length}/20
@@ -757,7 +757,7 @@ const GestionPromociones = () => {
                             )}
                           </div>
                         </div>
-                        <div><label className="block text-xs font-semibold text-gray-700 mb-1.5">Descripción</label>
+                        <div><label className="block text-xs font-semibold text-gray-700 mb-1.5">DescripciÃ³n</label>
                           <input type="text" value={formDescripcionBanner} onChange={(e) => setFormDescripcionBanner(e.target.value)}
                             placeholder="Ej: En todos los pasteles" className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-pier-verde" /></div>
                       </div>
@@ -771,7 +771,7 @@ const GestionPromociones = () => {
                       </div>
                       {stats.banner >= 1 && (
                         <div className="p-3 bg-red-50 rounded-xl border border-red-100">
-                          <p className="text-xs text-red-700 font-medium">Ya hay un banner activo. Desactívalo o elimínalo primero.</p>
+                          <p className="text-xs text-red-700 font-medium">Ya hay un banner activo. DesactÃ­valo o elimÃ­nalo primero.</p>
                         </div>
                       )}
                     </div>
@@ -782,7 +782,7 @@ const GestionPromociones = () => {
             <div className="flex gap-3 px-6 pb-6 pt-4 border-t border-gray-100">
               <button onClick={() => setModalCrear(false)} className="flex-1 px-4 py-2.5 text-sm font-medium text-gray-700 bg-gray-100 rounded-xl hover:bg-gray-200">Cancelar</button>
               <button onClick={crearPromocion} className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium text-white bg-pier-verde rounded-xl hover:bg-pier-verde-oscuro transition-colors">
-                <Plus size={16} /> Crear promoción
+                <Plus size={16} /> Crear promociÃ³n
               </button>
             </div>
           </div>
@@ -795,14 +795,14 @@ const GestionPromociones = () => {
           <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setEditandoPromo(null)} />
           <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[80vh] overflow-y-auto">
             <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
-              <h3 className="text-lg font-bold text-gray-800">Editar Promoción — {editandoPromo.producto_nombre}</h3>
+              <h3 className="text-lg font-bold text-gray-800">Editar PromociÃ³n â€” {editandoPromo.producto_nombre}</h3>
               <button onClick={() => setEditandoPromo(null)} className="p-2 text-gray-400 hover:text-gray-600 rounded-lg"><X size={18} /></button>
             </div>
             <div className="px-6 py-5 space-y-4">
               {/* Descuento */}
               <div>
                 <label className="block text-sm font-semibold text-gray-700 mb-1.5">
-                  Descuento (%) {editandoPromo.tipo === 'relampago' ? <span className="text-red-500">*</span> : <span className="text-gray-400 font-normal">— opcional</span>}
+                  Descuento (%) {editandoPromo.tipo === 'relampago' ? <span className="text-red-500">*</span> : <span className="text-gray-400 font-normal">â€” opcional</span>}
                 </label>
                 <input type="number" min="1" max="90" value={editDescuento} onChange={(e) => setEditDescuento(e.target.value)}
                   placeholder="Ej: 15" className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-pier-verde" />
@@ -855,16 +855,16 @@ const GestionPromociones = () => {
               {/* Banner */}
               {editandoPromo.tipo === 'banner' && (
                 <div className="space-y-3">
-                  <div><label className="block text-xs font-semibold text-gray-700 mb-1.5">Título</label>
+                  <div><label className="block text-xs font-semibold text-gray-700 mb-1.5">TÃ­tulo</label>
                     <input type="text" value={editTituloBanner} onChange={(e) => setEditTituloBanner(e.target.value)}
                       className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-pier-verde" /></div>
-                  <div><label className="block text-xs font-semibold text-gray-700 mb-1.5">Subtítulo</label>
+                  <div><label className="block text-xs font-semibold text-gray-700 mb-1.5">SubtÃ­tulo</label>
                     <input type="text" value={editSubtituloBanner} onChange={(e) => setEditSubtituloBanner(e.target.value)}
                       className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-pier-verde" /></div>
-                  <div><label className="block text-xs font-semibold text-gray-700 mb-1.5">Descripción</label>
+                  <div><label className="block text-xs font-semibold text-gray-700 mb-1.5">DescripciÃ³n</label>
                     <textarea value={editDescripcionBanner} onChange={(e) => setEditDescripcionBanner(e.target.value)} rows={2}
                       className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-pier-verde resize-none" /></div>
-                  <div><label className="block text-xs font-semibold text-gray-700 mb-1.5">Código descuento</label>
+                  <div><label className="block text-xs font-semibold text-gray-700 mb-1.5">CÃ³digo descuento</label>
                     <input type="text" value={editCodigoDescuento} onChange={(e) => setEditCodigoDescuento(e.target.value.toUpperCase())}
                       placeholder="Ej: PIER20" className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-pier-verde font-mono" /></div>
                 </div>
@@ -885,11 +885,11 @@ const GestionPromociones = () => {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setModalEliminar(null)} />
           <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6">
-            <h3 className="text-lg font-bold text-gray-800 mb-2">Eliminar promoción</h3>
-            <p className="text-sm text-gray-500 mb-1">¿Eliminar la promoción de <span className="font-bold">{modalEliminar.producto_nombre}</span>?</p>
+            <h3 className="text-lg font-bold text-gray-800 mb-2">Eliminar promociÃ³n</h3>
+            <p className="text-sm text-gray-500 mb-1">Â¿Eliminar la promociÃ³n de <span className="font-bold">{modalEliminar.producto_nombre}</span>?</p>
             <p className="text-xs text-gray-400 mb-4">Tipo: {getTipoConfig(modalEliminar.tipo).label}</p>
             <div className="p-3 bg-red-50 rounded-xl border border-red-100 mb-4">
-              <p className="text-xs text-red-700">Esta promoción dejará de ser visible para los clientes inmediatamente.</p>
+              <p className="text-xs text-red-700">Esta promociÃ³n dejarÃ¡ de ser visible para los clientes inmediatamente.</p>
             </div>
             <div className="flex gap-3">
               <button onClick={() => setModalEliminar(null)} className="flex-1 px-4 py-2.5 text-sm font-medium text-gray-700 bg-gray-100 rounded-xl hover:bg-gray-200">Cancelar</button>
@@ -901,7 +901,7 @@ const GestionPromociones = () => {
 
       {/* Toast */}
       {toast && (
-        <div className="fixed bottom-6 right-6 z-50">
+        <div className="fixed bottom-6 right-6 z-50 animate-fade-in-up">
           <div className={`flex items-center gap-3 px-5 py-3 rounded-xl shadow-lg border ${
             toast.tipo === 'exito' ? 'bg-green-50 border-green-200 text-green-800' : 'bg-red-50 border-red-200 text-red-800'
           }`}>
