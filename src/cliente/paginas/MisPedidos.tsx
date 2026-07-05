@@ -1,10 +1,10 @@
-import { Calendar, Check, ChefHat, Clock, Eye, MapPin, Package, RefreshCw, RotateCcw, ShoppingBag } from 'lucide-react';
+import { AlertCircle, Bike, Calendar, Check, ChefHat, Clock, Eye, MapPin, Package, RefreshCw, RotateCcw, ShoppingBag } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
-type EstadoPedido = 'pendiente' | 'en_preparacion' | 'listo' | 'completado' | 'cancelado';
+type EstadoPedido = 'pendiente' | 'en_preparacion' | 'listo' | 'completado' | 'cancelado' | 'asignado' | 'en_camino' | 'entregado' | 'entrega_fallida';
 
 interface PedidoItem {
   nombre: string;
@@ -14,6 +14,11 @@ interface PedidoItem {
   subtotal: string;
 }
 
+interface DireccionEntrega {
+  calle_numero: string;
+  colonia: string;
+}
+
 interface Pedido {
   id: number;
   numero: string;
@@ -21,6 +26,9 @@ interface Pedido {
   estado: EstadoPedido;
   notas: string | null;
   horario_recogida: string | null;
+  tipo_entrega: 'pickup' | 'domicilio';
+  horario_entrega: string | null;
+  direccion_entrega: DireccionEntrega | null;
   created_at: string;
   items: PedidoItem[] | null;
   estado_pago: string | null;
@@ -56,13 +64,19 @@ const MisPedidos = () => {
     return () => observer.disconnect();
   }, [pedidos]);
 
-  const getEstadoConfig = (estado: EstadoPedido) => {
+  const getEstadoConfig = (estado: EstadoPedido, tipoEntrega?: 'pickup' | 'domicilio') => {
     switch (estado) {
       case 'pendiente': return { icon: <Clock size={18} />, label: 'Pendiente', color: 'bg-yellow-100 text-yellow-700 border-yellow-300', iconBg: 'bg-yellow-500' };
       case 'en_preparacion': return { icon: <ChefHat size={18} />, label: 'En preparación', color: 'bg-blue-100 text-blue-700 border-blue-300', iconBg: 'bg-blue-500' };
-      case 'listo': return { icon: <Package size={18} />, label: 'Listo para recoger', color: 'bg-green-100 text-green-700 border-green-300', iconBg: 'bg-green-500' };
+      case 'listo': return { icon: <Package size={18} />, label: tipoEntrega === 'domicilio' ? 'Listo · buscando repartidor' : 'Listo para recoger', color: 'bg-green-100 text-green-700 border-green-300', iconBg: 'bg-green-500' };
+      case 'asignado': return { icon: <Bike size={18} />, label: 'Repartidor asignado', color: 'bg-indigo-100 text-indigo-700 border-indigo-300', iconBg: 'bg-indigo-500' };
+      case 'en_camino': return { icon: <Bike size={18} />, label: 'En camino', color: 'bg-amber-100 text-amber-700 border-amber-300', iconBg: 'bg-amber-500' };
+      case 'entregado': return { icon: <Check size={18} />, label: 'Entregado', color: 'bg-emerald-100 text-emerald-700 border-emerald-300', iconBg: 'bg-emerald-500' };
+      case 'entrega_fallida': return { icon: <AlertCircle size={18} />, label: 'Entrega fallida', color: 'bg-orange-100 text-orange-700 border-orange-300', iconBg: 'bg-orange-500' };
       case 'completado': return { icon: <Check size={18} />, label: 'Completado', color: 'bg-gray-100 text-gray-600 border-gray-300', iconBg: 'bg-gray-500' };
       case 'cancelado': return { icon: <Clock size={18} />, label: 'Cancelado', color: 'bg-red-100 text-red-600 border-red-300', iconBg: 'bg-red-500' };
+      // Fallback: cualquier estado futuro se muestra sin romper la página
+      default: return { icon: <Package size={18} />, label: estado, color: 'bg-gray-100 text-gray-600 border-gray-300', iconBg: 'bg-gray-500' };
     }
   };
 
@@ -71,7 +85,7 @@ const MisPedidos = () => {
   };
 
   const pedidosFiltrados = filtroEstado === 'todos' ? pedidos : pedidos.filter(p => p.estado === filtroEstado);
-  const estadosUnicos = ['todos', 'pendiente', 'en_preparacion', 'listo', 'completado', 'cancelado'];
+  const estadosUnicos = ['todos', 'pendiente', 'en_preparacion', 'listo', 'en_camino', 'entregado', 'completado', 'cancelado'];
 
   if (cargando) {
     return (<div className="min-h-screen bg-gradient-to-b from-pier-arena/30 to-white pt-32 flex items-center justify-center"><RefreshCw size={32} className="animate-spin text-pier-verde" /></div>);
@@ -115,7 +129,7 @@ const MisPedidos = () => {
           ) : (
             <div data-section="pedidos" className="space-y-4">
               {pedidosFiltrados.map((pedido, index) => {
-                const estadoConfig = getEstadoConfig(pedido.estado);
+                const estadoConfig = getEstadoConfig(pedido.estado, pedido.tipo_entrega);
                 const expandido = pedidoExpandido === pedido.id;
                 const items = pedido.items || [];
                 const totalNum = parseFloat(pedido.total);
@@ -143,10 +157,21 @@ const MisPedidos = () => {
 
                     <div className={`overflow-hidden transition-all duration-300 ${expandido ? 'max-h-96' : 'max-h-0'}`}>
                       <div className="px-6 pb-6 border-t border-gray-100">
-                        {(pedido.estado === 'listo' || pedido.estado === 'en_preparacion') && (
+                        {pedido.tipo_entrega !== 'domicilio' && (pedido.estado === 'listo' || pedido.estado === 'en_preparacion') && (
                           <div className="bg-pier-arena/50 rounded-xl p-4 mt-4 mb-4">
                             <div className="flex items-center gap-2 text-pier-verde-oscuro"><MapPin size={18} /><span className="font-semibold">Recoger en:</span><span>Pier Repostería - Sucursal Principal</span></div>
                             {pedido.horario_recogida && <div className="flex items-center gap-2 text-gray-600 mt-2"><Clock size={18} /><span>Hora programada: {new Date(pedido.horario_recogida).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })} hrs</span></div>}
+                          </div>
+                        )}
+                        {pedido.tipo_entrega === 'domicilio' && ['listo', 'asignado', 'en_camino'].includes(pedido.estado) && (
+                          <div className="bg-pier-arena/50 rounded-xl p-4 mt-4 mb-4">
+                            {pedido.direccion_entrega && (
+                              <div className="flex items-center gap-2 text-pier-verde-oscuro"><MapPin size={18} /><span className="font-semibold">Entrega en:</span><span>{pedido.direccion_entrega.calle_numero}, {pedido.direccion_entrega.colonia}</span></div>
+                            )}
+                            <div className="flex items-center gap-2 text-gray-600 mt-2">
+                              <Bike size={18} />
+                              <span>{pedido.estado === 'en_camino' ? '¡Tu pedido va en camino! Ten a la mano tu número de pedido.' : pedido.estado === 'asignado' ? 'Un repartidor tomó tu pedido y saldrá pronto.' : 'Tu pedido está listo, esperando repartidor.'}</span>
+                            </div>
                           </div>
                         )}
 
@@ -165,7 +190,7 @@ const MisPedidos = () => {
                           <span className="text-2xl font-bold text-pier-verde">${totalNum.toLocaleString('es-MX')}</span>
                         </div>
 
-                        {(pedido.estado === 'completado' || pedido.estado === 'listo') && (
+                        {(pedido.estado === 'completado' || pedido.estado === 'listo' || pedido.estado === 'entregado') && (
                           <div className="flex flex-wrap gap-3 mt-4 pt-4 border-t border-gray-100">
                             <Link to="/cliente/reembolsos" className="inline-flex items-center gap-2 px-5 py-2.5 border border-gray-200 text-gray-600 rounded-xl font-semibold hover:bg-gray-50 transition-all text-sm"><RotateCcw size={16} /> Solicitar Reembolso</Link>
                           </div>

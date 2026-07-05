@@ -167,7 +167,7 @@ export default function DashboardCliente() {
         }
 
         if (pedidosData.success) {
-          const activos = pedidosData.pedidos.filter((p: PedidoActivo) => ['pendiente', 'en_preparacion', 'listo'].includes(p.estado));
+          const activos = pedidosData.pedidos.filter((p: PedidoActivo) => ['pendiente', 'en_preparacion', 'listo', 'asignado', 'en_camino'].includes(p.estado));
           setPedidosActivos(activos.slice(0, 2));
         }
 
@@ -230,7 +230,10 @@ export default function DashboardCliente() {
     switch (estado) {
       case 'pendiente': return { label: 'Pendiente', color: 'text-yellow-600 bg-yellow-100' };
       case 'en_preparacion': return { label: 'Preparando', color: 'text-blue-600 bg-blue-100' };
-      case 'listo': return { label: 'Listo para recoger', color: 'text-green-600 bg-green-100' };
+      case 'listo': return { label: 'Listo', color: 'text-green-600 bg-green-100' };
+      case 'asignado': return { label: 'Repartidor asignado', color: 'text-indigo-600 bg-indigo-100' };
+      case 'en_camino': return { label: 'En camino', color: 'text-amber-600 bg-amber-100' };
+      case 'entregado': return { label: 'Entregado', color: 'text-emerald-600 bg-emerald-100' };
       default: return { label: estado, color: 'text-gray-600 bg-gray-100' };
     }
   };
