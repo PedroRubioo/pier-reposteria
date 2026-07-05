@@ -48,13 +48,13 @@ const ZonasEnvio = () => {
       const data = await res.json();
       if (data.success) setZonas(data.zonas);
       else if (!silencioso) mostrarToast('Error al cargar zonas', 'error');
-    } catch { if (!silencioso) mostrarToast('Error de conexiÃ³n', 'error'); }
+    } catch { if (!silencioso) mostrarToast('Error de conexión', 'error'); }
     finally { setCargando(false); }
   }, [mostrarToast]);
 
   useEffect(() => { cargarZonas(); }, [cargarZonas]);
 
-  // Datos al momento: se refrescan solos sin recargar la pÃ¡gina
+  // Datos al momento: se refrescan solos sin recargar la página
   useAutoRefresh(() => cargarZonas(true), 60000);
 
   const abrirModal = (zona: Zona | 'nueva') => {
@@ -67,7 +67,7 @@ const ZonasEnvio = () => {
     const colonia = coloniaInput.trim();
     if (!colonia) return;
     if (form.colonias.some(c => c.toLowerCase() === colonia.toLowerCase())) {
-      mostrarToast('Esa colonia ya estÃ¡ en la lista', 'error');
+      mostrarToast('Esa colonia ya está en la lista', 'error');
       return;
     }
     setForm(p => ({ ...p, colonias: [...p.colonias, colonia] }));
@@ -76,7 +76,7 @@ const ZonasEnvio = () => {
 
   const guardarZona = async () => {
     if (!form.nombre.trim() || form.tarifa === '' || isNaN(parseFloat(form.tarifa)) || parseFloat(form.tarifa) < 0) {
-      mostrarToast('Nombre y tarifa vÃ¡lida son requeridos', 'error');
+      mostrarToast('Nombre y tarifa válida son requeridos', 'error');
       return;
     }
     setGuardando(true);
@@ -96,7 +96,7 @@ const ZonasEnvio = () => {
       } else {
         mostrarToast(data.message || 'Error al guardar zona', 'error');
       }
-    } catch { mostrarToast('Error de conexiÃ³n', 'error'); }
+    } catch { mostrarToast('Error de conexión', 'error'); }
     finally { setGuardando(false); }
   };
 
@@ -111,7 +111,7 @@ const ZonasEnvio = () => {
         setZonas(p => p.map(z => z.id === zona.id ? { ...z, activa: !zona.activa } : z));
         mostrarToast(`Zona ${!zona.activa ? 'activada' : 'desactivada'}`, 'exito');
       } else { mostrarToast(data.message, 'error'); }
-    } catch { mostrarToast('Error de conexiÃ³n', 'error'); }
+    } catch { mostrarToast('Error de conexión', 'error'); }
   };
 
   const borrarZona = async () => {
@@ -126,7 +126,7 @@ const ZonasEnvio = () => {
         setZonas(p => p.filter(z => z.id !== confirmarBorrar.id));
         mostrarToast(data.message, 'exito');
       } else { mostrarToast(data.message, 'error'); }
-    } catch { mostrarToast('Error de conexiÃ³n', 'error'); }
+    } catch { mostrarToast('Error de conexión', 'error'); }
     finally { setGuardando(false); setConfirmarBorrar(null); }
   };
 
@@ -135,7 +135,7 @@ const ZonasEnvio = () => {
       <div className="flex items-center justify-center min-h-[400px]">
         <div className="flex flex-col items-center gap-3">
           <Loader2 size={36} className="text-[#2d1b4e] animate-spin" />
-          <p className="text-sm text-gray-500">Cargando zonas de envÃ­o...</p>
+          <p className="text-sm text-gray-500">Cargando zonas de envío...</p>
         </div>
       </div>
     );
@@ -145,7 +145,7 @@ const ZonasEnvio = () => {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-bold text-gray-800">Zonas y Tarifas de EnvÃ­o</h2>
+          <h2 className="text-2xl font-bold text-gray-800">Zonas y Tarifas de Envío</h2>
           <p className="text-sm text-gray-500 mt-1">Colonias de Huejutla y comunidades cercanas; la tarifa aplica a toda la zona</p>
         </div>
         <button onClick={() => abrirModal('nueva')}
@@ -157,8 +157,8 @@ const ZonasEnvio = () => {
       {zonas.length === 0 ? (
         <div className="bg-white rounded-xl py-16 text-center border border-gray-100">
           <Truck size={48} className="mx-auto text-gray-300 mb-4" />
-          <h3 className="text-lg font-semibold text-gray-500">Sin zonas de envÃ­o</h3>
-          <p className="text-sm text-gray-400 mt-1">Crea la primera zona para habilitar el envÃ­o a domicilio.</p>
+          <h3 className="text-lg font-semibold text-gray-500">Sin zonas de envío</h3>
+          <p className="text-sm text-gray-400 mt-1">Crea la primera zona para habilitar el envío a domicilio.</p>
         </div>
       ) : (
         <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4">
@@ -178,7 +178,7 @@ const ZonasEnvio = () => {
               <div className="mb-4">
                 <p className="text-[11px] font-bold text-gray-400 mb-1.5 flex items-center gap-1"><MapPin size={11} /> COLONIAS / COMUNIDADES ({zona.colonias.length})</p>
                 <div className="flex flex-wrap gap-1.5">
-                  {zona.colonias.length === 0 && <span className="text-xs text-gray-400">Sin colonias ni comunidades â€” la zona no cotiza envÃ­os</span>}
+                  {zona.colonias.length === 0 && <span className="text-xs text-gray-400">Sin colonias ni comunidades — la zona no cotiza envíos</span>}
                   {zona.colonias.map(c => (
                     <span key={c} className="text-[11px] bg-purple-50 text-purple-700 px-2 py-0.5 rounded-full font-medium">{c}</span>
                   ))}
@@ -204,7 +204,7 @@ const ZonasEnvio = () => {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => { if (!guardando) setModalZona(null); }} />
           <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md p-6">
-            <h3 className="text-lg font-bold text-gray-800 mb-4">{modalZona === 'nueva' ? 'Nueva zona de envÃ­o' : `Editar ${(modalZona as Zona).nombre}`}</h3>
+            <h3 className="text-lg font-bold text-gray-800 mb-4">{modalZona === 'nueva' ? 'Nueva zona de envío' : `Editar ${(modalZona as Zona).nombre}`}</h3>
             <div className="space-y-4 mb-6">
               <div>
                 <label className="block text-sm font-semibold text-gray-700 mb-1.5">Nombre *</label>
@@ -262,7 +262,7 @@ const ZonasEnvio = () => {
             </div>
             <h3 className="text-lg font-bold text-gray-800 mb-2">Eliminar zona</h3>
             <p className="text-sm text-gray-500 mb-1">
-              Â¿Eliminar "{confirmarBorrar.nombre}"? Sus {confirmarBorrar.colonias.length} colonias/comunidades quedarÃ¡n sin cobertura de envÃ­o.
+              ¿Eliminar "{confirmarBorrar.nombre}"? Sus {confirmarBorrar.colonias.length} colonias/comunidades quedarán sin cobertura de envío.
             </p>
             <div className="flex gap-3 mt-6">
               <button onClick={() => setConfirmarBorrar(null)} disabled={guardando}

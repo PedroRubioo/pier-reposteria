@@ -6,9 +6,9 @@ import {
   BarChart2, Server, Wind
 } from 'lucide-react';
 
-// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+// ══════════════════════════════════════════════
 // TIPOS
-// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+// ══════════════════════════════════════════════
 interface Resumen {
   tamano_bd: string;
   conexiones: { activas: number; inactivas: number; total: number };
@@ -110,9 +110,9 @@ interface VacuumTabla {
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
-// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-// COMPONENTES SVG â€” GrÃ¡ficas
-// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+// ══════════════════════════════════════════════
+// COMPONENTES SVG — Gráficas
+// ══════════════════════════════════════════════
 
 function DonutChart({ value, max, label, color, size = 120 }: { value: number; max: number; label: string; color: string; size?: number }) {
   const radius = (size - 16) / 2;
@@ -133,7 +133,7 @@ function DonutChart({ value, max, label, color, size = 120 }: { value: number; m
           />
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center">
-          <span className="text-2xl font-bold text-gray-800">{max > 0 ? `${Math.round(pct * 100)}%` : 'â€”'}</span>
+          <span className="text-2xl font-bold text-gray-800">{max > 0 ? `${Math.round(pct * 100)}%` : '—'}</span>
         </div>
       </div>
       <p className="text-xs text-gray-500 mt-2 font-medium text-center">{label}</p>
@@ -179,26 +179,26 @@ function MiniStat({ icon: Icon, label, value, sub, accent }: {
   );
 }
 
-// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+// ══════════════════════════════════════════════
 // COLORES DE ESTADO
-// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+// ══════════════════════════════════════════════
 const ESTADO_CONFIG: Record<string, { label: string; dot: string; bg: string; text: string }> = {
   active: { label: 'Activa', dot: 'bg-emerald-500', bg: 'bg-emerald-50', text: 'text-emerald-700' },
   idle: { label: 'Inactiva', dot: 'bg-gray-400', bg: 'bg-gray-50', text: 'text-gray-600' },
-  'idle in transaction': { label: 'En transacciÃ³n', dot: 'bg-amber-500', bg: 'bg-amber-50', text: 'text-amber-700' },
+  'idle in transaction': { label: 'En transacción', dot: 'bg-amber-500', bg: 'bg-amber-50', text: 'text-amber-700' },
   'idle in transaction (aborted)': { label: 'TX abortada', dot: 'bg-red-500', bg: 'bg-red-50', text: 'text-red-700' },
   disabled: { label: 'Deshabilitada', dot: 'bg-gray-300', bg: 'bg-gray-50', text: 'text-gray-500' }
 };
 
 const VACUUM_ESTADO: Record<string, { label: string; color: string; bg: string }> = {
   ok: { label: 'OK', color: 'text-emerald-700', bg: 'bg-emerald-50 border-emerald-200' },
-  atencion: { label: 'AtenciÃ³n', color: 'text-amber-700', bg: 'bg-amber-50 border-amber-200' },
-  critico: { label: 'CrÃ­tico', color: 'text-red-700', bg: 'bg-red-50 border-red-200' }
+  atencion: { label: 'Atención', color: 'text-amber-700', bg: 'bg-amber-50 border-amber-200' },
+  critico: { label: 'Crítico', color: 'text-red-700', bg: 'bg-red-50 border-red-200' }
 };
 
-// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+// ══════════════════════════════════════════════
 // COMPONENTE PRINCIPAL
-// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+// ══════════════════════════════════════════════
 export default function MonitoreoBD() {
   const [toast, setToast] = useState<{ msg: string; tipo: 'exito' | 'error' } | null>(null);
   const [seccionAbierta, setSeccionAbierta] = useState<string>('resumen');
@@ -273,7 +273,7 @@ export default function MonitoreoBD() {
   const cargarIndices = async () => {
     setCargandoIndices(true);
     try { const res = await fetch(`${API_URL}/api/monitoreo/indices`, { headers: headers() }); const data = await res.json(); if (data.success) { setIndices(data.indices); setIndicesSinUsar(data.indices_sin_usar); } }
-    catch { mostrarToast('Error al cargar Ã­ndices', 'error'); } finally { setCargandoIndices(false); }
+    catch { mostrarToast('Error al cargar índices', 'error'); } finally { setCargandoIndices(false); }
   };
 
   const cargarVacuum = async () => {
@@ -294,7 +294,7 @@ export default function MonitoreoBD() {
       const data = await res.json();
       if (data.success) { setExplainResult(data.resultado); mostrarToast('EXPLAIN ANALYZE ejecutado', 'exito'); }
       else mostrarToast(data.message || 'Error', 'error');
-    } catch { mostrarToast('Error de conexiÃ³n', 'error'); } finally { setEjecutandoExplain(false); }
+    } catch { mostrarToast('Error de conexión', 'error'); } finally { setEjecutandoExplain(false); }
   };
 
   const ejecutarVacuumTabla = async (tabla?: string) => {
@@ -345,7 +345,7 @@ export default function MonitoreoBD() {
     { id: 'resumen', label: 'Dashboard', icon: Gauge },
     { id: 'queries', label: 'Queries Activas', icon: Activity },
     { id: 'tablas', label: 'Tablas', icon: Table2 },
-    { id: 'indices', label: 'Ãndices', icon: Layers },
+    { id: 'indices', label: 'Índices', icon: Layers },
     { id: 'explain', label: 'EXPLAIN ANALYZE', icon: Search },
     { id: 'vacuum', label: 'VACUUM & ANALYZE', icon: Wind },
   ];
@@ -365,7 +365,7 @@ export default function MonitoreoBD() {
 
   return (
     <div className="space-y-6 pb-8">
-      {/* â”€â”€ ENCABEZADO â”€â”€ */}
+      {/* ── ENCABEZADO ── */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-3">
@@ -375,7 +375,7 @@ export default function MonitoreoBD() {
             Monitoreo de Rendimiento
           </h1>
           <p className="text-gray-500 mt-1 text-sm">
-            PostgreSQL en Neon â€” Esquema <code className="px-1.5 py-0.5 bg-purple-50 text-purple-700 rounded text-xs font-mono">core</code>
+            PostgreSQL en Neon — Esquema <code className="px-1.5 py-0.5 bg-purple-50 text-purple-700 rounded text-xs font-mono">core</code>
             {ultimaActualizacion && (
               <span className="ml-3 text-xs text-gray-400"><Clock size={11} className="inline mr-1" />{ultimaActualizacion.toLocaleTimeString('es-MX')}</span>
             )}
@@ -394,7 +394,7 @@ export default function MonitoreoBD() {
         </div>
       </div>
 
-      {/* â”€â”€ NAV TABS â”€â”€ */}
+      {/* ── NAV TABS ── */}
       <div className="flex gap-1.5 overflow-x-auto pb-1">
         {secciones.map((sec) => (
           <button key={sec.id} onClick={() => abrirSeccion(sec.id)}
@@ -404,22 +404,22 @@ export default function MonitoreoBD() {
         ))}
       </div>
 
-      {/* â•â•â•â•â•â•â•â•â•â• DASHBOARD GENERAL â•â•â•â•â•â•â•â•â•â• */}
+      {/* ══════════ DASHBOARD GENERAL ══════════ */}
       {seccionAbierta === 'resumen' && resumen && (
         <div className="space-y-6">
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
-            <MiniStat icon={HardDrive} label="TamaÃ±o BD" value={resumen.tamano_bd} />
+            <MiniStat icon={HardDrive} label="Tamaño BD" value={resumen.tamano_bd} />
             <MiniStat icon={Activity} label="Conexiones" value={`${resumen.conexiones.activas}/${resumen.conexiones.total}`} sub={`${resumen.conexiones.inactivas} inactivas`} />
             <MiniStat icon={Table2} label="Tablas" value={resumen.total_tablas} />
-            <MiniStat icon={Layers} label="Ãndices" value={resumen.total_indices} />
+            <MiniStat icon={Layers} label="Índices" value={resumen.total_indices} />
             <MiniStat icon={Zap} label="Cache Hit" value={`${resumen.cache_hit_ratio}%`} sub={resumen.cache_hit_ratio >= 90 ? 'Excelente' : 'Revisar'} accent={resumen.cache_hit_ratio >= 90 ? 'bg-emerald-500' : 'bg-amber-500'} />
-            <MiniStat icon={TrendingUp} label="Top Tabla" value={resumen.top_tablas[0]?.tabla.replace('tbl', '') || 'â€”'} sub={`${resumen.top_tablas[0]?.filas_estimadas || 0} filas`} />
+            <MiniStat icon={TrendingUp} label="Top Tabla" value={resumen.top_tablas[0]?.tabla.replace('tbl', '') || '—'} sub={`${resumen.top_tablas[0]?.filas_estimadas || 0} filas`} />
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             <div className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm flex flex-col items-center">
-              <h3 className="text-sm font-semibold text-gray-700 mb-4 flex items-center gap-2"><Zap size={16} className="text-purple-500" /> Eficiencia de CachÃ©</h3>
-              <DonutChart value={resumen.cache_hit_ratio} max={100} label="Hit Rate â€” consultas desde memoria" color="#7c3aed" size={140} />
+              <h3 className="text-sm font-semibold text-gray-700 mb-4 flex items-center gap-2"><Zap size={16} className="text-purple-500" /> Eficiencia de Caché</h3>
+              <DonutChart value={resumen.cache_hit_ratio} max={100} label="Hit Rate — consultas desde memoria" color="#7c3aed" size={140} />
             </div>
             <div className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm flex flex-col items-center">
               <h3 className="text-sm font-semibold text-gray-700 mb-4 flex items-center gap-2"><Server size={16} className="text-emerald-500" /> Pool de Conexiones</h3>
@@ -440,7 +440,7 @@ export default function MonitoreoBD() {
         <div className="flex items-center justify-center py-20 text-gray-400"><RefreshCw size={24} className="animate-spin mr-3" /> Cargando dashboard...</div>
       )}
 
-      {/* â•â•â•â•â•â•â•â•â•â• QUERIES ACTIVAS â•â•â•â•â•â•â•â•â•â• */}
+      {/* ══════════ QUERIES ACTIVAS ══════════ */}
       {seccionAbierta === 'queries' && (
         <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
           <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 bg-gray-50/50">
@@ -452,7 +452,7 @@ export default function MonitoreoBD() {
                 <option value="todos">Todos ({queries.length})</option>
                 <option value="active">Activas</option>
                 <option value="idle">Inactivas</option>
-                <option value="idle in transaction">En transacciÃ³n</option>
+                <option value="idle in transaction">En transacción</option>
               </select>
             </div>
             <button onClick={cargarQueries} disabled={cargandoQueries} className="flex items-center gap-1.5 text-sm text-purple-600 hover:text-purple-800 disabled:opacity-50 font-medium">
@@ -469,7 +469,7 @@ export default function MonitoreoBD() {
                 <table className="w-full text-sm">
                   <thead><tr className="text-left text-[11px] text-gray-400 uppercase tracking-wider border-b border-gray-100">
                     <th className="pb-3 pr-4 font-semibold">PID</th><th className="pb-3 pr-4 font-semibold">Estado</th><th className="pb-3 pr-4 font-semibold">Usuario</th>
-                    <th className="pb-3 pr-4 font-semibold">DuraciÃ³n</th><th className="pb-3 pr-4 font-semibold">Wait Event</th><th className="pb-3 font-semibold">Query</th>
+                    <th className="pb-3 pr-4 font-semibold">Duración</th><th className="pb-3 pr-4 font-semibold">Wait Event</th><th className="pb-3 font-semibold">Query</th>
                   </tr></thead>
                   <tbody className="divide-y divide-gray-50">
                     {queriesFiltradas.map((q) => {
@@ -482,16 +482,16 @@ export default function MonitoreoBD() {
                               <span className={`w-1.5 h-1.5 rounded-full ${ec.dot}`} />{ec.label}
                             </span>
                           </td>
-                          <td className="py-3 pr-4 text-gray-700 text-sm">{q.usuario || 'â€”'}</td>
+                          <td className="py-3 pr-4 text-gray-700 text-sm">{q.usuario || '—'}</td>
                           <td className="py-3 pr-4">
                             {q.estado === 'active' && q.duracion_seg > 0 ? (
                               <span className={`font-mono text-xs px-2 py-0.5 rounded ${q.duracion_seg > 30 ? 'bg-red-100 text-red-700 font-bold' : q.duracion_seg > 5 ? 'bg-amber-100 text-amber-700' : 'text-gray-600'}`}>{formatearDuracion(q.duracion_seg)}</span>
-                            ) : <span className="text-gray-300 text-xs">â€”</span>}
+                            ) : <span className="text-gray-300 text-xs">—</span>}
                           </td>
-                          <td className="py-3 pr-4 text-xs text-gray-400">{q.wait_event_type ? `${q.wait_event_type}: ${q.wait_event}` : 'â€”'}</td>
+                          <td className="py-3 pr-4 text-xs text-gray-400">{q.wait_event_type ? `${q.wait_event_type}: ${q.wait_event}` : '—'}</td>
                           <td className="py-3 max-w-sm">
                             <div className="group relative">
-                              <code className="text-xs text-gray-600 block truncate max-w-[350px] bg-gray-50 px-2 py-1 rounded">{q.query || 'â€”'}</code>
+                              <code className="text-xs text-gray-600 block truncate max-w-[350px] bg-gray-50 px-2 py-1 rounded">{q.query || '—'}</code>
                               {q.query && <button onClick={() => copiarAlPortapapeles(q.query)} className="absolute -top-1 -right-1 opacity-0 group-hover:opacity-100 transition-opacity p-1 bg-white border rounded-lg shadow-sm" title="Copiar"><Copy size={11} className="text-gray-400" /></button>}
                             </div>
                           </td>
@@ -506,7 +506,7 @@ export default function MonitoreoBD() {
         </div>
       )}
 
-      {/* â•â•â•â•â•â•â•â•â•â• TABLAS â•â•â•â•â•â•â•â•â•â• */}
+      {/* ══════════ TABLAS ══════════ */}
       {seccionAbierta === 'tablas' && (
         <div className="space-y-6">
           <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
@@ -517,7 +517,7 @@ export default function MonitoreoBD() {
                 <div className="flex gap-1 ml-2">
                   {(['tamano', 'filas', 'operaciones'] as const).map((o) => (
                     <button key={o} onClick={() => setOrdenTablas(o)} className={`text-xs px-2.5 py-1 rounded-lg transition-colors ${ordenTablas === o ? 'bg-purple-100 text-purple-700 font-semibold' : 'text-gray-400 hover:text-gray-600'}`}>
-                      {o === 'tamano' ? 'TamaÃ±o' : o === 'filas' ? 'Filas' : 'Ops'}
+                      {o === 'tamano' ? 'Tamaño' : o === 'filas' ? 'Filas' : 'Ops'}
                     </button>
                   ))}
                 </div>
@@ -535,7 +535,7 @@ export default function MonitoreoBD() {
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead><tr className="text-left text-[11px] text-gray-400 uppercase tracking-wider border-b border-gray-100">
-                      <th className="pb-3 pr-4 font-semibold">Tabla</th><th className="pb-3 pr-4 font-semibold text-right">TamaÃ±o</th>
+                      <th className="pb-3 pr-4 font-semibold">Tabla</th><th className="pb-3 pr-4 font-semibold text-right">Tamaño</th>
                       <th className="pb-3 pr-4 font-semibold text-right">Filas</th><th className="pb-3 pr-4 font-semibold text-right">Dead</th>
                       <th className="pb-3 pr-4 font-semibold text-right">Seq</th><th className="pb-3 pr-4 font-semibold text-right">Idx</th>
                       <th className="pb-3 pr-4 font-semibold text-right">% Idx</th><th className="pb-3 pr-4 font-semibold text-right">INS</th>
@@ -553,7 +553,7 @@ export default function MonitoreoBD() {
                             <td className="py-3 pr-4 text-right font-mono text-xs text-gray-500">{parseInt(t.escaneos_seq).toLocaleString()}</td>
                             <td className="py-3 pr-4 text-right font-mono text-xs text-gray-500">{parseInt(t.escaneos_idx).toLocaleString()}</td>
                             <td className="py-3 pr-4 text-right">
-                              <span className={`text-xs font-mono font-semibold px-1.5 py-0.5 rounded ${pctIdx >= 80 ? 'bg-emerald-50 text-emerald-700' : pctIdx >= 50 ? 'bg-amber-50 text-amber-700' : pctIdx > 0 ? 'bg-red-50 text-red-700' : 'text-gray-300'}`}>{pctIdx > 0 ? `${pctIdx}%` : 'â€”'}</span>
+                              <span className={`text-xs font-mono font-semibold px-1.5 py-0.5 rounded ${pctIdx >= 80 ? 'bg-emerald-50 text-emerald-700' : pctIdx >= 50 ? 'bg-amber-50 text-amber-700' : pctIdx > 0 ? 'bg-red-50 text-red-700' : 'text-gray-300'}`}>{pctIdx > 0 ? `${pctIdx}%` : '—'}</span>
                             </td>
                             <td className="py-3 pr-4 text-right font-mono text-xs text-gray-400">{parseInt(t.inserciones).toLocaleString()}</td>
                             <td className="py-3 pr-4 text-right font-mono text-xs text-gray-400">{parseInt(t.actualizaciones).toLocaleString()}</td>
@@ -569,14 +569,14 @@ export default function MonitoreoBD() {
           </div>
           {tamanos.length > 0 && (
             <div className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm">
-              <h3 className="text-sm font-semibold text-gray-700 mb-4 flex items-center gap-2"><HardDrive size={16} className="text-purple-500" /> DistribuciÃ³n de Almacenamiento</h3>
+              <h3 className="text-sm font-semibold text-gray-700 mb-4 flex items-center gap-2"><HardDrive size={16} className="text-purple-500" /> Distribución de Almacenamiento</h3>
               <HorizontalBarChart data={tamanos.slice(0, 12).map((t, i) => ({ label: t.tabla.replace('tbl', ''), value: parseInt(t.bytes_total), color: i < 3 ? '#7c3aed' : i < 6 ? '#a855f7' : '#c084fc' }))} maxValue={Math.max(parseInt(tamanos[0]?.bytes_total || '1'), 1)} />
             </div>
           )}
         </div>
       )}
 
-      {/* â•â•â•â•â•â•â•â•â•â• ÃNDICES â•â•â•â•â•â•â•â•â•â• */}
+      {/* ══════════ ÍNDICES ══════════ */}
       {seccionAbierta === 'indices' && (
         <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
           <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 bg-gray-50/50">
@@ -600,7 +600,7 @@ export default function MonitoreoBD() {
               <div className="flex items-start gap-3 p-4 mb-5 bg-amber-50 border border-amber-200 rounded-xl">
                 <AlertTriangle size={18} className="text-amber-600 mt-0.5 shrink-0" />
                 <div>
-                  <p className="text-sm font-semibold text-amber-800">{indicesSinUsar} Ã­ndice{indicesSinUsar > 1 ? 's' : ''} sin usar</p>
+                  <p className="text-sm font-semibold text-amber-800">{indicesSinUsar} índice{indicesSinUsar > 1 ? 's' : ''} sin usar</p>
                   <p className="text-xs text-amber-600 mt-0.5">Ocupan espacio sin beneficiar consultas.</p>
                 </div>
               </div>
@@ -608,13 +608,13 @@ export default function MonitoreoBD() {
             {cargandoIndices ? (
               <div className="flex items-center justify-center py-16 text-gray-400"><RefreshCw size={20} className="animate-spin mr-2" /> Cargando...</div>
             ) : indicesFiltrados.length === 0 ? (
-              <div className="text-center py-16 text-gray-400"><Layers size={44} className="mx-auto mb-3 opacity-30" /><p className="text-sm">Sin Ã­ndices</p></div>
+              <div className="text-center py-16 text-gray-400"><Layers size={44} className="mx-auto mb-3 opacity-30" /><p className="text-sm">Sin índices</p></div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead><tr className="text-left text-[11px] text-gray-400 uppercase tracking-wider border-b border-gray-100">
-                    <th className="pb-3 pr-4 font-semibold">Ãndice</th><th className="pb-3 pr-4 font-semibold">Tabla</th><th className="pb-3 pr-4 font-semibold">Tipo</th>
-                    <th className="pb-3 pr-4 font-semibold text-right">Escaneos</th><th className="pb-3 pr-4 font-semibold text-right">Tuplas</th><th className="pb-3 font-semibold text-right">TamaÃ±o</th>
+                    <th className="pb-3 pr-4 font-semibold">Índice</th><th className="pb-3 pr-4 font-semibold">Tabla</th><th className="pb-3 pr-4 font-semibold">Tipo</th>
+                    <th className="pb-3 pr-4 font-semibold text-right">Escaneos</th><th className="pb-3 pr-4 font-semibold text-right">Tuplas</th><th className="pb-3 font-semibold text-right">Tamaño</th>
                   </tr></thead>
                   <tbody className="divide-y divide-gray-50">
                     {indicesFiltrados.map((idx) => {
@@ -624,7 +624,7 @@ export default function MonitoreoBD() {
                           <td className="py-3 pr-4">
                             <div className="group flex items-center gap-1.5">
                               <span className="font-mono text-xs text-gray-700">{idx.indice}</span>
-                              <button onClick={() => copiarAlPortapapeles(idx.definicion)} className="opacity-0 group-hover:opacity-100 transition-opacity" title="Copiar definiciÃ³n"><Copy size={11} className="text-gray-400" /></button>
+                              <button onClick={() => copiarAlPortapapeles(idx.definicion)} className="opacity-0 group-hover:opacity-100 transition-opacity" title="Copiar definición"><Copy size={11} className="text-gray-400" /></button>
                             </div>
                           </td>
                           <td className="py-3 pr-4 font-mono text-xs text-purple-600">{idx.tabla}</td>
@@ -648,14 +648,14 @@ export default function MonitoreoBD() {
         </div>
       )}
 
-      {/* â•â•â•â•â•â•â•â•â•â• EXPLAIN ANALYZE â•â•â•â•â•â•â•â•â•â• */}
+      {/* ══════════ EXPLAIN ANALYZE ══════════ */}
       {seccionAbierta === 'explain' && (
         <div className="space-y-5">
           <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
             <div className="flex items-center gap-2 mb-4">
               <Search size={18} className="text-purple-600" />
               <h3 className="font-semibold text-gray-700">EXPLAIN ANALYZE</h3>
-              <span className="text-xs text-gray-400 ml-2">Analiza planes de ejecuciÃ³n de consultas SELECT</span>
+              <span className="text-xs text-gray-400 ml-2">Analiza planes de ejecución de consultas SELECT</span>
             </div>
             {queryEjemplos.length > 0 && (
               <div className="mb-4">
@@ -675,7 +675,7 @@ export default function MonitoreoBD() {
               {queryExplain && <button onClick={() => { setQueryExplain(''); setExplainResult(null); }} className="absolute top-3 right-3 p-1 text-gray-500 hover:text-gray-300"><X size={16} /></button>}
             </div>
             <div className="flex items-center justify-between mt-3">
-              <p className="text-xs text-gray-400">Solo <code className="font-mono bg-gray-100 px-1 rounded">SELECT</code> â€” escrituras bloqueadas</p>
+              <p className="text-xs text-gray-400">Solo <code className="font-mono bg-gray-100 px-1 rounded">SELECT</code> — escrituras bloqueadas</p>
               <button onClick={ejecutarExplain} disabled={ejecutandoExplain || !queryExplain.trim()}
                 className="flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-purple-600 to-violet-600 text-white rounded-xl text-sm font-medium hover:from-purple-700 hover:to-violet-700 transition-all disabled:opacity-40 shadow-sm">
                 {ejecutandoExplain ? <><RefreshCw size={15} className="animate-spin" /> Analizando...</> : <><PlayCircle size={15} /> Ejecutar EXPLAIN</>}
@@ -686,11 +686,11 @@ export default function MonitoreoBD() {
             <div className="space-y-4">
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                 <div className="bg-emerald-50 border border-emerald-100 rounded-2xl p-4">
-                  <p className="text-[11px] uppercase tracking-wider text-emerald-600 font-semibold mb-1">PlanificaciÃ³n</p>
+                  <p className="text-[11px] uppercase tracking-wider text-emerald-600 font-semibold mb-1">Planificación</p>
                   <p className="text-xl font-bold text-emerald-800">{explainResult.tiempo_planificacion.toFixed(3)} <span className="text-sm font-normal">ms</span></p>
                 </div>
                 <div className="bg-blue-50 border border-blue-100 rounded-2xl p-4">
-                  <p className="text-[11px] uppercase tracking-wider text-blue-600 font-semibold mb-1">EjecuciÃ³n</p>
+                  <p className="text-[11px] uppercase tracking-wider text-blue-600 font-semibold mb-1">Ejecución</p>
                   <p className="text-xl font-bold text-blue-800">{explainResult.tiempo_ejecucion.toFixed(3)} <span className="text-sm font-normal">ms</span></p>
                 </div>
                 {explainResult.nodo_raiz && (<>
@@ -708,7 +708,7 @@ export default function MonitoreoBD() {
               </div>
               <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
                 <div className="flex items-center justify-between mb-3">
-                  <p className="text-sm font-semibold text-gray-700">Plan de EjecuciÃ³n</p>
+                  <p className="text-sm font-semibold text-gray-700">Plan de Ejecución</p>
                   <button onClick={() => copiarAlPortapapeles(explainResult.plan_texto.join('\n'))} className="flex items-center gap-1 text-xs text-gray-400 hover:text-gray-600 font-medium"><Copy size={12} /> Copiar</button>
                 </div>
                 <div className="bg-[#1e1b2e] rounded-xl p-4 overflow-x-auto">
@@ -720,7 +720,7 @@ export default function MonitoreoBD() {
         </div>
       )}
 
-      {/* â•â•â•â•â•â•â•â•â•â• VACUUM & ANALYZE â•â•â•â•â•â•â•â•â•â• */}
+      {/* ══════════ VACUUM & ANALYZE ══════════ */}
       {seccionAbierta === 'vacuum' && (
         <div className="space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -729,14 +729,14 @@ export default function MonitoreoBD() {
                 <div className="w-8 h-8 rounded-lg bg-purple-600 flex items-center justify-center"><Trash2 size={16} className="text-white" /></div>
                 <h3 className="font-bold text-purple-900">VACUUM</h3>
               </div>
-              <p className="text-sm text-purple-700 leading-relaxed">Libera espacio de filas eliminadas o actualizadas que PostgreSQL no reutiliza automÃ¡ticamente. Mejora el rendimiento y evita el <em>transaction ID wraparound</em>.</p>
+              <p className="text-sm text-purple-700 leading-relaxed">Libera espacio de filas eliminadas o actualizadas que PostgreSQL no reutiliza automáticamente. Mejora el rendimiento y evita el <em>transaction ID wraparound</em>.</p>
             </div>
             <div className="bg-gradient-to-br from-emerald-50 to-teal-50 border border-emerald-100 rounded-2xl p-5">
               <div className="flex items-center gap-2 mb-2">
                 <div className="w-8 h-8 rounded-lg bg-emerald-600 flex items-center justify-center"><BarChart3 size={16} className="text-white" /></div>
                 <h3 className="font-bold text-emerald-900">ANALYZE</h3>
               </div>
-              <p className="text-sm text-emerald-700 leading-relaxed">Actualiza las estadÃ­sticas internas del planificador de consultas. Con estadÃ­sticas actualizadas, PostgreSQL elige rutas de ejecuciÃ³n mÃ¡s eficientes.</p>
+              <p className="text-sm text-emerald-700 leading-relaxed">Actualiza las estadísticas internas del planificador de consultas. Con estadísticas actualizadas, PostgreSQL elige rutas de ejecución más eficientes.</p>
             </div>
           </div>
 
@@ -774,8 +774,8 @@ export default function MonitoreoBD() {
                       <th className="pb-3 pr-4 font-semibold text-right">Filas vivas</th>
                       <th className="pb-3 pr-4 font-semibold text-right">Filas muertas</th>
                       <th className="pb-3 pr-4 font-semibold">Estado</th>
-                      <th className="pb-3 pr-4 font-semibold">Ãšltimo VACUUM</th>
-                      <th className="pb-3 pr-4 font-semibold">Ãšltimo ANALYZE</th>
+                      <th className="pb-3 pr-4 font-semibold">Último VACUUM</th>
+                      <th className="pb-3 pr-4 font-semibold">Último ANALYZE</th>
                       <th className="pb-3 pr-4 font-semibold text-right">Seq / Idx</th>
                       <th className="pb-3 font-semibold text-center">Acciones</th>
                     </tr></thead>
@@ -822,7 +822,7 @@ export default function MonitoreoBD() {
         </div>
       )}
 
-      {/* â”€â”€ TOAST â”€â”€ */}
+      {/* ── TOAST ── */}
       {toast && (
         <div className="fixed bottom-6 right-6 z-50 animate-fade-in-up animate-[fadeInUp_0.3s_ease-out]">
           <div className={`flex items-center gap-3 px-5 py-3 rounded-2xl shadow-lg border backdrop-blur-sm ${toast.tipo === 'exito' ? 'bg-emerald-50/95 border-emerald-200 text-emerald-800' : 'bg-red-50/95 border-red-200 text-red-800'}`}>

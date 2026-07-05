@@ -34,12 +34,12 @@ interface Plantilla {
 }
 
 const PLANTILLAS: Plantilla[] = [
-  { id: 1, nombre: 'Pedido listo', tipo: 'personalizada', icono: Check, titulo: 'Tu pedido estÃ¡ listo para recoger', mensaje: 'Hola {nombre}, te informamos que tu pedido #{pedido} ya estÃ¡ listo para recoger en nuestra sucursal. Te esperamos con gusto. Â¡Gracias por tu preferencia!' },
-  { id: 2, nombre: 'Recordatorio de pedido', tipo: 'recordatorio', icono: Clock, titulo: 'Recuerda recoger tu pedido', mensaje: 'Hola {nombre}, te recordamos que tu pedido #{pedido} estÃ¡ listo desde ayer. Te esperamos en la sucursal principal de Pier ReposterÃ­a. Â¡Queremos que lo disfrutes fresco!' },
-  { id: 3, nombre: 'PromociÃ³n general', tipo: 'promocion', icono: Gift, titulo: 'Tenemos una sorpresa para ti', mensaje: 'En Pier ReposterÃ­a queremos consentirte. Este fin de semana disfruta un descuento especial en productos seleccionados. Â¡Te esperamos!' },
-  { id: 4, nombre: 'Producto nuevo', tipo: 'aviso', icono: Sparkles, titulo: 'Nuevo en nuestro catÃ¡logo', mensaje: 'Â¡Tenemos algo nuevo para ti! Descubre nuestro mÃ¡s reciente producto en el catÃ¡logo de Pier ReposterÃ­a. Pide el tuyo antes de que se agoten.' },
-  { id: 5, nombre: 'Agradecimiento', tipo: 'personalizada', icono: MessageSquare, titulo: 'Gracias por tu compra', mensaje: 'Hola {nombre}, gracias por elegir Pier ReposterÃ­a. Esperamos que hayas disfrutado tu pedido #{pedido}. Tu opiniÃ³n es muy valiosa para nosotros, te invitamos a dejar una reseÃ±a.' },
-  { id: 6, nombre: 'DÃ­a festivo', tipo: 'promocion', icono: Megaphone, titulo: 'Celebra con Pier ReposterÃ­a', mensaje: 'Se acerca una fecha especial y en Pier ReposterÃ­a tenemos los postres perfectos para celebrar. Haz tu pedido con anticipaciÃ³n y asegura tu favorito.' },
+  { id: 1, nombre: 'Pedido listo', tipo: 'personalizada', icono: Check, titulo: 'Tu pedido está listo para recoger', mensaje: 'Hola {nombre}, te informamos que tu pedido #{pedido} ya está listo para recoger en nuestra sucursal. Te esperamos con gusto. ¡Gracias por tu preferencia!' },
+  { id: 2, nombre: 'Recordatorio de pedido', tipo: 'recordatorio', icono: Clock, titulo: 'Recuerda recoger tu pedido', mensaje: 'Hola {nombre}, te recordamos que tu pedido #{pedido} está listo desde ayer. Te esperamos en la sucursal principal de Pier Repostería. ¡Queremos que lo disfrutes fresco!' },
+  { id: 3, nombre: 'Promoción general', tipo: 'promocion', icono: Gift, titulo: 'Tenemos una sorpresa para ti', mensaje: 'En Pier Repostería queremos consentirte. Este fin de semana disfruta un descuento especial en productos seleccionados. ¡Te esperamos!' },
+  { id: 4, nombre: 'Producto nuevo', tipo: 'aviso', icono: Sparkles, titulo: 'Nuevo en nuestro catálogo', mensaje: '¡Tenemos algo nuevo para ti! Descubre nuestro más reciente producto en el catálogo de Pier Repostería. Pide el tuyo antes de que se agoten.' },
+  { id: 5, nombre: 'Agradecimiento', tipo: 'personalizada', icono: MessageSquare, titulo: 'Gracias por tu compra', mensaje: 'Hola {nombre}, gracias por elegir Pier Repostería. Esperamos que hayas disfrutado tu pedido #{pedido}. Tu opinión es muy valiosa para nosotros, te invitamos a dejar una reseña.' },
+  { id: 6, nombre: 'Día festivo', tipo: 'promocion', icono: Megaphone, titulo: 'Celebra con Pier Repostería', mensaje: 'Se acerca una fecha especial y en Pier Repostería tenemos los postres perfectos para celebrar. Haz tu pedido con anticipación y asegura tu favorito.' },
 ];
 
 interface FormNotificacion {
@@ -55,7 +55,7 @@ const formVacio: FormNotificacion = {
 };
 
 const TIPOS_NOTIF: Record<string, { label: string; color: string; icon: typeof Bell }> = {
-  promocion: { label: 'PromociÃ³n', color: 'bg-pier-dorado/10 text-pier-dorado', icon: Gift },
+  promocion: { label: 'Promoción', color: 'bg-pier-dorado/10 text-pier-dorado', icon: Gift },
   aviso: { label: 'Aviso', color: 'bg-blue-50 text-blue-600', icon: Bell },
   recordatorio: { label: 'Recordatorio', color: 'bg-yellow-50 text-yellow-600', icon: Clock },
   personalizada: { label: 'Personalizada', color: 'bg-purple-50 text-purple-600', icon: MessageSquare },
@@ -86,7 +86,7 @@ const NotificacionesEmpleado: React.FC = () => {
       const data = await res.json();
       if (data.success) setNotificaciones(data.envios || []);
     } catch (error) {
-      console.error('Error cargando envÃ­os:', error);
+      console.error('Error cargando envíos:', error);
     } finally {
       setLoading(false);
     }
@@ -94,7 +94,7 @@ const NotificacionesEmpleado: React.FC = () => {
 
   useEffect(() => { cargarEnvios(); }, [cargarEnvios]);
 
-  // Datos al momento: se refrescan solos sin recargar la pÃ¡gina
+  // Datos al momento: se refrescan solos sin recargar la página
   useAutoRefresh(() => cargarEnvios(true), 30000);
 
   const notificacionesFiltradas = useMemo(() => {
@@ -113,12 +113,12 @@ const NotificacionesEmpleado: React.FC = () => {
   const validarForm = (): boolean => {
     const err: Record<string, string> = {};
     if (!form.titulo.trim()) err.titulo = 'Obligatorio';
-    if (form.titulo.trim().length > 80) err.titulo = 'MÃ¡ximo 80 caracteres';
+    if (form.titulo.trim().length > 80) err.titulo = 'Máximo 80 caracteres';
     if (!form.mensaje.trim()) err.mensaje = 'Obligatorio';
-    if (form.mensaje.trim().length < 10) err.mensaje = 'MÃ­nimo 10 caracteres';
-    if (form.mensaje.trim().length > 500) err.mensaje = 'MÃ¡ximo 500 caracteres';
+    if (form.mensaje.trim().length < 10) err.mensaje = 'Mínimo 10 caracteres';
+    if (form.mensaje.trim().length > 500) err.mensaje = 'Máximo 500 caracteres';
     if (form.audiencia === 'individual' && !form.destinatario_email.trim()) err.destinatario_email = 'Ingresa el email';
-    if (form.audiencia === 'individual' && form.destinatario_email && !form.destinatario_email.includes('@')) err.destinatario_email = 'Email no vÃ¡lido';
+    if (form.audiencia === 'individual' && form.destinatario_email && !form.destinatario_email.includes('@')) err.destinatario_email = 'Email no válido';
     setErroresForm(err);
     return Object.keys(err).length === 0;
   };
@@ -139,7 +139,7 @@ const NotificacionesEmpleado: React.FC = () => {
       });
       const data = await res.json();
       if (data.success) {
-        mostrarToast(data.message || 'NotificaciÃ³n enviada', 'exito');
+        mostrarToast(data.message || 'Notificación enviada', 'exito');
         setModalAbierto(false);
         setForm(formVacio);
         setMostrarPreview(false);
@@ -149,7 +149,7 @@ const NotificacionesEmpleado: React.FC = () => {
         mostrarToast(data.message || 'Error al enviar', 'error');
       }
     } catch {
-      mostrarToast('Error de conexiÃ³n', 'error');
+      mostrarToast('Error de conexión', 'error');
     } finally {
       setEnviando(false);
     }
@@ -162,7 +162,7 @@ const NotificacionesEmpleado: React.FC = () => {
 
   const formatearFecha = (f: string) => new Date(f).toLocaleDateString('es-MX', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
 
-  const mensajePreview = form.mensaje.replace('{nombre}', 'MarÃ­a GarcÃ­a').replace('{pedido}', 'PIER-0058');
+  const mensajePreview = form.mensaje.replace('{nombre}', 'María García').replace('{pedido}', 'PIER-0058');
 
   if (loading) {
     return (
@@ -177,11 +177,11 @@ const NotificacionesEmpleado: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h2 className="text-2xl font-bold text-gray-800">Notificaciones</h2>
-          <p className="text-sm text-gray-500 mt-1">EnvÃ­a notificaciones a clientes</p>
+          <p className="text-sm text-gray-500 mt-1">Envía notificaciones a clientes</p>
         </div>
         <button onClick={() => { setForm(formVacio); setErroresForm({}); setMostrarPreview(false); setMostrarPlantillas(true); setModalAbierto(true); }}
           className="flex items-center gap-2 bg-pier-verde text-white px-5 py-2.5 rounded-xl font-medium hover:bg-pier-verde-oscuro transition-colors shadow-lg shadow-pier-verde/20">
-          <Plus size={18} /> Nueva NotificaciÃ³n
+          <Plus size={18} /> Nueva Notificación
         </button>
       </div>
 
@@ -257,14 +257,14 @@ const NotificacionesEmpleado: React.FC = () => {
           <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setModalAbierto(false)} />
           <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] flex flex-col">
             <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
-              <h3 className="text-lg font-bold text-gray-800">Nueva NotificaciÃ³n</h3>
+              <h3 className="text-lg font-bold text-gray-800">Nueva Notificación</h3>
               <button onClick={() => setModalAbierto(false)} className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg"><X size={18} /></button>
             </div>
             <div className="px-6 py-5 space-y-5 overflow-y-auto flex-1">
               {mostrarPlantillas && (
                 <div>
                   <div className="flex items-center justify-between mb-2">
-                    <label className="block text-sm font-semibold text-gray-700">Plantillas rÃ¡pidas</label>
+                    <label className="block text-sm font-semibold text-gray-700">Plantillas rápidas</label>
                     <button onClick={() => setMostrarPlantillas(false)} className="text-xs text-gray-400 hover:text-gray-600">Escribir desde cero</button>
                   </div>
                   <div className="grid grid-cols-2 gap-2">
@@ -289,7 +289,7 @@ const NotificacionesEmpleado: React.FC = () => {
                     <RotateCcw size={12} /> Usar plantilla
                   </button>
                   <div>
-                    <label className="block text-sm font-semibold text-gray-700 mb-1.5">TÃ­tulo <span className="text-red-500">*</span></label>
+                    <label className="block text-sm font-semibold text-gray-700 mb-1.5">Título <span className="text-red-500">*</span></label>
                     <input type="text" value={form.titulo} maxLength={80} onChange={e => setForm(p => ({ ...p, titulo: e.target.value }))}
                       placeholder="Ej: 20% de descuento este fin de semana"
                       className={`w-full px-4 py-2.5 border rounded-xl text-sm focus:outline-none ${erroresForm.titulo ? 'border-red-300' : 'border-gray-200 focus:border-pier-verde focus:ring-1 focus:ring-pier-verde'}`} />
@@ -345,8 +345,8 @@ const NotificacionesEmpleado: React.FC = () => {
                           <div className="flex items-center gap-2 mb-2">
                             <div className="w-8 h-8 bg-pier-verde rounded-lg flex items-center justify-center"><Bell size={14} className="text-white" /></div>
                             <div>
-                              <p className="text-xs text-gray-400">Pier ReposterÃ­a</p>
-                              <p className="text-sm font-bold text-gray-800">{form.titulo || 'Sin tÃ­tulo'}</p>
+                              <p className="text-xs text-gray-400">Pier Repostería</p>
+                              <p className="text-sm font-bold text-gray-800">{form.titulo || 'Sin título'}</p>
                             </div>
                           </div>
                           <p className="text-sm text-gray-600 ml-10">{mensajePreview}</p>

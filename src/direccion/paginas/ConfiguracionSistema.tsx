@@ -82,8 +82,8 @@ const SECCIONES: { key: Seccion; label: string; icon: typeof Settings }[] = [
 const DEFAULTS_PAGOS: PagosConfig = { moneda: 'MXN', comision: 3.6, comisionFija: 3, modoTest: false, webhookUrl: 'https://api.pier-reposteria.com/webhooks/stripe', skLive: 'sk_live_...', pkLive: 'pk_live_...' };
 const DEFAULTS_REEMBOLSOS: ReembolsosConfig = { plazoMaxHoras: 24, porcentajeContenido: 50, montoMaximo: 5000, aprobacionAutomatica: false, notificarCliente: true, notificarGerencia: true };
 const DEFAULTS_SEGURIDAD: SeguridadConfig = { jwtExpiracion: 24, maxIntentos: 5, bloqueoMinutos: 30, requiere2FA: false, longitudMinPassword: 8, sesionesSimultaneas: 3 };
-const DEFAULTS_EMAIL: EmailConfig = { remitente: 'no-reply@pier-reposteria.com', nombreRemitente: 'Pier ReposterÃ­a', apiKey: '', confirmacionPedido: true, notifReembolso: true, marketingEmail: true };
-const DEFAULTS_GENERAL: GeneralConfig = { nombreSitio: 'Pier ReposterÃ­a', zona: 'America/Mexico_City', idioma: 'es-MX', mantenimiento: false, registroAbierto: true, recogidaMinHoras: 2 };
+const DEFAULTS_EMAIL: EmailConfig = { remitente: 'no-reply@pier-reposteria.com', nombreRemitente: 'Pier Repostería', apiKey: '', confirmacionPedido: true, notifReembolso: true, marketingEmail: true };
+const DEFAULTS_GENERAL: GeneralConfig = { nombreSitio: 'Pier Repostería', zona: 'America/Mexico_City', idioma: 'es-MX', mantenimiento: false, registroAbierto: true, recogidaMinHoras: 2 };
 
 const ConfiguracionSistema: React.FC = () => {
   const [seccion, setSeccion] = useState<Seccion>('pagos');
@@ -104,7 +104,7 @@ const ConfiguracionSistema: React.FC = () => {
       try {
         setCargando(true);
         const res = await fetch(`${API_URL}/api/configuracion`, { headers: getHeaders() });
-        if (!res.ok) throw new Error('Error al cargar configuraciÃ³n');
+        if (!res.ok) throw new Error('Error al cargar configuración');
         const data: ConfiguracionResponse = await res.json();
         if (data.success && data.configuracion) {
           const c = data.configuracion;
@@ -115,7 +115,7 @@ const ConfiguracionSistema: React.FC = () => {
           setGeneral(prev => ({ ...prev, ...c.general }));
         }
       } catch {
-        mostrarToast('Error al cargar la configuraciÃ³n del servidor', 'error');
+        mostrarToast('Error al cargar la configuración del servidor', 'error');
       } finally {
         setCargando(false);
       }
@@ -138,7 +138,7 @@ const ConfiguracionSistema: React.FC = () => {
           throw new Error(errorData?.message || `Error al guardar ${clave}`);
         }
       }
-      mostrarToast(`ConfiguraciÃ³n de ${seccionNombre} guardada`, 'exito');
+      mostrarToast(`Configuración de ${seccionNombre} guardada`, 'exito');
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Error desconocido al guardar';
       mostrarToast(message, 'error');
@@ -197,7 +197,7 @@ const ConfiguracionSistema: React.FC = () => {
       <div className="flex items-center justify-center min-h-[400px]">
         <div className="flex flex-col items-center gap-3">
           <Loader2 size={36} className="text-[#2d1b4e] animate-spin" />
-          <p className="text-sm text-gray-500">Cargando configuraciÃ³n...</p>
+          <p className="text-sm text-gray-500">Cargando configuración...</p>
         </div>
       </div>
     );
@@ -205,7 +205,7 @@ const ConfiguracionSistema: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div><h2 className="text-2xl font-bold text-gray-800">ConfiguraciÃ³n del Sistema</h2><p className="text-sm text-gray-500 mt-1">Ajustes globales que afectan a toda la plataforma</p></div>
+      <div><h2 className="text-2xl font-bold text-gray-800">Configuración del Sistema</h2><p className="text-sm text-gray-500 mt-1">Ajustes globales que afectan a toda la plataforma</p></div>
 
       <div className="flex items-center gap-1 bg-white border border-gray-200 rounded-xl p-1 shadow-sm overflow-x-auto">
         {SECCIONES.map(s => { const Icon = s.icon; return (
@@ -216,19 +216,19 @@ const ConfiguracionSistema: React.FC = () => {
       {seccion === 'pagos' && (
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm">
           <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
-            <h3 className="font-bold text-gray-800 flex items-center gap-2"><CreditCard size={18} className="text-purple-600" /> ConfiguraciÃ³n de Stripe</h3>
-            {renderGuardarBtn('pagos', true, 'Estos cambios afectan directamente los cobros a clientes. Â¿Confirmar?')}
+            <h3 className="font-bold text-gray-800 flex items-center gap-2"><CreditCard size={18} className="text-purple-600" /> Configuración de Stripe</h3>
+            {renderGuardarBtn('pagos', true, 'Estos cambios afectan directamente los cobros a clientes. ¿Confirmar?')}
           </div>
           <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-5">
             {renderInput('Moneda', pagos.moneda, v => setPagos(p => ({ ...p, moneda: String(v) })), 'text', DollarSign)}
-            {renderInput('ComisiÃ³n Stripe (%)', pagos.comision, v => setPagos(p => ({ ...p, comision: Number(v) })), 'number', DollarSign)}
-            {renderInput('ComisiÃ³n fija (MXN)', pagos.comisionFija, v => setPagos(p => ({ ...p, comisionFija: Number(v) })), 'number', DollarSign)}
+            {renderInput('Comisión Stripe (%)', pagos.comision, v => setPagos(p => ({ ...p, comision: Number(v) })), 'number', DollarSign)}
+            {renderInput('Comisión fija (MXN)', pagos.comisionFija, v => setPagos(p => ({ ...p, comisionFija: Number(v) })), 'number', DollarSign)}
             {renderInput('Webhook URL', pagos.webhookUrl, v => setPagos(p => ({ ...p, webhookUrl: String(v) })), 'text', Globe)}
             {renderInput('Secret Key', pagos.skLive, v => setPagos(p => ({ ...p, skLive: String(v) })), 'password', Key)}
             {renderInput('Publishable Key', pagos.pkLive, v => setPagos(p => ({ ...p, pkLive: String(v) })), 'password', Key)}
             <div className="md:col-span-2">
               {renderInput('Modo de pruebas (sandbox)', pagos.modoTest, v => setPagos(p => ({ ...p, modoTest: Boolean(v) })), 'toggle', RefreshCw)}
-              {pagos.modoTest && <p className="text-xs text-red-500 mt-2 flex items-center gap-1"><AlertTriangle size={12} /> El modo de pruebas estÃ¡ activo â€” los pagos reales no se procesarÃ¡n</p>}
+              {pagos.modoTest && <p className="text-xs text-red-500 mt-2 flex items-center gap-1"><AlertTriangle size={12} /> El modo de pruebas está activo — los pagos reales no se procesarán</p>}
             </div>
           </div>
         </div>
@@ -237,15 +237,15 @@ const ConfiguracionSistema: React.FC = () => {
       {seccion === 'reembolsos' && (
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm">
           <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
-            <h3 className="font-bold text-gray-800 flex items-center gap-2"><RotateCcw size={18} className="text-purple-600" /> PolÃ­tica de Reembolsos</h3>
+            <h3 className="font-bold text-gray-800 flex items-center gap-2"><RotateCcw size={18} className="text-purple-600" /> Política de Reembolsos</h3>
             {renderGuardarBtn('reembolsos', false)}
           </div>
           <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-5">
-            {renderInput('Plazo mÃ¡ximo (horas)', reembolsos.plazoMaxHoras, v => setReembolsos(p => ({ ...p, plazoMaxHoras: Number(v) })), 'number', Clock)}
-            {renderInput('Contenido mÃ­nimo consumido (%)', reembolsos.porcentajeContenido, v => setReembolsos(p => ({ ...p, porcentajeContenido: Number(v) })), 'number', DollarSign)}
-            {renderInput('Monto mÃ¡ximo reembolsable ($)', reembolsos.montoMaximo, v => setReembolsos(p => ({ ...p, montoMaximo: Number(v) })), 'number', DollarSign)}
+            {renderInput('Plazo máximo (horas)', reembolsos.plazoMaxHoras, v => setReembolsos(p => ({ ...p, plazoMaxHoras: Number(v) })), 'number', Clock)}
+            {renderInput('Contenido mínimo consumido (%)', reembolsos.porcentajeContenido, v => setReembolsos(p => ({ ...p, porcentajeContenido: Number(v) })), 'number', DollarSign)}
+            {renderInput('Monto máximo reembolsable ($)', reembolsos.montoMaximo, v => setReembolsos(p => ({ ...p, montoMaximo: Number(v) })), 'number', DollarSign)}
             <div className="md:col-span-2 space-y-3">
-              {renderInput('AprobaciÃ³n automÃ¡tica', reembolsos.aprobacionAutomatica, v => setReembolsos(p => ({ ...p, aprobacionAutomatica: Boolean(v) })), 'toggle', Check)}
+              {renderInput('Aprobación automática', reembolsos.aprobacionAutomatica, v => setReembolsos(p => ({ ...p, aprobacionAutomatica: Boolean(v) })), 'toggle', Check)}
               {renderInput('Notificar al cliente', reembolsos.notificarCliente, v => setReembolsos(p => ({ ...p, notificarCliente: Boolean(v) })), 'toggle', Mail)}
               {renderInput('Notificar a gerencia', reembolsos.notificarGerencia, v => setReembolsos(p => ({ ...p, notificarGerencia: Boolean(v) })), 'toggle', Mail)}
             </div>
@@ -260,11 +260,11 @@ const ConfiguracionSistema: React.FC = () => {
             {renderGuardarBtn('seguridad', false)}
           </div>
           <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-5">
-            {renderInput('ExpiraciÃ³n JWT (horas)', seguridad.jwtExpiracion, v => setSeguridad(p => ({ ...p, jwtExpiracion: Number(v) })), 'number', Clock)}
-            {renderInput('Intentos mÃ¡ximos de login', seguridad.maxIntentos, v => setSeguridad(p => ({ ...p, maxIntentos: Number(v) })), 'number', Lock)}
+            {renderInput('Expiración JWT (horas)', seguridad.jwtExpiracion, v => setSeguridad(p => ({ ...p, jwtExpiracion: Number(v) })), 'number', Clock)}
+            {renderInput('Intentos máximos de login', seguridad.maxIntentos, v => setSeguridad(p => ({ ...p, maxIntentos: Number(v) })), 'number', Lock)}
             {renderInput('Bloqueo por intentos (minutos)', seguridad.bloqueoMinutos, v => setSeguridad(p => ({ ...p, bloqueoMinutos: Number(v) })), 'number', Clock)}
-            {renderInput('Longitud mÃ­n. contraseÃ±a', seguridad.longitudMinPassword, v => setSeguridad(p => ({ ...p, longitudMinPassword: Number(v) })), 'number', Key)}
-            {renderInput('Sesiones simultÃ¡neas mÃ¡x.', seguridad.sesionesSimultaneas, v => setSeguridad(p => ({ ...p, sesionesSimultaneas: Number(v) })), 'number', Users)}
+            {renderInput('Longitud mín. contraseña', seguridad.longitudMinPassword, v => setSeguridad(p => ({ ...p, longitudMinPassword: Number(v) })), 'number', Key)}
+            {renderInput('Sesiones simultáneas máx.', seguridad.sesionesSimultaneas, v => setSeguridad(p => ({ ...p, sesionesSimultaneas: Number(v) })), 'number', Users)}
             <div className="md:col-span-2">{renderInput('Requerir 2FA para roles administrativos', seguridad.requiere2FA, v => setSeguridad(p => ({ ...p, requiere2FA: Boolean(v) })), 'toggle', Shield)}</div>
           </div>
         </div>
@@ -273,7 +273,7 @@ const ConfiguracionSistema: React.FC = () => {
       {seccion === 'email' && (
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm">
           <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
-            <h3 className="font-bold text-gray-800 flex items-center gap-2"><Mail size={18} className="text-purple-600" /> ConfiguraciÃ³n de Brevo</h3>
+            <h3 className="font-bold text-gray-800 flex items-center gap-2"><Mail size={18} className="text-purple-600" /> Configuración de Brevo</h3>
             {renderGuardarBtn('email', false)}
           </div>
           <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -281,8 +281,8 @@ const ConfiguracionSistema: React.FC = () => {
             {renderInput('Nombre remitente', email.nombreRemitente, v => setEmail(p => ({ ...p, nombreRemitente: String(v) })), 'text', Mail)}
             {renderInput('API Key de Brevo', email.apiKey, v => setEmail(p => ({ ...p, apiKey: String(v) })), 'password', Key)}
             <div className="md:col-span-2 space-y-3">
-              {renderInput('Email de confirmaciÃ³n de pedido', email.confirmacionPedido, v => setEmail(p => ({ ...p, confirmacionPedido: Boolean(v) })), 'toggle', Check)}
-              {renderInput('Email de notificaciÃ³n de reembolso', email.notifReembolso, v => setEmail(p => ({ ...p, notifReembolso: Boolean(v) })), 'toggle', Check)}
+              {renderInput('Email de confirmación de pedido', email.confirmacionPedido, v => setEmail(p => ({ ...p, confirmacionPedido: Boolean(v) })), 'toggle', Check)}
+              {renderInput('Email de notificación de reembolso', email.notifReembolso, v => setEmail(p => ({ ...p, notifReembolso: Boolean(v) })), 'toggle', Check)}
               {renderInput('Emails de marketing', email.marketingEmail, v => setEmail(p => ({ ...p, marketingEmail: Boolean(v) })), 'toggle', Check)}
             </div>
           </div>
@@ -292,14 +292,14 @@ const ConfiguracionSistema: React.FC = () => {
       {seccion === 'general' && (
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm">
           <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
-            <h3 className="font-bold text-gray-800 flex items-center gap-2"><Globe size={18} className="text-purple-600" /> ParÃ¡metros Generales</h3>
-            {renderGuardarBtn('general', true, general.mantenimiento ? 'El modo mantenimiento dejarÃ¡ el sitio inaccesible para los clientes. Â¿Confirmar?' : 'Se guardarÃ¡n los parÃ¡metros generales. Â¿Confirmar?')}
+            <h3 className="font-bold text-gray-800 flex items-center gap-2"><Globe size={18} className="text-purple-600" /> Parámetros Generales</h3>
+            {renderGuardarBtn('general', true, general.mantenimiento ? 'El modo mantenimiento dejará el sitio inaccesible para los clientes. ¿Confirmar?' : 'Se guardarán los parámetros generales. ¿Confirmar?')}
           </div>
           <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-5">
             {renderInput('Nombre del sitio', general.nombreSitio, v => setGeneral(p => ({ ...p, nombreSitio: String(v) })), 'text', Globe)}
             {renderInput('Zona horaria', general.zona, v => setGeneral(p => ({ ...p, zona: String(v) })), 'text', Clock)}
             {renderInput('Idioma', general.idioma, v => setGeneral(p => ({ ...p, idioma: String(v) })), 'text', Globe)}
-            {renderInput('Tiempo mÃ­n. para recogida (horas)', general.recogidaMinHoras, v => setGeneral(p => ({ ...p, recogidaMinHoras: Number(v) })), 'number', Clock)}
+            {renderInput('Tiempo mín. para recogida (horas)', general.recogidaMinHoras, v => setGeneral(p => ({ ...p, recogidaMinHoras: Number(v) })), 'number', Clock)}
             <div className="md:col-span-2 space-y-3">
               {renderInput('Modo mantenimiento', general.mantenimiento, v => setGeneral(p => ({ ...p, mantenimiento: Boolean(v) })), 'toggle', Server)}
               {renderInput('Registro de clientes abierto', general.registroAbierto, v => setGeneral(p => ({ ...p, registroAbierto: Boolean(v) })), 'toggle', Users)}
@@ -308,7 +308,7 @@ const ConfiguracionSistema: React.FC = () => {
         </div>
       )}
 
-      {/* Modal confirmaciÃ³n cambios sensibles */}
+      {/* Modal confirmación cambios sensibles */}
       {confirmarGuardar && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setConfirmarGuardar(null)} />

@@ -80,8 +80,8 @@ const Favoritos = () => {
         <div className="max-w-4xl mx-auto px-4 text-center">
           <div className="bg-white rounded-3xl shadow-xl p-12">
             <div className="w-24 h-24 bg-red-50 rounded-full flex items-center justify-center mx-auto mb-6"><Heart size={48} className="text-red-400" /></div>
-            <h1 className="text-3xl font-heading font-bold text-pier-verde-oscuro mb-4">No tienes favoritos aÃºn</h1>
-            <p className="text-gray-600 mb-8">Explora nuestros productos y guarda tus favoritos para encontrarlos fÃ¡cilmente.</p>
+            <h1 className="text-3xl font-heading font-bold text-pier-verde-oscuro mb-4">No tienes favoritos aún</h1>
+            <p className="text-gray-600 mb-8">Explora nuestros productos y guarda tus favoritos para encontrarlos fácilmente.</p>
             <Link to="/cliente/productos" className="inline-flex items-center gap-2 bg-gradient-to-r from-pier-verde to-pier-verde-oscuro text-white px-8 py-4 rounded-full font-bold hover:shadow-xl hover:scale-105 transition-all"><ShoppingBag size={20} /> Ver Productos</Link>
           </div>
         </div>

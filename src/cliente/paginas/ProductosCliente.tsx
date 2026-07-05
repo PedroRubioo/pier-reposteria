@@ -78,7 +78,7 @@ const ProductosCliente: React.FC = () => {
   const [paginaActual, setPaginaActual] = useState(1);
   const PRODUCTOS_POR_PAGINA = 12;
 
-  // â”€â”€ DATOS DESDE LA BD â”€â”€
+  // ── DATOS DESDE LA BD ──
   const [productos, setProductos] = useState<Producto[]>([]);
   const [categorias, setCategorias] = useState<string[]>(['Todos']);
   const [sabores, setSabores] = useState<string[]>(['Todos']);
@@ -87,10 +87,10 @@ const ProductosCliente: React.FC = () => {
   const [cargando, setCargando] = useState(true);
   const [promociones, setPromociones] = useState<PromocionActiva[]>([]);
 
-  // â”€â”€ FAVORITOS DESDE LA BD â”€â”€
+  // ── FAVORITOS DESDE LA BD ──
   const [favoritos, setFavoritos] = useState<number[]>([]);
 
-  // â”€â”€ TOAST â”€â”€
+  // ── TOAST ──
   const [toast, setToast] = useState<{ msg: string; tipo: 'exito' | 'error' } | null>(null);
   const mostrarToast = (msg: string, tipo: 'exito' | 'error') => {
     setToast({ msg, tipo });
@@ -103,7 +103,7 @@ const ProductosCliente: React.FC = () => {
     'Content-Type': 'application/json'
   });
 
-  // â”€â”€ Cargar datos â”€â”€
+  // ── Cargar datos ──
   const cargarDatos = async (silencioso = false) => {
     if (!silencioso) setCargando(true);
     try {
@@ -155,11 +155,11 @@ const ProductosCliente: React.FC = () => {
 
   useEffect(() => { cargarDatos(); }, []);
 
-  // Datos al momento: se refrescan solos sin recargar la pÃ¡gina
+  // Datos al momento: se refrescan solos sin recargar la página
   useAutoRefresh(() => cargarDatos(true), 60000);
 
 
-  // â”€â”€ Toggle favorito contra BD â”€â”€
+  // ── Toggle favorito contra BD ──
   const toggleFavorito = useCallback(async (id: number) => {
     const esFavorito = favoritos.includes(id);
     try {
@@ -183,7 +183,7 @@ const ProductosCliente: React.FC = () => {
     }
   }, [favoritos]);
 
-  // â”€â”€ Agregar al carrito contra BD â”€â”€
+  // ── Agregar al carrito contra BD ──
   const agregarAlCarrito = useCallback(async (productoId: number, nombre: string) => {
     try {
       const res = await fetch(`${API_URL}/api/carrito`, {
@@ -277,7 +277,7 @@ const ProductosCliente: React.FC = () => {
       <section className="bg-gradient-to-br from-pier-verde-oscuro via-pier-verde to-pier-verde-oscuro text-white pt-6 pb-12">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <h1 className="text-3xl md:text-4xl font-heading font-bold mb-2">Nuestros Productos</h1>
-          <p className="text-pier-arena text-base max-w-2xl">Explora nuestra selecciÃ³n de pasteles, postres y bebidas artesanales.</p>
+          <p className="text-pier-arena text-base max-w-2xl">Explora nuestra selección de pasteles, postres y bebidas artesanales.</p>
         </div>
       </section>
 
@@ -293,7 +293,7 @@ const ProductosCliente: React.FC = () => {
 
             <select value={ordenarPor} onChange={(e) => setOrdenarPor(e.target.value)}
               className="px-4 py-2.5 border border-gray-200 rounded-xl text-sm bg-white focus:outline-none focus:border-pier-verde cursor-pointer">
-              <option value="popular">MÃ¡s populares</option>
+              <option value="popular">Más populares</option>
               <option value="precio-asc">Precio: menor a mayor</option>
               <option value="precio-desc">Precio: mayor a menor</option>
               <option value="nombre">Nombre A-Z</option>
@@ -330,7 +330,7 @@ const ProductosCliente: React.FC = () => {
                   <select value={filtroSabor} onChange={(e) => setFiltroSabor(e.target.value)} className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg bg-white focus:outline-none focus:border-pier-verde">
                     {sabores.map(s => <option key={s} value={s}>{s}</option>)}
                   </select></div>
-                <div><label className="block text-xs font-semibold text-gray-600 mb-1.5">TamaÃ±o</label>
+                <div><label className="block text-xs font-semibold text-gray-600 mb-1.5">Tamaño</label>
                   <select value={filtroTamano} onChange={(e) => setFiltroTamano(e.target.value)} className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg bg-white focus:outline-none focus:border-pier-verde">
                     {tamanos.map(t => <option key={t} value={t}>{t}</option>)}
                   </select></div>
@@ -362,7 +362,7 @@ const ProductosCliente: React.FC = () => {
       </section>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-        <p className="text-sm text-gray-600"><span className="font-bold text-pier-verde">{productosFiltrados.length}</span> productos encontrados â€” PÃ¡gina {paginaActual} de {totalPaginas || 1}</p>
+        <p className="text-sm text-gray-600"><span className="font-bold text-pier-verde">{productosFiltrados.length}</span> productos encontrados — Página {paginaActual} de {totalPaginas || 1}</p>
       </div>
 
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-16">
@@ -370,7 +370,7 @@ const ProductosCliente: React.FC = () => {
           <div className="text-center py-16">
             <div className="w-20 h-20 mx-auto mb-4 bg-gray-100 rounded-full flex items-center justify-center"><Search size={40} className="text-gray-400" /></div>
             <h3 className="text-xl font-bold text-gray-700 mb-2">No encontramos productos</h3>
-            <p className="text-gray-500 mb-6 text-sm">Intenta con otros filtros o tÃ©rminos de bÃºsqueda</p>
+            <p className="text-gray-500 mb-6 text-sm">Intenta con otros filtros o términos de búsqueda</p>
             <button onClick={() => { setBusqueda(''); setCategoriaActiva('Todos'); limpiarFiltros(); }}
               className="bg-pier-verde text-white px-6 py-2.5 rounded-full text-sm font-bold hover:bg-pier-verde-oscuro transition-colors">Ver todos</button>
           </div>
@@ -508,7 +508,7 @@ const ProductosCliente: React.FC = () => {
           </div>
         )}
 
-        {/* PaginaciÃ³n */}
+        {/* Paginación */}
         {totalPaginas > 1 && (
           <div className="flex items-center justify-center gap-2 mt-10">
             <button onClick={() => { setPaginaActual(p => Math.max(1, p - 1)); window.scrollTo({ top: 300, behavior: 'smooth' }); }}

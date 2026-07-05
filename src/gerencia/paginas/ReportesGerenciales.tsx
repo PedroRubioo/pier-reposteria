@@ -80,7 +80,7 @@ const ReportesGerenciales: React.FC = () => {
 
   useEffect(() => { cargarDatos(); }, [cargarDatos]);
 
-  // Datos al momento: se refrescan solos sin recargar la pÃ¡gina
+  // Datos al momento: se refrescan solos sin recargar la página
   useAutoRefresh(() => cargarDatos(true), 60000);
 
   const d = useMemo(() => {
@@ -129,9 +129,9 @@ const ReportesGerenciales: React.FC = () => {
 
   const exportarCSV = useCallback(() => {
     const filas = [
-      ['Reporte Gerencial - Pier ReposterÃ­a'], [`PerÃ­odo: ${periodo}`], [''],
+      ['Reporte Gerencial - Pier Repostería'], [`Período: ${periodo}`], [''],
       ['Ventas', `$${d.kpis.ventas.toFixed(2)}`], ['Pedidos', `${d.kpis.pedidos}`], ['Ticket promedio', `$${d.kpis.ticket}`], [''],
-      ['PerÃ­odo', 'Ventas', 'Pedidos'], ...d.grafica.map(g => [g.label, `$${g.ventas.toFixed(2)}`, `${g.pedidos}`]),
+      ['Período', 'Ventas', 'Pedidos'], ...d.grafica.map(g => [g.label, `$${g.ventas.toFixed(2)}`, `${g.pedidos}`]),
     ];
     const csv = filas.map(f => f.join(',')).join('\n');
     const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' });
@@ -157,7 +157,7 @@ const ReportesGerenciales: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h2 className="text-2xl font-bold text-gray-800">Reportes Gerenciales</h2>
-          <p className="text-sm text-gray-500 mt-1">AnÃ¡lisis detallado del negocio</p>
+          <p className="text-sm text-gray-500 mt-1">Análisis detallado del negocio</p>
         </div>
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-1 bg-white border border-gray-200 rounded-xl p-1">
@@ -195,11 +195,11 @@ const ReportesGerenciales: React.FC = () => {
         ))}
       </div>
 
-      {/* GrÃ¡fica */}
+      {/* Gráfica */}
       <div className="bg-white rounded-xl p-6 border border-gray-100 shadow-sm">
-        <h3 className="text-lg font-bold text-gray-800 mb-4">Ventas por {periodo === 'semana' ? 'dÃ­a' : periodo === 'mes' ? 'semana' : 'mes'}</h3>
+        <h3 className="text-lg font-bold text-gray-800 mb-4">Ventas por {periodo === 'semana' ? 'día' : periodo === 'mes' ? 'semana' : 'mes'}</h3>
         {d.grafica.length === 0 ? (
-          <div className="h-48 flex items-center justify-center"><p className="text-sm text-gray-400">Sin datos para este perÃ­odo</p></div>
+          <div className="h-48 flex items-center justify-center"><p className="text-sm text-gray-400">Sin datos para este período</p></div>
         ) : (
           <div className="flex items-end gap-3 h-48">
             {d.grafica.map((g, i) => (
@@ -222,9 +222,9 @@ const ReportesGerenciales: React.FC = () => {
           <h3 className="font-bold text-gray-800 mb-4">Clientes</h3>
           <div className="grid grid-cols-2 gap-3">
             {[
-              { label: 'Ãšnicos', val: d.clientes.nuevos, color: 'bg-blue-50 text-blue-700' },
+              { label: 'Únicos', val: d.clientes.nuevos, color: 'bg-blue-50 text-blue-700' },
               { label: 'Activos', val: d.clientes.activos, color: 'bg-green-50 text-green-700' },
-              { label: 'RetenciÃ³n', val: `${d.clientes.retencion}%`, color: 'bg-purple-50 text-purple-700' },
+              { label: 'Retención', val: `${d.clientes.retencion}%`, color: 'bg-purple-50 text-purple-700' },
               { label: 'Ticket prom.', val: `$${d.kpis.ticket}`, color: 'bg-pier-dorado/10 text-pier-dorado' },
             ].map((s, i) => (
               <div key={i} className={`p-3 rounded-xl text-center ${s.color}`}><p className="text-xl font-bold">{s.val}</p><p className="text-[10px] font-medium">{s.label}</p></div>
@@ -237,7 +237,7 @@ const ReportesGerenciales: React.FC = () => {
           <div className="space-y-3">
             {[
               { icon: Package, label: 'Completados', val: `${d.ops.completados}%`, color: 'text-green-600' },
-              { icon: Timer, label: 'Pedidos perÃ­odo', val: `${d.kpis.pedidos}`, color: 'text-blue-600' },
+              { icon: Timer, label: 'Pedidos período', val: `${d.kpis.pedidos}`, color: 'text-blue-600' },
               { icon: Award, label: 'Cancelados', val: `${d.ops.cancelados}`, color: 'text-orange-600' },
             ].map((o, i) => (
               <div key={i} className="flex items-center justify-between">

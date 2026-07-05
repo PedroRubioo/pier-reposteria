@@ -316,7 +316,7 @@ const ReportesAuditoria: React.FC = () => {
     cargarAuditoria();
   }, [cargarAuditoria]);
 
-  // Datos al momento: se refrescan solos sin recargar la pÃ¡gina
+  // Datos al momento: se refrescan solos sin recargar la página
   useAutoRefresh(() => {
     cargarDatosReportes(true);
     cargarAuditoria(true);
@@ -376,7 +376,7 @@ const ReportesAuditoria: React.FC = () => {
         <div className="flex items-center gap-1 bg-white border border-gray-200 rounded-xl p-1 w-fit">
           {(['trimestre', 'semestre', 'anual'] as const).map(p => (
             <button key={p} onClick={() => setPeriodo(p)} className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${periodo === p ? 'bg-[#2d1b4e] text-white' : 'text-gray-600 hover:bg-gray-100'}`}>
-              {p === 'trimestre' ? 'Trimestre' : p === 'semestre' ? 'Semestre' : 'AÃ±o'}
+              {p === 'trimestre' ? 'Trimestre' : p === 'semestre' ? 'Semestre' : 'Año'}
             </button>
           ))}
         </div>

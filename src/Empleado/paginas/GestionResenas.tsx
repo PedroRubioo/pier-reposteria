@@ -26,7 +26,7 @@ interface Resena {
 }
 
 // ============================================
-// En producciÃ³n esto serÃ­a un servicio o IA
+// En producción esto sería un servicio o IA
 // ============================================
 
 
@@ -48,12 +48,12 @@ const GestionResenas = () => {
       const res = await fetch(`${API_URL}/api/resenas`, { headers: authHeaders() });
       const data = await res.json();
       if (data.success) setResenas(data.resenas);
-    } catch { console.error('Error cargando reseÃ±as'); }
+    } catch { console.error('Error cargando reseñas'); }
     
   };
   useEffect(() => { cargarResenas(); }, []);
 
-  // Datos al momento: se refrescan solos sin recargar la pÃ¡gina
+  // Datos al momento: se refrescan solos sin recargar la página
   useAutoRefresh(cargarResenas, 30000);
 
   const [busqueda, setBusqueda] = useState('');
@@ -96,7 +96,7 @@ const GestionResenas = () => {
       estado: modalAccion.accion === 'aprobar' ? 'aprobada' as const : 'rechazada' as const,
       motivo_rechazo: modalAccion.accion === 'rechazar' ? motivoRechazo : '',
     } : r));
-    mostrarToast(`ReseÃ±a ${modalAccion.accion === 'aprobar' ? 'aprobada' : 'rechazada'}`, 'exito');
+    mostrarToast(`Reseña ${modalAccion.accion === 'aprobar' ? 'aprobada' : 'rechazada'}`, 'exito');
     setModalAccion(null);
     setMotivoRechazo('');
   };
@@ -143,14 +143,14 @@ const GestionResenas = () => {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-2xl font-bold text-gray-800">GestiÃ³n de ReseÃ±as</h2>
-        <p className="text-sm text-gray-500 mt-1">Las reseÃ±as se aprueban automÃ¡ticamente. Solo se retienen las que contienen lenguaje inapropiado.</p>
+        <h2 className="text-2xl font-bold text-gray-800">Gestión de Reseñas</h2>
+        <p className="text-sm text-gray-500 mt-1">Las reseñas se aprueban automáticamente. Solo se retienen las que contienen lenguaje inapropiado.</p>
       </div>
 
       {/* Stats */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {[
-          { icon: ShieldAlert, bg: 'bg-yellow-50', color: 'text-yellow-600', val: stats.pendientes, label: 'Requieren revisiÃ³n' },
+          { icon: ShieldAlert, bg: 'bg-yellow-50', color: 'text-yellow-600', val: stats.pendientes, label: 'Requieren revisión' },
           { icon: Check, bg: 'bg-green-50', color: 'text-green-600', val: stats.aprobadas, label: 'Aprobadas' },
           { icon: Star, bg: 'bg-pier-dorado/10', color: 'text-pier-dorado', val: stats.promedio, label: 'Rating promedio' },
           { icon: MessageCircle, bg: 'bg-blue-50', color: 'text-blue-600', val: stats.sinResponder, label: 'Sin responder' },
@@ -179,7 +179,7 @@ const GestionResenas = () => {
         <select value={filtroEstado} onChange={(e) => setFiltroEstado(e.target.value)}
           className="px-4 py-2.5 border border-gray-200 rounded-xl text-sm bg-white focus:outline-none focus:border-pier-verde cursor-pointer">
           <option value="todos">Todas</option>
-          <option value="pendiente">Requieren revisiÃ³n</option>
+          <option value="pendiente">Requieren revisión</option>
           <option value="aprobada">Aprobadas</option>
           <option value="rechazada">Rechazadas</option>
         </select>
@@ -190,7 +190,7 @@ const GestionResenas = () => {
         {resenasFiltradas.length === 0 ? (
           <div className="bg-white rounded-xl py-16 text-center border border-gray-100">
             <Star size={48} className="mx-auto text-gray-300 mb-4" />
-            <h3 className="text-lg font-semibold text-gray-500">No hay reseÃ±as</h3>
+            <h3 className="text-lg font-semibold text-gray-500">No hay reseñas</h3>
           </div>
         ) : resenasFiltradas.map(resena => (
           <div key={resena.id} className={`bg-white rounded-xl border shadow-sm overflow-hidden ${
@@ -200,7 +200,7 @@ const GestionResenas = () => {
             {resena.estado === 'pendiente' && (
               <div className="flex items-center gap-2 px-4 py-2 bg-yellow-50 border-b border-yellow-100">
                 <ShieldAlert size={14} className="text-yellow-600" />
-                <span className="text-xs font-medium text-yellow-700">Retenida por lenguaje inapropiado â€” requiere revisiÃ³n manual</span>
+                <span className="text-xs font-medium text-yellow-700">Retenida por lenguaje inapropiado — requiere revisión manual</span>
               </div>
             )}
 
@@ -211,7 +211,7 @@ const GestionResenas = () => {
                   <p className="font-semibold text-gray-800">{resena.cliente_nombre}</p>
                   {renderStars(resena.rating)}
                   <span className={`text-[10px] px-2 py-0.5 rounded-full font-semibold ${getEstadoStyle(resena.estado)}`}>
-                    {resena.estado === 'pendiente' ? 'En revisiÃ³n' : resena.estado.charAt(0).toUpperCase() + resena.estado.slice(1)}
+                    {resena.estado === 'pendiente' ? 'En revisión' : resena.estado.charAt(0).toUpperCase() + resena.estado.slice(1)}
                   </span>
                   {resena.auto_aprobada && resena.estado === 'aprobada' && (
                     <span className="text-[10px] px-2 py-0.5 rounded-full bg-blue-50 text-blue-600 font-medium">Auto-aprobada</span>
@@ -225,14 +225,14 @@ const GestionResenas = () => {
                   className="inline-flex items-center gap-1.5 text-xs text-pier-verde hover:text-pier-verde-oscuro font-medium transition-colors group"
                 >
                   {resena.producto_nombre}
-                  <span className="text-gray-400">Â·</span>
+                  <span className="text-gray-400">·</span>
                   <span className="text-gray-400 group-hover:text-gray-500">{resena.producto_categoria}</span>
                   <ExternalLink size={10} className="opacity-0 group-hover:opacity-100 transition-opacity" />
                 </a>
                 <p className="text-xs text-gray-400 mt-0.5">{formatearFecha(resena.created_at)}</p>
               </div>
 
-              {/* TÃ­tulo y Comentario */}
+              {/* Título y Comentario */}
               {resena.titulo && <p className="text-sm font-semibold text-gray-800 mb-1">{resena.titulo}</p>}
               <p className="text-sm text-gray-700">{resena.comentario}</p>
 
@@ -242,14 +242,14 @@ const GestionResenas = () => {
                   <span className="text-[10px] text-pier-verde flex items-center gap-1 bg-pier-verde/5 px-2 py-0.5 rounded-full"><Check size={10} /> Compra verificada</span>
                 )}
                 {resena.util_count > 0 && (
-                  <span className="text-[10px] text-gray-400 flex items-center gap-1"><ThumbsUp size={10} /> {resena.util_count} personas la encontraron Ãºtil</span>
+                  <span className="text-[10px] text-gray-400 flex items-center gap-1"><ThumbsUp size={10} /> {resena.util_count} personas la encontraron útil</span>
                 )}
               </div>
 
               {/* Respuesta existente */}
               {resena.respuesta_negocio && (
                 <div className="ml-4 p-3 bg-pier-verde/5 rounded-xl border-l-2 border-pier-verde">
-                  <p className="text-xs font-semibold text-pier-verde mb-1">Respuesta de Pier ReposterÃ­a</p>
+                  <p className="text-xs font-semibold text-pier-verde mb-1">Respuesta de Pier Repostería</p>
                   <p className="text-sm text-gray-700">{resena.respuesta_negocio}</p>
                 </div>
               )}
@@ -265,17 +265,17 @@ const GestionResenas = () => {
               {/* Campo respuesta abierto */}
               {respuestaAbierta === resena.id && (
                 <div className="ml-4 space-y-2">
-                  <p className="text-xs font-semibold text-gray-600">Responder como Pier ReposterÃ­a:</p>
+                  <p className="text-xs font-semibold text-gray-600">Responder como Pier Repostería:</p>
                   <textarea
                     value={respuestaTexto}
                     onChange={(e) => setRespuestaTexto(e.target.value)}
                     rows={3}
-                    placeholder="Escribe tu respuesta al cliente... (visible pÃºblicamente)"
+                    placeholder="Escribe tu respuesta al cliente... (visible públicamente)"
                     className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-pier-verde focus:ring-1 focus:ring-pier-verde resize-none"
                     autoFocus
                   />
                   <div className="flex items-center justify-between">
-                    <p className="text-[10px] text-gray-400">Visible para todos los clientes en la pÃ¡gina del producto</p>
+                    <p className="text-[10px] text-gray-400">Visible para todos los clientes en la página del producto</p>
                     <div className="flex gap-2">
                       <button onClick={() => { setRespuestaAbierta(null); setRespuestaTexto(''); }}
                         className="px-3 py-1.5 text-xs font-medium text-gray-600 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors">
@@ -308,7 +308,7 @@ const GestionResenas = () => {
                 {resena.estado === 'aprobada' && !resena.respuesta_negocio && respuestaAbierta !== resena.id && (
                   <button onClick={() => { setRespuestaAbierta(resena.id); setRespuestaTexto(''); }}
                     className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-pier-verde bg-pier-verde/10 rounded-lg hover:bg-pier-verde/20 transition-colors">
-                    <MessageCircle size={13} /> Responder como Pier ReposterÃ­a
+                    <MessageCircle size={13} /> Responder como Pier Repostería
                   </button>
                 )}
 
@@ -340,7 +340,7 @@ const GestionResenas = () => {
           <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setModalAccion(null)} />
           <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6">
             <h3 className="text-lg font-bold text-gray-800 mb-2">
-              {modalAccion.accion === 'aprobar' ? 'Aprobar reseÃ±a' : 'Rechazar reseÃ±a'}
+              {modalAccion.accion === 'aprobar' ? 'Aprobar reseña' : 'Rechazar reseña'}
             </h3>
             <p className="text-sm text-gray-500 mb-1">De <span className="font-bold">{modalAccion.resena.cliente_nombre}</span></p>
             <p className="text-xs text-gray-400 mb-4">Sobre: {modalAccion.resena.producto_nombre}</p>
@@ -348,15 +348,15 @@ const GestionResenas = () => {
               <p className="text-sm text-gray-600 italic">"{modalAccion.resena.comentario}"</p>
             </div>
             {modalAccion.accion === 'aprobar' && (
-              <p className="text-sm text-green-700 bg-green-50 p-3 rounded-xl mb-4">Esta reseÃ±a serÃ¡ visible pÃºblicamente en la pÃ¡gina del producto.</p>
+              <p className="text-sm text-green-700 bg-green-50 p-3 rounded-xl mb-4">Esta reseña será visible públicamente en la página del producto.</p>
             )}
             {modalAccion.accion === 'rechazar' && (
               <div className="mb-4">
                 <label className="block text-sm font-semibold text-gray-700 mb-1.5">Motivo del rechazo <span className="text-red-500">*</span></label>
                 <textarea value={motivoRechazo} onChange={(e) => setMotivoRechazo(e.target.value)}
-                  rows={3} placeholder="Explica por quÃ© se rechaza (mÃ­n. 10 caracteres)..."
+                  rows={3} placeholder="Explica por qué se rechaza (mín. 10 caracteres)..."
                   className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-pier-verde resize-none" />
-                <p className="text-xs text-gray-400 mt-1">{motivoRechazo.length}/10 caracteres mÃ­nimo</p>
+                <p className="text-xs text-gray-400 mt-1">{motivoRechazo.length}/10 caracteres mínimo</p>
               </div>
             )}
             <div className="flex gap-3">

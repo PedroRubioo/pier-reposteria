@@ -26,12 +26,12 @@ interface ToastState {
 }
 
 const integraciones: Integracion[] = [
-  { id: 'stripe', nombre: 'Stripe', descripcion: 'Pasarela de pagos online con tarjeta de crÃ©dito/dÃ©bito', icono: CreditCard, version: 'v2024-12-18.acacia' },
+  { id: 'stripe', nombre: 'Stripe', descripcion: 'Pasarela de pagos online con tarjeta de crédito/débito', icono: CreditCard, version: 'v2024-12-18.acacia' },
   { id: 'brevo', nombre: 'Brevo (Sendinblue)', descripcion: 'Email transaccional y marketing', icono: Mail, version: 'API v3' },
-  { id: 'google', nombre: 'Google OAuth', descripcion: 'AutenticaciÃ³n con cuenta de Google (Passport.js)', icono: Shield, version: 'OAuth 2.0' },
-  { id: 'vercel', nombre: 'Vercel', descripcion: 'Hosting del frontend React', icono: Globe, version: 'ProducciÃ³n' },
+  { id: 'google', nombre: 'Google OAuth', descripcion: 'Autenticación con cuenta de Google (Passport.js)', icono: Shield, version: 'OAuth 2.0' },
+  { id: 'vercel', nombre: 'Vercel', descripcion: 'Hosting del frontend React', icono: Globe, version: 'Producción' },
   { id: 'render', nombre: 'Render', descripcion: 'Hosting del backend Node.js', icono: Server, version: 'Web Service' },
-  { id: 'cloudinary', nombre: 'Cloudinary', descripcion: 'Almacenamiento y transformaciÃ³n de imÃ¡genes', icono: Image, version: 'SDK v2' },
+  { id: 'cloudinary', nombre: 'Cloudinary', descripcion: 'Almacenamiento y transformación de imágenes', icono: Image, version: 'SDK v2' },
   { id: 'neon', nombre: 'Neon', descripcion: 'Base de datos PostgreSQL serverless', icono: Database, version: 'PostgreSQL 16' },
 ];
 
@@ -46,10 +46,10 @@ const Integraciones: React.FC = () => {
       const res = await fetch(`${API_URL}/api/health`, { headers: getHeaders() });
       if (res.ok) {
         const data: Record<string, string> = await res.json();
-        const dbStatus = data.database === 'connected' ? ' Â· BD conectada' : '';
-        setToast({ ok: true, msg: `Backend respondiÃ³ correctamente (${data.status || 'ok'})${dbStatus}` });
+        const dbStatus = data.database === 'connected' ? ' · BD conectada' : '';
+        setToast({ ok: true, msg: `Backend respondió correctamente (${data.status || 'ok'})${dbStatus}` });
       } else {
-        setToast({ ok: false, msg: `Backend respondiÃ³ con error: HTTP ${res.status}` });
+        setToast({ ok: false, msg: `Backend respondió con error: HTTP ${res.status}` });
       }
     } catch {
       setToast({ ok: false, msg: 'No se pudo conectar al backend (sin respuesta)' });
@@ -75,7 +75,7 @@ const Integraciones: React.FC = () => {
           className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium border transition-colors bg-[#2D1B4E] text-white hover:bg-[#3d2568] disabled:opacity-60 disabled:cursor-wait"
         >
           {probando ? <Loader2 size={16} className="animate-spin" /> : <Zap size={16} />}
-          {probando ? 'Probando...' : 'Probar conexiÃ³n al backend'}
+          {probando ? 'Probando...' : 'Probar conexión al backend'}
         </button>
       </div>
 
@@ -87,7 +87,7 @@ const Integraciones: React.FC = () => {
           </div>
           <div>
             <p className="text-2xl font-bold">{integraciones.length} servicios configurados</p>
-            <p className="text-sm text-white/70">Todas las integraciones estÃ¡n activas y configuradas en el entorno</p>
+            <p className="text-sm text-white/70">Todas las integraciones están activas y configuradas en el entorno</p>
           </div>
         </div>
       </div>

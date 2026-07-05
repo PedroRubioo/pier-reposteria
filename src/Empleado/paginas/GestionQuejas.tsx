@@ -23,19 +23,19 @@ const ESTADOS_QUEJA = { pendiente: { label: 'Pendiente', color: 'bg-yellow-50 te
 
 const RESPUESTAS_RAPIDAS: Record<string, string[]> = {
   queja: [
-    'Lamentamos mucho la experiencia que tuviste. Tomamos nota de tu comentario para mejorar nuestro servicio. Nos encantarÃ­a compensarte en tu prÃ³xima visita.',
-    'Agradecemos que nos compartas tu experiencia. Ya tomamos medidas para que esto no vuelva a ocurrir. Te ofrecemos un descuento en tu prÃ³ximo pedido como disculpa.',
-    'Sentimos mucho lo sucedido. Tu satisfacciÃ³n es muy importante para nosotros. Nos pondremos en contacto contigo directamente para resolverlo.',
+    'Lamentamos mucho la experiencia que tuviste. Tomamos nota de tu comentario para mejorar nuestro servicio. Nos encantaría compensarte en tu próxima visita.',
+    'Agradecemos que nos compartas tu experiencia. Ya tomamos medidas para que esto no vuelva a ocurrir. Te ofrecemos un descuento en tu próximo pedido como disculpa.',
+    'Sentimos mucho lo sucedido. Tu satisfacción es muy importante para nosotros. Nos pondremos en contacto contigo directamente para resolverlo.',
   ],
   sugerencia: [
-    'Â¡Excelente sugerencia! La compartiremos con nuestro equipo para evaluarla. Gracias por ayudarnos a mejorar.',
+    '¡Excelente sugerencia! La compartiremos con nuestro equipo para evaluarla. Gracias por ayudarnos a mejorar.',
     'Nos encanta recibir ideas de nuestros clientes. Tomaremos en cuenta tu sugerencia para futuras mejoras en nuestro servicio.',
     'Gracias por tomarte el tiempo de escribirnos. Es una gran idea que vamos a considerar seriamente.',
   ],
   comentario: [
-    'Â¡Muchas gracias por tus palabras! Nos motiva saber que disfrutas nuestros productos. Te esperamos pronto.',
-    'Â¡Nos alegra mucho leer esto! Tu preferencia es lo que nos impulsa a seguir mejorando. Â¡Gracias por ser parte de Pier ReposterÃ­a!',
-    'Gracias por compartir tu experiencia con nosotros. Nos llena de alegrÃ­a saber que te gustÃ³. Â¡Te esperamos de vuelta!',
+    '¡Muchas gracias por tus palabras! Nos motiva saber que disfrutas nuestros productos. Te esperamos pronto.',
+    '¡Nos alegra mucho leer esto! Tu preferencia es lo que nos impulsa a seguir mejorando. ¡Gracias por ser parte de Pier Repostería!',
+    'Gracias por compartir tu experiencia con nosotros. Nos llena de alegría saber que te gustó. ¡Te esperamos de vuelta!',
   ],
 };
 
@@ -55,7 +55,7 @@ const GestionQuejas = () => {
   };
   useEffect(() => { cargarQuejas(); }, []);
 
-  // Datos al momento: se refrescan solos sin recargar la pÃ¡gina
+  // Datos al momento: se refrescan solos sin recargar la página
   useAutoRefresh(cargarQuejas, 30000);
 
   const [busqueda, setBusqueda] = useState('');
@@ -102,8 +102,8 @@ const GestionQuejas = () => {
     const diff = Date.now() - new Date(fecha).getTime();
     const horas = Math.floor(diff / (1000 * 60 * 60));
     const dias = Math.floor(horas / 24);
-    if (dias > 2) return { texto: `${dias} dÃ­as sin respuesta`, urgente: true };
-    if (dias >= 1) return { texto: `${dias} dÃ­a${dias > 1 ? 's' : ''} sin respuesta`, urgente: true };
+    if (dias > 2) return { texto: `${dias} días sin respuesta`, urgente: true };
+    if (dias >= 1) return { texto: `${dias} día${dias > 1 ? 's' : ''} sin respuesta`, urgente: true };
     if (horas >= 1) return { texto: `${horas}h sin respuesta`, urgente: horas > 12 };
     return { texto: 'Reciente', urgente: false };
   };
@@ -196,7 +196,7 @@ const GestionQuejas = () => {
                       )}
                     </div>
                     <p className="font-semibold text-gray-800 truncate">{queja.asunto}</p>
-                    <p className="text-xs text-gray-400">{queja.cliente_nombre} Â· {formatearFecha(queja.created_at)}</p>
+                    <p className="text-xs text-gray-400">{queja.cliente_nombre} · {formatearFecha(queja.created_at)}</p>
                   </div>
                 </div>
                 {isExpanded ? <ChevronUp size={16} className="text-gray-400" /> : <ChevronDown size={16} className="text-gray-400" />}
@@ -205,7 +205,7 @@ const GestionQuejas = () => {
                 <div className="border-t border-gray-100 p-4 bg-gray-50/50 space-y-4">
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
                     <div><p className="text-xs text-gray-500">Cliente</p><p className="font-medium">{queja.cliente_nombre}</p><p className="text-xs text-gray-400">{queja.cliente_email}</p></div>
-                    <div><p className="text-xs text-gray-500">CategorÃ­a</p><p className="font-medium">{CATEGORIAS[queja.categoria]}</p></div>
+                    <div><p className="text-xs text-gray-500">Categoría</p><p className="font-medium">{CATEGORIAS[queja.categoria]}</p></div>
                     <div><p className="text-xs text-gray-500">Pedido</p>
                       {queja.pedido_numero ? (
                         <Link to="/empleado/pedidos" className="text-sm font-medium text-pier-verde hover:text-pier-verde-oscuro flex items-center gap-1">
@@ -218,7 +218,7 @@ const GestionQuejas = () => {
                   <div><p className="text-xs text-gray-500 mb-1">Mensaje del cliente</p><p className="text-sm text-gray-700 bg-white p-3 rounded-xl border border-gray-100">{queja.descripcion}</p></div>
                   {queja.respuesta && (
                     <div className="p-3 bg-pier-verde/5 rounded-xl border border-pier-verde/10">
-                      <p className="text-xs font-semibold text-pier-verde mb-1">Respuesta de Pier ReposterÃ­a</p>
+                      <p className="text-xs font-semibold text-pier-verde mb-1">Respuesta de Pier Repostería</p>
                       <p className="text-sm text-gray-700">{queja.respuesta}</p>
                     </div>
                   )}
@@ -243,7 +243,7 @@ const GestionQuejas = () => {
                           ))}
                         </div>
                         <textarea value={respuestaTexto} onChange={(e) => setRespuestaTexto(e.target.value)}
-                          rows={3} placeholder="Escribe tu respuesta o selecciona una respuesta rÃ¡pida..."
+                          rows={3} placeholder="Escribe tu respuesta o selecciona una respuesta rápida..."
                           className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-pier-verde focus:ring-1 focus:ring-pier-verde resize-none" />
                       </div>
                       <div className="flex justify-end">

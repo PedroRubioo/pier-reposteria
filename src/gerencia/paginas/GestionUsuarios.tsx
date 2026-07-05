@@ -30,14 +30,14 @@ interface Usuario {
 }
 
 const MODULOS_DISPONIBLES = [
-  { key: 'categorias', label: 'CategorÃ­as', icon: Tags },
+  { key: 'categorias', label: 'Categorías', icon: Tags },
   { key: 'productos', label: 'Productos', icon: Package },
   { key: 'promociones', label: 'Promociones', icon: Megaphone },
   { key: 'pedidos', label: 'Pedidos', icon: ClipboardList },
   { key: 'pagos', label: 'Pagos', icon: CreditCard },
   { key: 'reembolsos', label: 'Reembolsos', icon: RotateCcw },
   { key: 'quejas', label: 'Quejas', icon: MessageSquareWarning },
-  { key: 'resenas', label: 'ReseÃ±as', icon: StarHalf },
+  { key: 'resenas', label: 'Reseñas', icon: StarHalf },
   { key: 'reportes', label: 'Reportes', icon: BarChart3 },
   { key: 'notificaciones', label: 'Notificaciones', icon: Bell },
 ];
@@ -80,7 +80,7 @@ const GestionUsuarios: React.FC = () => {
 
   useEffect(() => { cargarEmpleados(); }, [cargarEmpleados]);
 
-  // Datos al momento: se refrescan solos sin recargar la pÃ¡gina
+  // Datos al momento: se refrescan solos sin recargar la página
   useAutoRefresh(() => cargarEmpleados(true), 60000);
 
   const cargarDetalle = useCallback(async (userId: number) => {
@@ -145,7 +145,7 @@ const GestionUsuarios: React.FC = () => {
         mostrarToast(data.message || 'Error al cambiar estado', 'error');
       }
     } catch {
-      mostrarToast('Error de conexiÃ³n', 'error');
+      mostrarToast('Error de conexión', 'error');
     } finally {
       setToggling(false);
       setConfirmarToggle(null);
@@ -166,7 +166,7 @@ const GestionUsuarios: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-bold text-gray-800">GestiÃ³n de Usuarios</h2>
+          <h2 className="text-2xl font-bold text-gray-800">Gestión de Usuarios</h2>
           <p className="text-sm text-gray-500 mt-1">Administra empleados y permisos</p>
         </div>
       </div>
@@ -221,7 +221,7 @@ const GestionUsuarios: React.FC = () => {
                   </div>
                   <div>
                     <p className="font-semibold text-gray-800">{emp.nombre} {emp.apellido}</p>
-                    <p className="text-xs text-gray-400">{emp.puesto || 'Empleado'} Â· {emp.email}</p>
+                    <p className="text-xs text-gray-400">{emp.puesto || 'Empleado'} · {emp.email}</p>
                   </div>
                 </div>
                 <div className="flex items-center gap-3">
@@ -236,14 +236,14 @@ const GestionUsuarios: React.FC = () => {
                 <div className="border-t border-gray-100 p-4 bg-gray-50/50 space-y-4">
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                     <div><p className="text-xs text-gray-500">Email</p><p className="text-sm font-medium flex items-center gap-1"><Mail size={12} className="text-gray-400" />{emp.email}</p></div>
-                    <div><p className="text-xs text-gray-500">TelÃ©fono</p><p className="text-sm font-medium flex items-center gap-1"><Phone size={12} className="text-gray-400" />{emp.telefono || 'No registrado'}</p></div>
+                    <div><p className="text-xs text-gray-500">Teléfono</p><p className="text-sm font-medium flex items-center gap-1"><Phone size={12} className="text-gray-400" />{emp.telefono || 'No registrado'}</p></div>
                     <div><p className="text-xs text-gray-500">Alta</p><p className="text-sm font-medium">{formatFecha(emp.created_at)}</p></div>
-                    <div><p className="text-xs text-gray-500">Ãšltimo acceso</p><p className="text-sm font-medium">{formatFecha(emp.ultimo_acceso)}</p></div>
+                    <div><p className="text-xs text-gray-500">Último acceso</p><p className="text-sm font-medium">{formatFecha(emp.ultimo_acceso)}</p></div>
                   </div>
 
                   {/* Permisos */}
                   <div>
-                    <p className="text-xs font-semibold text-gray-500 mb-2 flex items-center gap-1"><Shield size={12} /> MÃ³dulos asignados</p>
+                    <p className="text-xs font-semibold text-gray-500 mb-2 flex items-center gap-1"><Shield size={12} /> Módulos asignados</p>
                     <div className="flex flex-wrap gap-1.5">
                       {MODULOS_DISPONIBLES.map(m => {
                         const tiene = permisos.includes(m.key);
@@ -298,8 +298,8 @@ const GestionUsuarios: React.FC = () => {
             </h3>
             <p className="text-sm text-gray-500 mb-1">
               {confirmarToggle.activo
-                ? `Â¿Desactivar a ${confirmarToggle.nombre}? PerderÃ¡ acceso al sistema.`
-                : `Â¿Reactivar a ${confirmarToggle.nombre}? RecuperarÃ¡ sus permisos.`}
+                ? `¿Desactivar a ${confirmarToggle.nombre}? Perderá acceso al sistema.`
+                : `¿Reactivar a ${confirmarToggle.nombre}? Recuperará sus permisos.`}
             </p>
             <div className="flex gap-3 mt-6">
               <button onClick={() => setConfirmarToggle(null)} className="flex-1 px-4 py-2.5 text-sm font-medium text-gray-700 bg-gray-100 rounded-xl hover:bg-gray-200">Cancelar</button>
