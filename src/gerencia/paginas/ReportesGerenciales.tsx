@@ -3,6 +3,7 @@ import {
   DollarSign, ShoppingCart, Users, Download, Target,
   ArrowUpRight, ArrowDownRight, Package, Award, Timer, Loader2
 } from 'lucide-react';
+import { useAutoRefresh } from '../../hooks/useAutoRefresh';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
@@ -64,20 +65,23 @@ const ReportesGerenciales: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState<string | null>(null);
 
-  const cargarDatos = useCallback(async () => {
+  const cargarDatos = useCallback(async (silencioso = false) => {
     try {
-      setLoading(true);
+      if (!silencioso) setLoading(true);
       const res = await fetch(`${API_URL}/api/pedidos`, { headers: getHeaders() });
       const data = await res.json();
       setPedidos(data.pedidos || []);
     } catch (error) {
       console.error('Error cargando reportes:', error);
     } finally {
-      setLoading(false);
+      if (!silencioso) setLoading(false);
     }
   }, []);
 
   useEffect(() => { cargarDatos(); }, [cargarDatos]);
+
+  // Datos al momento: se refrescan solos sin recargar la página
+  useAutoRefresh(() => cargarDatos(true), 60000);
 
   const d = useMemo(() => {
     const ranges = getPeriodRange(periodo);

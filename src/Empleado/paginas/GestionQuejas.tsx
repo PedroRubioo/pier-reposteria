@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { Search, Check, AlertTriangle, MessageSquareWarning, Clock, Send,  ChevronDown, ChevronUp,  ExternalLink } from 'lucide-react';
+import { useAutoRefresh } from '../../hooks/useAutoRefresh';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
@@ -53,6 +54,10 @@ const GestionQuejas = () => {
     
   };
   useEffect(() => { cargarQuejas(); }, []);
+
+  // Datos al momento: se refrescan solos sin recargar la página
+  useAutoRefresh(cargarQuejas, 30000);
+
   const [busqueda, setBusqueda] = useState('');
   const [filtroEstado, setFiltroEstado] = useState('todos');
   const [filtroTipo, setFiltroTipo] = useState('todos');

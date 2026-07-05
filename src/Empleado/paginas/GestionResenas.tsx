@@ -1,5 +1,6 @@
 import { AlertTriangle, Check, ExternalLink, MessageCircle, Search, Send, ShieldAlert, Star, ThumbsDown, ThumbsUp, X } from 'lucide-react';
 import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useAutoRefresh } from '../../hooks/useAutoRefresh';
 
 // ============================================
 // TIPOS
@@ -51,6 +52,10 @@ const GestionResenas = () => {
     
   };
   useEffect(() => { cargarResenas(); }, []);
+
+  // Datos al momento: se refrescan solos sin recargar la página
+  useAutoRefresh(cargarResenas, 30000);
+
   const [busqueda, setBusqueda] = useState('');
   const [filtroEstado, setFiltroEstado] = useState('todos');
   const [respuestaAbierta, setRespuestaAbierta] = useState<number | null>(null);

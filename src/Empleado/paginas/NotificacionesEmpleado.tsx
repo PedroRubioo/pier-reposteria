@@ -3,6 +3,7 @@ import {
   Bell, Send, Search, X, Check, AlertTriangle, Clock, Users, User, Plus,
   Calendar, Mail, Eye, Sparkles, Gift, RotateCcw, MessageSquare, Megaphone, Loader2
 } from 'lucide-react';
+import { useAutoRefresh } from '../../hooks/useAutoRefresh';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
@@ -78,9 +79,9 @@ const NotificacionesEmpleado: React.FC = () => {
     setTimeout(() => setToast(null), 3000);
   }, []);
 
-  const cargarEnvios = useCallback(async () => {
+  const cargarEnvios = useCallback(async (silencioso = false) => {
     try {
-      setLoading(true);
+      if (!silencioso) setLoading(true);
       const res = await fetch(`${API_URL}/api/notificaciones/envios`, { headers: getHeaders() });
       const data = await res.json();
       if (data.success) setNotificaciones(data.envios || []);
@@ -92,6 +93,9 @@ const NotificacionesEmpleado: React.FC = () => {
   }, []);
 
   useEffect(() => { cargarEnvios(); }, [cargarEnvios]);
+
+  // Datos al momento: se refrescan solos sin recargar la página
+  useAutoRefresh(() => cargarEnvios(true), 30000);
 
   const notificacionesFiltradas = useMemo(() => {
     return notificaciones.filter(n => {

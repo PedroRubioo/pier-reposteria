@@ -4,6 +4,7 @@ import {
   Sparkles, TrendingUp, Gift, Tag,
   ChevronDown, ChevronUp, Info, Timer, Megaphone, Zap, Leaf
 } from 'lucide-react';
+import { useAutoRefresh } from '../../hooks/useAutoRefresh';
 
 // ============================================
 // TIPOS
@@ -116,6 +117,10 @@ const GestionPromociones = () => {
     } catch { console.error('Error cargando promociones'); }
   };
   useEffect(() => { cargarPromociones(); }, []);
+
+  // Datos al momento: se refrescan solos sin recargar la página
+  useAutoRefresh(cargarPromociones, 60000);
+
   const [busqueda, setBusqueda] = useState('');
   const [filtroTipo, setFiltroTipo] = useState('todos');
   const [modalCrear, setModalCrear] = useState(false);

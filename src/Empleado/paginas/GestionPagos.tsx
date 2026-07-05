@@ -4,6 +4,7 @@ import {
   ArrowDownRight, ChevronDown, ChevronUp, ChevronLeft, ChevronRight,
   ExternalLink, Receipt,Copy, Package
 } from 'lucide-react';
+import { useAutoRefresh } from '../../hooks/useAutoRefresh';
 
 // ============================================
 // TIPOS
@@ -56,25 +57,27 @@ const GestionPagos = () => {
   const getToken = () => localStorage.getItem('pierreposteria_token');
   const authHeaders = () => ({ 'Authorization': `Bearer ${getToken()}`, 'Content-Type': 'application/json' });
 
-  useEffect(() => {
-    const cargar = async () => {
-      try {
-        const res = await fetch(`${API_URL}/api/pedidos`, { headers: authHeaders() });
-        const data = await res.json();
-        if (data.success) {
-          // Map pedidos to pagos format
-          setPagos(data.pedidos.map((p: Record<string, string | number | null>) => ({
-            id: p.id, pedido_numero: p.numero || '', cliente_nombre: `${p.cliente_nombre || ''} ${p.cliente_apellido || ''}`.trim(),
-            cliente_email: p.cliente_email || '', monto_subtotal: parseFloat(String(p.total || 0)),
-            monto_total: Number(p.monto_pago || p.total) || 0, estado: p.estado_pago || 'pendiente',
-            metodo_pago: String(p.metodo_pago || 'tarjeta'), stripe_payment_id: p.stripe_payment_id || null,
-            created_at: String(p.created_at || ''), updated_at: String(p.updated_at || ''), productos: null,
-          })));
-        }
-      } catch { console.error('Error cargando pagos'); }
-    };
-    cargar();
-  }, []);
+  const cargarPagos = async () => {
+    try {
+      const res = await fetch(`${API_URL}/api/pedidos`, { headers: authHeaders() });
+      const data = await res.json();
+      if (data.success) {
+        // Map pedidos to pagos format
+        setPagos(data.pedidos.map((p: Record<string, string | number | null>) => ({
+          id: p.id, pedido_numero: p.numero || '', cliente_nombre: `${p.cliente_nombre || ''} ${p.cliente_apellido || ''}`.trim(),
+          cliente_email: p.cliente_email || '', monto_subtotal: parseFloat(String(p.total || 0)),
+          monto_total: Number(p.monto_pago || p.total) || 0, estado: p.estado_pago || 'pendiente',
+          metodo_pago: String(p.metodo_pago || 'tarjeta'), stripe_payment_id: p.stripe_payment_id || null,
+          created_at: String(p.created_at || ''), updated_at: String(p.updated_at || ''), productos: null,
+        })));
+      }
+    } catch { console.error('Error cargando pagos'); }
+  };
+
+  useEffect(() => { cargarPagos(); }, []);
+
+  // Datos al momento: se refrescan solos sin recargar la página
+  useAutoRefresh(cargarPagos, 30000);
 
   const cargarProductosPago = async (pedidoId: number) => {
     try {

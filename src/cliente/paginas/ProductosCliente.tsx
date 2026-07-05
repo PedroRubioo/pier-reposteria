@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { Search, Star, Heart, ShoppingCart, SlidersHorizontal, X, Grid3X3, LayoutList, RefreshCw, Check, Zap, Tag } from 'lucide-react';
+import { useAutoRefresh } from '../../hooks/useAutoRefresh';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
@@ -103,57 +104,59 @@ const ProductosCliente: React.FC = () => {
   });
 
   // ── Cargar datos ──
-  useEffect(() => {
-    const cargarDatos = async () => {
-      setCargando(true);
-      try {
-        const [prodRes, catRes, filtrosRes, favRes, promoRes] = await Promise.all([
-          fetch(`${API_URL}/api/productos`),
-          fetch(`${API_URL}/api/categorias`),
-          fetch(`${API_URL}/api/filtros`),
-          fetch(`${API_URL}/api/favoritos/ids`, { headers: authHeaders() }),
-          fetch(`${API_URL}/api/promociones/activas`)
-        ]);
+  const cargarDatos = async (silencioso = false) => {
+    if (!silencioso) setCargando(true);
+    try {
+      const [prodRes, catRes, filtrosRes, favRes, promoRes] = await Promise.all([
+        fetch(`${API_URL}/api/productos`),
+        fetch(`${API_URL}/api/categorias`),
+        fetch(`${API_URL}/api/filtros`),
+        fetch(`${API_URL}/api/favoritos/ids`, { headers: authHeaders() }),
+        fetch(`${API_URL}/api/promociones/activas`)
+      ]);
 
-        const prodData = await prodRes.json();
-        const catData = await catRes.json();
-        const filtrosData = await filtrosRes.json();
-        const favData = await favRes.json();
-        const promoData = await promoRes.json();
+      const prodData = await prodRes.json();
+      const catData = await catRes.json();
+      const filtrosData = await filtrosRes.json();
+      const favData = await favRes.json();
+      const promoData = await promoRes.json();
 
-        if (prodData.success) {
-          setProductos(prodData.productos.map((p: ProductoAPI) => ({
-            id: p.id,
-            nombre: p.nombre,
-            categoria: p.categoria,
-            descripcion: p.descripcion || '',
-            precio: parseFloat(p.precio_chico),
-            precioGrande: p.precio_grande ? parseFloat(p.precio_grande) : undefined,
-            imagen: p.imagen_url || 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=400',
-            rating: Math.round(parseFloat(p.rating) || 0),
-            reviews: parseInt(p.reviews) || 0,
-            sabor: p.sabor,
-            tamano: p.tamano,
-            tipo: p.tipo,
-            popular: p.popular
-          })));
-        }
-        if (catData.success) setCategorias(['Todos', ...catData.categorias.map((c: CategoriaAPI) => c.nombre)]);
-        if (filtrosData.success) {
-          setSabores(filtrosData.filtros.sabores);
-          setTamanos(filtrosData.filtros.tamanos);
-          setTipos(filtrosData.filtros.tipos);
-        }
-        if (favData.success) setFavoritos(favData.ids);
-        if (promoData.success) setPromociones(promoData.promociones);
-      } catch (error) {
-        console.error('Error cargando productos:', error);
-      } finally {
-        setCargando(false);
+      if (prodData.success) {
+        setProductos(prodData.productos.map((p: ProductoAPI) => ({
+          id: p.id,
+          nombre: p.nombre,
+          categoria: p.categoria,
+          descripcion: p.descripcion || '',
+          precio: parseFloat(p.precio_chico),
+          precioGrande: p.precio_grande ? parseFloat(p.precio_grande) : undefined,
+          imagen: p.imagen_url || 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=400',
+          rating: Math.round(parseFloat(p.rating) || 0),
+          reviews: parseInt(p.reviews) || 0,
+          sabor: p.sabor,
+          tamano: p.tamano,
+          tipo: p.tipo,
+          popular: p.popular
+        })));
       }
-    };
-    cargarDatos();
-  }, []);
+      if (catData.success) setCategorias(['Todos', ...catData.categorias.map((c: CategoriaAPI) => c.nombre)]);
+      if (filtrosData.success) {
+        setSabores(filtrosData.filtros.sabores);
+        setTamanos(filtrosData.filtros.tamanos);
+        setTipos(filtrosData.filtros.tipos);
+      }
+      if (favData.success) setFavoritos(favData.ids);
+      if (promoData.success) setPromociones(promoData.promociones);
+    } catch (error) {
+      if (!silencioso) console.error('Error cargando productos:', error);
+    } finally {
+      setCargando(false);
+    }
+  };
+
+  useEffect(() => { cargarDatos(); }, []);
+
+  // Datos al momento: se refrescan solos sin recargar la página
+  useAutoRefresh(() => cargarDatos(true), 60000);
 
 
   // ── Toggle favorito contra BD ──

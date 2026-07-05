@@ -4,6 +4,7 @@ import {
   ArrowUpRight, Target, Shield, Clock,
   Package, RotateCcw, Settings, Crown, Loader2
 } from 'lucide-react';
+import { useAutoRefresh } from '../../hooks/useAutoRefresh';
 
 type VistaActiva = 'reportes' | 'auditoria';
 type Periodo = 'trimestre' | 'semestre' | 'anual';
@@ -233,79 +234,93 @@ const ReportesAuditoria: React.FC = () => {
   const [errorReportes, setErrorReportes] = useState<string | null>(null);
   const [errorAuditoria, setErrorAuditoria] = useState<string | null>(null);
 
-  useEffect(() => {
-    const cargarDatosReportes = async () => {
+  const cargarDatosReportes = useCallback(async (silencioso = false) => {
+    if (!silencioso) {
       setCargandoReportes(true);
       setErrorReportes(null);
-      try {
-        const [resPedidos, resReembolsos, resUsuarios] = await Promise.all([
-          fetch(`${API_URL}/api/pedidos`, { headers: getHeaders() }),
-          fetch(`${API_URL}/api/reembolsos`, { headers: getHeaders() }),
-          fetch(`${API_URL}/api/usuarios`, { headers: getHeaders() }),
-        ]);
+    }
+    try {
+      const [resPedidos, resReembolsos, resUsuarios] = await Promise.all([
+        fetch(`${API_URL}/api/pedidos`, { headers: getHeaders() }),
+        fetch(`${API_URL}/api/reembolsos`, { headers: getHeaders() }),
+        fetch(`${API_URL}/api/usuarios`, { headers: getHeaders() }),
+      ]);
 
-        if (!resPedidos.ok) throw new Error('Error al cargar pedidos');
-        if (!resReembolsos.ok) throw new Error('Error al cargar reembolsos');
-        if (!resUsuarios.ok) throw new Error('Error al cargar usuarios');
+      if (!resPedidos.ok) throw new Error('Error al cargar pedidos');
+      if (!resReembolsos.ok) throw new Error('Error al cargar reembolsos');
+      if (!resUsuarios.ok) throw new Error('Error al cargar usuarios');
 
-        const dataPedidos = await resPedidos.json();
-        const dataReembolsos = await resReembolsos.json();
-        const dataUsuarios = await resUsuarios.json();
+      const dataPedidos = await resPedidos.json();
+      const dataReembolsos = await resReembolsos.json();
+      const dataUsuarios = await resUsuarios.json();
 
-        const listaPedidos: Pedido[] = Array.isArray(dataPedidos) ? dataPedidos : (dataPedidos.pedidos || []);
-        const listaReembolsos: Reembolso[] = Array.isArray(dataReembolsos) ? dataReembolsos : (dataReembolsos.reembolsos || []);
-        const listaUsuarios: { rol?: string }[] = Array.isArray(dataUsuarios) ? dataUsuarios : (dataUsuarios.usuarios || []);
+      const listaPedidos: Pedido[] = Array.isArray(dataPedidos) ? dataPedidos : (dataPedidos.pedidos || []);
+      const listaReembolsos: Reembolso[] = Array.isArray(dataReembolsos) ? dataReembolsos : (dataReembolsos.reembolsos || []);
+      const listaUsuarios: { rol?: string }[] = Array.isArray(dataUsuarios) ? dataUsuarios : (dataUsuarios.usuarios || []);
 
-        const clientesCount = listaUsuarios.filter(u => u.rol === 'cliente' || u.rol === 'Cliente').length || listaUsuarios.length;
+      const clientesCount = listaUsuarios.filter(u => u.rol === 'cliente' || u.rol === 'Cliente').length || listaUsuarios.length;
 
-        setPedidos(listaPedidos);
-        setReembolsos(listaReembolsos);
-        setClientesTotales(clientesCount);
-      } catch (err) {
+      setPedidos(listaPedidos);
+      setReembolsos(listaReembolsos);
+      setClientesTotales(clientesCount);
+    } catch (err) {
+      if (!silencioso) {
         const mensaje = err instanceof Error ? err.message : 'Error desconocido';
         setErrorReportes(mensaje);
-      } finally {
-        setCargandoReportes(false);
       }
-    };
+    } finally {
+      if (!silencioso) setCargandoReportes(false);
+    }
+  }, []);
 
-    cargarDatosReportes();
+  const cargarAuditoria = useCallback(async (silencioso = false) => {
+    if (!silencioso) {
+      setCargandoAuditoria(true);
+      setErrorAuditoria(null);
+    }
+    try {
+      const res = await fetch(`${API_URL}/api/reportes/auditoria`, { headers: getHeaders() });
+      if (!res.ok) throw new Error('Error al cargar auditoria');
+      const data = await res.json();
+      const lista: AuditoriaEntry[] = data.auditoria || [];
+
+      const mapped: AuditoriaDisplay[] = lista.map(entry => {
+        const tipo = TABLA_TIPO[entry.tabla] || 'sistema';
+        const Icono = TABLA_ICONO[entry.tabla] || Shield;
+        return {
+          id: entry.id,
+          usuario: `${entry.usuario_nombre || ''} ${entry.usuario_apellido || ''}`.trim(),
+          accion: entry.accion,
+          tipo,
+          fecha: entry.created_at,
+          icono: Icono,
+        };
+      });
+
+      setAuditoria(mapped);
+    } catch (err) {
+      if (!silencioso) {
+        const mensaje = err instanceof Error ? err.message : 'Error desconocido';
+        setErrorAuditoria(mensaje);
+      }
+    } finally {
+      if (!silencioso) setCargandoAuditoria(false);
+    }
   }, []);
 
   useEffect(() => {
-    const cargarAuditoria = async () => {
-      setCargandoAuditoria(true);
-      setErrorAuditoria(null);
-      try {
-        const res = await fetch(`${API_URL}/api/reportes/auditoria`, { headers: getHeaders() });
-        if (!res.ok) throw new Error('Error al cargar auditoria');
-        const data = await res.json();
-        const lista: AuditoriaEntry[] = data.auditoria || [];
+    cargarDatosReportes();
+  }, [cargarDatosReportes]);
 
-        const mapped: AuditoriaDisplay[] = lista.map(entry => {
-          const tipo = TABLA_TIPO[entry.tabla] || 'sistema';
-          const Icono = TABLA_ICONO[entry.tabla] || Shield;
-          return {
-            id: entry.id,
-            usuario: `${entry.usuario_nombre || ''} ${entry.usuario_apellido || ''}`.trim(),
-            accion: entry.accion,
-            tipo,
-            fecha: entry.created_at,
-            icono: Icono,
-          };
-        });
-
-        setAuditoria(mapped);
-      } catch (err) {
-        const mensaje = err instanceof Error ? err.message : 'Error desconocido';
-        setErrorAuditoria(mensaje);
-      } finally {
-        setCargandoAuditoria(false);
-      }
-    };
-
+  useEffect(() => {
     cargarAuditoria();
-  }, []);
+  }, [cargarAuditoria]);
+
+  // Datos al momento: se refrescan solos sin recargar la página
+  useAutoRefresh(() => {
+    cargarDatosReportes(true);
+    cargarAuditoria(true);
+  }, 60000);
 
   const d: ReporteData = cargandoReportes
     ? {

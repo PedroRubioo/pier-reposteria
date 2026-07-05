@@ -1,6 +1,7 @@
 import { AlertTriangle, Camera, Check, Clock, DollarSign, ExternalLink, Eye, RotateCcw, Search, ThumbsDown, ThumbsUp, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useAutoRefresh } from '../../hooks/useAutoRefresh';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
@@ -34,6 +35,10 @@ const GestionReembolsos = () => {
     
   };
   useEffect(() => { cargarReembolsos(); }, []);
+
+  // Datos al momento: se refrescan solos sin recargar la página
+  useAutoRefresh(cargarReembolsos, 30000);
+
   const [busqueda, setBusqueda] = useState('');
   const [filtroEstado, setFiltroEstado] = useState('todos');
   const [modalDetalle, setModalDetalle] = useState<Reembolso | null>(null);

@@ -3,6 +3,7 @@ import {
   Eye, Search, Clock, Package, CreditCard, RotateCcw, MessageSquareWarning,
   AlertTriangle, Loader2
 } from 'lucide-react';
+import { useAutoRefresh } from '../../hooks/useAutoRefresh';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
@@ -67,9 +68,9 @@ const SupervisionOperaciones: React.FC = () => {
   const [busqueda, setBusqueda] = useState('');
   const [soloUrgentes, setSoloUrgentes] = useState(false);
 
-  const cargarDatos = useCallback(async () => {
+  const cargarDatos = useCallback(async (silencioso = false) => {
     try {
-      setLoading(true);
+      if (!silencioso) setLoading(true);
       const h = getHeaders();
       const [pedidosR, reembolsosR, quejasR] = await Promise.all([
         fetch(`${API_URL}/api/pedidos`, { headers: h }).then(r => r.json()),
@@ -134,11 +135,14 @@ const SupervisionOperaciones: React.FC = () => {
     } catch (error) {
       console.error('Error cargando supervisión:', error);
     } finally {
-      setLoading(false);
+      if (!silencioso) setLoading(false);
     }
   }, []);
 
   useEffect(() => { cargarDatos(); }, [cargarDatos]);
+
+  // Datos al momento: se refrescan solos sin recargar la página
+  useAutoRefresh(() => cargarDatos(true), 20000);
 
   const itemsFiltrados = useMemo(() => {
     return items.filter(item => {

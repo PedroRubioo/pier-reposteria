@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { useAutoRefresh } from '../../hooks/useAutoRefresh';
 import {
   Package, ClipboardList, Clock, Check, TrendingUp, Star,
   RotateCcw, MessageSquareWarning, ArrowRight, DollarSign,
@@ -93,9 +94,9 @@ export default function DashboardEmpleado() {
   const [promos, setPromos] = useState<Promocion[]>([]);
   const [recientes, setRecientes] = useState<Pedido[]>([]);
 
-  const cargarDatos = useCallback(async () => {
+  const cargarDatos = useCallback(async (silencioso = false) => {
     try {
-      setLoading(true);
+      if (!silencioso) setLoading(true);
       const h = getHeaders();
       const [pedidosR, reembolsosR, quejasR, resenasR, promosR, productosR, categoriasR] = await Promise.all([
         fetch(`${API_URL}/api/pedidos`, { headers: h }).then(r => r.json()),
@@ -139,6 +140,9 @@ export default function DashboardEmpleado() {
   }, []);
 
   useEffect(() => { cargarDatos(); }, [cargarDatos]);
+
+  // Datos al momento: se refrescan solos sin recargar la página
+  useAutoRefresh(() => cargarDatos(true), 30000);
 
   if (loading) {
     return (

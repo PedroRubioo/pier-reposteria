@@ -3,6 +3,7 @@ import {
   Bike, MapPin, Phone, MessageCircle, Navigation, Clock, Check,
   AlertTriangle, Camera, Loader2, Package, X, RefreshCw
 } from 'lucide-react';
+import { useAutoRefresh } from '../../hooks/useAutoRefresh';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
@@ -108,9 +109,10 @@ const MisEntregas = () => {
 
   useEffect(() => {
     cargarEntregas();
-    const intervalo = setInterval(cargarEntregas, 30000);
-    return () => clearInterval(intervalo);
   }, [cargarEntregas]);
+
+  // Datos al momento: el pool y las entregas se refrescan solos
+  useAutoRefresh(cargarEntregas, 15000);
 
   const cambiarEstado = async (entrega: Entrega, estado: 'en_camino' | 'entregada' | 'fallida', extras: Record<string, string> = {}) => {
     setProcesando(true);

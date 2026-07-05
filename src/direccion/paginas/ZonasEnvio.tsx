@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import {
   Truck, Plus, Pencil, Trash2, Check, AlertTriangle, Loader2, X, MapPin
 } from 'lucide-react';
+import { useAutoRefresh } from '../../hooks/useAutoRefresh';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
@@ -41,17 +42,20 @@ const ZonasEnvio = () => {
     setTimeout(() => setToast(null), 3000);
   }, []);
 
-  const cargarZonas = useCallback(async () => {
+  const cargarZonas = useCallback(async (silencioso = false) => {
     try {
       const res = await fetch(`${API_URL}/api/zonas-envio`, { headers: getHeaders() });
       const data = await res.json();
       if (data.success) setZonas(data.zonas);
-      else mostrarToast('Error al cargar zonas', 'error');
-    } catch { mostrarToast('Error de conexión', 'error'); }
+      else if (!silencioso) mostrarToast('Error al cargar zonas', 'error');
+    } catch { if (!silencioso) mostrarToast('Error de conexión', 'error'); }
     finally { setCargando(false); }
   }, [mostrarToast]);
 
   useEffect(() => { cargarZonas(); }, [cargarZonas]);
+
+  // Datos al momento: se refrescan solos sin recargar la página
+  useAutoRefresh(() => cargarZonas(true), 60000);
 
   const abrirModal = (zona: Zona | 'nueva') => {
     setModalZona(zona);

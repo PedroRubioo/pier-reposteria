@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { useAutoRefresh } from '../../hooks/useAutoRefresh';
 import {
   DollarSign, ShoppingCart, Users,
   Clock, AlertTriangle, ArrowRight, ArrowUpRight, ArrowDownRight,
@@ -91,9 +92,9 @@ const DashboardGerencia: React.FC = () => {
   const [alertas, setAlertas] = useState<Alerta[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const cargarDatos = useCallback(async () => {
+  const cargarDatos = useCallback(async (silencioso = false) => {
     try {
-      setLoading(true);
+      if (!silencioso) setLoading(true);
       const h = getHeaders();
       const [pedidosR, reembolsosR, quejasR, empleadosR] = await Promise.all([
         fetch(`${API_URL}/api/pedidos`, { headers: h }).then(r => r.json()),
@@ -117,11 +118,14 @@ const DashboardGerencia: React.FC = () => {
     } catch (error) {
       console.error('Error cargando dashboard:', error);
     } finally {
-      setLoading(false);
+      if (!silencioso) setLoading(false);
     }
   }, []);
 
   useEffect(() => { cargarDatos(); }, [cargarDatos]);
+
+  // Datos al momento: se refrescan solos sin recargar la página
+  useAutoRefresh(() => cargarDatos(true), 30000);
 
   const datos = useMemo(() => {
     const ranges = getPeriodRange(periodo);

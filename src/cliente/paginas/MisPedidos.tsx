@@ -1,8 +1,12 @@
 import { AlertCircle, Bike, Calendar, Check, ChefHat, Clock, Eye, MapPin, Package, RefreshCw, RotateCcw, ShoppingBag } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useAutoRefresh } from '../../hooks/useAutoRefresh';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+
+const getToken = () => localStorage.getItem('pierreposteria_token');
+const authHeaders = () => ({ 'Authorization': `Bearer ${getToken()}`, 'Content-Type': 'application/json' });
 
 type EstadoPedido = 'pendiente' | 'en_preparacion' | 'listo' | 'completado' | 'cancelado' | 'asignado' | 'en_camino' | 'entregado' | 'entrega_fallida';
 
@@ -41,20 +45,19 @@ const MisPedidos = () => {
   const [pedidoExpandido, setPedidoExpandido] = useState<number | null>(null);
   const [visibleSections, setVisibleSections] = useState<Set<string>>(new Set(['pedidos']));
 
-  const getToken = () => localStorage.getItem('pierreposteria_token');
-  const authHeaders = () => ({ 'Authorization': `Bearer ${getToken()}`, 'Content-Type': 'application/json' });
-
-  useEffect(() => {
-    const cargar = async () => {
-      try {
-        const res = await fetch(`${API_URL}/api/pedidos/mis-pedidos`, { headers: authHeaders() });
-        const data = await res.json();
-        if (data.success) setPedidos(data.pedidos);
-      } catch (error) { console.error('Error cargando pedidos:', error); }
-      finally { setCargando(false); }
-    };
-    cargar();
+  const cargar = useCallback(async () => {
+    try {
+      const res = await fetch(`${API_URL}/api/pedidos/mis-pedidos`, { headers: authHeaders() });
+      const data = await res.json();
+      if (data.success) setPedidos(data.pedidos);
+    } catch (error) { console.error('Error cargando pedidos:', error); }
+    finally { setCargando(false); }
   }, []);
+
+  useEffect(() => { cargar(); }, [cargar]);
+
+  // Datos al momento: el estado del pedido avanza solo (en camino, entregado...)
+  useAutoRefresh(cargar, 15000);
 
   useEffect(() => {
     const observer = new IntersectionObserver((entries) => {

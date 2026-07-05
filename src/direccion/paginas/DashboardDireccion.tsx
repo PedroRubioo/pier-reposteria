@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { useAutoRefresh } from '../../hooks/useAutoRefresh';
 import {
   DollarSign, ShoppingCart, Users, Star, ArrowUpRight, ArrowDownRight,
   ArrowRight, Crown, Shield, Settings, Plug, BarChart3, Gift, Database, Lock,
@@ -181,8 +182,8 @@ const DashboardDireccion: React.FC = () => {
   const [quejas, setQuejas] = useState<Queja[]>([]);
   const [resenas, setResenas] = useState<Resena[]>([]);
 
-  const fetchData = useCallback(async () => {
-    setLoading(true);
+  const fetchData = useCallback(async (silencioso = false) => {
+    if (!silencioso) setLoading(true);
     try {
       const [pedidosRes, usuariosRes, reembolsosRes, quejasRes, resenasRes] = await Promise.all([
         fetch(`${API_URL}/api/pedidos`, { headers: getHeaders() }),
@@ -206,13 +207,16 @@ const DashboardDireccion: React.FC = () => {
     } catch (err) {
       console.error('Error fetching dashboard data:', err);
     } finally {
-      setLoading(false);
+      if (!silencioso) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
     fetchData();
   }, [fetchData]);
+
+  // Datos al momento: se refrescan solos sin recargar la página
+  useAutoRefresh(() => fetchData(true), 30000);
 
   // --- Compute KPIs based on period ---
   const range = getPeriodRange(periodo);

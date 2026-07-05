@@ -5,6 +5,7 @@ import {
   Image as ImageIcon, Package, Star, DollarSign, Tag,
   ChevronLeft, ChevronRight, Sparkles, Zap, Leaf, TrendingUp, Megaphone, Info
 } from 'lucide-react';
+import { useAutoRefresh } from '../../hooks/useAutoRefresh';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
@@ -281,6 +282,10 @@ const GestionProductos = () => {
   };
 
   useEffect(() => { cargarProductos(); }, []);
+
+  // Datos al momento: se refrescan solos sin recargar la página
+  useAutoRefresh(cargarProductos, 60000);
+
   const [busqueda, setBusqueda] = useState('');
   const [filtroCategoria, setFiltroCategoria] = useState<number>(0);
   const [filtroEstado, setFiltroEstado] = useState<'todos' | 'activo' | 'inactivo'>('todos');

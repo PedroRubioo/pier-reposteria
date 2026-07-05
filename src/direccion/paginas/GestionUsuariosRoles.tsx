@@ -4,6 +4,7 @@ import {
   ChevronDown, ChevronUp, Clock, Mail, ToggleLeft, ToggleRight,
   Activity, Eye, Loader2, Phone, Briefcase, Bike
 } from 'lucide-react';
+import { useAutoRefresh } from '../../hooks/useAutoRefresh';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
@@ -68,37 +69,37 @@ const GestionUsuariosRoles: React.FC = () => {
     setTimeout(() => setToast(null), 3000);
   }, []);
 
-  const fetchUsuarios = useCallback(async () => {
-    setCargandoUsuarios(true);
+  const fetchUsuarios = useCallback(async (silencioso = false) => {
+    if (!silencioso) setCargandoUsuarios(true);
     try {
       const res = await fetch(`${API_URL}/api/usuarios`, { headers: getHeaders() });
       const data: { success: boolean; usuarios: Usuario[] } = await res.json();
       if (data.success) {
         setUsuarios(data.usuarios);
-      } else {
+      } else if (!silencioso) {
         mostrarToast('Error al cargar usuarios', 'error');
       }
     } catch {
-      mostrarToast('Error de conexión al cargar usuarios', 'error');
+      if (!silencioso) mostrarToast('Error de conexión al cargar usuarios', 'error');
     } finally {
-      setCargandoUsuarios(false);
+      if (!silencioso) setCargandoUsuarios(false);
     }
   }, [mostrarToast]);
 
-  const fetchLogs = useCallback(async () => {
-    setCargandoLogs(true);
+  const fetchLogs = useCallback(async (silencioso = false) => {
+    if (!silencioso) setCargandoLogs(true);
     try {
       const res = await fetch(`${API_URL}/api/reportes/auditoria`, { headers: getHeaders() });
       const data: { success: boolean; auditoria: LogAuditoria[] } = await res.json();
       if (data.success) {
         setLogs(data.auditoria);
-      } else {
+      } else if (!silencioso) {
         mostrarToast('Error al cargar auditoría', 'error');
       }
     } catch {
-      mostrarToast('Error de conexión al cargar auditoría', 'error');
+      if (!silencioso) mostrarToast('Error de conexión al cargar auditoría', 'error');
     } finally {
-      setCargandoLogs(false);
+      if (!silencioso) setCargandoLogs(false);
     }
   }, [mostrarToast]);
 
@@ -111,6 +112,12 @@ const GestionUsuariosRoles: React.FC = () => {
       fetchLogs();
     }
   }, [vistaLogs, fetchLogs]);
+
+  // Datos al momento: se refrescan solos sin recargar la página
+  useAutoRefresh(() => {
+    fetchUsuarios(true);
+    if (vistaLogs) fetchLogs(true);
+  }, 30000);
 
   const filtrados = useMemo(() => usuarios.filter(u => {
     const nombreCompleto = `${u.nombre} ${u.apellido}`.toLowerCase();

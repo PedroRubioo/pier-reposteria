@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Bell,  Package, CreditCard, Star, Clock, CheckCheck, RefreshCw, MessageSquare } from 'lucide-react';
+import { useAutoRefresh } from '../../hooks/useAutoRefresh';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
@@ -37,6 +38,9 @@ const Notificaciones = () => {
   };
 
   useEffect(() => { cargarNotificaciones(); }, []);
+
+  // Datos al momento: se refrescan solos sin recargar la página
+  useAutoRefresh(cargarNotificaciones, 20000);
 
   useEffect(() => {
     const observer = new IntersectionObserver((entries) => {

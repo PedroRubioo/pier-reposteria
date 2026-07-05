@@ -6,6 +6,7 @@ import {
   StarHalf, BarChart3, Bell, Loader2
 } from 'lucide-react';
 import AccesoVoz from '../../components/AccesoVoz';
+import { useAutoRefresh } from '../../hooks/useAutoRefresh';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
@@ -64,20 +65,23 @@ const GestionUsuarios: React.FC = () => {
     setTimeout(() => setToast(null), 3000);
   }, []);
 
-  const cargarEmpleados = useCallback(async () => {
+  const cargarEmpleados = useCallback(async (silencioso = false) => {
     try {
-      setLoading(true);
+      if (!silencioso) setLoading(true);
       const res = await fetch(`${API_URL}/api/usuarios?rol=empleado`, { headers: getHeaders() });
       const data = await res.json();
       if (data.success) setEmpleados(data.usuarios || []);
     } catch (error) {
       console.error('Error cargando empleados:', error);
     } finally {
-      setLoading(false);
+      if (!silencioso) setLoading(false);
     }
   }, []);
 
   useEffect(() => { cargarEmpleados(); }, [cargarEmpleados]);
+
+  // Datos al momento: se refrescan solos sin recargar la página
+  useAutoRefresh(() => cargarEmpleados(true), 60000);
 
   const cargarDetalle = useCallback(async (userId: number) => {
     try {

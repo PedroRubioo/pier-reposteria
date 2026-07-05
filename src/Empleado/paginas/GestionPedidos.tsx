@@ -1,7 +1,11 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { Search, Check, AlertTriangle, ClipboardList, Clock, Package, User, CreditCard, ChevronDown, ChevronUp, XCircle, RefreshCw, AlertCircle, Bike, Store, MapPin, Loader2 } from 'lucide-react';
+import { useAutoRefresh } from '../../hooks/useAutoRefresh';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+
+const getToken = () => localStorage.getItem('pierreposteria_token');
+const authHeaders = () => ({ 'Authorization': `Bearer ${getToken()}`, 'Content-Type': 'application/json' });
 
 interface PedidoProducto { nombre: string; cantidad: number; tamano: string; precio_unitario: number; subtotal: number; }
 type EstadoPedido = 'pendiente' | 'en_preparacion' | 'listo' | 'completado' | 'cancelado' | 'asignado' | 'en_camino' | 'entregado' | 'entrega_fallida';
@@ -75,41 +79,45 @@ const GestionPedidos = () => {
   const [cargandoRepartidores, setCargandoRepartidores] = useState(false);
   const [asignando, setAsignando] = useState(false);
 
-  const getToken = () => localStorage.getItem('pierreposteria_token');
-  const authHeaders = () => ({ 'Authorization': `Bearer ${getToken()}`, 'Content-Type': 'application/json' });
-
   const mostrarToast = useCallback((mensaje: string, tipo: 'exito' | 'error') => {
     setToast({ mensaje, tipo });
     setTimeout(() => setToast(null), 3000);
   }, []);
 
-  // Cargar pedidos desde API
-  const cargarPedidos = async () => {
+  // Los items de un pedido no cambian: se cachean para que el refresco
+  // automático haga UNA petición (la lista) y no una por pedido
+  const itemsCacheRef = useRef<Record<number, PedidoProducto[]>>({});
+
+  const cargarPedidos = useCallback(async (silencioso = false) => {
+    if (!silencioso) setCargando(true);
     try {
       const res = await fetch(`${API_URL}/api/pedidos`, { headers: authHeaders() });
       const data = await res.json();
       if (data.success) {
-        // Para cada pedido, cargar sus items
-        const pedidosConItems = await Promise.all(data.pedidos.map(async (p: Pedido) => {
+        const cache = itemsCacheRef.current;
+        const sinItems = (data.pedidos as Pedido[]).filter(p => !cache[p.id]);
+        await Promise.all(sinItems.map(async (p) => {
           try {
             const detRes = await fetch(`${API_URL}/api/pedidos/${p.id}`, { headers: authHeaders() });
             const detData = await detRes.json();
             if (detData.success) {
-              return { ...p, items: detData.items.map((i: { nombre_producto: string; cantidad: number; tamano: string; precio_unitario: string; subtotal: string }) => ({
+              cache[p.id] = detData.items.map((i: { nombre_producto: string; cantidad: number; tamano: string; precio_unitario: string; subtotal: string }) => ({
                 nombre: i.nombre_producto, cantidad: i.cantidad, tamano: i.tamano || 'chico',
                 precio_unitario: parseFloat(i.precio_unitario), subtotal: parseFloat(i.subtotal)
-              }))};
+              }));
             }
           } catch { /* silencio */ }
-          return { ...p, items: [] };
         }));
-        setPedidos(pedidosConItems);
+        setPedidos((data.pedidos as Pedido[]).map(p => ({ ...p, items: cache[p.id] || [] })));
       }
-    } catch { mostrarToast('Error al cargar pedidos', 'error'); }
+    } catch { if (!silencioso) mostrarToast('Error al cargar pedidos', 'error'); }
     finally { setCargando(false); }
-  };
+  }, [mostrarToast]);
 
-  useEffect(() => { cargarPedidos(); }, []);
+  useEffect(() => { cargarPedidos(); }, [cargarPedidos]);
+
+  // Datos al momento: pedidos nuevos y cambios de estado aparecen solos
+  useAutoRefresh(() => cargarPedidos(true), 15000);
 
   const cambiarEstado = async () => {
     if (!modalCambioEstado) return;

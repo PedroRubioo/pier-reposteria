@@ -1,6 +1,7 @@
 ﻿import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { useAutoRefresh } from '../../hooks/useAutoRefresh';
 import {
   Package, Heart, Clock, Star, ChevronRight, Plus, Calendar, MapPin, ShoppingCart, Zap,
   TrendingUp, Flame, Sparkles, Gift, Cake, Coffee, Cookie, IceCream, Cherry, Croissant, RefreshCw
@@ -135,6 +136,18 @@ export default function DashboardCliente() {
 
   const getToken = () => localStorage.getItem('pierreposteria_token');
   const authHeaders = () => ({ 'Authorization': `Bearer ${getToken()}`, 'Content-Type': 'application/json' });
+
+  // Datos al momento: solo la parte viva del dashboard (estado de pedidos activos)
+  useAutoRefresh(async () => {
+    try {
+      const res = await fetch(`${API_URL}/api/pedidos/mis-pedidos`, { headers: authHeaders() });
+      const data = await res.json();
+      if (data.success) {
+        const activos = data.pedidos.filter((p: PedidoActivo) => ['pendiente', 'en_preparacion', 'listo', 'asignado', 'en_camino'].includes(p.estado));
+        setPedidosActivos(activos.slice(0, 2));
+      }
+    } catch { /* silencio: reintenta en el siguiente ciclo */ }
+  }, 20000);
 
   useEffect(() => {
     const cargar = async () => {
