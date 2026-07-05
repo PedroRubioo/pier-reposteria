@@ -539,7 +539,7 @@ const GestionProductos = () => {
                         <td className="px-6 py-4 text-center hidden md:table-cell">
                           {(() => { const stock = producto.stock_online || 0; return stock > 0
                             ? <span className={`text-xs font-semibold px-2 py-1 rounded-lg ${stock <= 5 ? 'bg-red-50 text-red-600' : stock <= 15 ? 'bg-yellow-50 text-yellow-700' : 'bg-green-50 text-green-700'}`}>{stock}</span>
-                            : <span className="text-xs text-gray-400">∞</span>;
+                            : <span className="text-xs font-bold px-2 py-1 rounded-lg bg-red-100 text-red-700">Agotado</span>;
                           })()}
                         </td>
                         {/* Promos activas */}
