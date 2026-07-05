@@ -7,14 +7,16 @@ export default {
   theme: {
     extend: {
       colors: {
-        'pier-verde': '#6b7c3e',
-        'pier-verde-oscuro': '#556332',
-        'pier-verde-claro': '#8a9b5e',
-        'pier-dorado': '#d4a574',
-        'pier-dorado-oscuro': '#b8894f',
-        'pier-dorado-claro': '#e8c9a0',
-        'pier-arena': '#f5f1ed',
-        'pier-arena-oscuro': '#e8e0d5',
+        // Design tokens: los valores viven en variables CSS (src/index.css)
+        // y el tema activo los cambia en runtime sin tocar componentes
+        'pier-verde': 'rgb(var(--pier-verde) / <alpha-value>)',
+        'pier-verde-oscuro': 'rgb(var(--pier-verde-oscuro) / <alpha-value>)',
+        'pier-verde-claro': 'rgb(var(--pier-verde-claro) / <alpha-value>)',
+        'pier-dorado': 'rgb(var(--pier-dorado) / <alpha-value>)',
+        'pier-dorado-oscuro': 'rgb(var(--pier-dorado-oscuro) / <alpha-value>)',
+        'pier-dorado-claro': 'rgb(var(--pier-dorado-claro) / <alpha-value>)',
+        'pier-arena': 'rgb(var(--pier-arena) / <alpha-value>)',
+        'pier-arena-oscuro': 'rgb(var(--pier-arena-oscuro) / <alpha-value>)',
         'pier-blanco': '#ffffff',
       },
       fontFamily: {

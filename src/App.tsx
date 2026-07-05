@@ -1,6 +1,7 @@
 ﻿import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { TemaProvider } from './temas/TemaProvider';
 
 // Layouts
 import LayoutPublico from './publico/layout/LayoutPublico';
@@ -246,7 +247,9 @@ function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
-        <AppRoutes />
+        <TemaProvider>
+          <AppRoutes />
+        </TemaProvider>
       </AuthProvider>
     </BrowserRouter>
   );

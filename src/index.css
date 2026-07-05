@@ -4,6 +4,28 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ── Design tokens del tema (tripletas RGB para permitir opacidades) ──
+   Los valores default son el tema "Normal"; TemaProvider los reemplaza
+   en runtime según el tema de temporada activo. */
+:root {
+  --pier-verde: 107 124 62;
+  --pier-verde-oscuro: 85 99 50;
+  --pier-verde-claro: 138 155 94;
+  --pier-dorado: 212 165 116;
+  --pier-dorado-oscuro: 184 137 79;
+  --pier-dorado-claro: 232 201 160;
+  --pier-arena: 245 241 237;
+  --pier-arena-oscuro: 232 224 213;
+}
+
+/* Transición suave al cambiar de tema: se activa por ~1s desde TemaProvider */
+html.tema-cambiando,
+html.tema-cambiando *,
+html.tema-cambiando *::before,
+html.tema-cambiando *::after {
+  transition: background-color 0.9s ease, border-color 0.9s ease, color 0.9s ease, fill 0.9s ease !important;
+}
+
 @layer base {
   body {
     @apply bg-pier-arena font-body text-gray-700;
@@ -18,6 +40,33 @@
   .btn-secondary {
     @apply border-2 border-pier-verde text-pier-verde px-8 py-3 rounded-full font-semibold transition-all duration-300 hover:bg-pier-verde hover:text-white;
   }
+}
+
+/* Partículas de la decoración de temporada: caída lenta con vaivén */
+@keyframes caida-temporada {
+  0% {
+    transform: translateY(-5vh) translateX(0) rotate(0deg);
+    opacity: 0;
+  }
+  8% {
+    opacity: 0.5;
+  }
+  50% {
+    transform: translateY(50vh) translateX(3vw) rotate(180deg);
+  }
+  92% {
+    opacity: 0.4;
+  }
+  100% {
+    transform: translateY(108vh) translateX(-2vw) rotate(360deg);
+    opacity: 0;
+  }
+}
+
+.animate-caida-temporada {
+  animation-name: caida-temporada;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
 }
 
 @keyframes fade-in-up {

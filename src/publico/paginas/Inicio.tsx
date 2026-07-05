@@ -59,6 +59,17 @@ interface HeroConfig {
   subtitulo: string;
 }
 
+// Slide del carrusel administrado desde Dirección → Personalización
+interface SlideConfigurado {
+  id: number;
+  titulo: string;
+  subtitulo: string;
+  cta: string;
+  imagen: string;
+  activo: boolean;
+  orden: number;
+}
+
 interface ApiResena {
   id: number;
   producto_id: number;
@@ -319,6 +330,7 @@ const Inicio: React.FC = () => {
   const [sucursalesVisible, setSucursalesVisible] = useState(false);
 
   const [heroConfig, setHeroConfig] = useState<HeroConfig | null>(null);
+  const [slidesConfig, setSlidesConfig] = useState<SlideConfigurado[] | null>(null);
   const [apiTestimonials, setApiTestimonials] = useState<Testimonial[] | null>(null);
   const [testimonialsLoading, setTestimonialsLoading] = useState(true);
   const [apiSucursales, setApiSucursales] = useState<Sucursal[] | null>(null);
@@ -341,6 +353,24 @@ const Inicio: React.FC = () => {
               // keep defaults
             }
           }
+        }
+      })
+      .catch(() => { /* keep defaults */ });
+
+    // Slides del carrusel administrados desde Dirección → Personalización
+    fetch(`${API_URL}/api/configuracion/personalizacion`)
+      .then(res => res.json())
+      .then((data: { success: boolean; config: { slides?: string } }) => {
+        if (data.success && data.config?.slides) {
+          try {
+            const parsed: SlideConfigurado[] = typeof data.config.slides === 'string'
+              ? JSON.parse(data.config.slides)
+              : data.config.slides;
+            if (Array.isArray(parsed)) {
+              const activos = parsed.filter(s => s.activo).sort((a, b) => a.orden - b.orden);
+              if (activos.length > 0) setSlidesConfig(activos);
+            }
+          } catch { /* keep defaults */ }
         }
       })
       .catch(() => { /* keep defaults */ });
@@ -413,12 +443,25 @@ const Inicio: React.FC = () => {
     { image: producto5, title: 'Cafetería Artesanal', subtitle: 'Sodas italianas y bebidas especiales' },
   ], []);
 
-  const slideData = useMemo(() => slides.map((slide, i) => ({
-    title: i === 0 && heroConfig?.titulo ? heroConfig.titulo : slide.title,
-    button: "Ver Productos",
-    src: slide.image,
-    subtitle: i === 0 && heroConfig?.subtitulo ? heroConfig.subtitulo : slide.subtitle
-  })), [slides, heroConfig]);
+  const slideData = useMemo(() => {
+    // Con slides configurados desde Dirección: sus textos mandan; la imagen
+    // solo se sustituye si es una URL real (ej. Cloudinary), si no se
+    // conservan las fotos locales de alta calidad
+    if (slidesConfig && slidesConfig.length > 0) {
+      return slidesConfig.map((s, i) => ({
+        title: s.titulo,
+        button: s.cta || 'Ver Productos',
+        src: s.imagen.startsWith('http') ? s.imagen : slides[i % slides.length].image,
+        subtitle: s.subtitulo,
+      }));
+    }
+    return slides.map((slide, i) => ({
+      title: i === 0 && heroConfig?.titulo ? heroConfig.titulo : slide.title,
+      button: "Ver Productos",
+      src: slide.image,
+      subtitle: i === 0 && heroConfig?.subtitulo ? heroConfig.subtitulo : slide.subtitle
+    }));
+  }, [slides, heroConfig, slidesConfig]);
 
   const features: Feature[] = useMemo(() => [
     {
