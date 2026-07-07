@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { User, Mail, Phone, Lock, Camera, Save, Check, Eye, EyeOff, AlertCircle, Shield, Calendar } from 'lucide-react';
+import { User, Mail, Phone, Lock, Camera, Save, Check, Eye, EyeOff, AlertCircle, Shield, Calendar, Mic, Copy } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
@@ -25,6 +25,13 @@ const Perfil = () => {
   const [errores, setErrores] = useState<Record<string, string>>({});
 
   const [subiendoAvatar, setSubiendoAvatar] = useState(false);
+
+  // Vinculación con Alexa (código de un solo uso)
+  const [codigoAlexa, setCodigoAlexa] = useState<string | null>(null);
+  const [segundosAlexa, setSegundosAlexa] = useState(0);
+  const [generandoAlexa, setGenerandoAlexa] = useState(false);
+  const [errorAlexa, setErrorAlexa] = useState('');
+  const [codigoCopiado, setCodigoCopiado] = useState(false);
 
   const getToken = () => localStorage.getItem('pierreposteria_token');
   const authHeaders = () => ({ 'Authorization': `Bearer ${getToken()}`, 'Content-Type': 'application/json' });
@@ -61,6 +68,57 @@ const Perfil = () => {
       setErrores({ general: 'Error al subir avatar' });
     } finally { setSubiendoAvatar(false); }
   };
+
+  // Cuenta regresiva del código de Alexa (expira en 5 minutos)
+  useEffect(() => {
+    if (!codigoAlexa) return;
+    const timer = setInterval(() => {
+      setSegundosAlexa(prev => {
+        if (prev <= 1) {
+          setCodigoAlexa(null);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [codigoAlexa]);
+
+  const generarCodigoAlexa = async () => {
+    setGenerandoAlexa(true);
+    setErrorAlexa('');
+    setCodigoCopiado(false);
+    try {
+      const res = await fetch(`${API_URL}/api/auth/alexa/generar-codigo`, {
+        method: 'POST',
+        headers: authHeaders()
+      });
+      const data = await res.json();
+      if (data.success) {
+        setCodigoAlexa(data.codigo);
+        setSegundosAlexa(data.expira_en_segundos || 300);
+      } else {
+        setErrorAlexa(data.message || 'No se pudo generar el código');
+      }
+    } catch {
+      setErrorAlexa('Error de conexión, intenta de nuevo');
+    } finally {
+      setGenerandoAlexa(false);
+    }
+  };
+
+  const copiarCodigoAlexa = async () => {
+    if (!codigoAlexa) return;
+    try {
+      await navigator.clipboard.writeText(codigoAlexa);
+      setCodigoCopiado(true);
+      setTimeout(() => setCodigoCopiado(false), 2000);
+    } catch {
+      setErrorAlexa('No se pudo copiar el código');
+    }
+  };
+
+  const formatoTiempo = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
   // Cargar datos del usuario autenticado
 useEffect(() => {
@@ -281,6 +339,63 @@ useEffect(() => {
                   </button>
                 </div>
               )}
+            </div>
+          </div>
+
+          {/* Vinculación con Alexa */}
+          <div data-section="alexa" className={`mt-8 bg-white rounded-3xl shadow-2xl overflow-hidden transition-all duration-700 ${visibleSections.has('alexa') ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-10'}`}>
+            <div className="p-8">
+              <div className="flex items-center gap-3 mb-2">
+                <div className="w-11 h-11 bg-gradient-to-br from-pier-verde to-pier-verde-oscuro rounded-xl flex items-center justify-center">
+                  <Mic size={20} className="text-white" />
+                </div>
+                <div>
+                  <h3 className="text-lg font-bold text-pier-verde-oscuro">Vincular con Alexa</h3>
+                  <p className="text-sm text-gray-500">Consulta tus pedidos y agrega al carrito por voz</p>
+                </div>
+              </div>
+
+              <p className="text-sm text-gray-600 mt-4">
+                Genera un código de un solo uso (expira en 5 minutos) y dile a tu Alexa:{' '}
+                <span className="font-semibold text-pier-verde-oscuro">"Alexa, abre pier asistente"</span> y luego{' '}
+                <span className="font-semibold text-pier-verde-oscuro">"vincula mi cuenta con el código..."</span>
+              </p>
+
+              {errorAlexa && (
+                <div className="mt-4 flex items-center gap-2 bg-red-50 border border-red-200 text-red-800 px-4 py-2.5 rounded-xl">
+                  <AlertCircle size={16} /><p className="text-sm">{errorAlexa}</p>
+                </div>
+              )}
+
+              {codigoAlexa ? (
+                <div className="mt-5 bg-pier-arena/40 border-2 border-pier-verde/20 rounded-2xl p-6 flex flex-col items-center">
+                  <p className="text-xs uppercase tracking-widest text-gray-500 font-semibold">Tu código de vinculación</p>
+                  <div className="flex items-center gap-3 mt-2">
+                    <p className="text-5xl font-bold text-pier-verde-oscuro tracking-[0.3em]">{codigoAlexa}</p>
+                    <button onClick={copiarCodigoAlexa} title="Copiar código"
+                      className="w-10 h-10 rounded-xl border-2 border-gray-200 flex items-center justify-center text-gray-500 hover:border-pier-verde hover:text-pier-verde transition-colors">
+                      {codigoCopiado ? <Check size={18} className="text-green-600" /> : <Copy size={18} />}
+                    </button>
+                  </div>
+                  <p className="text-sm text-gray-500 mt-3">
+                    Expira en <span className="font-bold text-pier-verde-oscuro">{formatoTiempo(segundosAlexa)}</span> · un solo uso
+                  </p>
+                  <p className="text-sm text-gray-600 mt-2 text-center">
+                    Dile: <span className="italic">"vincula mi cuenta con el código {codigoAlexa.split('').join(' ')}"</span>
+                  </p>
+                </div>
+              ) : (
+                <button onClick={generarCodigoAlexa} disabled={generandoAlexa}
+                  className="mt-5 w-full py-3 bg-gradient-to-r from-pier-verde to-pier-verde-oscuro text-white rounded-xl font-semibold hover:shadow-lg transition-all disabled:opacity-50 flex items-center justify-center gap-2">
+                  {generandoAlexa
+                    ? <><div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>Generando...</>
+                    : <><Mic size={18} /> Generar código de vinculación</>}
+                </button>
+              )}
+
+              <p className="text-xs text-gray-400 mt-4">
+                Para desvincular, dile a tu Alexa: "cierra sesión". Tu cuenta se desconecta de ese dispositivo al instante.
+              </p>
             </div>
           </div>
         </div>
