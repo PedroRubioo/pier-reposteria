@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useAutoRefresh } from '../../hooks/useAutoRefresh';
+import VincularAlexa from '../../components/VincularAlexa';
 import {
   Package, ClipboardList, Clock, Check, TrendingUp, Star,
   RotateCcw, MessageSquareWarning, ArrowRight, DollarSign,
@@ -341,6 +342,9 @@ export default function DashboardEmpleado() {
           ))}
         </div>
       </div>
+
+      {/* Vincular con Alexa: mismo flujo de inicio de sesión que el cliente */}
+      <VincularAlexa />
     </div>
   );
 }
