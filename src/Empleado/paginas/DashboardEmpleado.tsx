@@ -217,6 +217,9 @@ export default function DashboardEmpleado() {
         </div>
       </div>
 
+      {/* Vincular con Alexa: mismo inicio de sesión que el cliente */}
+      <VincularAlexa />
+
       {/* Alertas rápidas */}
       {(stats.reembolsosPendientes > 0 || stats.quejasPendientes > 0 || stats.resenasPendientes > 0) && (
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -342,9 +345,6 @@ export default function DashboardEmpleado() {
           ))}
         </div>
       </div>
-
-      {/* Vincular con Alexa: mismo flujo de inicio de sesión que el cliente */}
-      <VincularAlexa />
     </div>
   );
 }
