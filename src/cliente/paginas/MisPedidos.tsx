@@ -88,7 +88,7 @@ const MisPedidos = () => {
   };
 
   const pedidosFiltrados = filtroEstado === 'todos' ? pedidos : pedidos.filter(p => p.estado === filtroEstado);
-  const estadosUnicos = ['todos', 'pendiente', 'en_preparacion', 'listo', 'en_camino', 'entregado', 'completado', 'cancelado'];
+  const estadosUnicos = ['todos', 'pendiente', 'en_preparacion', 'listo', 'asignado', 'en_camino', 'entregado', 'entrega_fallida', 'completado', 'cancelado'];
 
   if (cargando) {
     return (<div className="min-h-screen bg-gradient-to-b from-pier-arena/30 to-white pt-32 flex items-center justify-center"><RefreshCw size={32} className="animate-spin text-pier-verde" /></div>);

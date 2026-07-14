@@ -71,6 +71,7 @@ const MisEntregas = () => {
   const [recibioNombre, setRecibioNombre] = useState('');
   const [motivoFallo, setMotivoFallo] = useState('');
   const [evidenciaFile, setEvidenciaFile] = useState<File | null>(null);
+  const [llegueAvisado, setLlegueAvisado] = useState<number[]>([]);
 
   const authHeaders = useCallback(() => ({
     'Authorization': `Bearer ${localStorage.getItem('pierreposteria_token')}`,
@@ -133,6 +134,21 @@ const MisEntregas = () => {
       } else {
         setError(data.message || 'Error al actualizar');
       }
+    } catch { setError('Error de conexión'); }
+    finally { setProcesando(false); }
+  };
+
+  // "Llegué al domicilio": avisa al cliente (notificación + email) sin cambiar estado
+  const avisarLlegada = async (entrega: Entrega) => {
+    setProcesando(true);
+    setError('');
+    try {
+      const res = await fetch(`${API_URL}/api/entregas/${entrega.id}/llegue`, {
+        method: 'POST', headers: authHeaders(),
+      });
+      const data = await res.json();
+      if (data.success) setLlegueAvisado(prev => [...prev, entrega.id]);
+      else setError(data.message || 'No se pudo avisar al cliente');
     } catch { setError('Error de conexión'); }
     finally { setProcesando(false); }
   };
@@ -295,21 +311,34 @@ const MisEntregas = () => {
 
               {/* Acción principal según estado */}
               {e.estado === 'asignada' && (
-                <button onClick={() => cambiarEstado(e, 'en_camino')} disabled={procesando}
-                  className="w-full py-3.5 bg-[#1a2744] text-white rounded-xl font-bold text-sm hover:bg-[#24355c] transition-colors disabled:opacity-50 flex items-center justify-center gap-2">
-                  <Bike size={16} /> Salir en camino
-                </button>
+                <div className="grid grid-cols-2 gap-2">
+                  <button onClick={() => cambiarEstado(e, 'en_camino')} disabled={procesando}
+                    className="py-3.5 bg-[#1a2744] text-white rounded-xl font-bold text-sm hover:bg-[#24355c] transition-colors disabled:opacity-50 flex items-center justify-center gap-2">
+                    <Bike size={16} /> Salir en camino
+                  </button>
+                  {/* Entrega directa: aceptó estando ya en la zona */}
+                  <button onClick={() => setModalEntregar(e)} disabled={procesando}
+                    className="py-3.5 bg-green-50 text-green-700 border border-green-200 rounded-xl font-bold text-sm hover:bg-green-100 transition-colors disabled:opacity-50 flex items-center justify-center gap-2">
+                    <Check size={16} /> Entregar ya
+                  </button>
+                </div>
               )}
               {e.estado === 'en_camino' && (
-                <div className="grid grid-cols-2 gap-2">
-                  <button onClick={() => setModalEntregar(e)} disabled={procesando}
-                    className="py-3.5 bg-green-600 text-white rounded-xl font-bold text-sm hover:bg-green-700 transition-colors disabled:opacity-50 flex items-center justify-center gap-2">
-                    <Check size={16} /> Entregado
+                <div className="space-y-2">
+                  <button onClick={() => avisarLlegada(e)} disabled={procesando || llegueAvisado.includes(e.id)}
+                    className="w-full py-2.5 bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-xl font-bold text-xs hover:bg-indigo-100 transition-colors disabled:opacity-60 flex items-center justify-center gap-1.5">
+                    <MapPin size={14} /> {llegueAvisado.includes(e.id) ? 'Cliente avisado de tu llegada ✓' : 'Llegué al domicilio · avisar al cliente'}
                   </button>
-                  <button onClick={() => setModalFallo(e)} disabled={procesando}
-                    className="py-3.5 bg-red-50 text-red-600 border border-red-200 rounded-xl font-bold text-sm hover:bg-red-100 transition-colors disabled:opacity-50 flex items-center justify-center gap-2">
-                    <X size={16} /> No entregado
-                  </button>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button onClick={() => setModalEntregar(e)} disabled={procesando}
+                      className="py-3.5 bg-green-600 text-white rounded-xl font-bold text-sm hover:bg-green-700 transition-colors disabled:opacity-50 flex items-center justify-center gap-2">
+                      <Check size={16} /> Entregado
+                    </button>
+                    <button onClick={() => setModalFallo(e)} disabled={procesando}
+                      className="py-3.5 bg-red-50 text-red-600 border border-red-200 rounded-xl font-bold text-sm hover:bg-red-100 transition-colors disabled:opacity-50 flex items-center justify-center gap-2">
+                      <X size={16} /> No entregado
+                    </button>
+                  </div>
                 </div>
               )}
             </div>
