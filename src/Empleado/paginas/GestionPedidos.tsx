@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { Search, Check, AlertTriangle, ClipboardList, Clock, Package, User, CreditCard, ChevronDown, ChevronUp, XCircle, RefreshCw, AlertCircle, Bike, Store, MapPin, Loader2 } from 'lucide-react';
+import { Search, Check, AlertTriangle, ClipboardList, Clock, User, CreditCard, ChevronDown, ChevronUp, XCircle, RefreshCw, AlertCircle, Bike, Store, MapPin, Loader2 } from 'lucide-react';
 import { useAutoRefresh } from '../../hooks/useAutoRefresh';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
@@ -23,6 +23,7 @@ interface Pedido {
   tipo_entrega: 'pickup' | 'domicilio'; costo_envio: string;
   direccion_entrega: DireccionEntrega | null; horario_entrega: string | null;
   repartidor_nombre: string | null; repartidor_apellido: string | null;
+  por_confirmar: boolean;
   items?: PedidoProducto[];
 }
 
@@ -43,15 +44,15 @@ const ESTADOS = [
   { value: 'cancelado', label: 'Cancelado', color: 'bg-red-50 text-red-600', dot: 'bg-red-500' },
 ];
 
-// Flujo pickup: el pedido termina cuando el cliente lo recoge.
-// Flujo domicilio: el pedido nace "listo" (stock validado al pagar) y los
-// repartidores lo aceptan desde su panel; la asignación manual y el aviso
-// de demora son respaldos del empleado cuando nadie lo toma.
+// Los productos ya están hechos (repostería lista), así que no existe
+// "en preparación": un pedido pagado nace "listo" y el flujo del empleado
+// es pendiente → listo → completado (pickup) o el pool de repartidores
+// (domicilio). Los históricos en_preparacion se siguen mostrando bien.
 const SIGUIENTE_ESTADO: Record<string, string> = {
-  pendiente: 'en_preparacion', en_preparacion: 'listo', listo: 'completado',
+  pendiente: 'listo', en_preparacion: 'listo', listo: 'completado',
 };
 const SIGUIENTE_ESTADO_DOMICILIO: Record<string, string> = {
-  pendiente: 'en_preparacion', en_preparacion: 'listo', entrega_fallida: 'listo',
+  pendiente: 'listo', en_preparacion: 'listo', entrega_fallida: 'listo',
 };
 
 const NOTAS_RAPIDAS_CANCELACION = [
@@ -73,6 +74,8 @@ const GestionPedidos = () => {
   const [modalCambioEstado, setModalCambioEstado] = useState<{ pedido: Pedido; nuevoEstado: string } | null>(null);
   const [modalCancelar, setModalCancelar] = useState<Pedido | null>(null);
   const [notaCancelacion, setNotaCancelacion] = useState('');
+  const [modalRechazar, setModalRechazar] = useState<Pedido | null>(null);
+  const [motivoRechazo, setMotivoRechazo] = useState('');
   const [modalAsignar, setModalAsignar] = useState<Pedido | null>(null);
   const [repartidores, setRepartidores] = useState<Repartidor[]>([]);
   const [repartidorId, setRepartidorId] = useState<number | null>(null);
@@ -181,6 +184,38 @@ const GestionPedidos = () => {
     finally { setAsignando(false); }
   };
 
+  // Pedidos programados "por confirmar": aprobar o rechazar (con reembolso)
+  const aprobarPedido = async (pedido: Pedido) => {
+    try {
+      const res = await fetch(`${API_URL}/api/pedidos/${pedido.id}/aprobar`, {
+        method: 'PUT', headers: authHeaders(),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setPedidos(prev => prev.map(p => p.id === pedido.id ? { ...p, por_confirmar: false, updated_at: new Date().toISOString() } : p));
+        mostrarToast(data.message, 'exito');
+      } else { mostrarToast(data.message, 'error'); }
+    } catch { mostrarToast('Error al aprobar el pedido', 'error'); }
+  };
+
+  const rechazarPedido = async () => {
+    if (!modalRechazar) return;
+    if (motivoRechazo.trim().length < 5) { mostrarToast('Escribe un motivo de rechazo (mín. 5 caracteres)', 'error'); return; }
+    try {
+      const res = await fetch(`${API_URL}/api/pedidos/${modalRechazar.id}/rechazar`, {
+        method: 'PUT', headers: authHeaders(),
+        body: JSON.stringify({ motivo: motivoRechazo.trim() })
+      });
+      const data = await res.json();
+      if (data.success) {
+        setPedidos(prev => prev.map(p => p.id === modalRechazar.id ? { ...p, estado: 'cancelado', por_confirmar: false, nota_cancelacion: motivoRechazo.trim(), updated_at: new Date().toISOString() } : p));
+        mostrarToast(data.message, 'exito');
+      } else { mostrarToast(data.message, 'error'); }
+    } catch { mostrarToast('Error al rechazar el pedido', 'error'); }
+    setModalRechazar(null);
+    setMotivoRechazo('');
+  };
+
   const cancelarPedido = async () => {
     if (!modalCancelar) return;
     if (notaCancelacion.trim().length < 5) { mostrarToast('Escribe un motivo de cancelación (mín. 5 caracteres)', 'error'); return; }
@@ -210,7 +245,7 @@ const GestionPedidos = () => {
 
   const stats = useMemo(() => ({
     pendientes: pedidos.filter(p => p.estado === 'pendiente').length,
-    en_preparacion: pedidos.filter(p => p.estado === 'en_preparacion').length,
+    por_confirmar: pedidos.filter(p => p.por_confirmar).length,
     listos: pedidos.filter(p => p.estado === 'listo').length,
     en_reparto: pedidos.filter(p => p.estado === 'asignado' || p.estado === 'en_camino').length,
     completados: pedidos.filter(p => p.estado === 'completado' || p.estado === 'entregado').length,
@@ -242,7 +277,7 @@ const GestionPedidos = () => {
       <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
         {[
           { val: stats.pendientes, label: 'Pendientes', color: 'bg-yellow-50 text-yellow-600', icon: Clock },
-          { val: stats.en_preparacion, label: 'En preparación', color: 'bg-blue-50 text-blue-600', icon: Package },
+          { val: stats.por_confirmar, label: 'Por confirmar', color: 'bg-purple-50 text-purple-600', icon: AlertCircle },
           { val: stats.listos, label: 'Listos', color: 'bg-green-50 text-green-600', icon: Check },
           { val: stats.en_reparto, label: 'En reparto', color: 'bg-amber-50 text-amber-600', icon: Bike },
           { val: stats.completados, label: 'Completados', color: 'bg-gray-100 text-gray-600', icon: ClipboardList },
@@ -302,6 +337,9 @@ const GestionPedidos = () => {
                       const hr = formatearHoraRecogida((esDomicilio ? pedido.horario_entrega : pedido.horario_recogida) as string);
                       return <span className={`text-xs px-2 py-1 rounded-full ${hr.urgente ? 'bg-red-50 text-red-600 font-semibold' : 'bg-gray-100 text-gray-600'}`}><Clock size={12} className="inline mr-1" />{hr.texto}</span>;
                     })()}
+                    {pedido.por_confirmar && (
+                      <span className="px-3 py-1 rounded-full text-xs font-bold bg-purple-100 text-purple-700 border border-purple-200">Por confirmar</span>
+                    )}
                     <span className={`px-3 py-1 rounded-full text-xs font-semibold ${estadoConfig?.color}`}>{estadoConfig?.label}</span>
                     <span className="font-bold text-pier-verde">${totalNum.toLocaleString('es-MX')}</span>
                     {expandido ? <ChevronUp size={18} className="text-gray-400" /> : <ChevronDown size={18} className="text-gray-400" />}
@@ -338,6 +376,13 @@ const GestionPedidos = () => {
                       <Bike size={14} className="inline mr-1" /> <strong>Repartidor:</strong> {pedido.repartidor_nombre} {pedido.repartidor_apellido || ''}
                     </div>
                   )}
+                  {pedido.por_confirmar && (
+                    <div className="bg-purple-50 border border-purple-200 rounded-lg p-3 text-sm text-purple-800">
+                      <AlertCircle size={14} className="inline mr-1" /> <strong>Pedido programado por confirmar:</strong> incluye productos sin stock hoy
+                      {pedido.horario_recogida ? `, para recoger el ${formatearHoraRecogida(pedido.horario_recogida).texto}` : ''}.
+                      Aprueba si podrán producirse para esa fecha, o rechaza para cancelarlo con reembolso automático.
+                    </div>
+                  )}
                   {pedido.notas && <div className="bg-amber-50 rounded-lg p-3 text-sm text-amber-800"><AlertTriangle size={14} className="inline mr-1" /> <strong>Notas:</strong> {pedido.notas}</div>}
                   {pedido.nota_cancelacion && <div className="bg-red-50 rounded-lg p-3 text-sm text-red-700"><XCircle size={14} className="inline mr-1" /> <strong>Cancelación:</strong> {pedido.nota_cancelacion}</div>}
 
@@ -357,7 +402,19 @@ const GestionPedidos = () => {
 
                   {/* Acciones */}
                   <div className="flex flex-wrap gap-2 pt-2">
-                    {siguiente && (
+                    {pedido.por_confirmar && (
+                      <>
+                        <button onClick={() => aprobarPedido(pedido)}
+                          className="bg-purple-600 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-purple-700 transition-colors flex items-center gap-1.5">
+                          <Check size={14} /> Aprobar disponibilidad
+                        </button>
+                        <button onClick={() => setModalRechazar(pedido)}
+                          className="border border-purple-300 text-purple-700 px-4 py-2 rounded-lg text-sm font-semibold hover:bg-purple-50 transition-colors">
+                          Rechazar (con reembolso)
+                        </button>
+                      </>
+                    )}
+                    {siguiente && !pedido.por_confirmar && (
                       <button onClick={() => setModalCambioEstado({ pedido, nuevoEstado: siguiente })}
                         className="bg-pier-verde text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-pier-verde-oscuro transition-colors">
                         {pedido.estado === 'entrega_fallida' ? 'Reintentar entrega (volver a Listo)' : `Pasar a: ${ESTADOS.find(e => e.value === siguiente)?.label}`}
@@ -429,6 +486,26 @@ const GestionPedidos = () => {
             <div className="flex gap-3">
               <button onClick={() => { setModalCancelar(null); setNotaCancelacion(''); }} className="flex-1 py-2.5 border border-gray-200 rounded-xl font-semibold text-gray-600 hover:bg-gray-50">Volver</button>
               <button onClick={cancelarPedido} className="flex-1 py-2.5 bg-red-600 text-white rounded-xl font-semibold hover:bg-red-700">Cancelar pedido</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal rechazar pedido por confirmar */}
+      {modalRechazar && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50" onClick={() => { setModalRechazar(null); setMotivoRechazo(''); }}>
+          <div className="bg-white rounded-2xl p-6 w-full max-w-lg shadow-2xl" onClick={e => e.stopPropagation()}>
+            <h3 className="text-lg font-bold text-purple-700 mb-1 flex items-center gap-2"><AlertCircle size={20} /> Rechazar pedido {modalRechazar.numero}</h3>
+            <p className="text-sm text-gray-500 mb-4">El pedido se cancelará y se generará automáticamente la solicitud de reembolso por ${parseFloat(modalRechazar.total).toLocaleString('es-MX')}. El cliente recibirá notificación y correo.</p>
+            <div className="mb-4">
+              <label className="block text-sm font-semibold text-gray-700 mb-2">Motivo del rechazo *</label>
+              <textarea value={motivoRechazo} onChange={e => setMotivoRechazo(e.target.value)} rows={3}
+                placeholder="Ej. No tendremos ese producto disponible para la fecha solicitada..."
+                className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl text-sm focus:outline-none focus:border-purple-400 resize-none" />
+            </div>
+            <div className="flex gap-3">
+              <button onClick={() => { setModalRechazar(null); setMotivoRechazo(''); }} className="flex-1 py-2.5 border border-gray-200 rounded-xl font-semibold text-gray-600 hover:bg-gray-50">Volver</button>
+              <button onClick={rechazarPedido} className="flex-1 py-2.5 bg-purple-600 text-white rounded-xl font-semibold hover:bg-purple-700">Rechazar y reembolsar</button>
             </div>
           </div>
         </div>

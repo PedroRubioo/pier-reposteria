@@ -196,8 +196,8 @@ export default function DashboardEmpleado() {
             <div className="w-10 h-10 bg-blue-50 rounded-lg flex items-center justify-center"><Package size={20} className="text-blue-600" /></div>
             <ArrowRight size={16} className="text-gray-300 group-hover:text-pier-verde transition-colors" />
           </div>
-          <p className="text-2xl font-bold text-gray-800">{stats.pedidosEnPreparacion}</p>
-          <p className="text-xs text-gray-500">En preparación</p>
+          <p className="text-2xl font-bold text-gray-800">{stats.pedidosCompletadosHoy}</p>
+          <p className="text-xs text-gray-500">Completados hoy</p>
         </Link>
         <Link to="/empleado/pedidos" className="bg-white rounded-xl p-4 border border-gray-100 shadow-sm hover:shadow-md hover:border-pier-verde/30 transition-all group">
           <div className="flex items-center justify-between mb-3">

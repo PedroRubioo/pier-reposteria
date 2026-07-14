@@ -149,6 +149,7 @@ const Checkout = () => {
   const [procesando, setProcesando] = useState(false);
   const [pedidoCreado, setPedidoCreado] = useState<PedidoCreado | null>(null);
   const [errorGeneral, setErrorGeneral] = useState('');
+  const [avisoPorConfirmar, setAvisoPorConfirmar] = useState<string[]>([]);
 
   const [stripePromise, setStripePromise] = useState<ReturnType<typeof loadStripe> | null>(null);
   const [clientSecret, setClientSecret] = useState('');
@@ -421,11 +422,17 @@ const Checkout = () => {
     try {
       // Crear Payment Intent desde el carrito (NO crea pedido aún).
       // El backend recalcula subtotal y envío; el total mostrado viene de ahí.
+      // La fecha de recogida viaja desde aquí: si es para OTRO día, el
+      // backend permite productos sin stock hoy (pedido "por confirmar")
+      const horarioIntentISO = entregaInmediata
+        ? new Date().toISOString()
+        : new Date(`${datosEntrega.fecha}T${datosEntrega.hora}:00`).toISOString();
       const resIntent = await fetch(`${API_URL}/api/pagos/crear-intent`, {
         method: 'POST', headers: authHeaders(),
         body: JSON.stringify({
           tipo_entrega: modalidad,
           direccion_id: modalidad === 'domicilio' ? direccionId : null,
+          horario_recogida: modalidad === 'pickup' ? horarioIntentISO : null,
         })
       });
       const dataIntent = await resIntent.json();
@@ -435,6 +442,7 @@ const Checkout = () => {
         return;
       }
 
+      setAvisoPorConfirmar(dataIntent.por_confirmar ? (dataIntent.productos_por_confirmar || []) : []);
       setClientSecret(dataIntent.clientSecret);
       setTotalCobrado(dataIntent.total);
       setStripePromise(loadStripe(dataIntent.publishableKey));
@@ -558,6 +566,16 @@ const Checkout = () => {
           ))}
         </div>
 
+        {avisoPorConfirmar.length > 0 && paso === 2 && (
+          <div className="mb-6 flex items-start gap-3 bg-purple-50 border-2 border-purple-200 text-purple-800 px-5 py-4 rounded-xl">
+            <AlertCircle size={18} className="mt-0.5 flex-shrink-0" />
+            <p className="text-sm font-medium">
+              Tu pedido es para otra fecha e incluye productos sin existencias hoy ({avisoPorConfirmar.join(', ')}).
+              Quedará <strong>sujeto a confirmación</strong>: te avisaremos muy pronto si podemos prepararlo,
+              y si no, tu pago se reembolsa completo.
+            </p>
+          </div>
+        )}
         {errorGeneral && (
           <div className="mb-6 flex items-center gap-3 bg-red-50 border border-red-200 text-red-800 px-5 py-3 rounded-xl">
             <AlertCircle size={18} /> <p className="text-sm font-medium">{errorGeneral}</p>

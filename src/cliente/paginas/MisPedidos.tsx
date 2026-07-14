@@ -28,6 +28,7 @@ interface Pedido {
   numero: string;
   total: string;
   estado: EstadoPedido;
+  por_confirmar: boolean;
   notas: string | null;
   horario_recogida: string | null;
   tipo_entrega: 'pickup' | 'domicilio';
@@ -88,7 +89,7 @@ const MisPedidos = () => {
   };
 
   const pedidosFiltrados = filtroEstado === 'todos' ? pedidos : pedidos.filter(p => p.estado === filtroEstado);
-  const estadosUnicos = ['todos', 'pendiente', 'en_preparacion', 'listo', 'asignado', 'en_camino', 'entregado', 'entrega_fallida', 'completado', 'cancelado'];
+  const estadosUnicos = ['todos', 'pendiente', 'listo', 'asignado', 'en_camino', 'entregado', 'entrega_fallida', 'completado', 'cancelado'];
 
   if (cargando) {
     return (<div className="min-h-screen bg-gradient-to-b from-pier-arena/30 to-white pt-32 flex items-center justify-center"><RefreshCw size={32} className="animate-spin text-pier-verde" /></div>);
@@ -132,7 +133,11 @@ const MisPedidos = () => {
           ) : (
             <div data-section="pedidos" className="space-y-4">
               {pedidosFiltrados.map((pedido, index) => {
-                const estadoConfig = getEstadoConfig(pedido.estado, pedido.tipo_entrega);
+                // Pedido programado en revisión: etiqueta especial mientras
+                // el personal confirma que podrá prepararse para la fecha
+                const estadoConfig = pedido.por_confirmar && pedido.estado === 'pendiente'
+                  ? { icon: <Clock size={18} />, label: 'Por confirmar disponibilidad', color: 'bg-purple-100 text-purple-700 border-purple-300', iconBg: 'bg-purple-500' }
+                  : getEstadoConfig(pedido.estado, pedido.tipo_entrega);
                 const expandido = pedidoExpandido === pedido.id;
                 const items = pedido.items || [];
                 const totalNum = parseFloat(pedido.total);
