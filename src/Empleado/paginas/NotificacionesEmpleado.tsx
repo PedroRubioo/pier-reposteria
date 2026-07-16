@@ -135,6 +135,7 @@ const NotificacionesEmpleado: React.FC = () => {
           titulo: form.titulo.trim(),
           mensaje: form.mensaje.trim(),
           audiencia: form.audiencia,
+          ...(form.audiencia === 'individual' ? { destinatario_email: form.destinatario_email.trim() } : {}),
         }),
       });
       const data = await res.json();
