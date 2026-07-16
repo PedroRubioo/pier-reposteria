@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useAutoRefresh } from '../../hooks/useAutoRefresh';
+import VincularAlexa from '../../components/VincularAlexa';
 import {
   DollarSign, ShoppingCart, Users, Star, ArrowUpRight, ArrowDownRight,
   ArrowRight, Crown, Shield, Settings, Plug, BarChart3, Gift, Database, Lock,
@@ -351,6 +352,9 @@ const DashboardDireccion: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* Vincular con Alexa: mismo inicio de sesión que cliente y empleado */}
+      <VincularAlexa />
 
       {/* KPIs */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
