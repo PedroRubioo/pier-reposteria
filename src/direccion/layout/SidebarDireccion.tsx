@@ -1,7 +1,7 @@
 import React from 'react';
 import {
   LayoutDashboard, Users, Settings, Plug, BarChart3,
-  Database, Shield, Crown, Truck, Activity
+  Database, Shield, Crown, Truck, Activity, BrainCircuit
 } from 'lucide-react';
 import SidebarAdmin, { type AdminNavItem } from '../../components/admin/SidebarAdmin';
 
@@ -12,6 +12,7 @@ const navItems: AdminNavItem[] = [
   { name: 'Zonas de Envío', path: '/direccion/zonas-envio', icon: Truck },
   { name: 'Integraciones', path: '/direccion/integraciones', icon: Plug },
   { name: 'Reportes y Auditoría', path: '/direccion/reportes', icon: BarChart3 },
+  { name: 'Minería de Datos', path: '/direccion/mineria', icon: BrainCircuit },
   { name: 'Respaldos', path: '/direccion/backups', icon: Database },
   { name: 'Seguridad BD', path: '/direccion/seguridad-bd', icon: Shield },
   { name: 'Monitoreo BD', path: '/direccion/monitoreo', icon: Activity },
