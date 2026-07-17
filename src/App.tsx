@@ -79,7 +79,7 @@ import LayoutDireccion from './direccion/layout/LayoutDireccion';
 import Backups from './direccion/paginas/Backups';
 import SeguridadBD from './direccion/paginas/SeguridadBD';
 import MonitoreoBD from './direccion/paginas/MonitoreoBD';
-import PropuestasMineria from './direccion/paginas/PropuestasMineria';
+import MineriaDatos from './direccion/paginas/MineriaDatos';
 // Componente WhatsApp flotante (se usa dentro de LayoutPublico y LayoutCliente)
 
 // Componente para rutas protegidas
@@ -231,7 +231,7 @@ function AppRoutes() {
         <Route path="/direccion/backups" element={<Backups />} />
         <Route path="/direccion/seguridad-bd" element={<SeguridadBD />} />
         <Route path="/direccion/monitoreo" element={<MonitoreoBD />} />
-        <Route path="/direccion/mineria" element={<PropuestasMineria />} />
+        <Route path="/direccion/mineria" element={<MineriaDatos />} />
         {/* Rutas reubicadas: se conservan como redirecciones */}
         <Route path="/direccion/sorteos" element={<Navigate to="/gerencia/sorteos" replace />} />
         <Route path="/direccion/simulador" element={<Navigate to="/gerencia/prediccion" replace />} />

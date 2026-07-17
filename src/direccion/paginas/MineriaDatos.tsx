@@ -6,54 +6,46 @@ import {
 
 type ClaveTab = 'recomendacion' | 'demanda' | 'segmentos';
 
-interface Propuesta {
+interface Modulo {
   clave: ClaveTab;
-  numero: number;
   nombre: string;
   icono: LucideIcon;
   tecnica: string;
   tablas: string;
   objetivo: string;
-  destino: string;
-  origenCifras: string;
+  pantallas: string;
   ruta: string;
 }
 
-const PROPUESTAS: Propuesta[] = [
+const MODULOS: Modulo[] = [
   {
     clave: 'recomendacion',
-    numero: 1,
     nombre: 'Recomendaciones',
     icono: Sparkles,
-    tecnica: 'Sistema de recomendación · Reglas de asociación (Apriori)',
+    tecnica: 'Reglas de asociación (Apriori)',
     tablas: 'tblpedidos + tblpedido_items',
     objetivo: 'Reglas {A} → {B} evaluadas con soporte, confianza y lift',
-    destino: 'Detalle de producto y Carrito · módulo Cliente',
-    origenCifras: 'Cifras ilustrativas del notebook (canastas simuladas etiquetadas)',
+    pantallas: 'Detalle de producto y Carrito · módulo Cliente',
     ruta: '/producto/chocoflan',
   },
   {
     clave: 'demanda',
-    numero: 2,
     nombre: 'Predicción de demanda',
     icono: TrendingUp,
-    tecnica: 'Regresión · Lineal (supera al Random Forest en tendencia creciente)',
+    tecnica: 'Regresión Lineal · se reentrena con las ventas acumuladas',
     tablas: 'tblpedidos + tblpedido_items + tblproductos + tblcategorias',
     objetivo: 'Predecir unidades_vendidas por categoría y día (valor continuo)',
-    destino: 'Simulador de Producción · módulo Gerencia',
-    origenCifras: 'Predicción real del modelo entrenado con las ventas del sistema (nov 2025 – abr 2026)',
+    pantallas: 'Simulador de Producción · módulo Gerencia',
     ruta: '/gerencia/prediccion',
   },
   {
     clave: 'segmentos',
-    numero: 3,
     nombre: 'Segmentos de clientes',
     icono: Users,
-    tecnica: 'Clustering · K-Means sobre análisis RFM (codo + dendrograma)',
+    tecnica: 'Clustering K-Means sobre análisis RFM (codo + dendrograma)',
     tablas: 'tblpedidos + tblusuarios',
     objetivo: 'Descubrir los grupos naturales: VIP, ocasionales e inactivos',
-    destino: 'Reportes Gerenciales + Gestión de Promociones · módulo Gerencia',
-    origenCifras: 'Cifras de la simulación del notebook (300 clientes etiquetados)',
+    pantallas: 'Reportes Gerenciales + Gestión de Promociones · módulo Gerencia',
     ruta: '/gerencia/reportes',
   },
 ];
@@ -131,7 +123,7 @@ const SEGMENTOS: Segmento[] = [
   },
 ];
 
-/** Marco tipo navegador para que la vista previa se lea como una pantalla real del sistema */
+/** Marco tipo navegador con la ruta del sistema donde vive cada pantalla */
 const MarcoNavegador = ({ ruta, children }: { ruta: string; children: React.ReactNode }) => (
   <div className="bg-white rounded-2xl border border-gray-200 shadow-xl overflow-hidden">
     <div className="flex items-center gap-1.5 px-4 py-2.5 bg-gray-100 border-b border-gray-200">
@@ -146,7 +138,7 @@ const MarcoNavegador = ({ ruta, children }: { ruta: string; children: React.Reac
   </div>
 );
 
-/** Propuesta 1 · Página de detalle de producto del cliente con la sección de acompañantes */
+/** Recomendaciones de acompañantes en el detalle de producto del cliente */
 const VistaRecomendacion = () => (
   <div className="bg-pier-arena p-5 sm:p-8">
     <div className="bg-white rounded-2xl p-6 shadow-sm flex flex-col sm:flex-row gap-6">
@@ -205,7 +197,7 @@ const VistaRecomendacion = () => (
   </div>
 );
 
-/** Propuesta 2 · Simulador de Producción de gerencia alimentado por el modelo de regresión */
+/** Simulador de Producción de gerencia alimentado por el modelo de regresión */
 const VistaDemanda = () => (
   <div className="bg-gray-50 p-5 sm:p-8">
     <div className="flex flex-wrap items-center gap-3 mb-5">
@@ -258,12 +250,12 @@ const VistaDemanda = () => (
 
     <div className="mt-4 bg-pier-dorado-claro/30 border-l-4 border-pier-dorado rounded-r-xl px-4 py-3 text-xs text-gray-600">
       💡 Predicción del modelo entrenado con las ventas reales del sistema. Conforme se acumulen ventas de festividades,
-      la estimación de los picos se ajustará con cada reentrenamiento.
+      la estimación de los picos se ajusta con cada reentrenamiento.
     </div>
   </div>
 );
 
-/** Propuesta 3 · Tarjetas de segmentos RFM en Reportes Gerenciales */
+/** Tarjetas de segmentos RFM en Reportes Gerenciales */
 const VistaSegmentos = () => (
   <div className="bg-gray-50 p-5 sm:p-8">
     <div className="mb-5">
@@ -322,32 +314,32 @@ const VISTAS: Record<ClaveTab, () => React.ReactElement> = {
   segmentos: VistaSegmentos,
 };
 
-const PropuestasMineria = () => {
+const MineriaDatos = () => {
   const [tabActiva, setTabActiva] = useState<ClaveTab>('recomendacion');
 
-  const propuesta = PROPUESTAS.find(p => p.clave === tabActiva) ?? PROPUESTAS[0];
-  const Vista = VISTAS[propuesta.clave];
+  const modulo = MODULOS.find(m => m.clave === tabActiva) ?? MODULOS[0];
+  const Vista = VISTAS[modulo.clave];
 
   return (
     <div className="space-y-6">
       <div>
         <h2 className="text-2xl font-bold text-gray-800 flex items-center gap-2.5">
-          <BrainCircuit size={26} className="text-purple-600" /> Propuestas de Minería de Datos
+          <BrainCircuit size={26} className="text-purple-600" /> Minería de Datos
         </h2>
         <p className="text-sm text-gray-500 mt-1">
-          Vista previa de los 3 módulos de minería sobre la base real de Pier y dónde se integrará cada uno.
+          Recomendaciones, predicción de demanda y segmentación de clientes calculadas sobre las ventas del sistema.
           Los colores siguen el tema activo del sitio.
         </p>
       </div>
 
       <div className="flex flex-wrap gap-2">
-        {PROPUESTAS.map(p => {
-          const Icono = p.icono;
-          const activa = p.clave === tabActiva;
+        {MODULOS.map(m => {
+          const Icono = m.icono;
+          const activa = m.clave === tabActiva;
           return (
             <button
-              key={p.clave}
-              onClick={() => setTabActiva(p.clave)}
+              key={m.clave}
+              onClick={() => setTabActiva(m.clave)}
               className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium transition-all ${
                 activa
                   ? 'bg-[#2d1b4e] text-white shadow-lg shadow-purple-900/20'
@@ -355,10 +347,7 @@ const PropuestasMineria = () => {
               }`}
             >
               <Icono size={16} className={activa ? 'text-purple-300' : ''} />
-              {p.nombre}
-              <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${activa ? 'bg-white/15 text-purple-200' : 'bg-purple-50 text-purple-600'}`}>
-                P{p.numero}
-              </span>
+              {m.nombre}
             </button>
           );
         })}
@@ -370,41 +359,38 @@ const PropuestasMineria = () => {
             <FlaskConical size={16} className="text-purple-500 mt-0.5 flex-shrink-0" />
             <div>
               <p className="text-[10px] font-bold text-gray-400 tracking-wide">TÉCNICA</p>
-              <p className="text-[13px] text-gray-700 mt-0.5">{propuesta.tecnica}</p>
+              <p className="text-[13px] text-gray-700 mt-0.5">{modulo.tecnica}</p>
             </div>
           </div>
           <div className="flex items-start gap-2.5">
             <Database size={16} className="text-purple-500 mt-0.5 flex-shrink-0" />
             <div>
               <p className="text-[10px] font-bold text-gray-400 tracking-wide">TABLAS DE ORIGEN</p>
-              <p className="text-[13px] text-gray-700 mt-0.5 font-mono">{propuesta.tablas}</p>
+              <p className="text-[13px] text-gray-700 mt-0.5 font-mono">{modulo.tablas}</p>
             </div>
           </div>
           <div className="flex items-start gap-2.5">
             <Target size={16} className="text-purple-500 mt-0.5 flex-shrink-0" />
             <div>
               <p className="text-[10px] font-bold text-gray-400 tracking-wide">QUÉ PRODUCE</p>
-              <p className="text-[13px] text-gray-700 mt-0.5">{propuesta.objetivo}</p>
+              <p className="text-[13px] text-gray-700 mt-0.5">{modulo.objetivo}</p>
             </div>
           </div>
           <div className="flex items-start gap-2.5">
             <MonitorSmartphone size={16} className="text-purple-500 mt-0.5 flex-shrink-0" />
             <div>
-              <p className="text-[10px] font-bold text-gray-400 tracking-wide">SE INTEGRA EN</p>
-              <p className="text-[13px] text-gray-700 mt-0.5">{propuesta.destino}</p>
+              <p className="text-[10px] font-bold text-gray-400 tracking-wide">PANTALLAS DEL SISTEMA</p>
+              <p className="text-[13px] text-gray-700 mt-0.5">{modulo.pantallas}</p>
             </div>
           </div>
         </div>
-        <p className="text-[11px] text-gray-400 mt-4 pt-3 border-t border-gray-100">
-          Origen de las cifras mostradas: {propuesta.origenCifras}.
-        </p>
       </div>
 
-      <MarcoNavegador ruta={propuesta.ruta}>
+      <MarcoNavegador ruta={modulo.ruta}>
         <Vista />
       </MarcoNavegador>
     </div>
   );
 };
 
-export default PropuestasMineria;
+export default MineriaDatos;
