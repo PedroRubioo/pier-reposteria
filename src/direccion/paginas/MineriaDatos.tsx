@@ -1,8 +1,12 @@
 import { useState } from 'react';
 import {
-  BrainCircuit, Sparkles, TrendingUp, Users, Database, Target,
-  MonitorSmartphone, FlaskConical, Star, CalendarDays, Plus, type LucideIcon
+  BrainCircuit, Sparkles, TrendingUp, Users, Database, Target, MonitorSmartphone,
+  FlaskConical, Star, CalendarDays, Plus, ChevronLeft, ChevronRight, ClipboardList, type LucideIcon
 } from 'lucide-react';
+import {
+  PREDICCIONES, fechaEspecialDe, nivelDemanda, NIVELES,
+  desglosePorCategoria, desglosePorProducto, type NivelDemanda
+} from '../datos/prediccionesMock';
 
 type ClaveTab = 'recomendacion' | 'demanda' | 'segmentos';
 
@@ -33,8 +37,8 @@ const MODULOS: Modulo[] = [
     nombre: 'Predicción de demanda',
     icono: TrendingUp,
     tecnica: 'Regresión Lineal · se reentrena con las ventas acumuladas',
-    tablas: 'tblpedidos + tblpedido_items + tblproductos + tblcategorias',
-    objetivo: 'Predecir unidades_vendidas por categoría y día (valor continuo)',
+    tablas: 'tblpedidos + tblpedido_items + tblproductos + tblcategorias + tblfechas_especiales',
+    objetivo: 'unidades_vendidas por categoría o producto y día (valor continuo)',
     pantallas: 'Simulador de Producción · módulo Gerencia',
     ruta: '/gerencia/prediccion',
   },
@@ -42,8 +46,8 @@ const MODULOS: Modulo[] = [
     clave: 'segmentos',
     nombre: 'Segmentos de clientes',
     icono: Users,
-    tecnica: 'Clustering K-Means sobre análisis RFM (codo + dendrograma)',
-    tablas: 'tblpedidos + tblusuarios',
+    tecnica: 'K-Means sobre RFM extendido (recencia, frecuencia, monto + ticket_prom, antiguedad, prod_dist) · codo + dendrograma',
+    tablas: 'tblpedidos + tblusuarios + tblpedido_items',
     objetivo: 'Descubrir los grupos naturales: VIP, ocasionales e inactivos',
     pantallas: 'Reportes Gerenciales + Gestión de Promociones · módulo Gerencia',
     ruta: '/gerencia/reportes',
@@ -64,26 +68,20 @@ const RECOMENDADOS: Recomendado[] = [
   { emoji: '🥤', nombre: 'Frappe Taro', precio: 70, confianza: 61, gradiente: 'from-pier-verde-claro/50 to-pier-verde-claro' },
 ];
 
-interface FilaDemanda {
-  categoria: string;
-  unidades: number;
-}
+const NOMBRES_MES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+// Semana con la convención del modelo: 0 = lunes … 6 = domingo
+const DIAS_SEMANA = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 
-const DEMANDA: FilaDemanda[] = [
-  { categoria: 'Cafetería', unidades: 31 },
-  { categoria: 'Rebanadas', unidades: 27 },
-  { categoria: 'Frappes', unidades: 25 },
-  { categoria: 'De Temporada', unidades: 21 },
-  { categoria: 'Pasteles', unidades: 19 },
-  { categoria: 'Acompañamientos', unidades: 17 },
-  { categoria: 'Mesa de Postres', unidades: 16 },
-  { categoria: 'Cheesecakes', unidades: 11 },
-  { categoria: 'Postres', unidades: 11 },
-  { categoria: 'Pays', unidades: 10 },
-];
+// Colores del tema activo por nivel de demanda (leyenda visible en el calendario)
+const CLASES_NIVEL: Record<NivelDemanda, string> = {
+  baja: 'bg-pier-arena text-gray-600',
+  media: 'bg-pier-verde-claro/40 text-pier-verde-oscuro',
+  alta: 'bg-pier-verde/70 text-white',
+  pico: 'bg-pier-dorado text-white',
+};
 
-const MAX_UNIDADES = Math.max(...DEMANDA.map(f => f.unidades));
-const TOTAL_UNIDADES = DEMANDA.reduce((suma, f) => suma + f.unidades, 0);
+const fechaIso = (anio: number, mes: number, dia: number) =>
+  `${anio}-${String(mes + 1).padStart(2, '0')}-${String(dia).padStart(2, '0')}`;
 
 interface Segmento {
   emoji: string;
@@ -197,63 +195,158 @@ const VistaRecomendacion = () => (
   </div>
 );
 
-/** Simulador de Producción de gerencia alimentado por el modelo de regresión */
-const VistaDemanda = () => (
-  <div className="bg-gray-50 p-5 sm:p-8">
-    <div className="flex flex-wrap items-center gap-3 mb-5">
-      <div className="flex items-center gap-2 bg-white border border-gray-200 rounded-xl px-4 py-2.5 text-sm text-gray-700">
-        <CalendarDays size={15} className="text-pier-verde" /> Domingo, 10 de mayo de 2026
-      </div>
-      <span className="flex items-center gap-1.5 bg-gradient-to-r from-pier-dorado to-pier-dorado-oscuro text-white text-xs font-bold px-4 py-2 rounded-full">
-        <Star size={12} fill="currentColor" /> Fecha especial: Día de las Madres
-      </span>
-      <button className="px-5 py-2.5 bg-pier-verde hover:bg-pier-verde-oscuro text-white rounded-xl text-sm font-semibold transition-colors">
-        Predecir demanda
-      </button>
-    </div>
+/** Calendario de demanda: cada día coloreado por nivel, con panel de detalle al hacer clic */
+const VistaDemanda = () => {
+  const [anio, setAnio] = useState(2026);
+  const [mes, setMes] = useState(4); // arranca en Mayo 2026
+  const [diaSeleccionado, setDiaSeleccionado] = useState('2026-05-10');
+  const [vistaDesglose, setVistaDesglose] = useState<'categoria' | 'producto'>('categoria');
 
-    <div className="grid sm:grid-cols-3 gap-4 mb-5">
-      <div className="bg-white rounded-2xl p-4 shadow-sm">
-        <p className="text-3xl font-bold text-pier-verde-oscuro">{TOTAL_UNIDADES}</p>
-        <p className="text-xs text-gray-500 mt-1">Unidades totales estimadas</p>
-      </div>
-      <div className="bg-white rounded-2xl p-4 shadow-sm">
-        <p className="text-3xl font-bold text-pier-verde-oscuro">± 7</p>
-        <p className="text-xs text-gray-500 mt-1">Margen de error (MAE del modelo)</p>
-      </div>
-      <div className="bg-white rounded-2xl p-4 shadow-sm">
-        <p className="text-3xl font-bold text-pier-verde-oscuro">R² 0.47</p>
-        <p className="text-xs text-gray-500 mt-1">Regresión Lineal · reentrenable</p>
-      </div>
-    </div>
+  const cambiarMes = (delta: number) => {
+    const nueva = new Date(anio, mes + delta, 1);
+    setAnio(nueva.getFullYear());
+    setMes(nueva.getMonth());
+  };
 
-    <div className="bg-white rounded-2xl p-5 sm:p-6 shadow-sm">
-      <h4 className="font-bold text-gray-800">Unidades estimadas por categoría</h4>
-      <p className="text-xs text-gray-500 mt-0.5 mb-4">
-        Variables de calendario: día de la semana, quincena, días para la fecha especial y tendencia de crecimiento.
-      </p>
-      <div className="space-y-2.5">
-        {DEMANDA.map(fila => (
-          <div key={fila.categoria} className="flex items-center gap-3">
-            <span className="w-36 text-sm text-gray-600 truncate flex-shrink-0">{fila.categoria}</span>
-            <span className="w-8 text-sm font-bold text-pier-verde-oscuro text-right flex-shrink-0">{fila.unidades}</span>
-            <div className="flex-1 h-2.5 bg-pier-arena rounded-full overflow-hidden">
-              <div
-                className="h-full bg-gradient-to-r from-pier-verde-claro to-pier-verde rounded-full"
-                style={{ width: `${Math.round((fila.unidades / MAX_UNIDADES) * 100)}%` }}
-              />
+  const diasEnMes = new Date(anio, mes + 1, 0).getDate();
+  const offsetInicio = (new Date(anio, mes, 1).getDay() + 6) % 7; // 0 = lunes, como el modelo
+
+  const unidadesDia: number | undefined = PREDICCIONES[diaSeleccionado];
+  const especialDia = fechaEspecialDe(diaSeleccionado);
+  const desglose = unidadesDia === undefined
+    ? []
+    : (vistaDesglose === 'categoria' ? desglosePorCategoria(unidadesDia) : desglosePorProducto(unidadesDia));
+  const maxDesglose = desglose.length > 0 ? Math.max(...desglose.map(f => f.unidades)) : 1;
+
+  const textoFecha = (() => {
+    const texto = new Date(`${diaSeleccionado}T12:00:00`).toLocaleDateString('es-MX', {
+      weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
+    });
+    return texto.charAt(0).toUpperCase() + texto.slice(1);
+  })();
+
+  return (
+    <div className="bg-gray-50 p-5 sm:p-8">
+      <div className="grid lg:grid-cols-3 gap-5 items-start">
+        {/* Calendario mensual */}
+        <div className="lg:col-span-2 bg-white rounded-2xl p-5 shadow-sm">
+          <div className="flex items-center justify-between flex-wrap gap-2 mb-3">
+            <h4 className="font-bold text-gray-800 flex items-center gap-2">
+              <CalendarDays size={17} className="text-pier-verde" /> Calendario de demanda
+            </h4>
+            <div className="flex items-center gap-1.5">
+              <button onClick={() => cambiarMes(-1)} title="Mes anterior"
+                className="w-8 h-8 rounded-lg border border-gray-200 flex items-center justify-center text-gray-500 hover:bg-pier-arena transition-colors">
+                <ChevronLeft size={16} />
+              </button>
+              <span className="text-sm font-semibold text-gray-700 w-36 text-center">{NOMBRES_MES[mes]} {anio}</span>
+              <button onClick={() => cambiarMes(1)} title="Mes siguiente"
+                className="w-8 h-8 rounded-lg border border-gray-200 flex items-center justify-center text-gray-500 hover:bg-pier-arena transition-colors">
+                <ChevronRight size={16} />
+              </button>
             </div>
           </div>
-        ))}
+
+          <div className="flex flex-wrap gap-x-4 gap-y-1.5 mb-4">
+            {NIVELES.map(n => (
+              <span key={n.nivel} className="flex items-center gap-1.5 text-[11px] text-gray-600">
+                <span className={`w-3 h-3 rounded ${CLASES_NIVEL[n.nivel]}`} /> {n.etiqueta}
+              </span>
+            ))}
+            <span className="text-[11px] text-gray-600">⭐ Fecha especial</span>
+          </div>
+
+          <div className="grid grid-cols-7 gap-1.5 mb-1.5">
+            {DIAS_SEMANA.map(d => <span key={d} className="text-center text-[11px] font-bold text-gray-400">{d}</span>)}
+          </div>
+          <div className="grid grid-cols-7 gap-1.5">
+            {Array.from({ length: offsetInicio }, (_, i) => <div key={`vacio-${i}`} />)}
+            {Array.from({ length: diasEnMes }, (_, i) => {
+              const dia = i + 1;
+              const iso = fechaIso(anio, mes, dia);
+              const unidades: number | undefined = PREDICCIONES[iso];
+              const conPrediccion = unidades !== undefined;
+              const seleccionado = iso === diaSeleccionado;
+              return (
+                <button key={iso} onClick={() => setDiaSeleccionado(iso)}
+                  className={`relative rounded-xl px-1.5 py-2 text-left transition-all ${
+                    conPrediccion ? CLASES_NIVEL[nivelDemanda(unidades)] : 'bg-white border border-gray-100 text-gray-400'
+                  } ${seleccionado ? 'ring-2 ring-pier-verde-oscuro ring-offset-1' : 'hover:scale-[1.05]'}`}>
+                  <span className="block text-xs font-bold leading-none">{dia}</span>
+                  {fechaEspecialDe(iso) && <span className="absolute top-1 right-1 text-[9px]">⭐</span>}
+                  <span className="block text-[10px] font-medium mt-1 leading-none">{conPrediccion ? `${unidades} u` : '—'}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Panel de detalle del día seleccionado */}
+        <div className="bg-white rounded-2xl p-5 shadow-sm">
+          <p className="text-sm font-bold text-gray-800">{textoFecha}</p>
+          {especialDia && (
+            <span className="inline-flex items-center gap-1.5 bg-gradient-to-r from-pier-dorado to-pier-dorado-oscuro text-white text-[11px] font-bold px-3 py-1.5 rounded-full mt-2">
+              <Star size={11} fill="currentColor" /> {especialDia}
+            </span>
+          )}
+
+          {unidadesDia === undefined ? (
+            <p className="text-xs text-gray-400 mt-4">
+              Sin predicción para este día: el modelo publica sus cortes conforme se acumulan ventas.
+            </p>
+          ) : (
+            <>
+              <div className="flex items-end gap-2 mt-3">
+                <p className="text-4xl font-bold text-pier-verde-oscuro leading-none">{unidadesDia}</p>
+                <p className="text-xs text-gray-500 mb-0.5">
+                  unidades estimadas · demanda <b className="capitalize">{nivelDemanda(unidadesDia)}</b>
+                </p>
+              </div>
+
+              <div className="flex gap-1.5 mt-4 mb-3">
+                <button onClick={() => setVistaDesglose('categoria')}
+                  className={`flex-1 rounded-lg py-1.5 text-xs font-semibold transition-colors ${
+                    vistaDesglose === 'categoria' ? 'bg-pier-verde text-white' : 'bg-pier-arena text-gray-600 hover:bg-pier-arena-oscuro/60'
+                  }`}>
+                  Por categoría
+                </button>
+                <button onClick={() => setVistaDesglose('producto')}
+                  className={`flex-1 rounded-lg py-1.5 text-xs font-semibold transition-colors ${
+                    vistaDesglose === 'producto' ? 'bg-pier-verde text-white' : 'bg-pier-arena text-gray-600 hover:bg-pier-arena-oscuro/60'
+                  }`}>
+                  Por producto
+                </button>
+              </div>
+
+              {vistaDesglose === 'producto' && (
+                <p className="text-[10px] font-bold text-gray-400 tracking-wide mb-1.5">TOP PRODUCTOS ESTIMADOS</p>
+              )}
+              <div className="space-y-1.5">
+                {desglose.map(fila => (
+                  <div key={fila.nombre} className="flex items-center gap-2">
+                    <span className="w-28 text-xs text-gray-600 truncate flex-shrink-0" title={fila.nombre}>{fila.nombre}</span>
+                    <span className="w-6 text-xs font-bold text-pier-verde-oscuro text-right flex-shrink-0">{fila.unidades}</span>
+                    <div className="flex-1 h-2 bg-pier-arena rounded-full overflow-hidden">
+                      <div className="h-full bg-gradient-to-r from-pier-verde-claro to-pier-verde rounded-full"
+                        style={{ width: `${Math.round((fila.unidades / maxDesglose) * 100)}%` }} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <p className="text-[11px] text-gray-500 mt-4 pt-3 border-t border-gray-100">
+                Margen de error del modelo: ±7 unidades por categoría (MAE) · se reentrena con las ventas acumuladas.
+              </p>
+              <button className="mt-3 w-full flex items-center justify-center gap-2 bg-pier-verde hover:bg-pier-verde-oscuro text-white rounded-xl py-2.5 text-sm font-semibold transition-colors">
+                <ClipboardList size={15} /> Generar plan de producción
+              </button>
+            </>
+          )}
+        </div>
       </div>
     </div>
-
-    <div className="mt-4 bg-pier-dorado-claro/30 border-l-4 border-pier-dorado rounded-r-xl px-4 py-3 text-xs text-gray-600">
-      💡 Predicción del modelo entrenado con las ventas reales del sistema. Conforme se acumulen ventas de festividades,
-      la estimación de los picos se ajusta con cada reentrenamiento.
-    </div>
-  </div>
-);
+  );
+};
 
 /** Tarjetas de segmentos RFM en Reportes Gerenciales */
 const VistaSegmentos = () => (
