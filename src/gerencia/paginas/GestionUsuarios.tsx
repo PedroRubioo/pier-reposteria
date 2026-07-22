@@ -288,8 +288,8 @@ const GestionUsuarios: React.FC = () => {
       {/* Modal confirmar toggle */}
       {confirmarToggle && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setConfirmarToggle(null)} />
-          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 text-center">
+          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm anim-velo" onClick={() => setConfirmarToggle(null)} />
+          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 text-center anim-pop">
             <div className={`w-12 h-12 mx-auto rounded-xl flex items-center justify-center mb-4 ${confirmarToggle.activo ? 'bg-red-50' : 'bg-green-50'}`}>
               {confirmarToggle.activo ? <ToggleRight size={24} className="text-red-500" /> : <ToggleLeft size={24} className="text-green-500" />}
             </div>

@@ -373,8 +373,8 @@ const MisEntregas = () => {
       {/* Modal confirmar entrega */}
       {modalEntregar && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => { if (!procesando) setModalEntregar(null); }} />
-          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6">
+          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm anim-velo" onClick={() => { if (!procesando) setModalEntregar(null); }} />
+          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 anim-pop">
             <h3 className="text-lg font-bold text-gray-800 mb-1">Confirmar entrega</h3>
             <p className="text-xs text-gray-500 mb-4">Pedido #{modalEntregar.numero}</p>
             <label className="block text-xs font-semibold text-gray-600 mb-1">¿Quién recibió? *</label>
@@ -403,8 +403,8 @@ const MisEntregas = () => {
       {/* Modal entrega fallida */}
       {modalFallo && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => { if (!procesando) setModalFallo(null); }} />
-          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6">
+          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm anim-velo" onClick={() => { if (!procesando) setModalFallo(null); }} />
+          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 anim-pop">
             <h3 className="text-lg font-bold text-gray-800 mb-1">Entrega fallida</h3>
             <p className="text-xs text-gray-500 mb-4">Pedido #{modalFallo.numero}</p>
             <label className="block text-xs font-semibold text-gray-600 mb-1">Motivo del fallo *</label>

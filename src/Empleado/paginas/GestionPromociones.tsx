@@ -552,8 +552,8 @@ const GestionPromociones = () => {
       {/* MODAL CREAR */}
       {modalCrear && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setModalCrear(false)} />
-          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] flex flex-col">
+          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm anim-velo" onClick={() => setModalCrear(false)} />
+          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] flex flex-col anim-pop">
             <div className="flex items-center justify-between p-6 pb-4 border-b border-gray-100">
               <h3 className="text-lg font-bold text-gray-800">Nueva Promoción</h3>
               <button onClick={() => setModalCrear(false)} className="text-gray-400 hover:text-gray-600"><X size={20} /></button>
@@ -792,8 +792,8 @@ const GestionPromociones = () => {
       {/* MODAL EDITAR */}
       {editandoPromo && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setEditandoPromo(null)} />
-          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[80vh] overflow-y-auto">
+          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm anim-velo" onClick={() => setEditandoPromo(null)} />
+          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[80vh] overflow-y-auto anim-pop">
             <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
               <h3 className="text-lg font-bold text-gray-800">Editar Promoción — {editandoPromo.producto_nombre}</h3>
               <button onClick={() => setEditandoPromo(null)} className="p-2 text-gray-400 hover:text-gray-600 rounded-lg"><X size={18} /></button>
@@ -883,8 +883,8 @@ const GestionPromociones = () => {
       {/* MODAL ELIMINAR */}
       {modalEliminar && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setModalEliminar(null)} />
-          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6">
+          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm anim-velo" onClick={() => setModalEliminar(null)} />
+          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 anim-pop">
             <h3 className="text-lg font-bold text-gray-800 mb-2">Eliminar promoción</h3>
             <p className="text-sm text-gray-500 mb-1">¿Eliminar la promoción de <span className="font-bold">{modalEliminar.producto_nombre}</span>?</p>
             <p className="text-xs text-gray-400 mb-4">Tipo: {getTipoConfig(modalEliminar.tipo).label}</p>

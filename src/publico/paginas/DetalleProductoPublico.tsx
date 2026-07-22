@@ -419,8 +419,8 @@ const DetalleProductoPublico = () => {
             </div>
             {modalResenas && (
               <div className="fixed inset-0 z-50 flex items-center justify-center p-4" onClick={cerrarModalResenas}>
-                <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" style={{ animation: modalCerrando ? 'overlayOut 0.3s ease-out forwards' : 'overlayIn 0.3s ease-out forwards' }} />
-                <div className="relative bg-white rounded-3xl shadow-2xl w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden" style={{ animation: modalCerrando ? 'modalSalida 0.3s ease-in forwards' : 'modalEntrada 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards' }} onClick={(e) => e.stopPropagation()}>
+                <div className="absolute inset-0 bg-black/50 backdrop-blur-sm anim-velo" style={{ animation: modalCerrando ? 'overlayOut 0.3s ease-out forwards' : 'overlayIn 0.3s ease-out forwards' }} />
+                <div className="relative bg-white rounded-3xl shadow-2xl w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden anim-pop" style={{ animation: modalCerrando ? 'modalSalida 0.3s ease-in forwards' : 'modalEntrada 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards' }} onClick={(e) => e.stopPropagation()}>
                   <style>{`@keyframes modalEntrada{0%{opacity:0;transform:translateY(50px) scale(0.92)}100%{opacity:1;transform:translateY(0) scale(1)}}@keyframes modalSalida{0%{opacity:1;transform:translateY(0) scale(1)}100%{opacity:0;transform:translateY(40px) scale(0.94)}}@keyframes overlayIn{0%{opacity:0}100%{opacity:1}}@keyframes overlayOut{0%{opacity:1}100%{opacity:0}}`}</style>
                   <div className="flex items-center justify-between p-6 border-b border-gray-100 flex-shrink-0"><h2 className="text-xl font-heading font-bold text-pier-verde-oscuro">Opiniones del producto</h2><button onClick={cerrarModalResenas} className="w-9 h-9 rounded-full hover:bg-gray-100 flex items-center justify-center transition-colors"><X size={20} className="text-gray-500" /></button></div>
                   <div className="overflow-y-auto flex-1 p-6">
@@ -461,8 +461,8 @@ const DetalleProductoPublico = () => {
 
       {mostrarModalLogin && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4" onClick={cerrarModalLogin}>
-          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm animate-fadeIn" />
-          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 animate-scaleIn" onClick={(e) => e.stopPropagation()}>
+          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm animate-fadeIn anim-velo" />
+          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 animate-scaleIn anim-pop" onClick={(e) => e.stopPropagation()}>
             <button onClick={cerrarModalLogin} className="absolute top-4 right-4 w-8 h-8 rounded-full hover:bg-gray-100 flex items-center justify-center transition-colors"><X size={20} className="text-gray-500" /></button>
             <div className="text-center">
               <div className="w-16 h-16 bg-pier-verde/10 rounded-full flex items-center justify-center mx-auto mb-4"><LogIn size={32} className="text-pier-verde" /></div>

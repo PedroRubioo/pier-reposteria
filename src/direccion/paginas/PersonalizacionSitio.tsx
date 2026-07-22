@@ -395,8 +395,8 @@ const PersonalizacionSitio: React.FC = () => {
       {/* Modal editar slide */}
       {editandoSlide && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setEditandoSlide(null)} />
-          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md p-6">
+          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm anim-velo" onClick={() => setEditandoSlide(null)} />
+          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 anim-pop">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-lg font-bold text-gray-800">Editar Slide #{editandoSlide.orden}</h3>
               <button onClick={() => setEditandoSlide(null)} className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg"><X size={18} /></button>
@@ -426,8 +426,8 @@ const PersonalizacionSitio: React.FC = () => {
       {/* Modal preview tema */}
       {previewTema && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setPreviewTema(null)} />
-          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden">
+          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm anim-velo" onClick={() => setPreviewTema(null)} />
+          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden anim-pop">
             <div className="h-32 flex items-center justify-center" style={{ background: gradienteDe(previewTema) }}>
               <div className="text-center text-white">
                 <span className="text-4xl block mb-1 drop-shadow">{previewTema.emoji}</span>

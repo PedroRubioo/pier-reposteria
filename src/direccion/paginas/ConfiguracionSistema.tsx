@@ -311,8 +311,8 @@ const ConfiguracionSistema: React.FC = () => {
       {/* Modal confirmación cambios sensibles */}
       {confirmarGuardar && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setConfirmarGuardar(null)} />
-          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 text-center">
+          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm anim-velo" onClick={() => setConfirmarGuardar(null)} />
+          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 text-center anim-pop">
             <div className="w-12 h-12 mx-auto bg-yellow-50 rounded-xl flex items-center justify-center mb-4">
               <AlertTriangle size={24} className="text-yellow-600" />
             </div>

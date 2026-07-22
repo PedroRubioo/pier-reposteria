@@ -132,10 +132,10 @@ const ZonasEnvio = () => {
 
   if (cargando) {
     return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <div className="flex flex-col items-center gap-3">
-          <Loader2 size={36} className="text-[#2d1b4e] animate-spin" />
-          <p className="text-sm text-gray-500">Cargando zonas de envío...</p>
+      <div className="space-y-6">
+        <div className="h-16 esqueleto" />
+        <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4">
+          <div className="h-52 esqueleto" /><div className="h-52 esqueleto" /><div className="h-52 esqueleto" />
         </div>
       </div>
     );
@@ -161,7 +161,7 @@ const ZonasEnvio = () => {
           <p className="text-sm text-gray-400 mt-1">Crea la primera zona para habilitar el envío a domicilio.</p>
         </div>
       ) : (
-        <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4">
+        <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4 lista-escalonada">
           {zonas.map(zona => (
             <div key={zona.id} className={`bg-white rounded-xl border shadow-sm p-5 ${zona.activa ? 'border-gray-100' : 'border-gray-200 opacity-70'}`}>
               <div className="flex items-start justify-between mb-3">
@@ -202,8 +202,8 @@ const ZonasEnvio = () => {
       {/* Modal crear/editar zona */}
       {modalZona && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => { if (!guardando) setModalZona(null); }} />
-          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md p-6">
+          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm anim-velo" onClick={() => { if (!guardando) setModalZona(null); }} />
+          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 anim-pop">
             <h3 className="text-lg font-bold text-gray-800 mb-4">{modalZona === 'nueva' ? 'Nueva zona de envío' : `Editar ${(modalZona as Zona).nombre}`}</h3>
             <div className="space-y-4 mb-6">
               <div>
@@ -255,8 +255,8 @@ const ZonasEnvio = () => {
       {/* Modal confirmar borrado */}
       {confirmarBorrar && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => { if (!guardando) setConfirmarBorrar(null); }} />
-          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 text-center">
+          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm anim-velo" onClick={() => { if (!guardando) setConfirmarBorrar(null); }} />
+          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 text-center anim-pop">
             <div className="w-12 h-12 mx-auto rounded-xl bg-red-50 flex items-center justify-center mb-4">
               <Trash2 size={24} className="text-red-500" />
             </div>

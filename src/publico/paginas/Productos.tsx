@@ -644,8 +644,8 @@ const Productos: React.FC = () => {
       {/* Modal de Login Requerido */}
       {mostrarModalLogin && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4" onClick={cerrarModalLogin}>
-          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm animate-fadeIn" />
-          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 animate-scaleIn" onClick={(e) => e.stopPropagation()}>
+          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm animate-fadeIn anim-velo" />
+          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 animate-scaleIn anim-pop" onClick={(e) => e.stopPropagation()}>
             <button onClick={cerrarModalLogin} className="absolute top-4 right-4 w-8 h-8 rounded-full hover:bg-gray-100 flex items-center justify-center transition-colors">
               <X size={20} className="text-gray-500" />
             </button>

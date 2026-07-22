@@ -1,9 +1,10 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   Eye, Search, Clock, Package, CreditCard, RotateCcw, MessageSquareWarning,
-  AlertTriangle, Loader2
+  AlertTriangle
 } from 'lucide-react';
 import { useAutoRefresh } from '../../hooks/useAutoRefresh';
+import EncabezadoPagina from '../../components/admin/EncabezadoPagina';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
@@ -174,18 +175,24 @@ const SupervisionOperaciones: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-[60vh]">
-        <Loader2 className="w-8 h-8 animate-spin text-[#1a2744] mx-auto" />
+      <div className="space-y-6">
+        <div className="h-16 esqueleto" />
+        <div className="h-14 esqueleto" />
+        <div className="space-y-2">
+          <div className="h-20 esqueleto" /><div className="h-20 esqueleto" /><div className="h-20 esqueleto" />
+        </div>
       </div>
     );
   }
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-2xl font-bold text-gray-800">Supervisión de Operaciones</h2>
-        <p className="text-sm text-gray-500 mt-1">Monitoreo en tiempo real de todas las áreas · {conteos.urgentesTotal} alerta{conteos.urgentesTotal !== 1 ? 's' : ''} urgente{conteos.urgentesTotal !== 1 ? 's' : ''}</p>
-      </div>
+      <EncabezadoPagina
+        titulo="Supervisión de Operaciones"
+        subtitulo={`Monitoreo en tiempo real de todas las áreas · ${conteos.urgentesTotal} alerta${conteos.urgentesTotal !== 1 ? 's' : ''} urgente${conteos.urgentesTotal !== 1 ? 's' : ''}`}
+        icono={Eye}
+        acento="bg-[#1a2744]/10 text-[#1a2744]"
+      />
 
       {/* Resumen urgente */}
       {conteos.urgentesTotal > 0 && (
@@ -219,7 +226,7 @@ const SupervisionOperaciones: React.FC = () => {
           const count = conteos[tab.key];
           return (
             <button key={tab.key} onClick={() => { setTabActiva(tab.key); setSoloUrgentes(false); }}
-              className={`flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium transition-all ${
+              className={`flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium transition-all presionable ${
                 tabActiva === tab.key ? 'bg-[#1a2744] text-white shadow-sm' : 'text-gray-600 hover:bg-gray-100'
               }`}>
               <Icon size={16} />{tab.label}
@@ -254,7 +261,7 @@ const SupervisionOperaciones: React.FC = () => {
       </div>
 
       {/* Lista */}
-      <div className="space-y-2">
+      <div className="space-y-2 lista-escalonada">
         {itemsFiltrados.length === 0 ? (
           <div className="bg-white rounded-xl py-16 text-center border border-gray-100">
             <Eye size={48} className="mx-auto text-gray-300 mb-4" />

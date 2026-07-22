@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { BrainCircuit, RefreshCw, Users } from 'lucide-react';
+import { BrainCircuit, Users } from 'lucide-react';
 import { useAutoRefresh } from '../../hooks/useAutoRefresh';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
@@ -81,8 +81,11 @@ const MineriaDatos = () => {
       </div>
 
       {cargando ? (
-        <div className="flex items-center justify-center py-20">
-          <RefreshCw size={32} className="animate-spin text-purple-600" />
+        <div className="space-y-6">
+          <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">
+            <div className="h-56 esqueleto" /><div className="h-56 esqueleto" /><div className="h-56 esqueleto" />
+          </div>
+          <div className="h-40 esqueleto" />
         </div>
       ) : segmentos.length === 0 ? (
         <div className="bg-white rounded-xl py-16 text-center border border-gray-100">
@@ -103,7 +106,7 @@ const MineriaDatos = () => {
               </p>
             )}
 
-            <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4 mt-4">
+            <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4 mt-4 lista-escalonada">
               {segmentos.map((seg, idx) => {
                 const estilo = ESTILOS_SEGMENTO[seg.nombre] ?? ESTILOS_SEGMENTO['Ocasionales'];
                 return (

@@ -194,8 +194,8 @@ const GestionReembolsos = () => {
       {/* Modal Detalle */}
       {modalDetalle && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setModalDetalle(null)} />
-          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
+          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm anim-velo" onClick={() => setModalDetalle(null)} />
+          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto anim-pop">
             <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 sticky top-0 bg-white z-10">
               <div>
                 <h3 className="text-lg font-bold text-gray-800">Solicitud {modalDetalle.pedido_numero}</h3>
@@ -256,8 +256,8 @@ const GestionReembolsos = () => {
       {/* Modal Confirmar Acción */}
       {modalAccion && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setModalAccion(null)} />
-          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6">
+          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm anim-velo" onClick={() => setModalAccion(null)} />
+          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 anim-pop">
             <h3 className="text-lg font-bold text-gray-800 mb-2">
               {modalAccion.accion === 'aprobar' ? 'Aprobar reembolso' : 'Rechazar reembolso'}
             </h3>

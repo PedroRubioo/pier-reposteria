@@ -616,8 +616,8 @@ const GestionProductos = () => {
       {/* MODAL CREAR / EDITAR */}
       {modalAbierto && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setModalAbierto(false)} />
-          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[92vh] flex flex-col">
+          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm anim-velo" onClick={() => setModalAbierto(false)} />
+          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[92vh] flex flex-col anim-pop">
             <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
               <div>
                 <h3 className="text-lg font-bold text-gray-800">{modoEdicion ? 'Editar Producto' : 'Nuevo Producto'}</h3>
@@ -968,8 +968,8 @@ const GestionProductos = () => {
       {/* MODAL ELIMINAR */}
       {modalEliminar && productoEliminar && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => { setModalEliminar(false); setProductoEliminar(null); }} />
-          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 text-center">
+          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm anim-velo" onClick={() => { setModalEliminar(false); setProductoEliminar(null); }} />
+          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 text-center anim-pop">
             <div className="w-14 h-14 bg-red-50 rounded-full flex items-center justify-center mx-auto mb-4"><Trash2 size={24} className="text-red-500" /></div>
             <h3 className="text-lg font-bold text-gray-800 mb-2">Eliminar producto</h3>
             <p className="text-sm text-gray-500 mb-1">¿Eliminar <span className="font-bold">"{productoEliminar.nombre}"</span>?</p>
@@ -985,8 +985,8 @@ const GestionProductos = () => {
       {/* MODAL AGREGAR/EDITAR OPCIÓN */}
       {modalAgregarOpcion && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => { setModalAgregarOpcion(null); setNombreNuevaOpcion(''); }} />
-          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6">
+          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm anim-velo" onClick={() => { setModalAgregarOpcion(null); setNombreNuevaOpcion(''); }} />
+          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 anim-pop">
             <h3 className="text-lg font-bold text-gray-800 mb-4">
               {modalAgregarOpcion.editando ? 'Editar' : 'Agregar'} {modalAgregarOpcion.tipo === 'tipo' ? 'tipo de producto' : 'sabor'}
             </h3>
