@@ -375,7 +375,7 @@ const ProductosCliente: React.FC = () => {
               className="bg-pier-verde text-white px-6 py-2.5 rounded-full text-sm font-bold hover:bg-pier-verde-oscuro transition-colors">Ver todos</button>
           </div>
         ) : vistaGrid ? (
-          <div data-section="productos" className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-6">
+          <div data-section="productos" className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-6 lista-escalonada">
             {productosPaginados.map((producto, index) => (
               <div key={producto.id}
                className="group bg-white rounded-2xl shadow-md overflow-hidden hover:shadow-xl transition-all duration-300 hover:-translate-y-1"
@@ -441,7 +441,7 @@ const ProductosCliente: React.FC = () => {
             ))}
           </div>
         ) : (
-          <div data-section="productos" className="space-y-3">
+          <div data-section="productos" className="space-y-3 lista-escalonada">
             {productosPaginados.map((producto, index) => (
               <div key={producto.id}
                 className="group bg-white rounded-xl shadow-md overflow-hidden hover:shadow-lg transition-all duration-300"

@@ -330,7 +330,7 @@ const Quejas = () => {
             </button>
           </div>
         ) : (
-          <div className="space-y-4">
+          <div className="space-y-4 lista-escalonada">
             {quejas.map(queja => {
               const badge = getEstadoBadge(queja.estado);
               const expandida = quejaExpandida === queja.id;

@@ -156,7 +156,7 @@ const MisPedidos = () => {
               <Link to="/cliente/productos" className="inline-flex items-center gap-2 bg-gradient-to-r from-pier-verde to-pier-verde-oscuro text-white px-8 py-4 rounded-full font-bold hover:shadow-xl transition-all">Ver Productos</Link>
             </div>
           ) : (
-            <div data-section="pedidos" className="space-y-4">
+            <div data-section="pedidos" className="space-y-4 lista-escalonada">
               {pedidosFiltrados.map((pedido, index) => {
                 // Pedido programado en revisión: etiqueta especial mientras
                 // el personal confirma que podrá prepararse para la fecha
