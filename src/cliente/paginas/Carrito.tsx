@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ShoppingCart, Trash2, Plus, Minus, ArrowRight, ShoppingBag, ChevronLeft, RefreshCw, Check, X, AlertCircle } from 'lucide-react';
-import RecomendacionesApriori from '../componentes/RecomendacionesApriori';
+import Recomendaciones from '../componentes/Recomendaciones';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
@@ -155,10 +155,10 @@ const Carrito = () => {
               </div>
             ))}
 
-            {/* Antes de pagar: acompañante sugerido por reglas de asociación */}
-            <RecomendacionesApriori
+            {/* Antes de pagar: acompañante sugerido según el historial de compras */}
+            <Recomendaciones
               variante="carrito"
-              itemsCarrito={carrito.items.map(item => ({ producto_id: item.producto_id, nombre: item.nombre, categoria: item.categoria }))}
+              idsCarrito={carrito.items.map(item => item.producto_id)}
               onAgregado={cargarCarrito}
             />
           </div>

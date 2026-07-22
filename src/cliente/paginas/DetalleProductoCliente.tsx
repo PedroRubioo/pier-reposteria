@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { ShoppingCart, Heart, Star, ChevronLeft, ChevronRight, Plus, Minus, Check, Share2, ThumbsUp, X, Send, AlertCircle, Edit3, Tag, Zap } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import RecomendacionesApriori from '../componentes/RecomendacionesApriori';
+import Recomendaciones from '../componentes/Recomendaciones';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
@@ -429,8 +429,8 @@ const DetalleProductoCliente = () => {
           </div>
         </div>
 
-        {/* Quienes compraron esto también llevaron… (reglas de asociación) */}
-        <RecomendacionesApriori variante="detalle" nombreProducto={producto.nombre} categoria={producto.categoria} excluirIds={[producto.id]} />
+        {/* Quienes compraron esto también llevaron… */}
+        <Recomendaciones variante="detalle" productoId={producto.id} />
 
         {/* Ingredientes */}
         {producto.ingredientes.length > 0 && (

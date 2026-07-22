@@ -32,6 +32,15 @@ interface Repartidor {
   disponible: boolean; entregas_activas: string;
 }
 
+// Riesgo de cancelación calculado por el backend con datos reales del pedido
+interface RiesgoPedido { probabilidad: number; nivel: 'bajo' | 'medio' | 'alto'; factores: string[]; }
+
+const ESTILO_RIESGO: Record<RiesgoPedido['nivel'], { chip: string; dot: string; caja: string }> = {
+  bajo: { chip: 'bg-pier-verde/10 text-pier-verde-oscuro', dot: 'bg-pier-verde', caja: 'bg-pier-verde/10 text-pier-verde-oscuro' },
+  medio: { chip: 'bg-pier-dorado/15 text-pier-dorado-oscuro', dot: 'bg-pier-dorado', caja: 'bg-pier-dorado-claro/30 text-pier-dorado-oscuro' },
+  alto: { chip: 'bg-red-50 text-red-600', dot: 'bg-red-500', caja: 'bg-red-50 text-red-700' },
+};
+
 const ESTADOS = [
   { value: 'pendiente', label: 'Pendiente', color: 'bg-yellow-50 text-yellow-700', dot: 'bg-yellow-500' },
   { value: 'en_preparacion', label: 'En preparación', color: 'bg-blue-50 text-blue-700', dot: 'bg-blue-500' },
@@ -66,6 +75,7 @@ const NOTAS_RAPIDAS_CANCELACION = [
 
 const GestionPedidos = () => {
   const [pedidos, setPedidos] = useState<Pedido[]>([]);
+  const [riesgos, setRiesgos] = useState<Record<number, RiesgoPedido>>({});
   const [cargando, setCargando] = useState(true);
   const [busqueda, setBusqueda] = useState('');
   const [filtroEstado, setFiltroEstado] = useState('todos');
@@ -93,6 +103,11 @@ const GestionPedidos = () => {
 
   const cargarPedidos = useCallback(async (silencioso = false) => {
     if (!silencioso) setCargando(true);
+    // Riesgo de cancelación en paralelo; si falla, la pantalla funciona igual
+    fetch(`${API_URL}/api/pedidos/riesgos`, { headers: authHeaders() })
+      .then(r => r.json())
+      .then(d => { if (d.success) setRiesgos(d.riesgos); })
+      .catch(() => {});
     try {
       const res = await fetch(`${API_URL}/api/pedidos`, { headers: authHeaders() });
       const data = await res.json();
@@ -340,6 +355,13 @@ const GestionPedidos = () => {
                     {pedido.por_confirmar && (
                       <span className="px-3 py-1 rounded-full text-xs font-bold bg-purple-100 text-purple-700 border border-purple-200">Por confirmar</span>
                     )}
+                    {riesgos[pedido.id] && (
+                      <span title={`Riesgo de cancelación: ${riesgos[pedido.id].probabilidad}%`}
+                        className={`text-xs px-2 py-1 rounded-full font-semibold flex items-center gap-1.5 ${ESTILO_RIESGO[riesgos[pedido.id].nivel].chip}`}>
+                        <span className={`w-2 h-2 rounded-full ${ESTILO_RIESGO[riesgos[pedido.id].nivel].dot}`}></span>
+                        {riesgos[pedido.id].probabilidad}%
+                      </span>
+                    )}
                     <span className={`px-3 py-1 rounded-full text-xs font-semibold ${estadoConfig?.color}`}>{estadoConfig?.label}</span>
                     <span className="font-bold text-pier-verde">${totalNum.toLocaleString('es-MX')}</span>
                     {expandido ? <ChevronUp size={18} className="text-gray-400" /> : <ChevronDown size={18} className="text-gray-400" />}
@@ -353,6 +375,18 @@ const GestionPedidos = () => {
                   <div className="flex items-center gap-2 text-sm text-gray-600"><User size={14} /> {pedido.cliente_nombre} {pedido.cliente_apellido || ''} · {pedido.cliente_email}</div>
                   <div className="flex items-center gap-2 text-sm text-gray-600"><CreditCard size={14} /> {pedido.metodo_pago || 'Sin definir'} · Pago: {pedido.estado_pago || 'pendiente'}</div>
                   <div className="text-xs text-gray-400">Creado: {formatearFecha(pedido.created_at)}</div>
+
+                  {riesgos[pedido.id] && (
+                    <div className={`rounded-lg p-3 text-sm ${ESTILO_RIESGO[riesgos[pedido.id].nivel].caja}`}>
+                      <strong>Riesgo de cancelación: {riesgos[pedido.id].probabilidad}%</strong>
+                      {riesgos[pedido.id].factores.length > 0 && (
+                        <span className="block text-xs mt-1">{riesgos[pedido.id].factores.join(' · ')}</span>
+                      )}
+                      {riesgos[pedido.id].nivel === 'alto' && (
+                        <span className="block text-xs mt-1 font-semibold">Sugerencia: confirmar por teléfono antes de preparar.</span>
+                      )}
+                    </div>
+                  )}
 
                   {esDomicilio && pedido.direccion_entrega && (
                     <div className="bg-blue-50 rounded-lg p-3 text-sm text-blue-800">

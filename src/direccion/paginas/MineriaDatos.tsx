@@ -1,14 +1,10 @@
 import { useState } from 'react';
 import {
-  BrainCircuit, Sparkles, TrendingUp, Users, Database, Target, MonitorSmartphone,
-  FlaskConical, Star, CalendarDays, Plus, ChevronLeft, ChevronRight, ClipboardList, type LucideIcon
+  BrainCircuit, Sparkles, Users, Database, Target, MonitorSmartphone,
+  FlaskConical, Plus, AlertTriangle, Phone, type LucideIcon
 } from 'lucide-react';
-import {
-  PREDICCIONES, fechaEspecialDe, nivelDemanda, NIVELES,
-  desglosePorCategoria, desglosePorProducto, type NivelDemanda
-} from '../datos/prediccionesMock';
 
-type ClaveTab = 'recomendacion' | 'demanda' | 'segmentos';
+type ClaveTab = 'recomendacion' | 'cancelacion' | 'segmentos';
 
 interface Modulo {
   clave: ClaveTab;
@@ -26,21 +22,21 @@ const MODULOS: Modulo[] = [
     clave: 'recomendacion',
     nombre: 'Recomendaciones',
     icono: Sparkles,
-    tecnica: 'Reglas de asociación (Apriori)',
-    tablas: 'tblpedidos + tblpedido_items',
-    objetivo: 'Reglas {A} → {B} evaluadas con soporte, confianza y lift',
+    tecnica: 'Filtrado colaborativo ítem-ítem · similitud coseno ponderada por cantidad (Apriori entrará cuando existan tickets multi-producto)',
+    tablas: 'tblpedidos + tblpedido_items + tblusuarios',
+    objetivo: 'Top de productos afines con su % de afinidad, calculado del historial real de compras',
     pantallas: 'Detalle de producto y Carrito · módulo Cliente',
     ruta: '/producto/chocoflan',
   },
   {
-    clave: 'demanda',
-    nombre: 'Predicción de demanda',
-    icono: TrendingUp,
-    tecnica: 'Regresión Lineal · se reentrena con las ventas acumuladas',
-    tablas: 'tblpedidos + tblpedido_items + tblproductos + tblcategorias + tblfechas_especiales',
-    objetivo: 'unidades_vendidas por categoría o producto y día (valor continuo)',
-    pantallas: 'Simulador de Producción · módulo Gerencia',
-    ruta: '/gerencia/prediccion',
+    clave: 'cancelacion',
+    nombre: 'Predicción de cancelación',
+    icono: AlertTriangle,
+    tecnica: 'Clasificación binaria (cancelado / no cancelado) · puntaje logístico con pesos iniciales, reemplazables por coeficientes entrenados',
+    tablas: 'tblpedidos + tblusuarios',
+    objetivo: 'Probabilidad de cancelación por pedido, con los factores que la explican',
+    pantallas: 'Gestión de Pedidos · módulo Empleado',
+    ruta: '/empleado/pedidos',
   },
   {
     clave: 'segmentos',
@@ -54,34 +50,42 @@ const MODULOS: Modulo[] = [
   },
 ];
 
+// Afinidades reales del sistema (salida del endpoint de recomendaciones
+// para Chocoflan al momento de documentar esta pantalla)
 interface Recomendado {
   emoji: string;
   nombre: string;
-  precio: number;
-  confianza: number;
+  afinidad: number;
   gradiente: string;
 }
 
 const RECOMENDADOS: Recomendado[] = [
-  { emoji: '🥭', nombre: 'Freeze Mango Chilito', precio: 60, confianza: 73, gradiente: 'from-pier-dorado-claro to-pier-dorado' },
-  { emoji: '☕', nombre: 'Americano', precio: 30, confianza: 68, gradiente: 'from-pier-arena to-pier-arena-oscuro' },
-  { emoji: '🥤', nombre: 'Frappe Taro', precio: 70, confianza: 61, gradiente: 'from-pier-verde-claro/50 to-pier-verde-claro' },
+  { emoji: '🥕', nombre: 'Cake Bites Zanahoria 24pz', afinidad: 97, gradiente: 'from-pier-dorado-claro to-pier-dorado' },
+  { emoji: '🍫', nombre: 'Brownies', afinidad: 97, gradiente: 'from-pier-arena to-pier-arena-oscuro' },
+  { emoji: '🎂', nombre: 'Pastel Doble Chocolate', afinidad: 97, gradiente: 'from-pier-verde-claro/50 to-pier-verde-claro' },
 ];
 
-const NOMBRES_MES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
-// Semana con la convención del modelo: 0 = lunes … 6 = domingo
-const DIAS_SEMANA = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+// Ejemplos calculados con la función real del clasificador
+// (utils/riesgoCancelacion del backend) sobre tres perfiles de pedido
+interface EjemploRiesgo {
+  numero: string;
+  perfil: string;
+  probabilidad: number;
+  nivel: 'bajo' | 'medio' | 'alto';
+  factores: string[];
+}
 
-// Colores del tema activo por nivel de demanda (leyenda visible en el calendario)
-const CLASES_NIVEL: Record<NivelDemanda, string> = {
-  baja: 'bg-pier-arena text-gray-600',
-  media: 'bg-pier-verde-claro/40 text-pier-verde-oscuro',
-  alta: 'bg-pier-verde/70 text-white',
-  pico: 'bg-pier-dorado text-white',
+const EJEMPLOS_RIESGO: EjemploRiesgo[] = [
+  { numero: 'PIER-260722-1041', perfil: 'Cliente frecuente · recoge en sucursal · monto chico', probabilidad: 6, nivel: 'bajo', factores: [] },
+  { numero: 'PIER-260722-1044', perfil: 'Cliente con 2 pedidos previos · monto medio', probabilidad: 33, nivel: 'medio', factores: ['Cliente con 2 pedidos previos', 'Monto medio'] },
+  { numero: 'PIER-260722-1047', perfil: 'Cliente nuevo · monto alto · envío a domicilio', probabilidad: 69, nivel: 'alto', factores: ['Cliente sin pedidos previos', 'Monto alto ($950)', 'Envío a domicilio'] },
+];
+
+const ESTILO_NIVEL: Record<EjemploRiesgo['nivel'], { chip: string; dot: string; borde: string }> = {
+  bajo: { chip: 'bg-pier-verde/10 text-pier-verde-oscuro', dot: 'bg-pier-verde', borde: 'border-pier-verde/30' },
+  medio: { chip: 'bg-pier-dorado/15 text-pier-dorado-oscuro', dot: 'bg-pier-dorado', borde: 'border-pier-dorado/40' },
+  alto: { chip: 'bg-red-50 text-red-600', dot: 'bg-red-500', borde: 'border-red-200' },
 };
-
-const fechaIso = (anio: number, mes: number, dia: number) =>
-  `${anio}-${String(mes + 1).padStart(2, '0')}-${String(dia).padStart(2, '0')}`;
 
 interface Segmento {
   emoji: string;
@@ -168,11 +172,11 @@ const VistaRecomendacion = () => (
       <div className="flex items-center gap-2.5 flex-wrap">
         <h4 className="font-heading text-xl font-bold text-pier-verde-oscuro">Quienes compraron esto también llevaron…</h4>
         <span className="text-[10px] font-bold tracking-wide bg-pier-dorado-claro/60 text-pier-dorado-oscuro px-2.5 py-1 rounded-full">
-          REGLAS DE ASOCIACIÓN · APRIORI
+          FILTRADO COLABORATIVO · ÍTEM-ÍTEM
         </span>
       </div>
       <p className="text-xs text-gray-500 mt-1 mb-4">
-        El acompañante que la evidencia respalda (soporte, confianza y lift) — también se sugiere en el carrito antes de pagar.
+        Afinidades reales calculadas del historial de compras — también se sugiere en el carrito antes de pagar.
       </p>
       <div className="grid sm:grid-cols-3 gap-4">
         {RECOMENDADOS.map(reco => (
@@ -181,9 +185,8 @@ const VistaRecomendacion = () => (
               {reco.emoji}
             </div>
             <p className="text-sm font-semibold text-gray-800 truncate">{reco.nombre}</p>
-            <p className="text-pier-verde-oscuro font-bold mt-0.5">${reco.precio}</p>
             <span className="inline-block text-[11px] bg-pier-arena text-pier-dorado-oscuro font-medium px-2.5 py-0.5 rounded-full mt-2">
-              🧾 {reco.confianza}% lo acompañan
+              {reco.afinidad}% de afinidad
             </span>
             <button className="mt-3 w-full flex items-center justify-center gap-1 border border-pier-verde/50 text-pier-verde-oscuro hover:bg-pier-verde hover:text-white rounded-lg py-1.5 text-xs font-semibold transition-colors">
               <Plus size={13} /> Agregar
@@ -195,158 +198,51 @@ const VistaRecomendacion = () => (
   </div>
 );
 
-/** Calendario de demanda: cada día coloreado por nivel, con panel de detalle al hacer clic */
-const VistaDemanda = () => {
-  const [anio, setAnio] = useState(2026);
-  const [mes, setMes] = useState(4); // arranca en Mayo 2026
-  const [diaSeleccionado, setDiaSeleccionado] = useState('2026-05-10');
-  const [vistaDesglose, setVistaDesglose] = useState<'categoria' | 'producto'>('categoria');
-
-  const cambiarMes = (delta: number) => {
-    const nueva = new Date(anio, mes + delta, 1);
-    setAnio(nueva.getFullYear());
-    setMes(nueva.getMonth());
-  };
-
-  const diasEnMes = new Date(anio, mes + 1, 0).getDate();
-  const offsetInicio = (new Date(anio, mes, 1).getDay() + 6) % 7; // 0 = lunes, como el modelo
-
-  const unidadesDia: number | undefined = PREDICCIONES[diaSeleccionado];
-  const especialDia = fechaEspecialDe(diaSeleccionado);
-  const desglose = unidadesDia === undefined
-    ? []
-    : (vistaDesglose === 'categoria' ? desglosePorCategoria(unidadesDia) : desglosePorProducto(unidadesDia));
-  const maxDesglose = desglose.length > 0 ? Math.max(...desglose.map(f => f.unidades)) : 1;
-
-  const textoFecha = (() => {
-    const texto = new Date(`${diaSeleccionado}T12:00:00`).toLocaleDateString('es-MX', {
-      weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
-    });
-    return texto.charAt(0).toUpperCase() + texto.slice(1);
-  })();
-
-  return (
-    <div className="bg-gray-50 p-5 sm:p-8">
-      <div className="grid lg:grid-cols-3 gap-5 items-start">
-        {/* Calendario mensual */}
-        <div className="lg:col-span-2 bg-white rounded-2xl p-5 shadow-sm">
-          <div className="flex items-center justify-between flex-wrap gap-2 mb-3">
-            <h4 className="font-bold text-gray-800 flex items-center gap-2">
-              <CalendarDays size={17} className="text-pier-verde" /> Calendario de demanda
-            </h4>
-            <div className="flex items-center gap-1.5">
-              <button onClick={() => cambiarMes(-1)} title="Mes anterior"
-                className="w-8 h-8 rounded-lg border border-gray-200 flex items-center justify-center text-gray-500 hover:bg-pier-arena transition-colors">
-                <ChevronLeft size={16} />
-              </button>
-              <span className="text-sm font-semibold text-gray-700 w-36 text-center">{NOMBRES_MES[mes]} {anio}</span>
-              <button onClick={() => cambiarMes(1)} title="Mes siguiente"
-                className="w-8 h-8 rounded-lg border border-gray-200 flex items-center justify-center text-gray-500 hover:bg-pier-arena transition-colors">
-                <ChevronRight size={16} />
-              </button>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap gap-x-4 gap-y-1.5 mb-4">
-            {NIVELES.map(n => (
-              <span key={n.nivel} className="flex items-center gap-1.5 text-[11px] text-gray-600">
-                <span className={`w-3 h-3 rounded ${CLASES_NIVEL[n.nivel]}`} /> {n.etiqueta}
-              </span>
-            ))}
-            <span className="text-[11px] text-gray-600">⭐ Fecha especial</span>
-          </div>
-
-          <div className="grid grid-cols-7 gap-1.5 mb-1.5">
-            {DIAS_SEMANA.map(d => <span key={d} className="text-center text-[11px] font-bold text-gray-400">{d}</span>)}
-          </div>
-          <div className="grid grid-cols-7 gap-1.5">
-            {Array.from({ length: offsetInicio }, (_, i) => <div key={`vacio-${i}`} />)}
-            {Array.from({ length: diasEnMes }, (_, i) => {
-              const dia = i + 1;
-              const iso = fechaIso(anio, mes, dia);
-              const unidades: number | undefined = PREDICCIONES[iso];
-              const conPrediccion = unidades !== undefined;
-              const seleccionado = iso === diaSeleccionado;
-              return (
-                <button key={iso} onClick={() => setDiaSeleccionado(iso)}
-                  className={`relative rounded-xl px-1.5 py-2 text-left transition-all ${
-                    conPrediccion ? CLASES_NIVEL[nivelDemanda(unidades)] : 'bg-white border border-gray-100 text-gray-400'
-                  } ${seleccionado ? 'ring-2 ring-pier-verde-oscuro ring-offset-1' : 'hover:scale-[1.05]'}`}>
-                  <span className="block text-xs font-bold leading-none">{dia}</span>
-                  {fechaEspecialDe(iso) && <span className="absolute top-1 right-1 text-[9px]">⭐</span>}
-                  <span className="block text-[10px] font-medium mt-1 leading-none">{conPrediccion ? `${unidades} u` : '—'}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Panel de detalle del día seleccionado */}
-        <div className="bg-white rounded-2xl p-5 shadow-sm">
-          <p className="text-sm font-bold text-gray-800">{textoFecha}</p>
-          {especialDia && (
-            <span className="inline-flex items-center gap-1.5 bg-gradient-to-r from-pier-dorado to-pier-dorado-oscuro text-white text-[11px] font-bold px-3 py-1.5 rounded-full mt-2">
-              <Star size={11} fill="currentColor" /> {especialDia}
-            </span>
-          )}
-
-          {unidadesDia === undefined ? (
-            <p className="text-xs text-gray-400 mt-4">
-              Sin predicción para este día: el modelo publica sus cortes conforme se acumulan ventas.
-            </p>
-          ) : (
-            <>
-              <div className="flex items-end gap-2 mt-3">
-                <p className="text-4xl font-bold text-pier-verde-oscuro leading-none">{unidadesDia}</p>
-                <p className="text-xs text-gray-500 mb-0.5">
-                  unidades estimadas · demanda <b className="capitalize">{nivelDemanda(unidadesDia)}</b>
-                </p>
-              </div>
-
-              <div className="flex gap-1.5 mt-4 mb-3">
-                <button onClick={() => setVistaDesglose('categoria')}
-                  className={`flex-1 rounded-lg py-1.5 text-xs font-semibold transition-colors ${
-                    vistaDesglose === 'categoria' ? 'bg-pier-verde text-white' : 'bg-pier-arena text-gray-600 hover:bg-pier-arena-oscuro/60'
-                  }`}>
-                  Por categoría
-                </button>
-                <button onClick={() => setVistaDesglose('producto')}
-                  className={`flex-1 rounded-lg py-1.5 text-xs font-semibold transition-colors ${
-                    vistaDesglose === 'producto' ? 'bg-pier-verde text-white' : 'bg-pier-arena text-gray-600 hover:bg-pier-arena-oscuro/60'
-                  }`}>
-                  Por producto
-                </button>
-              </div>
-
-              {vistaDesglose === 'producto' && (
-                <p className="text-[10px] font-bold text-gray-400 tracking-wide mb-1.5">TOP PRODUCTOS ESTIMADOS</p>
-              )}
-              <div className="space-y-1.5">
-                {desglose.map(fila => (
-                  <div key={fila.nombre} className="flex items-center gap-2">
-                    <span className="w-28 text-xs text-gray-600 truncate flex-shrink-0" title={fila.nombre}>{fila.nombre}</span>
-                    <span className="w-6 text-xs font-bold text-pier-verde-oscuro text-right flex-shrink-0">{fila.unidades}</span>
-                    <div className="flex-1 h-2 bg-pier-arena rounded-full overflow-hidden">
-                      <div className="h-full bg-gradient-to-r from-pier-verde-claro to-pier-verde rounded-full"
-                        style={{ width: `${Math.round((fila.unidades / maxDesglose) * 100)}%` }} />
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              <p className="text-[11px] text-gray-500 mt-4 pt-3 border-t border-gray-100">
-                Margen de error del modelo: ±7 unidades por categoría (MAE) · se reentrena con las ventas acumuladas.
-              </p>
-              <button className="mt-3 w-full flex items-center justify-center gap-2 bg-pier-verde hover:bg-pier-verde-oscuro text-white rounded-xl py-2.5 text-sm font-semibold transition-colors">
-                <ClipboardList size={15} /> Generar plan de producción
-              </button>
-            </>
-          )}
-        </div>
+/** Semáforo de riesgo de cancelación en Gestión de Pedidos */
+const VistaCancelacion = () => (
+  <div className="bg-gray-50 p-5 sm:p-8">
+    <div className="flex items-center justify-between flex-wrap gap-2 mb-4">
+      <h4 className="font-bold text-gray-800 text-lg">Gestión de Pedidos · pedidos entrantes</h4>
+      <div className="flex flex-wrap gap-x-4 gap-y-1.5">
+        <span className="flex items-center gap-1.5 text-[11px] text-gray-600"><span className="w-3 h-3 rounded bg-pier-verde" /> Bajo · menos de 30%</span>
+        <span className="flex items-center gap-1.5 text-[11px] text-gray-600"><span className="w-3 h-3 rounded bg-pier-dorado" /> Medio · 30–60%</span>
+        <span className="flex items-center gap-1.5 text-[11px] text-gray-600"><span className="w-3 h-3 rounded bg-red-500" /> Alto · más de 60%</span>
       </div>
     </div>
-  );
-};
+
+    <div className="space-y-3">
+      {EJEMPLOS_RIESGO.map(ej => (
+        <div key={ej.numero} className={`bg-white rounded-xl border ${ESTILO_NIVEL[ej.nivel].borde} shadow-sm p-4`}>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <span className={`w-3 h-3 rounded-full flex-shrink-0 ${ESTILO_NIVEL[ej.nivel].dot}`} />
+              <div className="min-w-0">
+                <p className="font-bold text-gray-800 text-sm">{ej.numero}</p>
+                <p className="text-xs text-gray-500 truncate">{ej.perfil}</p>
+              </div>
+            </div>
+            <span className={`text-xs px-2.5 py-1 rounded-full font-semibold flex items-center gap-1.5 ${ESTILO_NIVEL[ej.nivel].chip}`}>
+              <span className={`w-2 h-2 rounded-full ${ESTILO_NIVEL[ej.nivel].dot}`} /> Riesgo de cancelación: {ej.probabilidad}%
+            </span>
+          </div>
+          {ej.factores.length > 0 && (
+            <p className="text-xs text-gray-500 mt-2 ml-6">{ej.factores.join(' · ')}</p>
+          )}
+          {ej.nivel === 'alto' && (
+            <p className="text-xs font-semibold text-red-600 mt-1.5 ml-6 flex items-center gap-1.5">
+              <Phone size={12} /> Sugerencia: confirmar por teléfono antes de preparar.
+            </p>
+          )}
+        </div>
+      ))}
+    </div>
+
+    <div className="mt-4 bg-pier-dorado-claro/30 border-l-4 border-pier-dorado rounded-r-xl px-4 py-3 text-xs text-gray-600">
+      💡 Las variables de cada pedido (monto, items, hora, día, historial y cancelaciones del cliente) se extraen
+      en vivo de la base de datos; los ejemplos de arriba son salidas de la función real del clasificador.
+    </div>
+  </div>
+);
 
 /** Tarjetas de segmentos RFM en Reportes Gerenciales */
 const VistaSegmentos = () => (
@@ -403,7 +299,7 @@ const VistaSegmentos = () => (
 
 const VISTAS: Record<ClaveTab, () => React.ReactElement> = {
   recomendacion: VistaRecomendacion,
-  demanda: VistaDemanda,
+  cancelacion: VistaCancelacion,
   segmentos: VistaSegmentos,
 };
 
@@ -420,7 +316,7 @@ const MineriaDatos = () => {
           <BrainCircuit size={26} className="text-purple-600" /> Minería de Datos
         </h2>
         <p className="text-sm text-gray-500 mt-1">
-          Recomendaciones, predicción de demanda y segmentación de clientes calculadas sobre las ventas del sistema.
+          Recomendaciones, predicción de cancelación y segmentación de clientes calculadas sobre los datos reales del sistema.
           Los colores siguen el tema activo del sitio.
         </p>
       </div>
