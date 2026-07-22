@@ -289,7 +289,7 @@ const GestionPedidos = () => {
       <h2 className="text-2xl font-bold text-gray-800">Gestión de Pedidos</h2>
 
       {/* Stats */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-4 lista-escalonada">
         {[
           { val: stats.pendientes, label: 'Pendientes', color: 'bg-yellow-50 text-yellow-600', icon: Clock },
           { val: stats.por_confirmar, label: 'Por confirmar', color: 'bg-purple-50 text-purple-600', icon: AlertCircle },
@@ -321,7 +321,7 @@ const GestionPedidos = () => {
       </div>
 
       {/* Lista de pedidos */}
-      <div className="space-y-3">
+      <div className="space-y-3 lista-escalonada">
         {pedidosFiltrados.length === 0 ? (
           <div className="bg-white rounded-xl p-12 text-center border border-gray-100"><ClipboardList size={48} className="mx-auto text-gray-300 mb-3" /><p className="text-gray-500">No hay pedidos{filtroEstado !== 'todos' ? ` con estado "${ESTADOS.find(e => e.value === filtroEstado)?.label}"` : ''}</p></div>
         ) : pedidosFiltrados.map((pedido) => {
@@ -482,8 +482,8 @@ const GestionPedidos = () => {
 
       {/* Modal cambiar estado */}
       {modalCambioEstado && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50" onClick={() => setModalCambioEstado(null)}>
-          <div className="bg-white rounded-2xl p-6 w-full max-w-md shadow-2xl" onClick={e => e.stopPropagation()}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 anim-velo" onClick={() => setModalCambioEstado(null)}>
+          <div className="bg-white rounded-2xl p-6 w-full max-w-md shadow-2xl anim-pop" onClick={e => e.stopPropagation()}>
             <h3 className="text-lg font-bold text-gray-800 mb-4">Cambiar estado del pedido</h3>
             <p className="text-gray-600 mb-2">Pedido <strong>{modalCambioEstado.pedido.numero}</strong></p>
             <p className="text-gray-600 mb-6">
@@ -501,8 +501,8 @@ const GestionPedidos = () => {
 
       {/* Modal cancelar */}
       {modalCancelar && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50" onClick={() => { setModalCancelar(null); setNotaCancelacion(''); }}>
-          <div className="bg-white rounded-2xl p-6 w-full max-w-lg shadow-2xl" onClick={e => e.stopPropagation()}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 anim-velo" onClick={() => { setModalCancelar(null); setNotaCancelacion(''); }}>
+          <div className="bg-white rounded-2xl p-6 w-full max-w-lg shadow-2xl anim-pop" onClick={e => e.stopPropagation()}>
             <h3 className="text-lg font-bold text-red-600 mb-4 flex items-center gap-2"><XCircle size={20} /> Cancelar pedido {modalCancelar.numero}</h3>
             <div className="mb-4">
               <label className="block text-sm font-semibold text-gray-700 mb-2">Motivo de cancelación *</label>
@@ -527,8 +527,8 @@ const GestionPedidos = () => {
 
       {/* Modal rechazar pedido por confirmar */}
       {modalRechazar && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50" onClick={() => { setModalRechazar(null); setMotivoRechazo(''); }}>
-          <div className="bg-white rounded-2xl p-6 w-full max-w-lg shadow-2xl" onClick={e => e.stopPropagation()}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 anim-velo" onClick={() => { setModalRechazar(null); setMotivoRechazo(''); }}>
+          <div className="bg-white rounded-2xl p-6 w-full max-w-lg shadow-2xl anim-pop" onClick={e => e.stopPropagation()}>
             <h3 className="text-lg font-bold text-purple-700 mb-1 flex items-center gap-2"><AlertCircle size={20} /> Rechazar pedido {modalRechazar.numero}</h3>
             <p className="text-sm text-gray-500 mb-4">El pedido se cancelará y se generará automáticamente la solicitud de reembolso por ${parseFloat(modalRechazar.total).toLocaleString('es-MX')}. El cliente recibirá notificación y correo.</p>
             <div className="mb-4">
@@ -547,8 +547,8 @@ const GestionPedidos = () => {
 
       {/* Modal asignar repartidor */}
       {modalAsignar && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50" onClick={() => { if (!asignando) setModalAsignar(null); }}>
-          <div className="bg-white rounded-2xl p-6 w-full max-w-md shadow-2xl" onClick={e => e.stopPropagation()}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 anim-velo" onClick={() => { if (!asignando) setModalAsignar(null); }}>
+          <div className="bg-white rounded-2xl p-6 w-full max-w-md shadow-2xl anim-pop" onClick={e => e.stopPropagation()}>
             <h3 className="text-lg font-bold text-gray-800 mb-1 flex items-center gap-2"><Bike size={20} className="text-[#1a2744]" /> Asignar repartidor</h3>
             <p className="text-sm text-gray-500 mb-4">Pedido <strong>{modalAsignar.numero}</strong> · {modalAsignar.direccion_entrega?.colonia}</p>
             {cargandoRepartidores ? (

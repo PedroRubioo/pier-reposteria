@@ -248,8 +248,8 @@ const MisPedidos = () => {
 
       {/* Modal confirmar cancelación */}
       {modalCancelar && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50" onClick={() => { if (!cancelando) setModalCancelar(null); }}>
-          <div className="bg-white rounded-2xl p-6 w-full max-w-md shadow-2xl" onClick={e => e.stopPropagation()}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 anim-velo" onClick={() => { if (!cancelando) setModalCancelar(null); }}>
+          <div className="bg-white rounded-2xl p-6 w-full max-w-md shadow-2xl anim-pop" onClick={e => e.stopPropagation()}>
             <h3 className="text-lg font-bold text-red-600 mb-2 flex items-center gap-2"><XCircle size={20} /> Cancelar pedido #{modalCancelar.numero}</h3>
             <p className="text-sm text-gray-600 mb-1">¿Seguro que quieres cancelar este pedido?</p>
             <p className="text-sm text-gray-500 mb-5">

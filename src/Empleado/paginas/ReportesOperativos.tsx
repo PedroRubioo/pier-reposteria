@@ -1,8 +1,11 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   TrendingUp, Package, ShoppingCart, DollarSign, Users,
-  ArrowUpRight, ArrowDownRight, Download, Award, Loader2
+  ArrowUpRight, ArrowDownRight, Download, Award
 } from 'lucide-react';
+import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip } from 'recharts';
+import { paletaGraficas } from '../../utils/paletaGraficas';
+import EncabezadoPagina from '../../components/admin/EncabezadoPagina';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
@@ -146,8 +149,6 @@ const ReportesOperativos: React.FC = () => {
     };
   }, [pedidos, periodo]);
 
-  const maxVentaDia = datos.ventasPorDia.length > 0 ? Math.max(...datos.ventasPorDia.map(d => d.ventas)) : 1;
-
   const exportarCSV = () => {
     const filas = [
       ['Reporte Operativo - Pier Repostería', '', '', ''],
@@ -176,44 +177,52 @@ const ReportesOperativos: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-[60vh]">
-        <Loader2 className="w-8 h-8 animate-spin text-pier-verde mx-auto" />
+      <div className="space-y-6">
+        <div className="h-16 esqueleto" />
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="h-32 esqueleto" /><div className="h-32 esqueleto" /><div className="h-32 esqueleto" /><div className="h-32 esqueleto" />
+        </div>
+        <div className="h-72 esqueleto" />
       </div>
     );
   }
 
+  const paleta = paletaGraficas();
+
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h2 className="text-2xl font-bold text-gray-800">Reportes Operativos</h2>
-          <p className="text-sm text-gray-500 mt-1">Estadísticas y análisis de {PERIODO_LABELS[periodo].toLowerCase()}</p>
-        </div>
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-1 bg-white border border-gray-200 rounded-xl p-1">
-            {(['semana', 'mes', 'trimestre'] as const).map(p => (
-              <button key={p} onClick={() => setPeriodo(p)}
-                className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${periodo === p ? 'bg-pier-verde text-white shadow-sm' : 'text-gray-600 hover:bg-gray-100'}`}>
-                {p === 'semana' ? 'Semana' : p === 'mes' ? 'Mes' : 'Trimestre'}
-              </button>
-            ))}
-          </div>
-          <button onClick={exportarCSV}
-            className="flex items-center gap-2 px-4 py-2.5 bg-white border border-gray-200 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors">
-            <Download size={16} /> Exportar
-          </button>
-        </div>
-      </div>
+      <EncabezadoPagina
+        titulo="Reportes Operativos"
+        subtitulo={`Estadísticas y análisis de ${PERIODO_LABELS[periodo].toLowerCase()}`}
+        icono={TrendingUp}
+        acento="bg-pier-verde/10 text-pier-verde-oscuro"
+        acciones={
+          <>
+            <div className="flex items-center gap-1 bg-white border border-gray-200 rounded-xl p-1">
+              {(['semana', 'mes', 'trimestre'] as const).map(p => (
+                <button key={p} onClick={() => setPeriodo(p)}
+                  className={`px-4 py-2 rounded-lg text-sm font-medium transition-all presionable ${periodo === p ? 'bg-pier-verde text-white shadow-sm' : 'text-gray-600 hover:bg-gray-100'}`}>
+                  {p === 'semana' ? 'Semana' : p === 'mes' ? 'Mes' : 'Trimestre'}
+                </button>
+              ))}
+            </div>
+            <button onClick={exportarCSV}
+              className="flex items-center gap-2 px-4 py-2.5 bg-white border border-gray-200 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors presionable">
+              <Download size={16} /> Exportar
+            </button>
+          </>
+        }
+      />
 
       {/* KPIs */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 lista-escalonada">
         {[
           { icon: DollarSign, label: 'Ventas totales', valor: `$${datos.kpis.ventasTotales.toLocaleString('es-MX', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`, cambio: datos.kpis.ventasCambio, bg: 'bg-pier-verde/10', color: 'text-pier-verde' },
           { icon: ShoppingCart, label: 'Pedidos', valor: datos.kpis.pedidosTotales, cambio: datos.kpis.pedidosCambio, bg: 'bg-blue-50', color: 'text-blue-600' },
           { icon: TrendingUp, label: 'Ticket promedio', valor: `$${datos.kpis.ticketPromedio}`, cambio: datos.kpis.ticketCambio, bg: 'bg-pier-dorado/10', color: 'text-pier-dorado' },
           { icon: Users, label: 'Clientes', valor: datos.kpis.clientesNuevos, cambio: datos.kpis.clientesCambio, bg: 'bg-purple-50', color: 'text-purple-600' },
         ].map((kpi, i) => (
-          <div key={i} className="bg-white rounded-xl p-5 border border-gray-100 shadow-sm">
+          <div key={i} className="tarjeta-admin tarjeta-admin-hover p-5">
             <div className="flex items-center justify-between mb-3">
               <div className={`w-10 h-10 ${kpi.bg} rounded-lg flex items-center justify-center`}><kpi.icon size={20} className={kpi.color} /></div>
               <div className={`flex items-center gap-1 text-xs font-medium ${kpi.cambio >= 0 ? 'text-green-600' : 'text-red-600'}`}>
@@ -227,7 +236,7 @@ const ReportesOperativos: React.FC = () => {
       </div>
 
       {/* Gráfica de ventas */}
-      <div className="bg-white rounded-xl p-6 border border-gray-100 shadow-sm">
+      <div className="tarjeta-admin p-6 anim-aparicion">
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-lg font-bold text-gray-800">Ventas por {periodo === 'semana' ? 'día' : periodo === 'mes' ? 'semana' : 'mes'}</h3>
           <p className="text-xs text-gray-400">{PERIODO_LABELS[periodo]}</p>
@@ -237,28 +246,27 @@ const ReportesOperativos: React.FC = () => {
             <p className="text-sm text-gray-400">Sin datos para este período</p>
           </div>
         ) : (
-          <div className="flex items-end gap-3 h-48">
-            {datos.ventasPorDia.map((dia, i) => (
-              <div key={i} className="flex-1 flex flex-col items-center gap-2">
-                <p className="text-xs font-bold text-gray-800">
-                  {dia.ventas >= 1000 ? `$${(dia.ventas / 1000).toFixed(1)}k` : `$${Math.round(dia.ventas)}`}
-                </p>
-                <div className="w-full bg-gray-100 rounded-t-lg relative" style={{ height: '100%' }}>
-                  <div className="absolute bottom-0 w-full bg-gradient-to-t from-pier-verde to-pier-verde/70 rounded-t-lg transition-all duration-700"
-                    style={{ height: `${(dia.ventas / maxVentaDia) * 100}%` }} />
-                </div>
-                <p className="text-xs text-gray-500 font-medium">{dia.dia}</p>
-                <p className="text-[10px] text-gray-400">{dia.pedidos} ped.</p>
-              </div>
-            ))}
-          </div>
+          <ResponsiveContainer width="100%" height={240}>
+            <BarChart data={datos.ventasPorDia} margin={{ top: 4, right: 8, left: -8, bottom: 0 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke={paleta.rejilla} vertical={false} />
+              <XAxis dataKey="dia" tick={{ fill: paleta.textoSuave, fontSize: 12 }} axisLine={false} tickLine={false} />
+              <YAxis tick={{ fill: paleta.textoSuave, fontSize: 12 }} axisLine={false} tickLine={false}
+                tickFormatter={(v: number) => (v >= 1000 ? `$${Math.round(v / 1000)}k` : `$${v}`)} />
+              <Tooltip
+                formatter={(v) => [`$${Math.round(Number(v ?? 0)).toLocaleString('es-MX')}`, 'Ventas']}
+                contentStyle={{ borderRadius: 12, border: '1px solid #f3f4f6', fontSize: 13 }}
+                cursor={{ fill: paleta.arena }}
+              />
+              <Bar dataKey="ventas" fill={paleta.verde} radius={[4, 4, 0, 0]} maxBarSize={46} />
+            </BarChart>
+          </ResponsiveContainer>
         )}
       </div>
 
       {/* Resumen operativo */}
-      <div className="bg-white rounded-xl p-6 border border-gray-100 shadow-sm">
+      <div className="tarjeta-admin p-6">
         <h3 className="text-lg font-bold text-gray-800 mb-4">Resumen operativo</h3>
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-2 md:grid-cols-3 gap-4 lista-escalonada">
           {[
             { icon: Package, label: 'Pedidos completados', valor: `${datos.resumen.completados}%`, bg: 'bg-green-50', color: 'text-green-700' },
             { icon: Award, label: 'Ticket más alto', valor: `$${datos.resumen.ticketMax.toLocaleString('es-MX', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`, bg: 'bg-purple-50', color: 'text-purple-600' },

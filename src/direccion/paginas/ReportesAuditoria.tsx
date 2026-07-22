@@ -4,7 +4,9 @@ import {
   ArrowUpRight, Target, Shield, Clock,
   Package, RotateCcw, Settings, Crown, Loader2
 } from 'lucide-react';
+import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip } from 'recharts';
 import { useAutoRefresh } from '../../hooks/useAutoRefresh';
+import { paletaGraficas } from '../../utils/paletaGraficas';
 
 type VistaActiva = 'reportes' | 'auditoria';
 type Periodo = 'trimestre' | 'semestre' | 'anual';
@@ -330,7 +332,7 @@ const ReportesAuditoria: React.FC = () => {
       }
     : computarReporteData(pedidos, reembolsos, clientesTotales, periodo);
 
-  const maxIng = d.ingresosMensuales.length > 0 ? Math.max(...d.ingresosMensuales.map(m => m.valor)) : 1;
+  const paleta = paletaGraficas();
 
   const auditFiltrada = filtroAudit === 'todos' ? auditoria : auditoria.filter(a => a.tipo === filtroAudit);
 
@@ -365,8 +367,8 @@ const ReportesAuditoria: React.FC = () => {
         <div><h2 className="text-2xl font-bold text-gray-800">Reportes y Auditoria</h2><p className="text-sm text-gray-500 mt-1">Analisis estrategico y trazabilidad de acciones</p></div>
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-1 bg-white border border-gray-200 rounded-xl p-1">
-            <button onClick={() => setVista('reportes')} className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${vista === 'reportes' ? 'bg-[#2d1b4e] text-white' : 'text-gray-600 hover:bg-gray-100'}`}><BarChart3 size={14} className="inline mr-1" />Reportes</button>
-            <button onClick={() => setVista('auditoria')} className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${vista === 'auditoria' ? 'bg-[#2d1b4e] text-white' : 'text-gray-600 hover:bg-gray-100'}`}><Shield size={14} className="inline mr-1" />Auditoria</button>
+            <button onClick={() => setVista('reportes')} className={`px-4 py-2 rounded-lg text-sm font-medium transition-all presionable ${vista === 'reportes' ? 'bg-[#2d1b4e] text-white' : 'text-gray-600 hover:bg-gray-100'}`}><BarChart3 size={14} className="inline mr-1" />Reportes</button>
+            <button onClick={() => setVista('auditoria')} className={`px-4 py-2 rounded-lg text-sm font-medium transition-all presionable ${vista === 'auditoria' ? 'bg-[#2d1b4e] text-white' : 'text-gray-600 hover:bg-gray-100'}`}><Shield size={14} className="inline mr-1" />Auditoria</button>
           </div>
           <button onClick={exportarCSV} className="flex items-center gap-2 px-4 py-2.5 bg-white border border-gray-200 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-50"><Download size={16} /> CSV</button>
         </div>
@@ -382,23 +384,25 @@ const ReportesAuditoria: React.FC = () => {
         </div>
 
         {cargandoReportes ? (
-          <div className="flex items-center justify-center py-20">
-            <Loader2 size={32} className="animate-spin text-[#2d1b4e]" />
-            <span className="ml-3 text-gray-500">Cargando reportes...</span>
+          <div className="space-y-6">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="h-32 esqueleto" /><div className="h-32 esqueleto" /><div className="h-32 esqueleto" /><div className="h-32 esqueleto" />
+            </div>
+            <div className="h-72 esqueleto" />
           </div>
         ) : errorReportes ? (
           <div className="bg-red-50 border border-red-200 rounded-xl p-6 text-center">
             <p className="text-red-600 font-medium">{errorReportes}</p>
           </div>
         ) : (<>
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 lista-escalonada">
             {[
               { icon: DollarSign, label: 'Ingresos netos', val: `$${d.kpis.ingresosNetos.toLocaleString('es-MX')}`, cambio: d.kpis.cambio, bg: 'bg-green-50', color: 'text-green-600' },
               { icon: Users, label: 'Clientes totales', val: d.kpis.clientesTotal, cambio: d.kpis.cliCambio, bg: 'bg-purple-50', color: 'text-purple-600' },
               { icon: Target, label: 'Retencion', val: `${d.kpis.tasaRetencion}%`, cambio: d.kpis.retCambio, bg: 'bg-blue-50', color: 'text-blue-600' },
               { icon: Star, label: 'CLV promedio', val: `$${d.kpis.clv.toLocaleString('es-MX')}`, cambio: d.kpis.clvCambio, bg: 'bg-pier-dorado/10', color: 'text-pier-dorado' },
             ].map((k, i) => (
-              <div key={i} className="bg-white rounded-xl p-5 border border-gray-100 shadow-sm">
+              <div key={i} className="tarjeta-admin tarjeta-admin-hover p-5">
                 <div className="flex items-center justify-between mb-3">
                   <div className={`w-10 h-10 ${k.bg} rounded-lg flex items-center justify-center`}><k.icon size={20} className={k.color} /></div>
                   {k.cambio > 0 && <span className="flex items-center gap-1 text-xs font-semibold text-green-600"><ArrowUpRight size={14} />{k.cambio}%</span>}
@@ -410,19 +414,23 @@ const ReportesAuditoria: React.FC = () => {
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <div className="lg:col-span-2 bg-white rounded-xl p-6 border border-gray-100 shadow-sm">
-              <h3 className="text-lg font-bold text-gray-800 mb-4">Ingresos mensuales</h3>
+              <h3 className="text-lg font-bold text-gray-800">Ingresos mensuales</h3>
+              <p className="text-xs text-gray-500 mb-4">Ingresos del período por mes</p>
               {d.ingresosMensuales.length > 0 ? (
-                <div className="flex items-end gap-3" style={{ height: '200px' }}>
-                  {d.ingresosMensuales.map((m, i) => (
-                    <div key={i} className="flex-1 flex flex-col items-center gap-2">
-                      <p className="text-xs font-bold text-gray-800">${(m.valor / 1000).toFixed(0)}k</p>
-                      <div className="w-full rounded-t-lg relative" style={{ height: '160px' }}>
-                        <div className="absolute bottom-0 w-full bg-gradient-to-t from-[#2d1b4e] to-[#7c5caa] rounded-t-lg transition-all duration-700" style={{ height: `${(m.valor / maxIng) * 160}px` }} />
-                      </div>
-                      <p className="text-xs text-gray-500">{m.label}</p>
-                    </div>
-                  ))}
-                </div>
+                <ResponsiveContainer width="100%" height={220}>
+                  <BarChart data={d.ingresosMensuales} margin={{ top: 4, right: 8, left: -8, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke={paleta.rejilla} vertical={false} />
+                    <XAxis dataKey="label" tick={{ fill: paleta.textoSuave, fontSize: 12 }} axisLine={false} tickLine={false} />
+                    <YAxis tick={{ fill: paleta.textoSuave, fontSize: 12 }} axisLine={false} tickLine={false}
+                      tickFormatter={(v: number) => (v >= 1000 ? `$${Math.round(v / 1000)}k` : `$${v}`)} />
+                    <Tooltip
+                      formatter={(v) => [`$${Number(v ?? 0).toLocaleString('es-MX')}`, 'Ingresos']}
+                      contentStyle={{ borderRadius: 12, border: '1px solid #f3f4f6', fontSize: 13 }}
+                      cursor={{ fill: paleta.arena }}
+                    />
+                    <Bar dataKey="valor" fill={paleta.verde} radius={[4, 4, 0, 0]} maxBarSize={42} />
+                  </BarChart>
+                </ResponsiveContainer>
               ) : (
                 <p className="text-gray-400 text-center py-10">Sin datos para este periodo</p>
               )}
