@@ -45,6 +45,7 @@ const ESTILOS_SEGMENTO: Record<string, EstiloSegmento> = {
 const MineriaDatos = () => {
   const [segmentos, setSegmentos] = useState<Segmento[]>([]);
   const [totalClientes, setTotalClientes] = useState(0);
+  const [preliminar, setPreliminar] = useState(false);
   const [cargando, setCargando] = useState(true);
 
   const cargarSegmentos = useCallback(async (silencioso = false) => {
@@ -57,6 +58,7 @@ const MineriaDatos = () => {
       if (data.success) {
         setSegmentos(data.segmentos);
         setTotalClientes(data.total_clientes);
+        setPreliminar(data.segmentacion_preliminar === true);
       }
     } catch { /* la vista muestra el último dato disponible */ }
     finally { setCargando(false); }
@@ -91,12 +93,17 @@ const MineriaDatos = () => {
       ) : (
         <>
           <div>
-            <div className="flex items-center justify-between flex-wrap gap-2 mb-4">
+            <div className="flex items-center justify-between flex-wrap gap-2">
               <h3 className="font-bold text-gray-800 text-lg">Segmentos de clientes</h3>
               <span className="text-xs text-gray-500">{totalClientes} cliente{totalClientes !== 1 ? 's' : ''} analizados</span>
             </div>
+            {preliminar && (
+              <p className="text-xs text-gray-400 italic mt-1">
+                Segmentación preliminar — los grupos se afinarán conforme crezca la clientela.
+              </p>
+            )}
 
-            <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">
+            <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4 mt-4">
               {segmentos.map((seg, idx) => {
                 const estilo = ESTILOS_SEGMENTO[seg.nombre] ?? ESTILOS_SEGMENTO['Ocasionales'];
                 return (
