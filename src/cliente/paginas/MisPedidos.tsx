@@ -1,4 +1,4 @@
-import { AlertCircle, Bike, Calendar, Check, ChefHat, Clock, Eye, MapPin, Package, RefreshCw, RotateCcw, ShoppingBag } from 'lucide-react';
+import { AlertCircle, Bike, Calendar, Check, ChefHat, Clock, Eye, MapPin, Package, RefreshCw, RotateCcw, ShoppingBag, XCircle } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAutoRefresh } from '../../hooks/useAutoRefresh';
@@ -45,6 +45,14 @@ const MisPedidos = () => {
   const [filtroEstado, setFiltroEstado] = useState<string>('todos');
   const [pedidoExpandido, setPedidoExpandido] = useState<number | null>(null);
   const [visibleSections, setVisibleSections] = useState<Set<string>>(new Set(['pedidos']));
+  const [modalCancelar, setModalCancelar] = useState<Pedido | null>(null);
+  const [cancelando, setCancelando] = useState(false);
+  const [toast, setToast] = useState<{ msg: string; tipo: 'exito' | 'error' } | null>(null);
+
+  const mostrarToast = (msg: string, tipo: 'exito' | 'error') => {
+    setToast({ msg, tipo });
+    setTimeout(() => setToast(null), 3500);
+  };
 
   const cargar = useCallback(async () => {
     try {
@@ -67,6 +75,23 @@ const MisPedidos = () => {
     document.querySelectorAll('[data-section]').forEach(s => observer.observe(s));
     return () => observer.disconnect();
   }, [pedidos]);
+
+  // Cancelable mientras ningún repartidor lo haya aceptado (al aceptar
+  // pasa a 'asignado'); el backend valida lo mismo contra la BD
+  const puedeCancelar = (pedido: Pedido) => ['pendiente', 'listo'].includes(pedido.estado);
+
+  const cancelarPedido = async () => {
+    if (!modalCancelar) return;
+    setCancelando(true);
+    try {
+      const res = await fetch(`${API_URL}/api/pedidos/${modalCancelar.id}/cancelar`, { method: 'PUT', headers: authHeaders() });
+      const data = await res.json();
+      mostrarToast(data.message || (data.success ? 'Pedido cancelado' : 'No se pudo cancelar'), data.success ? 'exito' : 'error');
+      setModalCancelar(null);
+      await cargar(); // refresca también si un repartidor lo tomó justo antes
+    } catch { mostrarToast('Error de conexión', 'error'); }
+    finally { setCancelando(false); }
+  };
 
   const getEstadoConfig = (estado: EstadoPedido, tipoEntrega?: 'pickup' | 'domicilio') => {
     switch (estado) {
@@ -163,7 +188,7 @@ const MisPedidos = () => {
                       </div>
                     </div>
 
-                    <div className={`overflow-hidden transition-all duration-300 ${expandido ? 'max-h-96' : 'max-h-0'}`}>
+                    <div className={`overflow-hidden transition-all duration-300 ${expandido ? 'max-h-[900px]' : 'max-h-0'}`}>
                       <div className="px-6 pb-6 border-t border-gray-100">
                         {pedido.tipo_entrega !== 'domicilio' && (pedido.estado === 'listo' || pedido.estado === 'en_preparacion') && (
                           <div className="bg-pier-arena/50 rounded-xl p-4 mt-4 mb-4">
@@ -198,9 +223,17 @@ const MisPedidos = () => {
                           <span className="text-2xl font-bold text-pier-verde">${totalNum.toLocaleString('es-MX')}</span>
                         </div>
 
-                        {(pedido.estado === 'completado' || pedido.estado === 'listo' || pedido.estado === 'entregado') && (
+                        {(pedido.estado === 'completado' || pedido.estado === 'listo' || pedido.estado === 'entregado' || puedeCancelar(pedido)) && (
                           <div className="flex flex-wrap gap-3 mt-4 pt-4 border-t border-gray-100">
-                            <Link to="/cliente/reembolsos" className="inline-flex items-center gap-2 px-5 py-2.5 border border-gray-200 text-gray-600 rounded-xl font-semibold hover:bg-gray-50 transition-all text-sm"><RotateCcw size={16} /> Solicitar Reembolso</Link>
+                            {(pedido.estado === 'completado' || pedido.estado === 'listo' || pedido.estado === 'entregado') && (
+                              <Link to="/cliente/reembolsos" className="inline-flex items-center gap-2 px-5 py-2.5 border border-gray-200 text-gray-600 rounded-xl font-semibold hover:bg-gray-50 transition-all text-sm"><RotateCcw size={16} /> Solicitar Reembolso</Link>
+                            )}
+                            {puedeCancelar(pedido) && (
+                              <button onClick={() => setModalCancelar(pedido)}
+                                className="inline-flex items-center gap-2 px-5 py-2.5 border border-red-200 text-red-600 rounded-xl font-semibold hover:bg-red-50 transition-all text-sm">
+                                <XCircle size={16} /> Cancelar pedido
+                              </button>
+                            )}
                           </div>
                         )}
                       </div>
@@ -212,6 +245,37 @@ const MisPedidos = () => {
           )}
         </div>
       </section>
+
+      {/* Modal confirmar cancelación */}
+      {modalCancelar && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50" onClick={() => { if (!cancelando) setModalCancelar(null); }}>
+          <div className="bg-white rounded-2xl p-6 w-full max-w-md shadow-2xl" onClick={e => e.stopPropagation()}>
+            <h3 className="text-lg font-bold text-red-600 mb-2 flex items-center gap-2"><XCircle size={20} /> Cancelar pedido #{modalCancelar.numero}</h3>
+            <p className="text-sm text-gray-600 mb-1">¿Seguro que quieres cancelar este pedido?</p>
+            <p className="text-sm text-gray-500 mb-5">
+              Tu pago de <b>${parseFloat(modalCancelar.total).toLocaleString('es-MX')}</b> se reembolsará automáticamente y te llegará la confirmación por correo.
+            </p>
+            <div className="flex gap-3">
+              <button onClick={() => setModalCancelar(null)} disabled={cancelando}
+                className="flex-1 py-2.5 border border-gray-200 rounded-xl font-semibold text-gray-600 hover:bg-gray-50 disabled:opacity-50">Volver</button>
+              <button onClick={cancelarPedido} disabled={cancelando}
+                className="flex-1 py-2.5 bg-red-600 text-white rounded-xl font-semibold hover:bg-red-700 disabled:opacity-50">
+                {cancelando ? 'Cancelando…' : 'Sí, cancelar'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Toast */}
+      {toast && (
+        <div className="fixed bottom-6 right-6 z-50 animate-fade-in-up">
+          <div className={`flex items-center gap-3 px-5 py-3 rounded-xl shadow-lg border ${toast.tipo === 'exito' ? 'bg-green-50 border-green-200 text-green-800' : 'bg-red-50 border-red-200 text-red-800'}`}>
+            {toast.tipo === 'exito' ? <Check size={18} className="text-green-600" /> : <AlertCircle size={18} className="text-red-600" />}
+            <p className="text-sm font-medium">{toast.msg}</p>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
