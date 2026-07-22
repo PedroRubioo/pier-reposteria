@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { BrainCircuit, Database, Target, MonitorSmartphone, FlaskConical, RefreshCw, Users } from 'lucide-react';
+import { BrainCircuit, RefreshCw, Users } from 'lucide-react';
 import { useAutoRefresh } from '../../hooks/useAutoRefresh';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
@@ -74,44 +74,8 @@ const MineriaDatos = () => {
           <BrainCircuit size={26} className="text-purple-600" /> Minería de Datos
         </h2>
         <p className="text-sm text-gray-500 mt-1">
-          Segmentación de clientes por su comportamiento real de compra, calculada en vivo de la base de datos.
-          Los colores siguen el tema activo del sitio.
+          Tus clientes agrupados según su comportamiento de compra, siempre al día.
         </p>
-      </div>
-
-      <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
-        <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-x-6 gap-y-4">
-          <div className="flex items-start gap-2.5">
-            <FlaskConical size={16} className="text-purple-500 mt-0.5 flex-shrink-0" />
-            <div>
-              <p className="text-[10px] font-bold text-gray-400 tracking-wide">TÉCNICA</p>
-              <p className="text-[13px] text-gray-700 mt-0.5">
-                K-Means sobre RFM extendido (recencia, frecuencia, monto + ticket_prom, antiguedad, prod_dist) · codo + dendrograma
-              </p>
-            </div>
-          </div>
-          <div className="flex items-start gap-2.5">
-            <Database size={16} className="text-purple-500 mt-0.5 flex-shrink-0" />
-            <div>
-              <p className="text-[10px] font-bold text-gray-400 tracking-wide">TABLAS DE ORIGEN</p>
-              <p className="text-[13px] text-gray-700 mt-0.5 font-mono">tblpedidos + tblusuarios + tblpedido_items</p>
-            </div>
-          </div>
-          <div className="flex items-start gap-2.5">
-            <Target size={16} className="text-purple-500 mt-0.5 flex-shrink-0" />
-            <div>
-              <p className="text-[10px] font-bold text-gray-400 tracking-wide">QUÉ PRODUCE</p>
-              <p className="text-[13px] text-gray-700 mt-0.5">Los grupos naturales de clientes: VIP, ocasionales e inactivos</p>
-            </div>
-          </div>
-          <div className="flex items-start gap-2.5">
-            <MonitorSmartphone size={16} className="text-purple-500 mt-0.5 flex-shrink-0" />
-            <div>
-              <p className="text-[10px] font-bold text-gray-400 tracking-wide">PANTALLAS DEL SISTEMA</p>
-              <p className="text-[13px] text-gray-700 mt-0.5">Minería de Datos · Dirección General — conecta con Gestión de Promociones</p>
-            </div>
-          </div>
-        </div>
       </div>
 
       {cargando ? (
@@ -127,13 +91,10 @@ const MineriaDatos = () => {
       ) : (
         <>
           <div>
-            <div className="flex items-center justify-between flex-wrap gap-2">
+            <div className="flex items-center justify-between flex-wrap gap-2 mb-4">
               <h3 className="font-bold text-gray-800 text-lg">Segmentos de clientes</h3>
-              <span className="text-xs text-gray-500">{totalClientes} cliente{totalClientes !== 1 ? 's' : ''} analizados · se recalcula solo</span>
+              <span className="text-xs text-gray-500">{totalClientes} cliente{totalClientes !== 1 ? 's' : ''} analizados</span>
             </div>
-            <p className="text-xs text-gray-500 mt-0.5 mb-4">
-              Análisis RFM extendido: recencia, frecuencia y monto, más ticket promedio, antigüedad y productos distintos por cliente.
-            </p>
 
             <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">
               {segmentos.map((seg, idx) => {
