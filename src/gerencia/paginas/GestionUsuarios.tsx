@@ -172,7 +172,7 @@ const GestionUsuarios: React.FC = () => {
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-3 gap-4 lista-escalonada">
         {[
           { icon: Users, val: empleados.filter(e => e.activo).length, label: 'Activos', bg: 'bg-green-50', color: 'text-green-600' },
           { icon: Users, val: empleados.filter(e => !e.activo).length, label: 'Inactivos', bg: 'bg-gray-100', color: 'text-gray-600' },
@@ -234,7 +234,7 @@ const GestionUsuarios: React.FC = () => {
 
               {isExp && (
                 <div className="border-t border-gray-100 p-4 bg-gray-50/50 space-y-4">
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3 lista-escalonada">
                     <div><p className="text-xs text-gray-500">Email</p><p className="text-sm font-medium flex items-center gap-1"><Mail size={12} className="text-gray-400" />{emp.email}</p></div>
                     <div><p className="text-xs text-gray-500">Teléfono</p><p className="text-sm font-medium flex items-center gap-1"><Phone size={12} className="text-gray-400" />{emp.telefono || 'No registrado'}</p></div>
                     <div><p className="text-xs text-gray-500">Alta</p><p className="text-sm font-medium">{formatFecha(emp.created_at)}</p></div>

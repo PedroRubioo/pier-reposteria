@@ -684,7 +684,7 @@ export default function MonitoreoBD() {
           </div>
           {explainResult && (
             <div className="space-y-4">
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4 lista-escalonada">
                 <div className="bg-emerald-50 border border-emerald-100 rounded-2xl p-4">
                   <p className="text-[11px] uppercase tracking-wider text-emerald-600 font-semibold mb-1">Planificación</p>
                   <p className="text-xl font-bold text-emerald-800">{explainResult.tiempo_planificacion.toFixed(3)} <span className="text-sm font-normal">ms</span></p>

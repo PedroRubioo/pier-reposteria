@@ -143,7 +143,7 @@ const GestionPagos = () => {
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 lista-escalonada">
         {[
           { icon: DollarSign, bg: 'bg-pier-verde/10', color: 'text-pier-verde', val: `$${stats.totalIngresos.toLocaleString('es-MX')}`, label: 'Ingresos' },
           { icon: Check, bg: 'bg-green-50', color: 'text-green-600', val: stats.pagados, label: 'Pagados' },
@@ -226,7 +226,7 @@ const GestionPagos = () => {
               {isExp && (
                 <div className="border-t border-gray-100 p-4 bg-gray-50/50 space-y-4">
                   {/* Info del pago */}
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3 lista-escalonada">
                     <div><p className="text-xs text-gray-500">Cliente</p><p className="text-sm font-medium">{pago.cliente_nombre}</p><p className="text-xs text-gray-400">{pago.cliente_email}</p></div>
                     <div><p className="text-xs text-gray-500">Método de pago</p><p className="text-sm font-medium flex items-center gap-1.5"><CreditCard size={13} className="text-gray-400" />{pago.metodo_pago}</p></div>
                     <div><p className="text-xs text-gray-500">Fecha</p><p className="text-sm font-medium">{formatFechaHora(pago.created_at)}</p></div>

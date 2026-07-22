@@ -449,7 +449,7 @@ const GestionProductos = () => {
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-4 lista-escalonada">
         {[
           { icon: Package, bg: 'bg-pier-verde/10', color: 'text-pier-verde', val: stats.total, label: 'Total' },
           { icon: Eye, bg: 'bg-green-50', color: 'text-green-600', val: stats.activos, label: 'Activos' },

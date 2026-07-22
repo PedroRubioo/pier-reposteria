@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { Search, Check, AlertTriangle, ClipboardList, Clock, User, CreditCard, ChevronDown, ChevronUp, XCircle, RefreshCw, AlertCircle, Bike, Store, MapPin, Loader2 } from 'lucide-react';
+import { Search, Check, AlertTriangle, ClipboardList, Clock, User, CreditCard, ChevronDown, ChevronUp, XCircle, AlertCircle, Bike, Store, MapPin, Loader2 } from 'lucide-react';
 import { useAutoRefresh } from '../../hooks/useAutoRefresh';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
@@ -281,7 +281,18 @@ const GestionPedidos = () => {
   const puedeCancelarse = (estado: string) => !['completado', 'cancelado', 'entregado', 'en_camino'].includes(estado);
 
   if (cargando) {
-    return (<div className="flex items-center justify-center py-20"><RefreshCw size={32} className="animate-spin text-pier-verde" /></div>);
+    return (
+      <div className="space-y-6">
+        <div className="h-10 esqueleto w-64" />
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-4 lista-escalonada">
+          <div className="h-20 esqueleto" /><div className="h-20 esqueleto" /><div className="h-20 esqueleto" /><div className="h-20 esqueleto" /><div className="h-20 esqueleto" />
+        </div>
+        <div className="h-16 esqueleto" />
+        <div className="space-y-3">
+          <div className="h-20 esqueleto" /><div className="h-20 esqueleto" /><div className="h-20 esqueleto" />
+        </div>
+      </div>
+    );
   }
 
   return (

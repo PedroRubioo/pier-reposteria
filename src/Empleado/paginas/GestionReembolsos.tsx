@@ -104,7 +104,7 @@ const GestionReembolsos = () => {
     <div className="space-y-6">
       <h2 className="text-2xl font-bold text-gray-800">Gestión de Reembolsos</h2>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 lista-escalonada">
         {[
           { icon: Clock, bg: 'bg-yellow-50', color: 'text-yellow-600', val: stats.pendientes, label: 'Pendientes' },
           { icon: ThumbsUp, bg: 'bg-green-50', color: 'text-green-600', val: stats.aprobados, label: 'Aprobados' },

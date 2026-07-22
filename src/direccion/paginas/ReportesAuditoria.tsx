@@ -385,7 +385,7 @@ const ReportesAuditoria: React.FC = () => {
 
         {cargandoReportes ? (
           <div className="space-y-6">
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 lista-escalonada">
               <div className="h-32 esqueleto" /><div className="h-32 esqueleto" /><div className="h-32 esqueleto" /><div className="h-32 esqueleto" />
             </div>
             <div className="h-72 esqueleto" />

@@ -344,7 +344,7 @@ const GestionUsuariosRoles: React.FC = () => {
               </div>
               {isExp && (
                 <div className="border-t border-gray-100 p-4 bg-gray-50/50 space-y-3">
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3 lista-escalonada">
                     <div>
                       <p className="text-xs text-gray-500">Email</p>
                       <p className="text-sm font-medium flex items-center gap-1">

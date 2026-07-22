@@ -121,7 +121,7 @@ const GestionQuejas = () => {
     <div className="space-y-6">
       <h2 className="text-2xl font-bold text-gray-800">Quejas y Sugerencias</h2>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 lista-escalonada">
         {[
           { icon: Clock, bg: 'bg-yellow-50', color: 'text-yellow-600', val: stats.pendientes, label: 'Pendientes' },
           { icon: MessageSquareWarning, bg: 'bg-blue-50', color: 'text-blue-600', val: stats.enProceso, label: 'En proceso' },

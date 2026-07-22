@@ -304,7 +304,7 @@ const GestionCategorias = () => {
       </div>
 
       {/* Tarjetas de estadísticas */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 lista-escalonada">
         <div className="bg-white rounded-xl p-4 border border-gray-100 shadow-sm">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 bg-pier-verde/10 rounded-lg flex items-center justify-center">

@@ -148,7 +148,7 @@ const GestionResenas = () => {
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 lista-escalonada">
         {[
           { icon: ShieldAlert, bg: 'bg-yellow-50', color: 'text-yellow-600', val: stats.pendientes, label: 'Requieren revisión' },
           { icon: Check, bg: 'bg-green-50', color: 'text-green-600', val: stats.aprobadas, label: 'Aprobadas' },
