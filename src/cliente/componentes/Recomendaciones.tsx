@@ -23,6 +23,10 @@ interface ProductoRecomendado {
 interface PropsDetalle {
   variante: 'detalle';
   productoId: number;
+  /** Vista pública (sin sesión): los enlaces van al detalle público y
+   *  "+ Agregar" pide iniciar sesión en lugar de tocar el carrito */
+  publico?: boolean;
+  alRequerirLogin?: () => void;
   onAgregado?: () => void;
 }
 
@@ -81,7 +85,14 @@ const Recomendaciones = (props: Props) => {
 
   if (sugerencias.length === 0) return null;
 
+  const esPublico = props.variante === 'detalle' && props.publico === true;
+  const rutaProducto = (id: number) => (esPublico ? `/producto/${id}` : `/cliente/producto/${id}`);
+
   const agregar = async (productoId: number) => {
+    if (esPublico) {
+      if (props.variante === 'detalle') props.alRequerirLogin?.();
+      return;
+    }
     try {
       const res = await fetch(`${API_URL}/api/carrito`, {
         method: 'POST',
@@ -144,7 +155,7 @@ const Recomendaciones = (props: Props) => {
       <div className="grid sm:grid-cols-3 gap-6">
         {sugerencias.map(s => (
           <div key={s.id} className="group bg-white border border-gray-100 rounded-2xl shadow-lg overflow-hidden hover:shadow-xl hover:-translate-y-1 transition-all">
-            <Link to={`/cliente/producto/${s.id}`} className="block aspect-video overflow-hidden">
+            <Link to={rutaProducto(s.id)} className="block aspect-video overflow-hidden">
               <img src={s.imagen_url || IMG_FALLBACK} alt={s.nombre} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
                 onError={(e) => { (e.target as HTMLImageElement).src = IMG_FALLBACK; }} />
             </Link>
