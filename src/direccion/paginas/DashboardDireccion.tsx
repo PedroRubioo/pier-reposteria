@@ -6,8 +6,10 @@ import VincularAlexa from '../../components/VincularAlexa';
 import {
   DollarSign, ShoppingCart, Users, Star, ArrowUpRight, ArrowDownRight,
   ArrowRight, Crown, Shield, Settings, Plug, BarChart3, Gift, Database, Lock,
-  AlertTriangle, Clock, Loader2
+  AlertTriangle, Clock
 } from 'lucide-react';
+import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip } from 'recharts';
+import { paletaGraficas } from '../../utils/paletaGraficas';
 
 type Periodo = 'mes' | 'trimestre' | 'anual';
 
@@ -257,8 +259,7 @@ const DashboardDireccion: React.FC = () => {
   };
 
   // --- Grafica ---
-  const grafica = buildGraficaData(allPedidos, periodo);
-  const maxIng = Math.max(...grafica.map(g => g.ingresos), 1);
+  const grafica = buildGraficaData(allPedidos, periodo).map(g => ({ ...g, ingresos: Math.round(g.ingresos) }));
 
   // --- Proyeccion ---
   const dayOfYear = Math.floor((new Date().getTime() - new Date(new Date().getFullYear(), 0, 1).getTime()) / 86400000) + 1;
@@ -321,20 +322,25 @@ const DashboardDireccion: React.FC = () => {
   // --- Loading state ---
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-[60vh]">
-        <div className="flex flex-col items-center gap-3">
-          <Loader2 size={40} className="animate-spin text-purple-600" />
-          <p className="text-gray-500 text-sm">Cargando dashboard ejecutivo...</p>
+      <div className="space-y-6">
+        <div className="h-24 esqueleto" />
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="h-32 esqueleto" /><div className="h-32 esqueleto" /><div className="h-32 esqueleto" /><div className="h-32 esqueleto" />
+        </div>
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="h-80 esqueleto lg:col-span-2" /><div className="h-80 esqueleto" />
         </div>
       </div>
     );
   }
 
+  const paleta = paletaGraficas();
+
   return (
     <div className="space-y-6">
       {/* Bienvenida */}
-      <div className="bg-gradient-to-r from-[#2d1b4e] to-[#5a3d7a] rounded-2xl p-6 text-white">
-        <div className="flex items-center justify-between">
+      <div className="bg-gradient-to-r from-[#2d1b4e] to-[#5a3d7a] rounded-2xl p-6 text-white anim-aparicion">
+        <div className="flex items-center justify-between flex-wrap gap-3">
           <div className="flex items-center gap-3">
             <Crown size={28} className="text-purple-300" />
             <div>
@@ -345,7 +351,7 @@ const DashboardDireccion: React.FC = () => {
           <div className="flex items-center gap-1 bg-white/10 rounded-xl p-1">
             {(['mes', 'trimestre', 'anual'] as const).map(p => (
               <button key={p} onClick={() => setPeriodo(p)}
-                className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${periodo === p ? 'bg-white text-[#2d1b4e]' : 'text-white/70 hover:text-white'}`}>
+                className={`px-4 py-2 rounded-lg text-sm font-medium transition-all presionable ${periodo === p ? 'bg-white text-[#2d1b4e]' : 'text-white/70 hover:text-white'}`}>
                 {p === 'mes' ? 'Mes' : p === 'trimestre' ? 'Trim' : 'Año'}
               </button>
             ))}
@@ -357,14 +363,14 @@ const DashboardDireccion: React.FC = () => {
       <VincularAlexa />
 
       {/* KPIs */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 lista-escalonada">
         {[
           { icon: DollarSign, label: 'Ingresos netos', val: `$${kpis.ingresos.toLocaleString('es-MX', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`, cambio: kpis.cambio, bg: 'bg-green-50', color: 'text-green-600' },
           { icon: ShoppingCart, label: 'Pedidos totales', val: String(kpis.pedidos), cambio: kpis.pedCambio, bg: 'bg-blue-50', color: 'text-blue-600' },
           { icon: Users, label: 'Clientes totales', val: String(kpis.clientesTotal), cambio: kpis.cliCambio, bg: 'bg-purple-50', color: 'text-purple-600' },
           { icon: Star, label: 'Rating global', val: String(kpis.rating), cambio: kpis.ratCambio, bg: 'bg-pier-dorado/10', color: 'text-pier-dorado' },
         ].map((k, i) => (
-          <div key={i} className="bg-white rounded-xl p-5 border border-gray-100 shadow-sm">
+          <div key={i} className="tarjeta-admin tarjeta-admin-hover p-5">
             <div className="flex items-center justify-between mb-3">
               <div className={`w-10 h-10 ${k.bg} rounded-lg flex items-center justify-center`}><k.icon size={20} className={k.color} /></div>
               {k.cambio !== 0 ? (
@@ -397,18 +403,22 @@ const DashboardDireccion: React.FC = () => {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Grafica ingresos */}
         <div className="lg:col-span-2 bg-white rounded-xl p-6 border border-gray-100 shadow-sm">
-          <h3 className="text-lg font-bold text-gray-800 mb-4">Ingresos netos</h3>
-          <div className="flex items-end gap-3" style={{ height: '200px' }}>
-            {grafica.map((g, i) => (
-              <div key={i} className="flex-1 flex flex-col items-center gap-2">
-                <p className="text-xs font-bold text-gray-800">{g.ingresos >= 1000 ? `$${(g.ingresos / 1000).toFixed(0)}k` : `$${g.ingresos}`}</p>
-                <div className="w-full rounded-t-lg relative" style={{ height: '160px' }}>
-                  <div className="absolute bottom-0 w-full bg-gradient-to-t from-[#2d1b4e] to-[#7c5caa] rounded-t-lg transition-all duration-700" style={{ height: `${(g.ingresos / maxIng) * 160}px` }} />
-                </div>
-                <p className="text-xs text-gray-500 font-medium">{g.label}</p>
-              </div>
-            ))}
-          </div>
+          <h3 className="text-lg font-bold text-gray-800">Ingresos netos</h3>
+          <p className="text-xs text-gray-500 mb-4">Ingresos del período agrupados {periodo === 'mes' ? 'por semana' : 'por mes'}</p>
+          <ResponsiveContainer width="100%" height={220}>
+            <BarChart data={grafica} margin={{ top: 4, right: 8, left: -8, bottom: 0 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke={paleta.rejilla} vertical={false} />
+              <XAxis dataKey="label" tick={{ fill: paleta.textoSuave, fontSize: 12 }} axisLine={false} tickLine={false} />
+              <YAxis tick={{ fill: paleta.textoSuave, fontSize: 12 }} axisLine={false} tickLine={false}
+                tickFormatter={(v: number) => (v >= 1000 ? `$${Math.round(v / 1000)}k` : `$${v}`)} />
+              <Tooltip
+                formatter={(v) => [`$${Number(v ?? 0).toLocaleString('es-MX')}`, 'Ingresos']}
+                contentStyle={{ borderRadius: 12, border: '1px solid #f3f4f6', fontSize: 13 }}
+                cursor={{ fill: paleta.arena }}
+              />
+              <Bar dataKey="ingresos" fill={paleta.verde} radius={[4, 4, 0, 0]} maxBarSize={46} />
+            </BarChart>
+          </ResponsiveContainer>
           {/* Proyeccion */}
           <div className="mt-4 pt-4 border-t border-gray-100">
             <div className="flex items-center justify-between mb-2">
@@ -474,7 +484,7 @@ const DashboardDireccion: React.FC = () => {
       {/* Accesos rapidos */}
       <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
         <h3 className="font-bold text-gray-800 mb-4">Accesos rápidos</h3>
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3 lista-escalonada">
           {[
             { to: '/direccion/usuarios', icon: Users, label: 'Usuarios', color: 'bg-blue-50 text-blue-600' },
             { to: '/direccion/configuracion', icon: Settings, label: 'Config', color: 'bg-gray-100 text-gray-600' },
@@ -485,7 +495,7 @@ const DashboardDireccion: React.FC = () => {
             { to: '/direccion/reportes', icon: Shield, label: 'Auditoría', color: 'bg-red-50 text-red-600' },
           ].map((item, i) => (
             <Link key={i} to={item.to}
-              className="flex flex-col items-center gap-2 p-4 rounded-xl border border-gray-100 hover:border-purple-200 hover:shadow-md transition-all group">
+              className="flex flex-col items-center gap-2 p-4 rounded-xl border border-gray-100 hover:border-purple-200 hover:shadow-md hover:-translate-y-0.5 transition-all group presionable">
               <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${item.color.split(' ')[0]}`}><item.icon size={20} className={item.color.split(' ')[1]} /></div>
               <p className="text-xs font-medium text-gray-600 group-hover:text-purple-600">{item.label}</p>
             </Link>

@@ -7,8 +7,10 @@ import {
   DollarSign, ShoppingCart, Users,
   Clock, AlertTriangle, ArrowRight, ArrowUpRight, ArrowDownRight,
   BarChart3, Eye,
-  Zap, Target, UserPlus, Loader2
+  Zap, Target, UserPlus
 } from 'lucide-react';
+import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip } from 'recharts';
+import { paletaGraficas, conAlfa } from '../../utils/paletaGraficas';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
@@ -171,22 +173,29 @@ const DashboardGerencia: React.FC = () => {
     };
   }, [pedidos, periodo]);
 
-  const maxVenta = datos.ventasGrafica.length > 0 ? Math.max(...datos.ventasGrafica.map(d => d.actual)) : 1;
   const metaPorcentaje = datos.meta.objetivo > 0 ? Math.round((datos.meta.actual / datos.meta.objetivo) * 100) : 0;
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-[60vh]">
-        <Loader2 className="w-8 h-8 animate-spin text-[#1a2744] mx-auto" />
+      <div className="space-y-6">
+        <div className="h-24 esqueleto" />
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="h-32 esqueleto" /><div className="h-32 esqueleto" /><div className="h-32 esqueleto" /><div className="h-32 esqueleto" />
+        </div>
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="h-80 esqueleto lg:col-span-2" /><div className="h-80 esqueleto" />
+        </div>
       </div>
     );
   }
 
+  const paleta = paletaGraficas();
+
   return (
     <div className="space-y-6">
       {/* Bienvenida */}
-      <div className="bg-gradient-to-r from-[#1a2744] to-[#2a4060] rounded-2xl p-6 text-white">
-        <div className="flex items-center justify-between">
+      <div className="bg-gradient-to-r from-[#1a2744] to-[#2a4060] rounded-2xl p-6 text-white anim-aparicion">
+        <div className="flex items-center justify-between flex-wrap gap-3">
           <div>
             <h2 className="text-2xl font-bold mb-1">Buen día, {user?.nombre?.split(' ')[0] || 'Gerente'}</h2>
             <p className="text-white/70 text-sm">Resumen ejecutivo · {periodo === 'hoy' ? 'Hoy' : periodo === 'semana' ? 'Esta semana' : 'Este mes'}</p>
@@ -194,7 +203,7 @@ const DashboardGerencia: React.FC = () => {
           <div className="flex items-center gap-1 bg-white/10 rounded-xl p-1">
             {(['hoy', 'semana', 'mes'] as const).map(p => (
               <button key={p} onClick={() => setPeriodo(p)}
-                className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${periodo === p ? 'bg-white text-[#1a2744]' : 'text-white/70 hover:text-white'}`}>
+                className={`px-4 py-2 rounded-lg text-sm font-medium transition-all presionable ${periodo === p ? 'bg-white text-[#1a2744]' : 'text-white/70 hover:text-white'}`}>
                 {p === 'hoy' ? 'Hoy' : p === 'semana' ? 'Semana' : 'Mes'}
               </button>
             ))}
@@ -206,14 +215,14 @@ const DashboardGerencia: React.FC = () => {
       <VincularAlexa />
 
       {/* KPIs */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 lista-escalonada">
         {[
           { icon: DollarSign, label: 'Ventas', valor: `$${datos.kpis.ventas.toLocaleString('es-MX', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`, cambio: datos.kpis.ventasCambio, bg: 'bg-green-50', color: 'text-green-600' },
           { icon: ShoppingCart, label: 'Pedidos', valor: datos.kpis.pedidos, cambio: datos.kpis.pedidosCambio, bg: 'bg-blue-50', color: 'text-blue-600' },
           { icon: Target, label: 'Ticket promedio', valor: `$${datos.kpis.ticket}`, cambio: datos.kpis.ticketCambio, bg: 'bg-purple-50', color: 'text-purple-600' },
           { icon: UserPlus, label: 'Clientes', valor: datos.kpis.clientesNuevos, cambio: datos.kpis.clientesCambio, bg: 'bg-pier-dorado/10', color: 'text-pier-dorado' },
         ].map((kpi, i) => (
-          <div key={i} className="bg-white rounded-xl p-5 border border-gray-100 shadow-sm">
+          <div key={i} className="tarjeta-admin tarjeta-admin-hover p-5">
             <div className="flex items-center justify-between mb-3">
               <div className={`w-10 h-10 ${kpi.bg} rounded-lg flex items-center justify-center`}><kpi.icon size={20} className={kpi.color} /></div>
               <div className={`flex items-center gap-1 text-xs font-semibold ${kpi.cambio >= 0 ? 'text-green-600' : 'text-red-600'}`}>
@@ -228,7 +237,7 @@ const DashboardGerencia: React.FC = () => {
 
       {/* Alertas */}
       {alertas.length > 0 && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 lista-escalonada">
           {alertas.map((a, i) => (
             <Link key={i} to={a.link}
               className={`flex items-center gap-3 p-3 rounded-xl border transition-colors ${
@@ -250,17 +259,26 @@ const DashboardGerencia: React.FC = () => {
           {datos.ventasGrafica.length === 0 ? (
             <div className="h-48 flex items-center justify-center"><p className="text-sm text-gray-400">Sin datos para este período</p></div>
           ) : (
-            <div className="flex items-end gap-2 h-48">
-              {datos.ventasGrafica.map((d, i) => (
-                <div key={i} className="flex-1 flex flex-col items-center gap-1">
-                  <p className="text-[10px] font-bold text-gray-700">{d.actual >= 1000 ? `$${(d.actual / 1000).toFixed(1)}k` : `$${Math.round(d.actual)}`}</p>
-                  <div className="w-full rounded-t relative" style={{ height: '160px' }}>
-                    <div className="absolute bottom-0 w-full bg-gradient-to-t from-blue-600 to-blue-400 rounded-t transition-all duration-500" style={{ height: `${(d.actual / maxVenta) * 160}px` }} />
-                  </div>
-                  <p className="text-[10px] text-gray-500 font-medium">{d.label}</p>
-                </div>
-              ))}
-            </div>
+            <ResponsiveContainer width="100%" height={220}>
+              <AreaChart data={datos.ventasGrafica} margin={{ top: 4, right: 8, left: -8, bottom: 0 }}>
+                <defs>
+                  <linearGradient id="relleno-ventas" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor={conAlfa(paleta.verde, 0.35)} />
+                    <stop offset="100%" stopColor={conAlfa(paleta.verde, 0.02)} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke={paleta.rejilla} vertical={false} />
+                <XAxis dataKey="label" tick={{ fill: paleta.textoSuave, fontSize: 12 }} axisLine={false} tickLine={false} />
+                <YAxis tick={{ fill: paleta.textoSuave, fontSize: 12 }} axisLine={false} tickLine={false}
+                  tickFormatter={(v: number) => (v >= 1000 ? `$${Math.round(v / 1000)}k` : `$${v}`)} />
+                <Tooltip
+                  formatter={(v) => [`$${Math.round(Number(v ?? 0)).toLocaleString('es-MX')}`, 'Ventas']}
+                  contentStyle={{ borderRadius: 12, border: '1px solid #f3f4f6', fontSize: 13 }}
+                />
+                <Area type="monotone" dataKey="actual" stroke={paleta.verde} strokeWidth={2}
+                  fill="url(#relleno-ventas)" dot={{ r: 3, fill: paleta.verde, strokeWidth: 0 }} activeDot={{ r: 5 }} />
+              </AreaChart>
+            </ResponsiveContainer>
           )}
           {/* Meta */}
           <div className="mt-4 pt-4 border-t border-gray-100">
@@ -359,7 +377,7 @@ const DashboardGerencia: React.FC = () => {
       {/* Accesos rápidos */}
       <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
         <h3 className="font-bold text-gray-800 mb-4">Accesos rápidos</h3>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 lista-escalonada">
           {[
             { to: '/gerencia/usuarios', icon: Users, label: 'Usuarios', color: 'bg-blue-50 text-blue-600' },
             { to: '/gerencia/supervision', icon: Eye, label: 'Supervisión', color: 'bg-purple-50 text-purple-600' },
@@ -367,7 +385,7 @@ const DashboardGerencia: React.FC = () => {
             { to: '/gerencia/supervision', icon: AlertTriangle, label: 'Alertas', color: 'bg-red-50 text-red-600' },
           ].map((item, i) => (
             <Link key={i} to={item.to}
-              className="flex flex-col items-center gap-2 p-4 rounded-xl border border-gray-100 hover:border-blue-200 hover:shadow-md transition-all group">
+              className="flex flex-col items-center gap-2 p-4 rounded-xl border border-gray-100 hover:border-blue-200 hover:shadow-md hover:-translate-y-0.5 transition-all group presionable">
               <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${item.color.split(' ')[0]}`}><item.icon size={20} className={item.color.split(' ')[1]} /></div>
               <p className="text-xs font-medium text-gray-600 group-hover:text-blue-600">{item.label}</p>
             </Link>

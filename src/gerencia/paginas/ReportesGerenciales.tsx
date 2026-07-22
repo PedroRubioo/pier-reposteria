@@ -1,9 +1,12 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   DollarSign, ShoppingCart, Users, Download, Target,
-  ArrowUpRight, ArrowDownRight, Package, Award, Timer, Loader2
+  ArrowUpRight, ArrowDownRight, Package, Award, Timer, BarChart3
 } from 'lucide-react';
+import { ResponsiveContainer, BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip } from 'recharts';
 import { useAutoRefresh } from '../../hooks/useAutoRefresh';
+import { paletaGraficas } from '../../utils/paletaGraficas';
+import EncabezadoPagina from '../../components/admin/EncabezadoPagina';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
@@ -125,8 +128,6 @@ const ReportesGerenciales: React.FC = () => {
     };
   }, [pedidos, periodo]);
 
-  const maxV = d.grafica.length > 0 ? Math.max(...d.grafica.map(g => g.ventas)) : 1;
-
   const exportarCSV = useCallback(() => {
     const filas = [
       ['Reporte Gerencial - Pier Repostería'], [`Período: ${periodo}`], [''],
@@ -146,43 +147,52 @@ const ReportesGerenciales: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-[60vh]">
-        <Loader2 className="w-8 h-8 animate-spin text-[#1a2744] mx-auto" />
+      <div className="space-y-6">
+        <div className="h-16 esqueleto" />
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="h-32 esqueleto" /><div className="h-32 esqueleto" /><div className="h-32 esqueleto" /><div className="h-32 esqueleto" />
+        </div>
+        <div className="h-72 esqueleto" />
       </div>
     );
   }
 
+  const paleta = paletaGraficas();
+  const estiloTooltip = { borderRadius: 12, border: '1px solid #f3f4f6', fontSize: 13 };
+
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h2 className="text-2xl font-bold text-gray-800">Reportes Gerenciales</h2>
-          <p className="text-sm text-gray-500 mt-1">Análisis detallado del negocio</p>
-        </div>
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-1 bg-white border border-gray-200 rounded-xl p-1">
-            {(['semana', 'mes', 'trimestre'] as const).map(p => (
-              <button key={p} onClick={() => setPeriodo(p)}
-                className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${periodo === p ? 'bg-[#1a2744] text-white' : 'text-gray-600 hover:bg-gray-100'}`}>
-                {p === 'semana' ? 'Semana' : p === 'mes' ? 'Mes' : 'Trimestre'}
-              </button>
-            ))}
-          </div>
-          <button onClick={exportarCSV} className="flex items-center gap-2 px-4 py-2.5 bg-white border border-gray-200 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-50">
-            <Download size={16} /> CSV
-          </button>
-        </div>
-      </div>
+      <EncabezadoPagina
+        titulo="Reportes Gerenciales"
+        subtitulo="Análisis detallado del negocio"
+        icono={BarChart3}
+        acento="bg-[#1a2744]/10 text-[#1a2744]"
+        acciones={
+          <>
+            <div className="flex items-center gap-1 bg-white border border-gray-200 rounded-xl p-1">
+              {(['semana', 'mes', 'trimestre'] as const).map(p => (
+                <button key={p} onClick={() => setPeriodo(p)}
+                  className={`px-4 py-2 rounded-lg text-sm font-medium transition-all presionable ${periodo === p ? 'bg-[#1a2744] text-white' : 'text-gray-600 hover:bg-gray-100'}`}>
+                  {p === 'semana' ? 'Semana' : p === 'mes' ? 'Mes' : 'Trimestre'}
+                </button>
+              ))}
+            </div>
+            <button onClick={exportarCSV} className="flex items-center gap-2 px-4 py-2.5 bg-white border border-gray-200 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-50 presionable">
+              <Download size={16} /> CSV
+            </button>
+          </>
+        }
+      />
 
       {/* KPIs */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 lista-escalonada">
         {[
           { icon: DollarSign, label: 'Ventas', val: `$${d.kpis.ventas.toLocaleString('es-MX', { maximumFractionDigits: 0 })}`, cambio: d.kpis.cambio, bg: 'bg-green-50', color: 'text-green-600' },
           { icon: ShoppingCart, label: 'Pedidos', val: d.kpis.pedidos, cambio: d.kpis.pedCambio, bg: 'bg-blue-50', color: 'text-blue-600' },
           { icon: Target, label: 'Ticket promedio', val: `$${d.kpis.ticket}`, cambio: d.kpis.tickCambio, bg: 'bg-purple-50', color: 'text-purple-600' },
           { icon: Users, label: 'Clientes', val: d.kpis.clientes, cambio: d.kpis.cliCambio, bg: 'bg-pier-dorado/10', color: 'text-pier-dorado' },
         ].map((k, i) => (
-          <div key={i} className="bg-white rounded-xl p-5 border border-gray-100 shadow-sm">
+          <div key={i} className="tarjeta-admin tarjeta-admin-hover p-5">
             <div className="flex items-center justify-between mb-3">
               <div className={`w-10 h-10 ${k.bg} rounded-lg flex items-center justify-center`}><k.icon size={20} className={k.color} /></div>
               <span className={`flex items-center gap-1 text-xs font-semibold ${k.cambio >= 0 ? 'text-green-600' : 'text-red-600'}`}>
@@ -195,30 +205,55 @@ const ReportesGerenciales: React.FC = () => {
         ))}
       </div>
 
-      {/* Gráfica */}
-      <div className="bg-white rounded-xl p-6 border border-gray-100 shadow-sm">
-        <h3 className="text-lg font-bold text-gray-800 mb-4">Ventas por {periodo === 'semana' ? 'día' : periodo === 'mes' ? 'semana' : 'mes'}</h3>
-        {d.grafica.length === 0 ? (
-          <div className="h-48 flex items-center justify-center"><p className="text-sm text-gray-400">Sin datos para este período</p></div>
-        ) : (
-          <div className="flex items-end gap-3 h-48">
-            {d.grafica.map((g, i) => (
-              <div key={i} className="flex-1 flex flex-col items-center gap-2">
-                <p className="text-xs font-bold text-gray-800">{g.ventas >= 1000 ? `$${(g.ventas / 1000).toFixed(1)}k` : `$${Math.round(g.ventas)}`}</p>
-                <div className="w-full bg-gray-100 rounded-t-lg relative" style={{ height: '140px' }}>
-                  <div className="absolute bottom-0 w-full bg-gradient-to-t from-[#1a2744] to-[#2a4060] rounded-t-lg transition-all duration-700" style={{ height: `${(g.ventas / maxV) * 100}%` }} />
-                </div>
-                <p className="text-xs text-gray-500 font-medium">{g.label}</p>
-                <p className="text-[10px] text-gray-400">{g.pedidos} ped.</p>
-              </div>
-            ))}
-          </div>
-        )}
+      {/* Gráficas del período (datos reales del sistema) */}
+      <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
+        <div className="tarjeta-admin p-6 lg:col-span-3 anim-aparicion">
+          <h3 className="text-lg font-bold text-gray-800">Ventas por {periodo === 'semana' ? 'día' : periodo === 'mes' ? 'semana' : 'mes'}</h3>
+          <p className="text-xs text-gray-500 mb-4">Pedidos no cancelados del período seleccionado</p>
+          {d.grafica.length === 0 ? (
+            <div className="h-56 flex items-center justify-center"><p className="text-sm text-gray-400">Sin datos para este período</p></div>
+          ) : (
+            <ResponsiveContainer width="100%" height={240}>
+              <BarChart data={d.grafica} margin={{ top: 4, right: 8, left: -8, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke={paleta.rejilla} vertical={false} />
+                <XAxis dataKey="label" tick={{ fill: paleta.textoSuave, fontSize: 12 }} axisLine={false} tickLine={false} />
+                <YAxis tick={{ fill: paleta.textoSuave, fontSize: 12 }} axisLine={false} tickLine={false}
+                  tickFormatter={(v: number) => (v >= 1000 ? `$${Math.round(v / 1000)}k` : `$${v}`)} />
+                <Tooltip
+                  formatter={(v) => [`$${Math.round(Number(v ?? 0)).toLocaleString('es-MX')}`, 'Ventas']}
+                  contentStyle={estiloTooltip} cursor={{ fill: paleta.arena }}
+                />
+                <Bar dataKey="ventas" fill={paleta.verde} radius={[4, 4, 0, 0]} maxBarSize={46} />
+              </BarChart>
+            </ResponsiveContainer>
+          )}
+        </div>
+        <div className="tarjeta-admin p-6 lg:col-span-2 anim-aparicion">
+          <h3 className="text-lg font-bold text-gray-800">Pedidos por {periodo === 'semana' ? 'día' : periodo === 'mes' ? 'semana' : 'mes'}</h3>
+          <p className="text-xs text-gray-500 mb-4">Cantidad de pedidos del período</p>
+          {d.grafica.length === 0 ? (
+            <div className="h-56 flex items-center justify-center"><p className="text-sm text-gray-400">Sin datos para este período</p></div>
+          ) : (
+            <ResponsiveContainer width="100%" height={240}>
+              <LineChart data={d.grafica} margin={{ top: 8, right: 12, left: -20, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke={paleta.rejilla} vertical={false} />
+                <XAxis dataKey="label" tick={{ fill: paleta.textoSuave, fontSize: 12 }} axisLine={false} tickLine={false} />
+                <YAxis allowDecimals={false} tick={{ fill: paleta.textoSuave, fontSize: 12 }} axisLine={false} tickLine={false} />
+                <Tooltip
+                  formatter={(v) => [Number(v ?? 0), 'Pedidos']}
+                  contentStyle={estiloTooltip}
+                />
+                <Line type="monotone" dataKey="pedidos" stroke={paleta.verde} strokeWidth={2}
+                  dot={{ r: 4, fill: paleta.verde, strokeWidth: 0 }} activeDot={{ r: 6 }} />
+              </LineChart>
+            </ResponsiveContainer>
+          )}
+        </div>
       </div>
 
       {/* Clientes + Operaciones */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-white rounded-xl p-5 border border-gray-100 shadow-sm">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lista-escalonada">
+        <div className="tarjeta-admin tarjeta-admin-hover p-5">
           <h3 className="font-bold text-gray-800 mb-4">Clientes</h3>
           <div className="grid grid-cols-2 gap-3">
             {[
@@ -232,7 +267,7 @@ const ReportesGerenciales: React.FC = () => {
           </div>
         </div>
 
-        <div className="bg-white rounded-xl p-5 border border-gray-100 shadow-sm">
+        <div className="tarjeta-admin tarjeta-admin-hover p-5">
           <h3 className="font-bold text-gray-800 mb-4">Operaciones</h3>
           <div className="space-y-3">
             {[

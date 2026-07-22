@@ -6,8 +6,10 @@ import VincularAlexa from '../../components/VincularAlexa';
 import {
   Package, ClipboardList, Clock, Check, TrendingUp, Star,
   RotateCcw, MessageSquareWarning, ArrowRight, DollarSign,
-  Tags, Megaphone, Zap, Leaf, Sparkles, Gift, Timer, Loader2
+  Tags, Megaphone, Zap, Leaf, Sparkles, Gift, Timer, Croissant
 } from 'lucide-react';
+import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip } from 'recharts';
+import { paletaGraficas } from '../../utils/paletaGraficas';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
@@ -35,6 +37,11 @@ interface Promocion {
   nombre_temporada: string | null;
   titulo_banner: string | null;
   codigo_descuento: string | null;
+}
+
+interface PuntoVentas {
+  dia: string;
+  ventas: number;
 }
 
 interface Estadisticas {
@@ -94,6 +101,7 @@ export default function DashboardEmpleado() {
   });
   const [promos, setPromos] = useState<Promocion[]>([]);
   const [recientes, setRecientes] = useState<Pedido[]>([]);
+  const [serieVentas, setSerieVentas] = useState<PuntoVentas[]>([]);
 
   const cargarDatos = useCallback(async (silencioso = false) => {
     try {
@@ -133,6 +141,21 @@ export default function DashboardEmpleado() {
       });
       setPromos(promociones.slice(0, 4));
       setRecientes(pedidos.slice(0, 4));
+
+      // Serie real de los últimos 7 días (mismos pedidos ya obtenidos)
+      const dias: PuntoVentas[] = [];
+      for (let i = 6; i >= 0; i--) {
+        const inicio = new Date();
+        inicio.setDate(inicio.getDate() - i);
+        inicio.setHours(0, 0, 0, 0);
+        const fin = new Date(inicio);
+        fin.setDate(inicio.getDate() + 1);
+        const ventasDia = pedidos
+          .filter(p => { const c = new Date(p.created_at); return c >= inicio && c < fin && p.estado !== 'cancelado'; })
+          .reduce((s, p) => s + parseFloat(p.total), 0);
+        dias.push({ dia: inicio.toLocaleDateString('es-MX', { weekday: 'short' }), ventas: Math.round(ventasDia) });
+      }
+      setSerieVentas(dias);
     } catch (error) {
       console.error('Error cargando dashboard:', error);
     } finally {
@@ -147,11 +170,18 @@ export default function DashboardEmpleado() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-[60vh]">
-        <Loader2 className="w-8 h-8 animate-spin text-pier-verde mx-auto" />
+      <div className="space-y-6">
+        <div className="h-24 esqueleto" />
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="h-28 esqueleto" /><div className="h-28 esqueleto" /><div className="h-28 esqueleto" /><div className="h-28 esqueleto" />
+        </div>
+        <div className="h-72 esqueleto" />
+        <div className="h-40 esqueleto" />
       </div>
     );
   }
+
+  const paleta = paletaGraficas();
 
   const getPromoDetail = (promo: Promocion) => {
     if (promo.descuento_porcentaje) return `${promo.descuento_porcentaje}% OFF`;
@@ -172,7 +202,8 @@ export default function DashboardEmpleado() {
   return (
     <div className="space-y-6">
       {/* Bienvenida */}
-      <div className="bg-gradient-to-r from-pier-verde to-pier-verde-oscuro rounded-2xl p-6 text-white">
+      <div className="relative overflow-hidden bg-gradient-to-r from-pier-verde to-pier-verde-oscuro rounded-2xl p-6 text-white anim-aparicion">
+        <Croissant size={120} className="absolute -right-4 -bottom-8 text-white/10 rotate-12 pointer-events-none" />
         <h2 className="text-2xl font-bold mb-1">
           Buen día, {user?.nombre?.split(' ')[0] || 'Empleado'}
         </h2>
@@ -182,7 +213,7 @@ export default function DashboardEmpleado() {
       </div>
 
       {/* KPIs principales */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 lista-escalonada">
         <Link to="/empleado/pedidos" className="bg-white rounded-xl p-4 border border-gray-100 shadow-sm hover:shadow-md hover:border-pier-verde/30 transition-all group">
           <div className="flex items-center justify-between mb-3">
             <div className="w-10 h-10 bg-yellow-50 rounded-lg flex items-center justify-center"><Clock size={20} className="text-yellow-600" /></div>
@@ -217,12 +248,34 @@ export default function DashboardEmpleado() {
         </div>
       </div>
 
+      {/* Ventas reales de los últimos 7 días */}
+      <div className="tarjeta-admin p-5 anim-aparicion">
+        <div className="flex items-center justify-between flex-wrap gap-2 mb-1">
+          <h3 className="font-bold text-gray-800">Ventas de los últimos 7 días</h3>
+          <span className="text-xs text-gray-400">Pedidos no cancelados registrados</span>
+        </div>
+        <p className="text-xs text-gray-500 mb-4">Esta semana llevas ${stats.ventasSemana.toLocaleString('es-MX', { maximumFractionDigits: 0 })} en ventas.</p>
+        <ResponsiveContainer width="100%" height={240}>
+          <BarChart data={serieVentas} margin={{ top: 4, right: 8, left: -12, bottom: 0 }}>
+            <CartesianGrid strokeDasharray="3 3" stroke={paleta.rejilla} vertical={false} />
+            <XAxis dataKey="dia" tick={{ fill: paleta.textoSuave, fontSize: 12 }} axisLine={false} tickLine={false} />
+            <YAxis tick={{ fill: paleta.textoSuave, fontSize: 12 }} axisLine={false} tickLine={false} />
+            <Tooltip
+              formatter={(v) => [`$${Number(v ?? 0).toLocaleString('es-MX')}`, 'Ventas']}
+              contentStyle={{ borderRadius: 12, border: '1px solid #f3f4f6', fontSize: 13 }}
+              cursor={{ fill: paleta.arena }}
+            />
+            <Bar dataKey="ventas" fill={paleta.verde} radius={[4, 4, 0, 0]} maxBarSize={42} />
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+
       {/* Vincular con Alexa: mismo inicio de sesión que el cliente */}
       <VincularAlexa />
 
       {/* Alertas rápidas */}
       {(stats.reembolsosPendientes > 0 || stats.quejasPendientes > 0 || stats.resenasPendientes > 0) && (
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 lista-escalonada">
           {stats.reembolsosPendientes > 0 && (
             <Link to="/empleado/reembolsos" className="flex items-center gap-3 bg-amber-50 border border-amber-100 rounded-xl p-3 hover:bg-amber-100 transition-colors">
               <RotateCcw size={18} className="text-amber-600" />
@@ -326,7 +379,7 @@ export default function DashboardEmpleado() {
       {/* Accesos rápidos */}
       <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
         <h3 className="font-bold text-gray-800 mb-4">Accesos rápidos</h3>
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3 lista-escalonada">
           {[
             { to: '/empleado/categorias', icon: Tags, label: 'Categorías', color: 'bg-pier-verde/10 text-pier-verde' },
             { to: '/empleado/productos', icon: Package, label: 'Productos', color: 'bg-blue-50 text-blue-600' },
@@ -336,7 +389,7 @@ export default function DashboardEmpleado() {
             { to: '/empleado/reportes', icon: TrendingUp, label: 'Reportes', color: 'bg-purple-50 text-purple-600' },
           ].map((item, i) => (
             <Link key={i} to={item.to}
-              className="flex flex-col items-center gap-2 p-4 rounded-xl border border-gray-100 hover:border-pier-verde/30 hover:shadow-md transition-all group">
+              className="flex flex-col items-center gap-2 p-4 rounded-xl border border-gray-100 hover:border-pier-verde/30 hover:shadow-md hover:-translate-y-0.5 transition-all group presionable">
               <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${item.color.split(' ')[0]}`}>
                 <item.icon size={20} className={item.color.split(' ')[1]} />
               </div>
