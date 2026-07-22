@@ -202,5 +202,117 @@ html.tema-cambiando *::after {
   animation: fifth 35s linear infinite;
 }
 
-/* Agregar al final de src/index.css */
+/* ══════════════════════════════════════════════════════════════════
+   Kit de animaciones e interacciones (moderno-artesanal, tema pier)
+   ══════════════════════════════════════════════════════════════════ */
+
+/* Aparición de secciones y tarjetas (fade + subida corta) */
+@keyframes aparicion {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.anim-aparicion {
+  animation: aparicion 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Listas y grids escalonados: cada hijo entra 45ms después del anterior */
+.lista-escalonada > * {
+  animation: aparicion 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.lista-escalonada > *:nth-child(1) { animation-delay: 0ms; }
+.lista-escalonada > *:nth-child(2) { animation-delay: 45ms; }
+.lista-escalonada > *:nth-child(3) { animation-delay: 90ms; }
+.lista-escalonada > *:nth-child(4) { animation-delay: 135ms; }
+.lista-escalonada > *:nth-child(5) { animation-delay: 180ms; }
+.lista-escalonada > *:nth-child(6) { animation-delay: 225ms; }
+.lista-escalonada > *:nth-child(7) { animation-delay: 270ms; }
+.lista-escalonada > *:nth-child(8) { animation-delay: 315ms; }
+.lista-escalonada > *:nth-child(9) { animation-delay: 360ms; }
+.lista-escalonada > *:nth-child(10) { animation-delay: 405ms; }
+.lista-escalonada > *:nth-child(11) { animation-delay: 450ms; }
+.lista-escalonada > *:nth-child(12) { animation-delay: 495ms; }
+.lista-escalonada > *:nth-child(n + 13) { animation-delay: 520ms; }
+
+/* Entrada de modales (pop suave) y su fondo */
+@keyframes pop-modal {
+  from { opacity: 0; transform: translateY(24px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.anim-pop {
+  animation: pop-modal 0.32s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes velo {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.anim-velo {
+  animation: velo 0.22s ease-out both;
+}
+
+/* Esqueletos de carga con brillo del tema */
+@keyframes brillo-esqueleto {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+.esqueleto {
+  background: linear-gradient(
+    100deg,
+    rgb(var(--pier-arena)) 40%,
+    rgb(var(--pier-arena-oscuro) / 0.6) 50%,
+    rgb(var(--pier-arena)) 60%
+  );
+  background-size: 200% 100%;
+  animation: brillo-esqueleto 1.4s linear infinite;
+  border-radius: 0.75rem;
+}
+
+/* Tarjetas de administración: base y elevación al pasar el cursor */
+.tarjeta-admin {
+  background-color: #ffffff;
+  border-radius: 1rem;
+  border: 1px solid rgb(243 244 246);
+  box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  transition: box-shadow 0.25s ease, transform 0.25s ease, border-color 0.25s ease;
+}
+.tarjeta-admin-hover:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px -8px rgb(0 0 0 / 0.12);
+  border-color: rgb(var(--pier-verde) / 0.25);
+}
+
+/* Sensación táctil en cualquier control presionable */
+.presionable {
+  transition: transform 0.15s ease;
+}
+.presionable:active {
+  transform: scale(0.97);
+}
+
+/* Número que "late" una vez al actualizarse (para stats en vivo) */
+@keyframes latido {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.06); }
+  100% { transform: scale(1); }
+}
+.anim-latido {
+  animation: latido 0.5s ease-out;
+}
+
+/* Accesibilidad: sin animaciones decorativas si el usuario las reduce */
+@media (prefers-reduced-motion: reduce) {
+  .anim-aparicion,
+  .lista-escalonada > *,
+  .anim-pop,
+  .anim-velo,
+  .anim-latido {
+    animation: none !important;
+  }
+  .esqueleto {
+    animation: none !important;
+  }
+  .tarjeta-admin-hover:hover,
+  .presionable:active {
+    transform: none !important;
+  }
+}
 

@@ -1,5 +1,6 @@
 ﻿import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import type { ReactNode } from 'react';
+import { MotionConfig } from 'motion/react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { TemaProvider } from './temas/TemaProvider';
 
@@ -250,7 +251,11 @@ function App() {
     <BrowserRouter>
       <AuthProvider>
         <TemaProvider>
-          <AppRoutes />
+          {/* reducedMotion="user": todas las animaciones de motion respetan
+              la preferencia de accesibilidad del sistema */}
+          <MotionConfig reducedMotion="user">
+            <AppRoutes />
+          </MotionConfig>
         </TemaProvider>
       </AuthProvider>
     </BrowserRouter>

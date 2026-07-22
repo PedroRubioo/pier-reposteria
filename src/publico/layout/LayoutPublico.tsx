@@ -2,6 +2,7 @@
 import EncabezadoPublico from './EncabezadoPublico';
 import PieDePaginaPublico from './PieDePaginaPublico';
 import DecoracionTemporada from '../../temas/DecoracionTemporada';
+import TransicionPagina from '../../components/TransicionPagina';
 
 export default function LayoutPublico() {
   return (
@@ -9,7 +10,9 @@ export default function LayoutPublico() {
       <DecoracionTemporada />
       <EncabezadoPublico />
       <main className="flex-grow">
-        <Outlet />
+        <TransicionPagina>
+          <Outlet />
+        </TransicionPagina>
       </main>
       <PieDePaginaPublico />
     </div>

@@ -3,6 +3,7 @@ import { Outlet } from 'react-router-dom';
 import EncabezadoCliente from './EncabezadoCliente';
 import PieDePaginaCliente from './PieDePaginaCliente';
 import DecoracionTemporada from '../../temas/DecoracionTemporada';
+import TransicionPagina from '../../components/TransicionPagina';
 
 const LayoutCliente: React.FC = () => {
   return (
@@ -10,7 +11,9 @@ const LayoutCliente: React.FC = () => {
       <DecoracionTemporada />
       <EncabezadoCliente />
       <main className="flex-1">
-        <Outlet />
+        <TransicionPagina>
+          <Outlet />
+        </TransicionPagina>
       </main>
       <PieDePaginaCliente />
     </div>

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Outlet } from 'react-router-dom';
 import SidebarGerencia from './SidebarGerencia';
 import EncabezadoGerencia from './EncabezadoGerencia';
+import TransicionPagina from '../../components/TransicionPagina';
 
 const LayoutGerencia: React.FC = () => {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -22,7 +23,9 @@ const LayoutGerencia: React.FC = () => {
       <div className={`transition-all duration-300 ${sidebarCollapsed ? 'ml-[72px]' : 'ml-64'}`}>
         <EncabezadoGerencia />
         <main className="p-6 min-h-[calc(100vh-4rem)]">
-          <Outlet />
+          <TransicionPagina>
+            <Outlet />
+          </TransicionPagina>
         </main>
       </div>
     </div>

@@ -57,9 +57,9 @@ const SidebarAdmin: React.FC<SidebarAdminProps> = ({ subtitle, tagline, taglineI
           const active = isActive(item.path);
           return (
             <Link key={item.path} to={item.path} title={collapsed ? item.name : undefined}
-              className={`group flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-200 relative ${active ? 'bg-white/15 text-white shadow-lg shadow-black/10' : 'text-white/60 hover:text-white hover:bg-white/8'}`}>
+              className={`group flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-200 relative ${active ? 'bg-white/15 text-white shadow-lg shadow-black/10' : 'text-white/60 hover:text-white hover:bg-white/8 hover:translate-x-0.5'} active:scale-[0.98]`}>
               {active && <div className={`absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 ${accent.activeBar} rounded-r-full`} />}
-              <div className={`flex-shrink-0 ${active ? accent.activeIcon : 'text-white/60 group-hover:text-white'}`}><Icon size={20} /></div>
+              <div className={`flex-shrink-0 transition-transform duration-200 group-hover:scale-110 ${active ? accent.activeIcon : 'text-white/60 group-hover:text-white'}`}><Icon size={20} /></div>
               {!collapsed && <span className={`text-sm font-medium truncate ${active ? 'text-white' : ''}`}>{item.name}</span>}
               {item.badge !== undefined && item.badge > 0 && (
                 <span className={`${collapsed ? 'absolute -top-1 -right-1' : 'ml-auto'} bg-red-500 text-white text-[10px] font-bold min-w-[18px] h-[18px] rounded-full flex items-center justify-center px-1`}>{item.badge}</span>
