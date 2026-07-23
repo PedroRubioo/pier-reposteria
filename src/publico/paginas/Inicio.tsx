@@ -599,7 +599,7 @@ const Inicio: React.FC = () => {
   // RENDER
   // ============================================
   return (
-    <div className="relative min-h-screen bg-white overflow-x-hidden">
+    <div className="relative min-h-screen bg-white overflow-x-clip">
       {/* Fondo decorativo */}
       <div className="fixed inset-0 z-0 pointer-events-none">
         <div 
