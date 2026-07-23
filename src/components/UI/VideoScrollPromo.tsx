@@ -1,23 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { Gift } from 'lucide-react';
 
-// Promo "4 rebanadas = caja de regalo" con video controlado por el scroll.
+// Promo "4 rebanadas = caja de regalo": el video avanza con el scroll.
 //
-// Implementado con position: sticky (no con pin de GSAP): el pin usa
-// position: fixed, que se rompe dentro de contenedores con transform
-// (nuestras transiciones de página) y hacía que la siguiente sección se
-// encimara antes de terminar el video. El contenedor mide varios altos de
-// pantalla y el video queda pegado mientras el scroll avanza su tiempo.
-//
-// El video (/videos/promo-caja.mp4) está codificado con TODOS los cuadros
-// como keyframe, por eso el navegador puede saltar a cualquier instante
-// sin trabarse. El fondo degradado copia los colores exactos del video
-// (#FFDDB4 arriba → #F6CB9F abajo) para que no se note dónde termina.
+// La sección usa position: sticky (el pin con position: fixed se rompe
+// dentro de las transiciones de página, que aplican transform). El video
+// está codificado con todos los cuadros como keyframe para que el scrub
+// sea instantáneo, y se presenta como una escena enmarcada sobre el tema
+// del sitio, con la narrativa de la promo y una barra de progreso.
 const VideoScrollPromo = () => {
   const envolturaRef = useRef<HTMLElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
-  const textoInicioRef = useRef<HTMLDivElement>(null);
-  const textoFinalRef = useRef<HTMLDivElement>(null);
+  const etapa1Ref = useRef<HTMLDivElement>(null);
+  const etapa2Ref = useRef<HTMLDivElement>(null);
+  const ctaRef = useRef<HTMLDivElement>(null);
+  const barraRef = useRef<HTMLDivElement>(null);
   const [movimientoReducido, setMovimientoReducido] = useState(false);
 
   useEffect(() => {
@@ -30,7 +28,8 @@ const VideoScrollPromo = () => {
       setMovimientoReducido(true);
       video.loop = true;
       video.play().catch(() => {});
-      if (textoFinalRef.current) textoFinalRef.current.style.opacity = '1';
+      if (etapa2Ref.current) etapa2Ref.current.style.opacity = '1';
+      if (ctaRef.current) { ctaRef.current.style.opacity = '1'; ctaRef.current.style.pointerEvents = 'auto'; }
       return;
     }
 
@@ -43,15 +42,21 @@ const VideoScrollPromo = () => {
       const rect = envoltura.getBoundingClientRect();
       const recorrido = rect.height - window.innerHeight;
       if (recorrido <= 0) return;
-      const progreso = Math.min(1, Math.max(0, -rect.top / recorrido));
+      const p = Math.min(1, Math.max(0, -rect.top / recorrido));
       visible = rect.top < window.innerHeight && rect.bottom > 0;
-      if (video.duration) objetivo = progreso * (video.duration - 0.04);
-      if (textoInicioRef.current) textoInicioRef.current.style.opacity = String(Math.max(0, 1 - progreso * 3.2));
-      if (textoFinalRef.current) textoFinalRef.current.style.opacity = String(Math.min(1, Math.max(0, (progreso - 0.72) / 0.22)));
+      if (video.duration) objetivo = p * (video.duration - 0.04);
+
+      if (etapa1Ref.current) etapa1Ref.current.style.opacity = String(Math.max(0, 1 - p * 3.3));
+      if (etapa2Ref.current) etapa2Ref.current.style.opacity = String(Math.min(1, Math.max(0, (p - 0.42) / 0.2)));
+      if (ctaRef.current) {
+        const oc = Math.min(1, Math.max(0, (p - 0.8) / 0.15));
+        ctaRef.current.style.opacity = String(oc);
+        ctaRef.current.style.pointerEvents = oc > 0.5 ? 'auto' : 'none';
+      }
+      if (barraRef.current) barraRef.current.style.width = `${p * 100}%`;
     };
 
-    // Suavizado: el tiempo real "persigue" al objetivo para que el scrub
-    // no se sienta a saltos
+    // Suavizado: el tiempo real "persigue" al objetivo para un scrub fluido
     const ciclo = () => {
       if (visible && video.duration) {
         actual += (objetivo - actual) * 0.18;
@@ -75,37 +80,58 @@ const VideoScrollPromo = () => {
   return (
     <section
       ref={envolturaRef}
-      className={`relative ${movimientoReducido ? 'h-screen' : 'h-[380vh]'}`}
-      style={{ background: 'linear-gradient(to bottom, #FFDDB4, #F6CB9F)' }}
+      className={`relative bg-pier-arena ${movimientoReducido ? '' : 'h-[350vh]'}`}
     >
-      <div className="sticky top-0 h-screen flex items-center justify-center overflow-hidden">
-        <video
-          ref={videoRef}
-          src="/videos/promo-caja.mp4"
-          muted
-          playsInline
-          preload="auto"
-          className="w-full max-h-[85vh] object-contain"
-        />
+      <div className={`${movimientoReducido ? '' : 'sticky top-0 h-screen'} flex flex-col items-center justify-center gap-5 px-4 py-10 overflow-hidden`}>
+        {/* Resplandor suave del tema detrás de la escena */}
+        <div className="absolute inset-0 pointer-events-none" style={{ background: 'radial-gradient(ellipse 70% 55% at 50% 45%, rgb(var(--pier-dorado) / 0.18), transparent 70%)' }} />
 
-        {/* Mensaje al inicio del recorrido */}
-        <div ref={textoInicioRef} className="absolute inset-x-0 top-14 md:top-20 text-center px-4 pointer-events-none">
-          <p className="font-heading text-3xl md:text-5xl font-bold text-pier-verde-oscuro drop-shadow-sm">
-            Llévate 4 rebanadas…
-          </p>
-          <p className="text-sm md:text-base text-pier-verde-oscuro/70 mt-2">Sigue bajando</p>
+        {/* Encabezado de la promo */}
+        <div className="relative text-center">
+          <span className="inline-flex items-center gap-1.5 bg-pier-dorado/15 text-pier-dorado-oscuro text-[11px] md:text-xs font-bold tracking-widest uppercase px-4 py-1.5 rounded-full">
+            <Gift size={13} /> Promoción de temporada
+          </span>
+          <h2 className="font-heading text-3xl md:text-5xl font-bold text-pier-verde-oscuro mt-3">
+            Arma tu caja Pier
+          </h2>
         </div>
 
-        {/* Cierre de la promo */}
-        <div ref={textoFinalRef} className="absolute inset-x-0 bottom-12 md:bottom-16 text-center px-4 pointer-events-none" style={{ opacity: 0 }}>
-          <p className="font-heading text-3xl md:text-5xl font-bold text-pier-verde-oscuro drop-shadow-sm">
-            …y la caja va de regalo
-          </p>
-          <Link to="/productos"
-            className="pointer-events-auto inline-flex items-center gap-2 mt-4 bg-pier-verde text-white px-8 py-3 rounded-full font-bold hover:bg-pier-verde-oscuro transition-colors shadow-lg presionable">
-            Ver rebanadas
-          </Link>
+        {/* Escena enmarcada: el video avanza con tu scroll */}
+        <div className="relative w-full max-w-5xl xl:max-w-6xl rounded-[2rem] overflow-hidden shadow-2xl ring-1 ring-pier-dorado/25 bg-[#FBD5AC]">
+          <video
+            ref={videoRef}
+            src="/videos/promo-caja.mp4"
+            muted
+            playsInline
+            preload="auto"
+            className="w-full h-auto block"
+          />
+
+          {/* Narrativa por etapas (el espacio libre del video es su lienzo) */}
+          <div ref={etapa1Ref} className="absolute top-[8%] right-[5%] max-w-[46%] text-right pointer-events-none">
+            <p className="font-heading text-xl sm:text-3xl md:text-4xl font-bold text-pier-verde-oscuro drop-shadow-sm leading-tight">
+              Elige 4 rebanadas de tus favoritas…
+            </p>
+          </div>
+          <div ref={etapa2Ref} className="absolute top-[8%] right-[5%] max-w-[46%] text-right pointer-events-none" style={{ opacity: 0 }}>
+            <p className="font-heading text-xl sm:text-3xl md:text-4xl font-bold text-pier-verde-oscuro drop-shadow-sm leading-tight">
+              …y la caja va de regalo
+            </p>
+          </div>
+          <div ref={ctaRef} className="absolute bottom-[7%] right-[5%]" style={{ opacity: 0, pointerEvents: 'none' }}>
+            <Link to="/productos"
+              className="inline-flex items-center gap-2 bg-pier-verde text-white px-7 py-3 rounded-full font-bold hover:bg-pier-verde-oscuro transition-colors shadow-lg presionable">
+              Ver rebanadas
+            </Link>
+          </div>
         </div>
+
+        {/* Progreso del recorrido */}
+        {!movimientoReducido && (
+          <div className="relative w-56 h-1.5 bg-pier-verde/10 rounded-full overflow-hidden">
+            <div ref={barraRef} className="h-full rounded-full bg-gradient-to-r from-pier-dorado to-pier-verde" style={{ width: '0%' }} />
+          </div>
+        )}
       </div>
     </section>
   );
