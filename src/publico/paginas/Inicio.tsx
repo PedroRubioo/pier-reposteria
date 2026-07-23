@@ -9,7 +9,7 @@ import producto4 from '../assets/imgStatic/productos/producto4.jpg';
 import producto5 from '../assets/imgStatic/productos/producto5.jpg';
 import producto6 from '../assets/imgStatic/productos/producto6.jpg';
 import CarouselExpandido from '../../components/UI/CarouselExpandido';
-import { CafeScrollAnimado3D } from '../../components/UI/CafeScrollAnimado3D';
+import VideoScrollPromo from '../../components/UI/VideoScrollPromo';
 import ScrollStack, { ScrollStackItem } from '../../components/UI/ScrollStack';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
@@ -621,8 +621,8 @@ const Inicio: React.FC = () => {
 
         <div className="h-1.5 bg-gradient-to-r from-pier-verde via-pier-verde-oscuro to-pier-verde" />
 
-        {/* Café 3D */}
-        <CafeScrollAnimado3D />
+        {/* Promo: 4 rebanadas = caja de regalo (video avanza con el scroll) */}
+        <VideoScrollPromo />
 
         <div className="h-1.5 bg-gradient-to-r from-pier-verde via-pier-verde-oscuro to-pier-verde" />
 
