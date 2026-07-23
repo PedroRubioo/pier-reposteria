@@ -80,11 +80,17 @@ const VideoScrollPromo = () => {
   return (
     <section
       ref={envolturaRef}
-      className={`relative bg-pier-arena ${movimientoReducido ? '' : 'h-[350vh]'}`}
+      className={`relative bg-gradient-to-b from-pier-arena via-pier-dorado-claro/40 to-pier-arena ${movimientoReducido ? '' : 'h-[350vh]'}`}
     >
       <div className={`${movimientoReducido ? '' : 'sticky top-0 h-screen'} flex flex-col items-center justify-center gap-5 px-4 py-10 overflow-hidden`}>
-        {/* Resplandor suave del tema detrás de la escena */}
-        <div className="absolute inset-0 pointer-events-none" style={{ background: 'radial-gradient(ellipse 70% 55% at 50% 45%, rgb(var(--pier-dorado) / 0.18), transparent 70%)' }} />
+        {/* Fondo Pier: puntitos artesanales, manchas difuminadas del tema y
+            resplandor dorado detrás de la escena */}
+        <div className="absolute inset-0 pointer-events-none"
+          style={{ backgroundImage: 'radial-gradient(rgb(var(--pier-verde) / 0.10) 1.5px, transparent 1.5px)', backgroundSize: '26px 26px' }} />
+        <div className="absolute -left-40 top-[12%] w-[30rem] h-[30rem] rounded-full bg-pier-verde/15 blur-3xl pointer-events-none" />
+        <div className="absolute -right-40 bottom-[10%] w-[34rem] h-[34rem] rounded-full bg-pier-dorado/25 blur-3xl pointer-events-none" />
+        <div className="absolute right-[15%] top-[6%] w-56 h-56 rounded-full bg-pier-verde-claro/20 blur-2xl pointer-events-none" />
+        <div className="absolute inset-0 pointer-events-none" style={{ background: 'radial-gradient(ellipse 70% 55% at 50% 45%, rgb(var(--pier-dorado) / 0.20), transparent 70%)' }} />
 
         {/* Encabezado de la promo */}
         <div className="relative text-center">
