@@ -280,8 +280,18 @@ const EncabezadoCliente = () => {
                 <ChevronDown size={16} className={`text-gray-400 transition-transform ${isProfileOpen ? 'rotate-180' : ''}`} />
               </button>
 
+              <AnimatePresence>
               {isProfileOpen && (
-                <div className="absolute right-0 top-full mt-2 w-64 bg-white rounded-2xl shadow-2xl border border-gray-100 py-2 z-50 overflow-hidden">
+                <motion.div
+                  initial={{ opacity: 0, y: 10, scale: 0.96 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: 8, scale: 0.96 }}
+                  transition={{ duration: 0.18, ease: 'easeOut' }}
+                  style={{ transformOrigin: 'top right' }}
+                  className="absolute right-0 top-full mt-3 w-64 z-50">
+                  {/* Flecha apuntando al avatar */}
+                  <span className="absolute -top-1.5 right-7 w-3 h-3 bg-white rotate-45 border-l border-t border-gray-100" />
+                  <div className="bg-white rounded-2xl shadow-2xl border border-gray-100 py-2 overflow-hidden">
                   <div className="px-4 py-3 bg-gradient-to-r from-pier-verde/10 to-pier-dorado/10">
                     <p className="font-bold text-gray-800">{userName}</p>
                     <p className="text-sm text-gray-500">{user?.email || ''}</p>
@@ -298,8 +308,10 @@ const EncabezadoCliente = () => {
                   <div className="border-t border-gray-100 pt-2">
                     <button onClick={handleLogout} className="flex items-center gap-3 px-4 py-3 text-red-600 hover:bg-red-50 transition-colors w-full"><LogOut size={18} /> Cerrar Sesión</button>
                   </div>
-                </div>
+                  </div>
+                </motion.div>
               )}
+              </AnimatePresence>
             </div>
           </div>
 
