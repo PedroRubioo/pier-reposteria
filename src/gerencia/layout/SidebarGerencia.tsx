@@ -1,6 +1,6 @@
 import React from 'react';
 import {
-  LayoutDashboard, Users, Eye, BarChart3, Gift, TrendingUp, Shield,
+  LayoutDashboard, Users, Eye, BarChart3, TrendingUp, Shield,
   ClipboardList, Package, Megaphone, RotateCcw, MessageSquareWarning, Star
 } from 'lucide-react';
 import SidebarAdmin, { type AdminNavItem } from '../../components/admin/SidebarAdmin';
@@ -19,7 +19,6 @@ const navItems: AdminNavItem[] = [
   { name: 'Supervisión', path: '/gerencia/supervision', icon: Eye },
   { name: 'Usuarios', path: '/gerencia/usuarios', icon: Users },
   { name: 'Reportes', path: '/gerencia/reportes', icon: BarChart3 },
-  { name: 'Sorteos', path: '/gerencia/sorteos', icon: Gift },
   { name: 'Predicción', path: '/gerencia/prediccion', icon: TrendingUp },
 ];
 

@@ -4,6 +4,7 @@ import {
   Menu, X, LogOut, Home, ShoppingBag, ShoppingCart, Package, Heart, Bell, User,
   ChevronDown, CheckCheck, Clock, CreditCard, Star, MessageSquare
 } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { useAuth } from '../../context/AuthContext';
 import Logo from '../assets/PierLogo.jpg';
 
@@ -182,15 +183,15 @@ const EncabezadoCliente = () => {
             </div>
           </Link>
 
-          {/* Desktop Nav (limpio, como el encabezado público) */}
-          <nav className="hidden md:flex items-center space-x-2">
-            {enlacesPrincipales.map((link) => {
+          {/* Desktop Nav: todos los enlaces, texto limpio como el público */}
+          <nav className="hidden md:flex items-center space-x-1">
+            {[...enlacesPrincipales, ...enlacesCuenta].map((link) => {
               const isActive = location.pathname === link.path;
               return (
                 <Link key={link.path} to={link.path}
-                  className={`relative font-medium transition-all duration-300 px-4 py-2 ${isActive ? 'text-pier-verde' : 'text-gray-600 hover:text-pier-verde'}`}>
+                  className={`relative font-medium whitespace-nowrap transition-all duration-300 px-3 py-2 text-[15px] ${isActive ? 'text-pier-verde' : 'text-gray-600 hover:text-pier-verde'}`}>
                   {link.name}
-                  <span className={`absolute bottom-0 left-4 right-4 h-0.5 rounded-full bg-pier-verde transition-all duration-300 ${isActive ? 'opacity-100 scale-x-100' : 'opacity-0 scale-x-50'}`}></span>
+                  <span className={`absolute bottom-0 left-3 right-3 h-0.5 rounded-full bg-pier-verde transition-all duration-300 ${isActive ? 'opacity-100 scale-x-100' : 'opacity-0 scale-x-50'}`}></span>
                 </Link>
               );
             })}
@@ -208,8 +209,18 @@ const EncabezadoCliente = () => {
                 )}
               </button>
 
+              <AnimatePresence>
               {isNotificacionesOpen && (
-                <div className="absolute right-0 top-full mt-2 w-96 bg-white rounded-2xl shadow-2xl border border-gray-100 overflow-hidden z-50">
+                <motion.div
+                  initial={{ opacity: 0, y: 10, scale: 0.96 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: 8, scale: 0.96 }}
+                  transition={{ duration: 0.18, ease: 'easeOut' }}
+                  style={{ transformOrigin: 'top right' }}
+                  className="absolute right-0 top-full mt-3 w-96 z-50">
+                  {/* Flecha apuntando a la campana */}
+                  <span className="absolute -top-1.5 right-6 w-3 h-3 bg-white rotate-45 border-l border-t border-gray-100" />
+                  <div className="bg-white rounded-2xl shadow-2xl border border-gray-100 overflow-hidden">
                   <div className="px-4 py-3 bg-gradient-to-r from-pier-verde/10 to-pier-dorado/10 flex items-center justify-between">
                     <div><h3 className="font-bold text-gray-800">Notificaciones</h3><p className="text-xs text-gray-500">{notificacionesNoLeidas > 0 ? `${notificacionesNoLeidas} sin leer` : 'Todas leídas'}</p></div>
                     {notificacionesNoLeidas > 0 && (
@@ -241,8 +252,10 @@ const EncabezadoCliente = () => {
                       <Link to="/cliente/notificaciones" onClick={() => setIsNotificacionesOpen(false)} className="text-sm text-pier-verde hover:text-pier-verde-oscuro font-medium flex items-center justify-center gap-1">Ver todas las notificaciones</Link>
                     </div>
                   )}
-                </div>
+                  </div>
+                </motion.div>
               )}
+              </AnimatePresence>
             </div>
 
             {/* Carrito */}

@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import {
   Bell, LogOut, ChevronDown, Package, CreditCard, Gift, AlertTriangle, Clock, CheckCheck
 } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { useAuth } from '../../context/AuthContext';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
@@ -131,8 +132,18 @@ const EncabezadoAdmin: React.FC<EncabezadoAdminProps> = ({ pageTitles, fallbackT
             <Bell size={20} />
             {noLeidas > 0 && <span className="absolute top-1 right-1 w-4 h-4 bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center">{noLeidas}</span>}
           </button>
+          <AnimatePresence>
           {isNotifOpen && (
-            <div className="absolute right-0 top-full mt-2 w-80 bg-white rounded-2xl shadow-2xl border border-gray-100 z-50 overflow-hidden">
+            <motion.div
+              initial={{ opacity: 0, y: 10, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 8, scale: 0.96 }}
+              transition={{ duration: 0.18, ease: 'easeOut' }}
+              style={{ transformOrigin: 'top right' }}
+              className="absolute right-0 top-full mt-3 w-80 z-50">
+              {/* Flecha apuntando a la campana */}
+              <span className="absolute -top-1.5 right-5 w-3 h-3 bg-white rotate-45 border-l border-t border-gray-100" />
+              <div className="bg-white rounded-2xl shadow-2xl border border-gray-100 overflow-hidden">
               <div className={`px-4 py-3 ${accent.headerGrad} flex items-center justify-between`}>
                 <div><h3 className="font-bold text-gray-800 text-sm">Notificaciones</h3><p className="text-[11px] text-gray-500">{noLeidas > 0 ? `${noLeidas} sin leer` : 'Todas leídas'}</p></div>
                 {noLeidas > 0 && (
@@ -158,8 +169,10 @@ const EncabezadoAdmin: React.FC<EncabezadoAdminProps> = ({ pageTitles, fallbackT
                   </button>
                 ))}
               </div>
-            </div>
+              </div>
+            </motion.div>
           )}
+          </AnimatePresence>
         </div>
 
         <div className="w-px h-8 bg-gray-200 mx-1" />

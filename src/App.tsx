@@ -211,7 +211,8 @@ function AppRoutes() {
         <Route path="/gerencia/usuarios" element={<GestionUsuarios />} />
         <Route path="/gerencia/supervision" element={<SupervisionOperaciones />} />
         <Route path="/gerencia/reportes" element={<ReportesGerenciales />} />
-        <Route path="/gerencia/sorteos" element={<SorteosRifas />} />
+        {/* Sorteos pasó a Dirección General */}
+        <Route path="/gerencia/sorteos" element={<Navigate to="/direccion/sorteos" replace />} />
         <Route path="/gerencia/prediccion" element={<SimuladorProduccion />} />
         {/* Módulos operativos heredados del empleado (mismos componentes,
             el backend ya autoriza al rol gerencia) */}
@@ -246,7 +247,7 @@ function AppRoutes() {
         <Route path="/direccion/actividad" element={<ActividadEquipo />} />
         <Route path="/direccion/galeria" element={<GaleriaLocal />} />
         {/* Rutas reubicadas: se conservan como redirecciones */}
-        <Route path="/direccion/sorteos" element={<Navigate to="/gerencia/sorteos" replace />} />
+        <Route path="/direccion/sorteos" element={<SorteosRifas />} />
         <Route path="/direccion/simulador" element={<Navigate to="/gerencia/prediccion" replace />} />
         <Route path="/direccion/personalizacion" element={<Navigate to="/direccion/configuracion" replace />} />
         <Route path="/direccion/contenido" element={<Navigate to="/direccion/configuracion" replace />} />
