@@ -35,7 +35,6 @@ const Carrito = () => {
   const [cargando, setCargando] = useState(true);
   const [actualizando, setActualizando] = useState<number | null>(null);
   const [toast, setToast] = useState<{ msg: string; tipo: 'exito' | 'error' } | null>(null);
-  const [visibleSections, setVisibleSections] = useState<Set<string>>(new Set());
 
   const getToken = () => localStorage.getItem('pierreposteria_token');
   const authHeaders = () => ({ 'Authorization': `Bearer ${getToken()}`, 'Content-Type': 'application/json' });
@@ -58,14 +57,6 @@ const Carrito = () => {
   };
 
   useEffect(() => { cargarCarrito(); }, []);
-
-  useEffect(() => {
-    const observer = new IntersectionObserver((entries) => {
-      entries.forEach((entry) => { if (entry.isIntersecting) { const s = entry.target.getAttribute('data-section'); if (s) setVisibleSections(prev => new Set([...prev, s])); } });
-    }, { threshold: 0.1 });
-    document.querySelectorAll('[data-section]').forEach(s => observer.observe(s));
-    return () => observer.disconnect();
-  }, [carrito]);
 
   const actualizarCantidad = async (itemId: number, nuevaCantidad: number) => {
     if (nuevaCantidad < 1) return;
@@ -91,14 +82,26 @@ const Carrito = () => {
   };
 
   if (cargando) {
-    return (<div className="min-h-screen bg-gradient-to-b from-pier-arena/30 to-white pt-32 flex items-center justify-center"><RefreshCw size={32} className="animate-spin text-pier-verde" /></div>);
+    return (
+      <div className="min-h-screen bg-gradient-to-b from-pier-arena/30 to-white pt-28">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
+          <div className="h-10 esqueleto w-72" />
+          <div className="grid lg:grid-cols-3 gap-8">
+            <div className="lg:col-span-2 space-y-4">
+              <div className="h-40 esqueleto" /><div className="h-40 esqueleto" /><div className="h-40 esqueleto" />
+            </div>
+            <div className="h-96 esqueleto" />
+          </div>
+        </div>
+      </div>
+    );
   }
 
   if (!carrito || carrito.items.length === 0) {
     return (
       <div className="min-h-screen bg-gradient-to-b from-pier-arena/30 to-white pt-32">
         <div className="max-w-4xl mx-auto px-4 text-center">
-          <div className="bg-white rounded-3xl shadow-xl p-12">
+          <div className="bg-white rounded-3xl shadow-xl p-12 anim-aparicion">
             <div className="w-24 h-24 bg-pier-verde/10 rounded-full flex items-center justify-center mx-auto mb-6"><ShoppingCart size={48} className="text-pier-verde" /></div>
             <h1 className="text-3xl font-heading font-bold text-pier-verde-oscuro mb-4">Tu carrito está vacío</h1>
             <p className="text-gray-600 mb-8">Parece que aún no has agregado productos a tu carrito. ¡Explora nuestro catálogo!</p>
@@ -116,14 +119,14 @@ const Carrito = () => {
       </div>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-16">
-        <h1 className="text-4xl font-heading font-bold text-pier-verde-oscuro mb-8">
+        <h1 className="text-4xl font-heading font-bold text-pier-verde-oscuro mb-8 anim-aparicion">
           Mi Carrito <span className="text-lg font-normal text-gray-500 ml-3">({carrito.total_items} productos)</span>
         </h1>
 
         <div className="grid lg:grid-cols-3 gap-8">
-          <div data-section="items" className={`lg:col-span-2 space-y-4 transition-all duration-700 ${visibleSections.has('items') ? 'opacity-100 translate-x-0' : 'opacity-0 -translate-x-10'}`}>
-            {carrito.items.map((item, index) => (
-              <div key={item.carrito_item_id} className="bg-white rounded-2xl shadow-lg p-6 flex gap-6 hover:shadow-xl transition-all" style={{ transitionDelay: `${index * 100}ms` }}>
+          <div className="lg:col-span-2 space-y-4 lista-escalonada">
+            {carrito.items.map((item) => (
+              <div key={item.carrito_item_id} className="bg-white rounded-2xl shadow-lg p-6 flex gap-6 hover:shadow-xl transition-all">
                 <div className="w-32 h-32 rounded-xl overflow-hidden flex-shrink-0">
                   <img src={item.imagen_url || 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=200'} alt={item.nombre} className="w-full h-full object-cover"
                     onError={(e) => { (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=200'; }} />
@@ -163,7 +166,7 @@ const Carrito = () => {
             />
           </div>
 
-          <div data-section="resumen" className={`lg:col-span-1 transition-all duration-700 ${visibleSections.has('resumen') ? 'opacity-100 translate-x-0' : 'opacity-0 translate-x-10'}`}>
+          <div className="lg:col-span-1 anim-aparicion">
             <div className="bg-white rounded-2xl shadow-xl p-6 sticky top-28">
               <h2 className="text-xl font-bold text-pier-verde-oscuro mb-6">Resumen del Pedido</h2>
               <div className="space-y-4 mb-6">
