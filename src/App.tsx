@@ -81,6 +81,8 @@ import Backups from './direccion/paginas/Backups';
 import SeguridadBD from './direccion/paginas/SeguridadBD';
 import MonitoreoBD from './direccion/paginas/MonitoreoBD';
 import MineriaDatos from './direccion/paginas/MineriaDatos';
+import ActividadEquipo from './direccion/paginas/ActividadEquipo';
+import GaleriaLocal from './direccion/paginas/GaleriaLocal';
 // Componente WhatsApp flotante (se usa dentro de LayoutPublico y LayoutCliente)
 
 // Componente para rutas protegidas
@@ -211,6 +213,14 @@ function AppRoutes() {
         <Route path="/gerencia/reportes" element={<ReportesGerenciales />} />
         <Route path="/gerencia/sorteos" element={<SorteosRifas />} />
         <Route path="/gerencia/prediccion" element={<SimuladorProduccion />} />
+        {/* Módulos operativos heredados del empleado (mismos componentes,
+            el backend ya autoriza al rol gerencia) */}
+        <Route path="/gerencia/pedidos" element={<GestionPedidos />} />
+        <Route path="/gerencia/productos" element={<GestionProductos />} />
+        <Route path="/gerencia/promociones" element={<GestionPromociones />} />
+        <Route path="/gerencia/reembolsos" element={<GestionReembolsos />} />
+        <Route path="/gerencia/quejas" element={<GestionQuejas />} />
+        <Route path="/gerencia/resenas" element={<GestionResenas />} />
       </Route>
 
       {/* ============================================ */}
@@ -233,6 +243,8 @@ function AppRoutes() {
         <Route path="/direccion/seguridad-bd" element={<SeguridadBD />} />
         <Route path="/direccion/monitoreo" element={<MonitoreoBD />} />
         <Route path="/direccion/mineria" element={<MineriaDatos />} />
+        <Route path="/direccion/actividad" element={<ActividadEquipo />} />
+        <Route path="/direccion/galeria" element={<GaleriaLocal />} />
         {/* Rutas reubicadas: se conservan como redirecciones */}
         <Route path="/direccion/sorteos" element={<Navigate to="/gerencia/sorteos" replace />} />
         <Route path="/direccion/simulador" element={<Navigate to="/gerencia/prediccion" replace />} />

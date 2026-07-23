@@ -1,13 +1,23 @@
 import React from 'react';
 import {
-  LayoutDashboard, Users, Eye, BarChart3, Gift, TrendingUp, Shield
+  LayoutDashboard, Users, Eye, BarChart3, Gift, TrendingUp, Shield,
+  ClipboardList, Package, Megaphone, RotateCcw, MessageSquareWarning, Star
 } from 'lucide-react';
 import SidebarAdmin, { type AdminNavItem } from '../../components/admin/SidebarAdmin';
 
+// La gerencia hereda los módulos operativos del empleado (el backend ya
+// permite el rol gerencia en todos esos endpoints) además de sus propios
+// módulos de análisis y supervisión
 const navItems: AdminNavItem[] = [
   { name: 'Dashboard', path: '/gerencia/dashboard', icon: LayoutDashboard },
-  { name: 'Usuarios', path: '/gerencia/usuarios', icon: Users },
+  { name: 'Pedidos', path: '/gerencia/pedidos', icon: ClipboardList },
+  { name: 'Productos', path: '/gerencia/productos', icon: Package },
+  { name: 'Promociones', path: '/gerencia/promociones', icon: Megaphone },
+  { name: 'Reembolsos', path: '/gerencia/reembolsos', icon: RotateCcw },
+  { name: 'Quejas', path: '/gerencia/quejas', icon: MessageSquareWarning },
+  { name: 'Reseñas', path: '/gerencia/resenas', icon: Star },
   { name: 'Supervisión', path: '/gerencia/supervision', icon: Eye },
+  { name: 'Usuarios', path: '/gerencia/usuarios', icon: Users },
   { name: 'Reportes', path: '/gerencia/reportes', icon: BarChart3 },
   { name: 'Sorteos', path: '/gerencia/sorteos', icon: Gift },
   { name: 'Predicción', path: '/gerencia/prediccion', icon: TrendingUp },

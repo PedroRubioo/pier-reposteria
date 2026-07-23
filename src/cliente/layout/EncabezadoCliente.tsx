@@ -93,10 +93,14 @@ const EncabezadoCliente = () => {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  const navLinks = [
+  // Navegación al estilo del encabezado público: pocos enlaces arriba y
+  // el resto de la cuenta vive en el menú del avatar
+  const enlacesPrincipales = [
     { name: 'Inicio', path: '/cliente/dashboard', icon: Home },
     { name: 'Productos', path: '/cliente/productos', icon: ShoppingBag },
     { name: 'Mis Pedidos', path: '/cliente/pedidos', icon: Package },
+  ];
+  const enlacesCuenta = [
     { name: 'Favoritos', path: '/cliente/favoritos', icon: Heart },
     { name: 'Mis Reseñas', path: '/cliente/resenas', icon: Star },
     { name: 'Quejas', path: '/cliente/quejas', icon: MessageSquare },
@@ -178,16 +182,15 @@ const EncabezadoCliente = () => {
             </div>
           </Link>
 
-          {/* Desktop Nav */}
-          <nav className="hidden md:flex items-center space-x-1">
-            {navLinks.map((link) => {
-              const Icon = link.icon;
+          {/* Desktop Nav (limpio, como el encabezado público) */}
+          <nav className="hidden md:flex items-center space-x-2">
+            {enlacesPrincipales.map((link) => {
               const isActive = location.pathname === link.path;
               return (
                 <Link key={link.path} to={link.path}
-                  className={`relative flex items-center gap-2 font-medium transition-all duration-300 px-4 py-2 rounded-xl ${isActive ? 'text-pier-verde bg-pier-verde/10' : 'text-gray-600 hover:text-pier-verde hover:bg-pier-verde/5'}`}>
-                  <Icon size={18} />{link.name}
-                  {isActive && <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-1 h-1 bg-pier-verde rounded-full"></span>}
+                  className={`relative font-medium transition-all duration-300 px-4 py-2 ${isActive ? 'text-pier-verde' : 'text-gray-600 hover:text-pier-verde'}`}>
+                  {link.name}
+                  <span className={`absolute bottom-0 left-4 right-4 h-0.5 rounded-full bg-pier-verde transition-all duration-300 ${isActive ? 'opacity-100 scale-x-100' : 'opacity-0 scale-x-50'}`}></span>
                 </Link>
               );
             })}
@@ -271,9 +274,13 @@ const EncabezadoCliente = () => {
                     <p className="text-sm text-gray-500">{user?.email || ''}</p>
                   </div>
                   <div className="py-2">
-                    <Link to="/cliente/perfil" onClick={() => setIsProfileOpen(false)} className="flex items-center gap-3 px-4 py-3 text-gray-700 hover:bg-pier-verde/10 hover:text-pier-verde transition-colors"><User size={18} /> Mi Perfil</Link>
-                    <Link to="/cliente/pedidos" onClick={() => setIsProfileOpen(false)} className="flex items-center gap-3 px-4 py-3 text-gray-700 hover:bg-pier-verde/10 hover:text-pier-verde transition-colors"><Package size={18} /> Mis Pedidos</Link>
-                    <Link to="/cliente/favoritos" onClick={() => setIsProfileOpen(false)} className="flex items-center gap-3 px-4 py-3 text-gray-700 hover:bg-pier-verde/10 hover:text-pier-verde transition-colors"><Heart size={18} /> Favoritos</Link>
+                    <Link to="/cliente/perfil" onClick={() => setIsProfileOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-gray-700 hover:bg-pier-verde/10 hover:text-pier-verde transition-colors"><User size={18} /> Mi Perfil</Link>
+                    {enlacesCuenta.map((link) => {
+                      const Icon = link.icon;
+                      return (
+                        <Link key={link.path} to={link.path} onClick={() => setIsProfileOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-gray-700 hover:bg-pier-verde/10 hover:text-pier-verde transition-colors"><Icon size={18} /> {link.name}</Link>
+                      );
+                    })}
                   </div>
                   <div className="border-t border-gray-100 pt-2">
                     <button onClick={handleLogout} className="flex items-center gap-3 px-4 py-3 text-red-600 hover:bg-red-50 transition-colors w-full"><LogOut size={18} /> Cerrar Sesión</button>
@@ -331,7 +338,7 @@ const EncabezadoCliente = () => {
             <div className="w-12 h-12 bg-gradient-to-br from-pier-verde to-pier-verde-oscuro rounded-xl flex items-center justify-center text-white font-bold shadow-md">{getInitials(userName)}</div>
             <div><p className="font-bold text-gray-800">{userName}</p><p className="text-sm text-gray-500">Cliente</p></div>
           </div>
-          {navLinks.map((link) => {
+          {[...enlacesPrincipales, ...enlacesCuenta].map((link) => {
             const Icon = link.icon;
             const isActive = location.pathname === link.path;
             return (
