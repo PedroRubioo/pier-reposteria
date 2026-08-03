@@ -42,6 +42,12 @@ interface CategoriaDemanda {
   unidades: number;
 }
 
+interface Horizonte {
+  fuera: boolean;
+  dias: number;
+  rango: { desde: string; hasta: string };
+}
+
 interface DetalleDia {
   fecha: string;
   total_unidades: number;
@@ -81,6 +87,7 @@ const PrediccionDemanda = () => {
   const [mes, setMes] = useState(hoy.getMonth());
 
   const [dias, setDias] = useState<DiaDemanda[]>([]);
+  const [horizonte, setHorizonte] = useState<Horizonte | null>(null);
   const [festivos, setFestivos] = useState<FechaEspecial[]>([]);
   const [detalle, setDetalle] = useState<DetalleDia | null>(null);
   const [diaActivo, setDiaActivo] = useState<string | null>(null);
@@ -108,7 +115,10 @@ const PrediccionDemanda = () => {
         fetch(`${API_URL}/api/demanda/mes?anio=${anio}&mes=${mes + 1}`, { headers: authHeaders() }).then(r => r.json()),
         fetch(`${API_URL}/api/fechas-especiales`, { headers: authHeaders() }).then(r => r.json()),
       ]);
-      if (demandaRes.success) setDias(demandaRes.dias);
+      if (demandaRes.success) {
+        setDias(demandaRes.dias);
+        setHorizonte(demandaRes.horizonte ?? null);
+      }
       if (festivosRes.success) setFestivos(festivosRes.fechas);
     } catch { mostrarToast('No se pudo cargar el calendario', 'error'); }
     finally { setCargando(false); }
@@ -312,6 +322,21 @@ const PrediccionDemanda = () => {
                   {resumenMes.proximo ? ` · sigue ${resumenMes.proximo.nombre}` : ''}
                 </p>
               </div>
+            </div>
+          )}
+
+          {/* El modelo extrapola fuera del periodo con el que se entrenó:
+              no cambia el cálculo, pero conviene que se vea */}
+          {pestana === 'demanda' && horizonte?.fuera && (
+            <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3 anim-aparicion">
+              <AlertCircle size={18} className="text-amber-600 shrink-0 mt-0.5" />
+              <p className="text-sm text-amber-900">
+                Estimación fuera del periodo con el que se entrenó el modelo
+                {' '}(<span className="font-medium">{textoFecha(horizonte.rango.desde)} al {textoFecha(horizonte.rango.hasta)}</span>).
+                Este mes queda a {horizonte.dias.toLocaleString('es-MX')} días de distancia, así que
+                las cifras se apoyan en la tendencia proyectada y no en ventas
+                observadas en fechas parecidas. Úsalas como orientación.
+              </p>
             </div>
           )}
 
