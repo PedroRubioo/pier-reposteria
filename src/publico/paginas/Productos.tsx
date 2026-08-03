@@ -1,6 +1,7 @@
 import { Grid3X3, Heart, LayoutList, LogIn, RefreshCw, Search, ShoppingCart, SlidersHorizontal, Star, Tag, X, Zap } from 'lucide-react';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { registrarBusqueda, registrarClicAgotado } from '../../utils/demandaNoAtendida';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
@@ -18,6 +19,7 @@ interface ProductoAPI {
   tamano: string | null;
   tipo: string | null;
   popular: boolean;
+  stock_online: number;
 }
 
 interface CategoriaAPI {
@@ -50,6 +52,7 @@ interface Producto {
   tamano?: string;
   tipo?: string;
   popular?: boolean;
+  agotado: boolean;
 }
 
 const RANGOS_PRECIO = [
@@ -73,7 +76,8 @@ const Productos: React.FC = () => {
   
   const [mostrarModalLogin, setMostrarModalLogin] = useState(false);
   const [accionPendiente, setAccionPendiente] = useState('');
-  
+  const [avisoAgotado, setAvisoAgotado] = useState<number | null>(null);
+
   const [filtroSabor, setFiltroSabor] = useState('Todos');
   const [filtroTamano, setFiltroTamano] = useState('Todos');
   const [filtroTipo, setFiltroTipo] = useState('Todos');
@@ -127,7 +131,8 @@ const Productos: React.FC = () => {
             sabor: p.sabor,
             tamano: p.tamano,
             tipo: p.tipo,
-            popular: p.popular
+            popular: p.popular,
+            agotado: Number(p.stock_online) === 0
           })));
         }
 
@@ -173,6 +178,13 @@ const Productos: React.FC = () => {
     setOrdenarPor('popular');
   }, []);
 
+  // El interés en un producto agotado queda registrado para el negocio
+  const avisarme = useCallback((productoId: number) => {
+    registrarClicAgotado(productoId);
+    setAvisoAgotado(productoId);
+    setTimeout(() => setAvisoAgotado(null), 2500);
+  }, []);
+
   const getPromocion = (productoId: number) => promociones.find(p => p.producto_id === productoId);
   const calcularPrecioPromo = (precio: number, promo: PromocionActiva) => {
     if (promo.descuento_porcentaje) return Math.round(precio * (1 - promo.descuento_porcentaje / 100));
@@ -214,11 +226,22 @@ const Productos: React.FC = () => {
         return 0;
       }); break;
     }
+    // Lo agotado siempre al final: se sigue viendo, pero sin estorbar
+    filtered.sort((a, b) => Number(a.agotado) - Number(b.agotado));
     return filtered;
   }, [productos, busqueda, categoriaActiva, filtroSabor, filtroTamano, filtroTipo, rangoPrecios, ordenarPor]);
 
   // Resetear página al cambiar filtros
   useEffect(() => { setPaginaActual(1); }, [busqueda, categoriaActiva, filtroSabor, filtroTamano, filtroTipo, rangoPrecios, ordenarPor]);
+
+  // Lo que la gente busca se registra (con cuántos resultados obtuvo):
+  // las búsquedas sin resultado son las que más le dicen al negocio
+  useEffect(() => {
+    const termino = busqueda.trim();
+    if (termino.length < 2) return;
+    const t = setTimeout(() => registrarBusqueda(termino, productosFiltrados.length), 1200);
+    return () => clearTimeout(t);
+  }, [busqueda, productosFiltrados.length]);
 
   const totalPaginas = Math.ceil(productosFiltrados.length / PRODUCTOS_POR_PAGINA);
   const productosPaginados = useMemo(() => {
@@ -474,6 +497,11 @@ const Productos: React.FC = () => {
                     className="absolute top-2 right-2 z-20 w-8 h-8 bg-white/90 hover:bg-white rounded-full flex items-center justify-center shadow hover:scale-110 transition-all cursor-pointer">
                     <Heart size={16} className="text-gray-400 hover:text-red-400" />
                   </button>
+                  {producto.agotado && (
+                    <div className="absolute inset-0 z-20 bg-white/55 flex items-start justify-center pt-4 pointer-events-none">
+                      <span className="bg-gray-800/85 text-white text-[11px] font-bold px-3 py-1 rounded-full">Agotado</span>
+                    </div>
+                  )}
                   <div className="absolute inset-0 z-10 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center pointer-events-none">
                     <Link to={`/producto/${producto.id}`}
                       className="bg-white text-pier-verde-oscuro px-4 py-2 rounded-full text-sm font-bold hover:bg-pier-verde hover:text-white transition-colors pointer-events-auto">
@@ -510,10 +538,17 @@ const Productos: React.FC = () => {
                       })()}
                       {producto.precioGrande && <p className="text-[10px] text-gray-400">Grande: ${producto.precioGrande}</p>}
                     </div>
-                    <button className="w-8 h-8 bg-pier-verde rounded-full flex items-center justify-center text-white hover:bg-pier-verde-oscuro hover:scale-110 transition-all"
-                      onClick={(e) => { e.preventDefault(); mostrarRequiereLogin('agregar al carrito'); }}>
-                      <ShoppingCart size={14} />
-                    </button>
+                    {producto.agotado ? (
+                      <button onClick={(e) => { e.preventDefault(); avisarme(producto.id); }}
+                        className="text-[10px] font-bold text-gray-600 bg-gray-100 hover:bg-pier-dorado hover:text-white px-2.5 py-1.5 rounded-full transition-colors">
+                        {avisoAgotado === producto.id ? '¡Anotado!' : 'Avísame'}
+                      </button>
+                    ) : (
+                      <button className="w-8 h-8 bg-pier-verde rounded-full flex items-center justify-center text-white hover:bg-pier-verde-oscuro hover:scale-110 transition-all"
+                        onClick={(e) => { e.preventDefault(); mostrarRequiereLogin('agregar al carrito'); }}>
+                        <ShoppingCart size={14} />
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>
