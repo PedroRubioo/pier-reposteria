@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Store, type LucideIcon } from 'lucide-react';
-import Logo from '../../cliente/assets/PierLogo.jpg';
+import Logo from '../../cliente/assets/PierLogo.webp';
 
 export interface AdminNavItem {
   name: string;

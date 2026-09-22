@@ -1,4 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700&family=Poppins:wght@300;400;500;600;700&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -16,6 +15,13 @@
   --pier-dorado-claro: 232 201 160;
   --pier-arena: 245 241 237;
   --pier-arena-oscuro: 232 224 213;
+
+  /* Fondo del pie de página. Se deriva del verde oscuro del tema activo
+     oscureciéndolo: sobre el verde normal el texto arena quedaba en 4.08:1
+     y los títulos dorados en 2.06:1, por debajo del 4.5:1 que pide WCAG AA.
+     Al derivarlo (y no fijar un hex) sigue funcionando con los temas de
+     temporada, que reescriben --pier-verde-oscuro en runtime. */
+  --pier-footer: color-mix(in srgb, rgb(var(--pier-verde-oscuro)) 78%, #000);
 }
 
 /* Transición suave al cambiar de tema: se activa por ~1s desde TemaProvider */

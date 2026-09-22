@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Menu, X, LogIn, HelpCircle, ChevronDown } from 'lucide-react';
 import { BordeGradienteHover } from '../../components/UI/borde-gradiente-hover';
-import Logo from '../assets/imgStatic/logos/PierLogo.jpg';
+import Logo from '../assets/imgStatic/logos/PierLogo.webp';
 
 interface NavLink {
   name: string;
@@ -95,7 +95,7 @@ const EncabezadoPublico: React.FC = () => {
           </Link>
 
           {/* Desktop Navigation */}
-          <nav className="hidden md:flex items-center space-x-8">
+          <nav className="hidden lg:flex items-center space-x-8">
             {navLinks.map((link) => (
               <div key={link.path} className="relative" ref={link.submenu ? submenuRef : undefined}>
                 {link.submenu ? (
@@ -165,7 +165,7 @@ const EncabezadoPublico: React.FC = () => {
           </nav>
 
           {/* Action Buttons */}
-          <div className="hidden md:flex items-center space-x-4">
+          <div className="hidden lg:flex items-center space-x-4">
             <BordeGradienteHover
               containerClassName="rounded-full"
               className="bg-gradient-to-r from-pier-verde to-pier-verde-oscuro text-white flex items-center space-x-2 px-6 py-2 font-medium"
@@ -180,9 +180,15 @@ const EncabezadoPublico: React.FC = () => {
           </div>
 
           {/* Mobile Menu Button */}
+          {/* Solo contiene un icono: sin aria-label un lector de pantalla lo
+              anuncia como "botón" sin más. aria-expanded/-controls le dicen
+              además si el menú está abierto y qué region controla. */}
           <button
             onClick={() => setIsMenuOpen(!isMenuOpen)}
-            className="md:hidden p-2 text-gray-700 hover:text-pier-verde transition-colors"
+            aria-label={isMenuOpen ? 'Cerrar menú de navegación' : 'Abrir menú de navegación'}
+            aria-expanded={isMenuOpen}
+            aria-controls="menu-movil"
+            className="lg:hidden p-2 text-gray-700 hover:text-pier-verde transition-colors"
           >
             {isMenuOpen ? <X size={28} /> : <Menu size={28} />}
           </button>
@@ -191,7 +197,8 @@ const EncabezadoPublico: React.FC = () => {
 
       {/* Mobile Menu */}
       <div
-        className={`md:hidden overflow-hidden transition-all duration-300 ${
+        id="menu-movil"
+        className={`lg:hidden overflow-hidden transition-all duration-300 ${
           isMenuOpen ? 'max-h-[600px]' : 'max-h-0'
         }`}
       >

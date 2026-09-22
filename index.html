@@ -1,10 +1,75 @@
 <!doctype html>
-<html lang="en">
+<html lang="es-MX">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>pierreposteria-web</title>
+    <link rel="icon" type="image/jpeg" href="/favicon.jpg" />
+    <meta name="theme-color" content="#6B7C3E" />
+
+    <title>Pier Repostería | Pasteles y postres artesanales en Huejutla de Reyes</title>
+    <meta
+      name="description"
+      content="Repostería artesanal en Huejutla de Reyes, Hidalgo. Pasteles, cheesecakes, pays y postres hechos con los mejores ingredientes desde 2009. Pide en línea con recolección en tienda o envío a domicilio."
+    />
+    <link rel="canonical" href="https://pier-reposteria.vercel.app/" />
+
+    <!-- Open Graph: cómo se ve el enlace al compartirse en redes -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Pier Repostería" />
+    <meta property="og:locale" content="es_MX" />
+    <meta property="og:title" content="Pier Repostería | Pasteles y postres artesanales" />
+    <meta
+      property="og:description"
+      content="Repostería artesanal en Huejutla de Reyes, Hidalgo. Pide en línea con recolección en tienda o envío a domicilio."
+    />
+    <meta property="og:url" content="https://pier-reposteria.vercel.app/" />
+    <meta property="og:image" content="https://pier-reposteria.vercel.app/alexa-logo.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <!-- Origenes de terceros que la portada sí usa: abrir la conexión desde
+         el HTML evita pagar DNS + TLS más tarde, ya en medio del render -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="preconnect" href="https://pier-reposteria-backend.onrender.com" />
+
+    <!-- Las fuentes se piden aquí y no con @import dentro del CSS: un @import
+         encadena descargas (CSS -> CSS -> fuente) y bloquea el primer pintado.
+         media="print" + onload las vuelve no bloqueantes; <noscript> las
+         conserva si no hay JS. -->
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700&family=Poppins:wght@300;400;500;600;700&display=swap"
+      media="print"
+      onload="this.media='all'"
+    />
+    <noscript>
+      <link
+        rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700&family=Poppins:wght@300;400;500;600;700&display=swap"
+      />
+    </noscript>
+
+    <!-- Datos estructurados del negocio para los buscadores -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "Bakery",
+        "name": "Pier Repostería",
+        "description": "Repostería artesanal en Huejutla de Reyes, Hidalgo.",
+        "url": "https://pier-reposteria.vercel.app/",
+        "image": "https://pier-reposteria.vercel.app/alexa-logo.jpg",
+        "telephone": "+527898965413",
+        "address": {
+          "@type": "PostalAddress",
+          "streetAddress": "Calle Allende, Col. Tahuizan",
+          "addressLocality": "Huejutla de Reyes",
+          "addressRegion": "Hidalgo",
+          "addressCountry": "MX"
+        },
+        "openingHours": "Mo-Sa 08:00-21:00",
+        "servesCuisine": "Repostería"
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

@@ -81,7 +81,7 @@ const PieDePaginaPublico: React.FC = () => {
   }, []);
 
   return (
-    <footer className="bg-pier-verde text-pier-arena relative overflow-hidden" style={{ zIndex: 56 }}>
+    <footer className="bg-pier-footer text-pier-arena relative overflow-hidden" style={{ zIndex: 56 }}>
       {/* Decorative Pattern */}
       <div className="absolute inset-0 opacity-10">
         <div className="absolute top-10 left-10 w-32 h-32 bg-pier-dorado rounded-full blur-3xl" />
@@ -109,6 +109,7 @@ const PieDePaginaPublico: React.FC = () => {
                 href={contacto.redes_sociales.facebook}
                 target="_blank"
                 rel="noopener noreferrer"
+                aria-label="Visitar el Facebook de Pier Repostería"
                 className="w-10 h-10 bg-pier-verde-oscuro hover:bg-pier-dorado rounded-full flex items-center justify-center transition-all duration-300 hover:scale-110"
               >
                 <Facebook size={20} />
@@ -117,12 +118,14 @@ const PieDePaginaPublico: React.FC = () => {
                 href={contacto.redes_sociales.instagram}
                 target="_blank"
                 rel="noopener noreferrer"
+                aria-label="Visitar el Instagram de Pier Repostería"
                 className="w-10 h-10 bg-pier-verde-oscuro hover:bg-pier-dorado rounded-full flex items-center justify-center transition-all duration-300 hover:scale-110"
               >
                 <Instagram size={20} />
               </a>
               <a
                 href={`tel:${contacto.telefono}`}
+                aria-label={`Llamar a Pier Repostería al ${contacto.telefono}`}
                 className="w-10 h-10 bg-pier-verde-oscuro hover:bg-pier-dorado rounded-full flex items-center justify-center transition-all duration-300 hover:scale-110"
               >
                 <Phone size={20} />
@@ -132,7 +135,7 @@ const PieDePaginaPublico: React.FC = () => {
 
           {/* Quick Links */}
           <div>
-            <h4 className="text-pier-dorado font-heading font-semibold text-xl mb-6">
+            <h4 className="text-pier-dorado-claro font-heading font-semibold text-xl mb-6">
               Enlaces Rápidos
             </h4>
             <ul className="space-y-3">
@@ -141,7 +144,7 @@ const PieDePaginaPublico: React.FC = () => {
                   <li key={link}>
                     <Link
                       to={`/${link.toLowerCase().replace(/\s+/g, '-')}`}
-                      className="hover:text-pier-dorado transition-colors duration-300 hover:translate-x-2 inline-block"
+                      className="hover:text-pier-dorado-claro transition-colors duration-300 hover:translate-x-2 inline-block"
                     >
                       → {link}
                     </Link>
@@ -153,28 +156,28 @@ const PieDePaginaPublico: React.FC = () => {
 
           {/* Contact Info */}
           <div>
-            <h4 className="text-pier-dorado font-heading font-semibold text-xl mb-6">
+            <h4 className="text-pier-dorado-claro font-heading font-semibold text-xl mb-6">
               Contacto
             </h4>
             <ul className="space-y-4">
               <li className="flex items-start space-x-3">
-                <MapPin size={20} className="text-pier-dorado flex-shrink-0 mt-1" />
+                <MapPin size={20} className="text-pier-dorado-claro flex-shrink-0 mt-1" />
                 <span className="text-sm">
                   {contacto.direccion.calle}<br />
                   {contacto.direccion.ciudad}
                 </span>
               </li>
               <li className="flex items-center space-x-3">
-                <Phone size={20} className="text-pier-dorado flex-shrink-0" />
-                <a href={`tel:${contacto.telefono}`} className="hover:text-pier-dorado transition-colors">
+                <Phone size={20} className="text-pier-dorado-claro flex-shrink-0" />
+                <a href={`tel:${contacto.telefono}`} className="hover:text-pier-dorado-claro transition-colors">
                   {formatPhone(contacto.telefono)}
                 </a>
               </li>
               <li className="flex items-center space-x-3">
-                <Mail size={20} className="text-pier-dorado flex-shrink-0" />
+                <Mail size={20} className="text-pier-dorado-claro flex-shrink-0" />
                 <a
                   href={`mailto:${contacto.email}`}
-                  className="hover:text-pier-dorado transition-colors text-sm"
+                  className="hover:text-pier-dorado-claro transition-colors text-sm"
                 >
                   {contacto.email}
                 </a>
@@ -184,14 +187,14 @@ const PieDePaginaPublico: React.FC = () => {
 
           {/* Hours */}
           <div>
-            <h4 className="text-pier-dorado font-heading font-semibold text-xl mb-6">
+            <h4 className="text-pier-dorado-claro font-heading font-semibold text-xl mb-6">
               Horarios
             </h4>
             <div className="space-y-4">
               {contacto.horarios.map((h) => (
                 <div key={h.sucursal} className="bg-pier-verde-oscuro/50 rounded-lg p-4">
                   <div className="flex items-center space-x-2 mb-2">
-                    <Clock size={18} className="text-pier-dorado" />
+                    <Clock size={18} className="text-pier-dorado-claro" />
                     <h5 className="font-semibold text-white">{h.sucursal}</h5>
                   </div>
                   <p className="text-sm">{h.horario}</p>
@@ -208,13 +211,13 @@ const PieDePaginaPublico: React.FC = () => {
               © {currentYear} Pier Repostería. Todos los derechos reservados.
             </p>
             <div className="flex flex-wrap justify-center gap-6 text-sm">
-              <Link to="/legales" className="hover:text-pier-dorado transition-colors">
+              <Link to="/legales" className="hover:text-pier-dorado-claro transition-colors">
                 Política de Privacidad
               </Link>
-              <Link to="/legales" className="hover:text-pier-dorado transition-colors">
+              <Link to="/legales" className="hover:text-pier-dorado-claro transition-colors">
                 Términos y Condiciones
               </Link>
-              <Link to="/legales" className="hover:text-pier-dorado transition-colors">
+              <Link to="/legales" className="hover:text-pier-dorado-claro transition-colors">
                 Política de Reembolsos
               </Link>
             </div>

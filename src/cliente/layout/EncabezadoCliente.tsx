@@ -6,7 +6,7 @@ import {
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useAuth } from '../../context/AuthContext';
-import Logo from '../assets/PierLogo.jpg';
+import Logo from '../assets/PierLogo.webp';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 

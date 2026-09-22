@@ -17,6 +17,8 @@ export default {
         'pier-dorado-claro': 'rgb(var(--pier-dorado-claro) / <alpha-value>)',
         'pier-arena': 'rgb(var(--pier-arena) / <alpha-value>)',
         'pier-arena-oscuro': 'rgb(var(--pier-arena-oscuro) / <alpha-value>)',
+        // Derivado en index.css (no admite /opacidad porque no es tripleta)
+        'pier-footer': 'var(--pier-footer)',
         'pier-blanco': '#ffffff',
       },
       fontFamily: {

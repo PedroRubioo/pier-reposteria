@@ -1,16 +1,23 @@
-﻿import { Award, ChevronRight, Clock, Heart, Star, MapPin, Loader2 } from 'lucide-react';
+﻿import { Award, Clock, Heart, Star, MapPin, Loader2 } from 'lucide-react';
 import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 
-import producto1 from '../assets/imgStatic/productos/producto1.jpg';
-import producto2 from '../assets/imgStatic/productos/producto2.jpg';
-import producto3 from '../assets/imgStatic/productos/producto3.jpg';
-import producto4 from '../assets/imgStatic/productos/producto4.jpg';
-import producto5 from '../assets/imgStatic/productos/producto5.jpg';
-import producto6 from '../assets/imgStatic/productos/producto6.jpg';
+import producto1 from '../assets/imgStatic/productos/producto1.webp';
+import producto2 from '../assets/imgStatic/productos/producto2.webp';
+import producto3 from '../assets/imgStatic/productos/producto3.webp';
+import producto4 from '../assets/imgStatic/productos/producto4.webp';
+import producto5 from '../assets/imgStatic/productos/producto5.webp';
+// Versiones de 600px para las tarjetas del ScrollStack: ahi la imagen se ve
+// a ~350px, servirle la de 900px del carrusel era peso de mas.
+import producto1Tarjeta from '../assets/imgStatic/productos/producto1-tarjeta.webp';
+import producto2Tarjeta from '../assets/imgStatic/productos/producto2-tarjeta.webp';
+import producto3Tarjeta from '../assets/imgStatic/productos/producto3-tarjeta.webp';
+import producto4Tarjeta from '../assets/imgStatic/productos/producto4-tarjeta.webp';
+import producto5Tarjeta from '../assets/imgStatic/productos/producto5-tarjeta.webp';
+import producto6Tarjeta from '../assets/imgStatic/productos/producto6-tarjeta.webp';
 import CarouselExpandido from '../../components/UI/CarouselExpandido';
 import VideoScrollPromo from '../../components/UI/VideoScrollPromo';
-import ScrollStack, { ScrollStackItem } from '../../components/UI/ScrollStack';
+import SeccionProductosStack from './SeccionProductosStack';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
@@ -272,55 +279,6 @@ const SectionHeader: React.FC<{
 );
 
 // ============================================
-// COMPONENTE: PRODUCT CARD (contenido dentro de ScrollStackItem)
-// ============================================
-const ProductCardContent: React.FC<{ product: Product }> = ({ product }) => (
-  <div className="flex flex-col md:flex-row gap-6 h-full">
-    {/* Imagen */}
-    <div className="relative w-full md:w-2/5 h-48 md:h-full flex-shrink-0 rounded-2xl overflow-hidden">
-      <img
-        src={product.image}
-        alt={product.title}
-        className="w-full h-full object-cover"
-        loading="lazy"
-      />
-      {product.price && (
-        <div className="absolute top-3 right-3 bg-white/95 backdrop-blur-sm px-4 py-2 rounded-full shadow-lg">
-          <span className="font-bold text-sm" style={{ color: product.textColor }}>{product.price}</span>
-        </div>
-      )}
-    </div>
-
-    {/* Contenido */}
-    <div className="flex flex-col justify-center flex-1 py-2">
-      <span
-        className="text-xs font-bold uppercase tracking-wider mb-2"
-        style={{ color: product.accentColor }}
-      >
-        {product.subtitle}
-      </span>
-      <h3 className="text-2xl md:text-3xl font-bold mb-3" style={{ color: product.textColor }}>
-        {product.title}
-      </h3>
-      <p className="text-gray-600 text-sm md:text-base leading-relaxed mb-6">
-        {product.description}
-      </p>
-      <Link
-        to="/productos"
-        className="inline-flex items-center gap-2 text-sm font-bold px-5 py-2.5 rounded-full 
-                   transition-all duration-300 hover:scale-105 hover:shadow-lg w-fit"
-        style={{
-          backgroundColor: product.textColor,
-          color: 'white',
-        }}
-      >
-        Ver más <ChevronRight className="w-4 h-4" />
-      </Link>
-    </div>
-  </div>
-);
-
-// ============================================
 // COMPONENTE PRINCIPAL
 // ============================================
 const Inicio: React.FC = () => {
@@ -513,34 +471,34 @@ const Inicio: React.FC = () => {
 
   const productsShowcase: Product[] = useMemo(() => [
     { 
-      image: producto3, title: 'Pays', subtitle: 'Los favoritos de la casa',
+      image: producto3Tarjeta, title: 'Pays', subtitle: 'Los favoritos de la casa',
       description: 'Deliciosos pays de queso con diferentes toppings: piña, plátano, manzana y más.',
-      price: 'Desde $400', bgColor: '#fffbeb', textColor: '#92400e', accentColor: '#d97706',
+      price: 'Desde $400', bgColor: '#fffbeb', textColor: '#92400e', accentColor: '#b45309',
     },
     { 
-      image: producto2, title: 'Panques y Roscas', subtitle: 'Tradición en cada bocado',
+      image: producto2Tarjeta, title: 'Panques y Roscas', subtitle: 'Tradición en cada bocado',
       description: 'Nuestra famosa Rosca Cielito Lindo con glorias de Linares, única en la región.',
-      price: 'Desde $280', bgColor: '#fff1f2', textColor: '#9f1239', accentColor: '#e11d48',
+      price: 'Desde $280', bgColor: '#fff1f2', textColor: '#9f1239', accentColor: '#be123c',
     },
     { 
-      image: producto4, title: 'Postres Cuchareables', subtitle: 'Prácticos y deliciosos',
+      image: producto4Tarjeta, title: 'Postres Cuchareables', subtitle: 'Prácticos y deliciosos',
       description: 'Perfectos para cualquier ocasión: tiramisú, tres leches en vaso, y más.',
       price: 'Desde $65', bgColor: '#f5f3ff', textColor: '#5b21b6', accentColor: '#7c3aed',
     },
     { 
-      image: producto5, title: 'Cafetería', subtitle: 'Sodas italianas y más',
+      image: producto5Tarjeta, title: 'Cafetería', subtitle: 'Sodas italianas y más',
       description: 'Disfruta de nuestras bebidas artesanales: café de especialidad, frappes y sodas.',
-      price: 'Desde $30', bgColor: '#f0fdfa', textColor: '#115e59', accentColor: '#0d9488',
+      price: 'Desde $30', bgColor: '#f0fdfa', textColor: '#115e59', accentColor: '#0f766e',
     },
     { 
-      image: producto6, title: 'Pasteles Especiales', subtitle: 'Para momentos únicos',
+      image: producto6Tarjeta, title: 'Pasteles Especiales', subtitle: 'Para momentos únicos',
       description: 'Tres leches, chocolate, zanahoria y más. Personalizados para tu celebración.',
       price: 'Desde $225', bgColor: '#fef3c7', textColor: '#78350f', accentColor: '#b45309',
     },
     { 
-      image: producto1, title: 'Cheesecakes', subtitle: 'Cremosidad perfecta',
+      image: producto1Tarjeta, title: 'Cheesecakes', subtitle: 'Cremosidad perfecta',
       description: 'Oreo, Ferrero, Snickers, Zarzamora y más sabores irresistibles.',
-      price: 'Desde $430', bgColor: '#fefce8', textColor: '#713f12', accentColor: '#ca8a04',
+      price: 'Desde $430', bgColor: '#fefce8', textColor: '#713f12', accentColor: '#a16207',
     },
   ], []);
 
@@ -655,24 +613,7 @@ const Inicio: React.FC = () => {
           </div>
         </section>
 
-        <ScrollStack
-          baseScale={0.85}
-          itemScale={0.03}
-          stackGap={28}
-          stackPosition="18%"
-          dimAmount={0.55}
-          cardHeight="22rem"
-          scrollLength="500vh"
-        >
-          {productsShowcase.map((product, index) => (
-            <ScrollStackItem
-              key={index}
-              style={{ backgroundColor: product.bgColor }}
-            >
-              <ProductCardContent product={product} />
-            </ScrollStackItem>
-          ))}
-        </ScrollStack>
+        <SeccionProductosStack productos={productsShowcase} />
 
         {/* TESTIMONIOS */}
         <section className="py-16 md:py-24 lg:py-32">

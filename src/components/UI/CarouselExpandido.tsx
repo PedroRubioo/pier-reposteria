@@ -332,24 +332,33 @@ export default function CarouselExpandido({
       </nav>
 
       {/* Indicadores */}
-      <div className="absolute bottom-20 md:bottom-24 left-1/2 -translate-x-1/2 z-30 flex gap-2">
+      {/* El punto visible mide 8x6 px, por debajo del mínimo de 24x24 que
+          pide WCAG para un objetivo táctil. El botón es la zona de 24x24 y
+          el punto va dentro como <span>: el diseño no cambia, pero el área
+          que se puede tocar sí. */}
+      <div className="absolute bottom-20 md:bottom-24 left-1/2 -translate-x-1/2 z-30 flex">
         {slides.map((_, idx) => {
           const isActive = idx === currentIndex;
-          
+
           return (
             <button
               key={idx}
               onClick={() => goToSlide(idx)}
               disabled={isAnimating}
-              className={`
-                h-1.5 rounded-full transition-all duration-500
-                ${isActive 
-                  ? "w-10 bg-pier-dorado" 
-                  : "w-2 bg-white/40 hover:bg-white/70"
-                }
-              `}
+              className="group h-6 min-w-6 px-1 flex items-center justify-center"
               aria-label={`Ir al slide ${idx + 1}`}
-            />
+              aria-current={isActive ? 'true' : undefined}
+            >
+              <span
+                className={`
+                  block h-1.5 rounded-full transition-all duration-500
+                  ${isActive
+                    ? "w-10 bg-pier-dorado"
+                    : "w-2 bg-white/40 group-hover:bg-white/70"
+                  }
+                `}
+              />
+            </button>
           );
         })}
       </div>

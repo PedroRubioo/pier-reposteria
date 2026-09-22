@@ -17,11 +17,39 @@ const VideoScrollPromo = () => {
   const ctaRef = useRef<HTMLDivElement>(null);
   const barraRef = useRef<HTMLDivElement>(null);
   const [movimientoReducido, setMovimientoReducido] = useState(false);
+  // El video pesa MB y vive muy por debajo del pliegue: no se descarga en el
+  // arranque. Solo se le asigna src cuando la sección se acerca a la pantalla,
+  // así la portada no paga ese peso en la primera carga.
+  const [cargarVideo, setCargarVideo] = useState(false);
+
+  useEffect(() => {
+    const envoltura = envolturaRef.current;
+    if (!envoltura || cargarVideo) return;
+
+    // Sin IntersectionObserver (navegador viejo): se carga de una vez
+    if (typeof IntersectionObserver === 'undefined') {
+      setCargarVideo(true);
+      return;
+    }
+
+    const observador = new IntersectionObserver(
+      (entradas) => {
+        if (entradas.some((e) => e.isIntersecting)) {
+          setCargarVideo(true);
+          observador.disconnect();
+        }
+      },
+      // Dos pantallas de anticipación: llega cargado antes de verse
+      { rootMargin: '200% 0px' }
+    );
+    observador.observe(envoltura);
+    return () => observador.disconnect();
+  }, [cargarVideo]);
 
   useEffect(() => {
     const video = videoRef.current;
     const envoltura = envolturaRef.current;
-    if (!video || !envoltura) return;
+    if (!video || !envoltura || !cargarVideo) return;
 
     // Accesibilidad: con animaciones reducidas el video se reproduce solo
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -75,7 +103,7 @@ const VideoScrollPromo = () => {
       window.removeEventListener('resize', medir);
       cancelAnimationFrame(rafId);
     };
-  }, []);
+  }, [cargarVideo]);
 
   return (
     <section
@@ -104,12 +132,19 @@ const VideoScrollPromo = () => {
 
         {/* Escena enmarcada: el video avanza con tu scroll */}
         <div className="relative w-full max-w-5xl xl:max-w-6xl rounded-[2rem] overflow-hidden shadow-2xl ring-1 ring-pier-dorado/25 bg-[#FBD5AC]">
+          {/* width/height reales del archivo: reservan la proporción y evitan
+              que la caja salte al llegar el video (CLS). El poster se ve
+              mientras tanto, y src solo aparece cuando la sección se acerca. */}
           <video
             ref={videoRef}
-            src="/videos/promo-caja.mp4"
+            {...(cargarVideo ? { src: '/videos/promo-caja.mp4' } : {})}
+            poster="/videos/promo-caja-poster.webp"
+            width={1280}
+            height={592}
             muted
             playsInline
-            preload="auto"
+            preload="none"
+            aria-label="Animación de la promoción: arma tu caja Pier con 4 rebanadas"
             className="w-full h-auto block"
           />
 
