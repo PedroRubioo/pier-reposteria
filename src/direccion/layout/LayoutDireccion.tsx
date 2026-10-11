@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from 'react';
-import { Outlet } from 'react-router-dom';
 import SidebarDireccion from './SidebarDireccion';
 import EncabezadoDireccion from './EncabezadoDireccion';
 import TransicionPagina from '../../components/TransicionPagina';
@@ -23,9 +22,7 @@ const LayoutDireccion: React.FC = () => {
       <div className={`transition-all duration-300 ${sidebarCollapsed ? 'ml-[72px]' : 'ml-64'}`}>
         <EncabezadoDireccion />
         <main className="p-6 min-h-[calc(100vh-4rem)]">
-          <TransicionPagina>
-            <Outlet />
-          </TransicionPagina>
+          <TransicionPagina />
         </main>
       </div>
     </div>

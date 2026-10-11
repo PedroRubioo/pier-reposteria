@@ -1,5 +1,4 @@
 import React from 'react';
-import { Outlet } from 'react-router-dom';
 import EncabezadoCliente from './EncabezadoCliente';
 import PieDePaginaCliente from './PieDePaginaCliente';
 import DecoracionTemporada from '../../temas/DecoracionTemporada';
@@ -11,9 +10,7 @@ const LayoutCliente: React.FC = () => {
       <DecoracionTemporada />
       <EncabezadoCliente />
       <main className="flex-1">
-        <TransicionPagina>
-          <Outlet />
-        </TransicionPagina>
+        <TransicionPagina />
       </main>
       <PieDePaginaCliente />
     </div>

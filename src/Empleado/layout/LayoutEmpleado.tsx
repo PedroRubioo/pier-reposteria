@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from 'react';
-import { Outlet } from 'react-router-dom';
 import SidebarEmpleado from './SidebarEmpleado';
 import EncabezadoEmpleado from './EncabezadoEmpleado';
 import TransicionPagina from '../../components/TransicionPagina';
@@ -38,9 +37,7 @@ const LayoutEmpleado: React.FC = () => {
 
         {/* Área de contenido */}
         <main className="p-6 min-h-[calc(100vh-4rem)]">
-          <TransicionPagina>
-            <Outlet />
-          </TransicionPagina>
+          <TransicionPagina />
         </main>
       </div>
     </div>
