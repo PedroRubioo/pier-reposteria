@@ -105,7 +105,8 @@ const GestionPromociones = () => {
     try {
       const [promoRes, prodRes, tempRes] = await Promise.all([
         fetch(`${API_URL}/api/promociones`, { headers: { 'Authorization': `Bearer ${localStorage.getItem('pierreposteria_token')}` } }),
-        fetch(`${API_URL}/api/productos`),
+        // Con token para que el service worker no lo sirva desde la caché
+        fetch(`${API_URL}/api/productos`, { headers: { 'Authorization': `Bearer ${localStorage.getItem('pierreposteria_token')}` } }),
         fetch(`${API_URL}/api/configuracion/promociones`)
       ]);
       const promoData = await promoRes.json();

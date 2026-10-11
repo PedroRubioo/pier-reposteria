@@ -3,8 +3,17 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="icon" type="image/jpeg" href="/favicon.jpg" />
+    <link rel="icon" type="image/png" sizes="64x64" href="/icons/pwa-64x64.png" />
     <meta name="theme-color" content="#6B7C3E" />
+
+    <!-- PWA: el enlace a manifest.webmanifest lo inserta vite-plugin-pwa al compilar.
+         Safari (iOS) no lee los iconos ni el modo standalone del manifest:
+         necesita estas etiquetas propias. -->
+    <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon-180x180.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Pier" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
 
     <title>Pier Repostería | Pasteles y postres artesanales en Huejutla de Reyes</title>
     <meta

@@ -32,7 +32,10 @@ const GaleriaLocal = () => {
   };
 
   useEffect(() => {
-    fetch(`${API_URL}/api/configuracion/nosotros`)
+    // Con token: el service worker no guarda en caché las peticiones
+    // autenticadas. Agregar o quitar fotos reescribe la lista completa, así
+    // que debe partir siempre de la versión actual del servidor.
+    fetch(`${API_URL}/api/configuracion/nosotros`, { headers: { 'Authorization': `Bearer ${localStorage.getItem('pierreposteria_token')}` } })
       .then(r => r.json())
       .then(data => {
         if (data.success && data.config) {

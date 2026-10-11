@@ -239,9 +239,12 @@ const GestionProductos = () => {
 
   const cargarProductos = async () => {
     try {
+      // Con token: el service worker no guarda en caché las peticiones
+      // autenticadas, así el formulario siempre edita el stock real
+      const lectura = { headers: { 'Authorization': `Bearer ${localStorage.getItem('pierreposteria_token')}` } };
       const [prodRes, catRes] = await Promise.all([
-        fetch(`${API_URL}/api/productos?ordenar=recientes&incluir_inactivos=true`),
-        fetch(`${API_URL}/api/categorias`)
+        fetch(`${API_URL}/api/productos?ordenar=recientes&incluir_inactivos=true`, lectura),
+        fetch(`${API_URL}/api/categorias`, lectura)
       ]);
       const prodData = await prodRes.json();
       const catData = await catRes.json();
@@ -260,7 +263,7 @@ const GestionProductos = () => {
       }
       if (catData.success) setCategoriasAPI(catData.categorias);
       // Cargar promociones activas
-      const promoRes = await fetch(`${API_URL}/api/promociones/activas`);
+      const promoRes = await fetch(`${API_URL}/api/promociones/activas`, lectura);
       const promoData = await promoRes.json();
       if (promoData.success) {
         const map: Record<number, PromoActiva[]> = {};

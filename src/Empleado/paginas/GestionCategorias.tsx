@@ -87,9 +87,12 @@ const GestionCategorias = () => {
 
   const cargarCategorias = async () => {
     try {
+      // Con token: el service worker no guarda en caché las peticiones
+      // autenticadas, así el panel siempre muestra los datos actuales
+      const lectura = { headers: { 'Authorization': `Bearer ${localStorage.getItem('pierreposteria_token')}` } };
       const [catRes, prodRes] = await Promise.all([
-        fetch(`${API_URL}/api/categorias`),
-        fetch(`${API_URL}/api/productos`)
+        fetch(`${API_URL}/api/categorias`, lectura),
+        fetch(`${API_URL}/api/productos`, lectura)
       ]);
       const catData = await catRes.json();
       const prodData = await prodRes.json();

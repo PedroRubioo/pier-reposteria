@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { ShoppingCart, Heart, Star, ChevronLeft, ChevronRight, Plus, Minus, Share2, ThumbsUp, X, LogIn, Check, Tag, Zap } from 'lucide-react';
 
-import Recomendaciones from '../../cliente/componentes/Recomendaciones';
+import Recomendaciones from '../../components/compartido/Recomendaciones';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 

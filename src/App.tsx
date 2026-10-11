@@ -4,6 +4,9 @@ import { lazy, Suspense } from 'react';
 import { MotionConfig } from 'motion/react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { TemaProvider } from './temas/TemaProvider';
+import AvisoActualizacion from './pwa/AvisoActualizacion';
+import IndicadorConexion from './pwa/IndicadorConexion';
+import LimiteErrores from './pwa/LimiteErrores';
 
 // El layout público y la portada son lo único que se carga de inmediato:
 // es lo que ve un visitante nuevo. Todo lo demás se parte en chunks que el
@@ -288,8 +291,21 @@ function App() {
           {/* reducedMotion="user": todas las animaciones de motion respetan
               la preferencia de accesibilidad del sistema */}
           <MotionConfig reducedMotion="user">
-            <AppRoutes />
+            {/* Si una sección no se puede cargar (sin conexión o tras un
+                despliegue) muestra un mensaje en lugar de dejar la app en blanco */}
+            <LimiteErrores>
+              <AppRoutes />
+            </LimiteErrores>
           </MotionConfig>
+          {/* Avisos de la PWA (conexión y versión nueva), visibles en todas
+              las rutas. Abajo a la izquierda para no tapar el botón de
+              WhatsApp; en teléfono dejan libre su columna a la derecha.
+              z-40: por encima del contenido, pero debajo de los modales
+              (z-50 y z-[60]) para no tapar sus botones. */}
+          <div className="fixed bottom-4 left-4 right-24 sm:right-auto sm:w-96 z-40 flex flex-col gap-2 pointer-events-none">
+            <IndicadorConexion />
+            <AvisoActualizacion />
+          </div>
         </TemaProvider>
       </AuthProvider>
     </BrowserRouter>
