@@ -1,38 +1,36 @@
 import { useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { rutaInicioPorRol } from '../../utils/rutaInicioPorRol';
+import { useAuth } from '../../context/AuthContext';
 
 export default function GoogleSuccess() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const { iniciarSesion } = useAuth();
 
   useEffect(() => {
     const token = searchParams.get('token');
     const userString = searchParams.get('user');
 
-    console.log('🔄 Procesando respuesta de Google OAuth...');
-    
     if (token && userString) {
       try {
         const user = JSON.parse(decodeURIComponent(userString));
-        
-        // Guardar en localStorage
-        localStorage.setItem('pierreposteria_token', token);
-        localStorage.setItem('pierreposteria_current_user', JSON.stringify(user));
-        
-        console.log('✅ Login con Google exitoso, redirigiendo...', user.rol);
-        
-        // Redirigir según el rol
-        navigate(rutaInicioPorRol(user.rol));
+
+        // Por el contexto, no directo a localStorage: si no, las rutas
+        // protegidas no ven la sesión y mandan de vuelta a /login
+        iniciarSesion(token, user);
+
+        // replace: que "atrás" no regrese a esta URL con el token
+        navigate(rutaInicioPorRol(user.rol), { replace: true });
       } catch (error) {
         console.error('Error procesando datos de Google:', error);
-        navigate('/login?error=processing_error');
+        navigate('/login?error=processing_error', { replace: true });
       }
     } else {
       console.error('Datos faltantes en la respuesta de Google');
-      navigate('/login?error=missing_data');
+      navigate('/login?error=missing_data', { replace: true });
     }
-  }, [searchParams, navigate]);
+  }, [searchParams, navigate, iniciarSesion]);
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-pier-arena via-white to-pier-verde/10 flex items-center justify-center">

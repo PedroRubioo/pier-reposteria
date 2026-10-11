@@ -1,4 +1,4 @@
-﻿import { createContext, useContext, useState, useEffect } from 'react';
+﻿import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import type { ReactNode } from 'react';
 import type { User, RegisterData } from '../types/user';
 import authService from '../services/authService';
@@ -10,6 +10,8 @@ interface AuthContextType {
   login: (email: string, password: string) => Promise<{ success: boolean; message?: string; needsVerification?: boolean }>;
   register: (data: RegisterData) => Promise<{ success: boolean; message?: string }>;
   logout: () => Promise<void>; // 🔥 CAMBIO: Ahora es async
+  /** Guarda una sesión obtenida fuera de login() (Google, verificación de correo) */
+  iniciarSesion: (token: string, datos: Omit<User, 'password'>) => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -83,6 +85,16 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
+  // El contexto solo lee localStorage al montarse. Las páginas que reciben
+  // la sesión por otra vía (retorno de Google, verificación de correo) deben
+  // pasar por aquí: si solo escribieran en localStorage, el contexto seguiría
+  // sin usuario y las rutas protegidas las mandarían de vuelta a /login.
+  const iniciarSesion = useCallback((token: string, datos: Omit<User, 'password'>) => {
+    localStorage.setItem('pierreposteria_token', token);
+    localStorage.setItem('pierreposteria_current_user', JSON.stringify(datos));
+    setUser(datos);
+  }, []);
+
   // 🔥 ACTUALIZADO: Logout ahora es async y llama al backend
   const logout = async () => {
     try {
@@ -108,7 +120,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         isLoading,
         login,
         register,
-        logout
+        logout,
+        iniciarSesion
       }}
     >
       {children}

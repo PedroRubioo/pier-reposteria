@@ -5,6 +5,7 @@ import { LazyMotion, domAnimation, m, type TargetAndTransition } from 'framer-mo
 import { BorderBeam } from '../../components/UI/login/border-beam';
 import { Ripple } from '../../components/UI/login/ripple';
 import authService from '../../services/authService';
+import { useAuth } from '../../context/AuthContext';
 
 interface AnimatedInputProps {
   id: string;
@@ -179,6 +180,7 @@ AnimatedCheckbox.displayName = 'AnimatedCheckbox';
 
 function Registro() {
   const navigate = useNavigate();
+  const { iniciarSesion } = useAuth();
   const location = useLocation();
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -425,8 +427,9 @@ function Registro() {
       });
 
       if (response.success && response.token && response.user) {
-        localStorage.setItem('pierreposteria_token', response.token);
-        localStorage.setItem('pierreposteria_current_user', JSON.stringify(response.user));
+        // Por el contexto: si solo se escribiera en localStorage, la ruta
+        // protegida del dashboard no vería la sesión y mandaría a /login
+        iniciarSesion(response.token, response.user);
         setSuccessMessage('¡Cuenta verificada exitosamente! Redirigiendo...');
         setError('');
         setTimeout(() => navigate('/cliente/dashboard'), 1500);
@@ -438,7 +441,7 @@ function Registro() {
     } finally {
       setLoading(false);
     }
-  }, [formData.email, verificationCode, navigate]);
+  }, [formData.email, verificationCode, navigate, iniciarSesion]);
 
   const handleResendCode = useCallback(async () => {
     if (!canResend) return;
