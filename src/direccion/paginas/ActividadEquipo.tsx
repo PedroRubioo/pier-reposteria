@@ -48,6 +48,17 @@ const ROL_CHIP: Record<string, string> = {
   empleado: 'bg-pier-verde/10 text-pier-verde-oscuro',
   gerencia: 'bg-blue-50 text-blue-700',
   repartidor: 'bg-amber-50 text-amber-700',
+  hornos: 'bg-orange-50 text-orange-700',
+  decoracion: 'bg-pink-50 text-pink-700',
+};
+
+// Nombre legible del rol (la API manda la clave: "decoracion" sin acento)
+const ROL_ETIQUETA: Record<string, string> = {
+  empleado: 'Empleado',
+  gerencia: 'Gerencia',
+  repartidor: 'Repartidor',
+  hornos: 'Hornos',
+  decoracion: 'Decoración',
 };
 
 const haceCuanto = (fecha: string | null) => {
@@ -153,7 +164,7 @@ const ActividadEquipo = () => {
                   <div className="min-w-0">
                     <p className="text-sm font-semibold text-gray-800 truncate">{m.nombre} {m.apellido || ''}</p>
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className={`text-[10px] px-2 py-0.5 rounded-full font-semibold capitalize ${ROL_CHIP[m.rol] || 'bg-gray-100 text-gray-600'}`}>{m.rol}</span>
+                      <span className={`text-[10px] px-2 py-0.5 rounded-full font-semibold capitalize ${ROL_CHIP[m.rol] || 'bg-gray-100 text-gray-600'}`}>{ROL_ETIQUETA[m.rol] ?? m.rol}</span>
                       <span className="text-[10px] text-gray-400 flex items-center gap-1"><Clock size={9} /> {haceCuanto(m.ultimo_acceso)}</span>
                     </div>
                   </div>

@@ -2,12 +2,13 @@ import React from 'react';
 import {
   LayoutDashboard, Users, Settings, Plug, BarChart3,
   Database, Shield, Crown, Truck, Activity, BrainCircuit, UsersRound, Images, Gift,
-  CalendarDays, SearchX
+  CalendarDays, SearchX, ClipboardPen
 } from 'lucide-react';
 import SidebarAdmin, { type AdminNavItem } from '../../components/admin/SidebarAdmin';
 
 const navItems: AdminNavItem[] = [
   { name: 'Dashboard', path: '/direccion/dashboard', icon: LayoutDashboard },
+  { name: 'Comandas', path: '/direccion/comandas', icon: ClipboardPen },
   { name: 'Actividad del Equipo', path: '/direccion/actividad', icon: UsersRound },
   { name: 'Usuarios y Roles', path: '/direccion/usuarios', icon: Users },
   { name: 'Configuración', path: '/direccion/configuracion', icon: Settings },

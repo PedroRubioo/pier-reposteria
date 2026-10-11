@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip } from 'recharts';
 import { paletaGraficas } from '../../utils/paletaGraficas';
+import type { UserRole } from '../../types/user';
 
 type Periodo = 'mes' | 'trimestre' | 'anual';
 
@@ -60,6 +61,17 @@ interface RolResumen {
   activos: number;
   color: string;
 }
+
+// "Usuarios por rol": todos los roles del sistema, en el orden de Usuarios y Roles
+const ROLES_RESUMEN: { rol: UserRole; etiqueta: string; color: string }[] = [
+  { rol: 'cliente', etiqueta: 'Clientes', color: 'bg-green-50 text-green-700' },
+  { rol: 'empleado', etiqueta: 'Empleados', color: 'bg-blue-50 text-blue-700' },
+  { rol: 'repartidor', etiqueta: 'Repartidores', color: 'bg-amber-50 text-amber-700' },
+  { rol: 'hornos', etiqueta: 'Hornos', color: 'bg-orange-50 text-orange-700' },
+  { rol: 'decoracion', etiqueta: 'Decoración', color: 'bg-pink-50 text-pink-700' },
+  { rol: 'gerencia', etiqueta: 'Gerencia', color: 'bg-indigo-50 text-indigo-700' },
+  { rol: 'direccion_general', etiqueta: 'Dirección', color: 'bg-purple-50 text-purple-700' },
+];
 
 interface Alerta {
   tipo: 'urgente' | 'aviso' | 'info';
@@ -236,7 +248,6 @@ const DashboardDireccion: React.FC = () => {
 
   // Clientes totales from usuarios
   const clientesTotal = usuarios.filter(u => u.rol === 'cliente').length;
-  const clientesActivos = usuarios.filter(u => u.rol === 'cliente' && u.activo).length;
   // For change, we use unique emails in pedidos current vs previous
   const uniqueEmailsCurrent = new Set(currentPedidos.map(p => p.cliente_email)).size;
   const uniqueEmailsPrev = range.previous ? new Set(previousPedidos.map(p => p.cliente_email)).size : 0;
@@ -272,33 +283,13 @@ const DashboardDireccion: React.FC = () => {
   const objetivo = Math.round(proyectado * 1.1);
   const proyPct = objetivo > 0 ? Math.round((ingresosCurrent / objetivo) * 100) : 0;
 
-  // --- Roles resumen ---
-  const rolesResumen: RolResumen[] = [
-    {
-      rol: 'Clientes',
-      total: clientesTotal,
-      activos: clientesActivos,
-      color: 'bg-green-50 text-green-700',
-    },
-    {
-      rol: 'Empleados',
-      total: usuarios.filter(u => u.rol === 'empleado').length,
-      activos: usuarios.filter(u => u.rol === 'empleado' && u.activo).length,
-      color: 'bg-blue-50 text-blue-700',
-    },
-    {
-      rol: 'Gerencia',
-      total: usuarios.filter(u => u.rol === 'gerencia').length,
-      activos: usuarios.filter(u => u.rol === 'gerencia' && u.activo).length,
-      color: 'bg-indigo-50 text-indigo-700',
-    },
-    {
-      rol: 'Dirección',
-      total: usuarios.filter(u => u.rol === 'direccion_general').length,
-      activos: usuarios.filter(u => u.rol === 'direccion_general' && u.activo).length,
-      color: 'bg-purple-50 text-purple-700',
-    },
-  ];
+  // --- Roles resumen (mismos colores que Usuarios y Roles) ---
+  const rolesResumen: RolResumen[] = ROLES_RESUMEN.map(({ rol, etiqueta, color }) => ({
+    rol: etiqueta,
+    total: usuarios.filter(u => u.rol === rol).length,
+    activos: usuarios.filter(u => u.rol === rol && u.activo).length,
+    color,
+  }));
 
   // --- Alertas from real data ---
   const alertas: Alerta[] = [];
@@ -441,8 +432,8 @@ const DashboardDireccion: React.FC = () => {
               <Link to="/direccion/usuarios" className="text-xs text-purple-600 font-medium flex items-center gap-1">Ver <ArrowRight size={12} /></Link>
             </div>
             <div className="space-y-3">
-              {rolesResumen.map((r, i) => (
-                <div key={i} className="flex items-center justify-between">
+              {rolesResumen.map((r) => (
+                <div key={r.rol} className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <span className={`text-[10px] px-2 py-0.5 rounded-full font-semibold ${r.color}`}>{r.rol}</span>
                   </div>

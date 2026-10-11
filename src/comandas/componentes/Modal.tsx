@@ -1,0 +1,106 @@
+import { useId, useRef } from 'react';
+import { createPortal } from 'react-dom';
+import type { ReactNode, RefObject } from 'react';
+import type { LucideIcon } from 'lucide-react';
+import { X } from 'lucide-react';
+import { useDialogo } from './useDialogo';
+
+interface ModalProps {
+  titulo: string;
+  icono: LucideIcon;
+  /** Fondo y color del círculo del icono */
+  acentoIcono: string;
+  /** Texto que explica la acción (lo lee el lector de pantalla al abrir) */
+  descripcion?: ReactNode;
+  /** Campos del formulario, avisos, errores */
+  children?: ReactNode;
+  /** Botones de abajo */
+  pie: ReactNode;
+  onCerrar: () => void;
+  /** Mientras procesa no se cierra ni con Escape, ni con clic fuera, ni con la X */
+  bloqueado?: boolean;
+  /** Elemento que recibe el foco al abrir (si no, el primero enfocable) */
+  enfoqueInicial?: RefObject<HTMLElement | null>;
+}
+
+// En teléfono sale desde abajo (más fácil de alcanzar con el pulgar); en
+// tableta y escritorio, centrado. Se monta en <body> para que ningún
+// contenedor con transformación o recorte lo desacomode. Si el contenido es
+// largo, solo el cuerpo se desplaza: los botones quedan siempre a la vista.
+const Modal = ({
+  titulo,
+  icono: Icono,
+  acentoIcono,
+  descripcion,
+  children,
+  pie,
+  onCerrar,
+  bloqueado = false,
+  enfoqueInicial,
+}: ModalProps) => {
+  const idTitulo = useId();
+  const idDescripcion = useId();
+  const dialogo = useRef<HTMLDivElement>(null);
+  // Solo cierra si el clic empezó Y terminó en el fondo: arrastrar para
+  // seleccionar texto del motivo y soltar afuera no debe cerrarlo
+  const pulsoEnFondo = useRef(false);
+
+  useDialogo(dialogo, { onCerrar, bloqueado, enfoqueInicial });
+
+  return createPortal(
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 anim-velo sm:items-center sm:p-4"
+      onPointerDown={(evento) => {
+        pulsoEnFondo.current = evento.target === evento.currentTarget;
+      }}
+      onClick={(evento) => {
+        const fuera = pulsoEnFondo.current && evento.target === evento.currentTarget;
+        pulsoEnFondo.current = false;
+        if (fuera && !bloqueado) onCerrar();
+      }}
+    >
+      <div
+        ref={dialogo}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={idTitulo}
+        aria-describedby={descripcion ? idDescripcion : undefined}
+        aria-busy={bloqueado}
+        tabIndex={-1}
+        className="anim-pop flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl focus:outline-none sm:max-w-md sm:rounded-2xl"
+      >
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-5 sm:p-6">
+          <div className="flex items-start gap-3">
+            <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${acentoIcono}`}>
+              <Icono size={22} aria-hidden="true" />
+            </div>
+            <h2 id={idTitulo} className="min-w-0 flex-1 pt-2 text-lg font-bold leading-snug text-gray-800">
+              {titulo}
+            </h2>
+            <button
+              type="button"
+              onClick={onCerrar}
+              disabled={bloqueado}
+              aria-label="Cerrar"
+              className="-mr-2 -mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-700 disabled:opacity-40"
+            >
+              <X size={20} aria-hidden="true" />
+            </button>
+          </div>
+          {descripcion && (
+            <div id={idDescripcion} className="mt-4 space-y-2 text-sm leading-relaxed text-gray-600">
+              {descripcion}
+            </div>
+          )}
+          {children && <div className="mt-4">{children}</div>}
+        </div>
+        <div className="flex flex-col-reverse gap-2 border-t border-gray-100 px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 sm:flex-row sm:justify-end sm:px-6 sm:pb-5">
+          {pie}
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+};
+
+export default Modal;

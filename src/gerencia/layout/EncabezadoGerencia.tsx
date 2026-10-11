@@ -8,6 +8,10 @@ const pageTitles: Record<string, string> = {
   '/gerencia/reportes': 'Reportes Gerenciales',
   '/gerencia/sorteos': 'Sorteos y Rifas',
   '/gerencia/prediccion': 'Análisis y Predicción',
+  // El detalle y la edición (/gerencia/comandas/:id…) toman el de la agenda
+  '/gerencia/comandas': 'Comandas',
+  '/gerencia/comandas/nueva': 'Nueva comanda',
+  '/gerencia/comandas/opciones': 'Opciones de comandas',
 };
 
 const EncabezadoGerencia: React.FC = () => (

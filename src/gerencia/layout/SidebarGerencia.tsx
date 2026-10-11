@@ -1,7 +1,7 @@
 import React from 'react';
 import {
   LayoutDashboard, Users, Eye, BarChart3, TrendingUp, Shield,
-  ClipboardList, Package, Megaphone, RotateCcw, MessageSquareWarning, Star
+  ClipboardList, ClipboardPen, Package, Megaphone, RotateCcw, MessageSquareWarning, Star
 } from 'lucide-react';
 import SidebarAdmin, { type AdminNavItem } from '../../components/admin/SidebarAdmin';
 
@@ -11,6 +11,7 @@ import SidebarAdmin, { type AdminNavItem } from '../../components/admin/SidebarA
 const navItems: AdminNavItem[] = [
   { name: 'Dashboard', path: '/gerencia/dashboard', icon: LayoutDashboard },
   { name: 'Pedidos', path: '/gerencia/pedidos', icon: ClipboardList },
+  { name: 'Comandas', path: '/gerencia/comandas', icon: ClipboardPen },
   { name: 'Productos', path: '/gerencia/productos', icon: Package },
   { name: 'Promociones', path: '/gerencia/promociones', icon: Megaphone },
   { name: 'Reembolsos', path: '/gerencia/reembolsos', icon: RotateCcw },

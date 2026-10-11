@@ -13,12 +13,17 @@ const AREAS_PRIVADAS = [
   '/src/direccion/',
   '/src/repartidor/',
   '/src/components/admin/',
+  // Módulo interno de comandas y el panel de hornos/decoración
+  '/src/comandas/',
+  '/src/produccion/',
 ];
 
 const esAreaPrivada = (id: string) => {
   const ruta = id.replace(/\\/g, '/');
   return AREAS_PRIVADAS.some((area) => ruta.includes(area));
 };
+
+const esDependencia = (id: string) => id.replace(/\\/g, '/').includes('/node_modules/');
 
 // Protección de la precarga: un chunk público que importa de forma
 // estática uno de assets/panel/ no funcionaría sin conexión (el de panel
@@ -160,9 +165,15 @@ export default defineConfig({
       output: {
         // Chunks de páginas privadas en su propia carpeta (ver AREAS_PRIVADAS).
         // Un chunk de página se clasifica por su módulo de entrada; uno
-        // compartido, solo si TODO su contenido es privado.
+        // compartido, solo si TODO su código propio es privado. Las librerías
+        // no cuentan: Rollup junta con el código de un panel los módulos que
+        // solo ese panel usa (p. ej. sus íconos de lucide), y eso no lo vuelve
+        // público. Si un chunk público llegara a importarlo,
+        // pier-verificar-paneles detiene la compilación.
         chunkFileNames(chunk) {
-          const ids = chunk.facadeModuleId ? [chunk.facadeModuleId] : chunk.moduleIds;
+          const ids = chunk.facadeModuleId
+            ? [chunk.facadeModuleId]
+            : chunk.moduleIds.filter((id) => !esDependencia(id));
           const privado = ids.length > 0 && ids.every(esAreaPrivada);
           return privado ? 'assets/panel/[name]-[hash].js' : 'assets/[name]-[hash].js';
         },

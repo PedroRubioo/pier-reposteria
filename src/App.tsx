@@ -3,6 +3,8 @@ import type { ReactNode } from 'react';
 import { lazy, Suspense } from 'react';
 import { MotionConfig } from 'motion/react';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import type { UserRole } from './types/user';
+import { rutaInicioPorRol } from './utils/rutaInicioPorRol';
 import { TemaProvider } from './temas/TemaProvider';
 import AvisoActualizacion from './pwa/AvisoActualizacion';
 import IndicadorConexion from './pwa/IndicadorConexion';
@@ -21,6 +23,7 @@ const LayoutEmpleado = lazy(() => import('./Empleado/layout/LayoutEmpleado'));
 const LayoutGerencia = lazy(() => import('./gerencia/layout/LayoutGerencia'));
 const LayoutRepartidor = lazy(() => import('./repartidor/layout/LayoutRepartidor'));
 const LayoutDireccion = lazy(() => import('./direccion/layout/LayoutDireccion'));
+const LayoutProduccion = lazy(() => import('./produccion/LayoutProduccion'));
 
 // Páginas públicas
 const Login = lazy(() => import('./publico/paginas/Login'));
@@ -95,6 +98,15 @@ const GaleriaLocal = lazy(() => import('./direccion/paginas/GaleriaLocal'));
 const PrediccionDemanda = lazy(() => import('./direccion/paginas/PrediccionDemanda'));
 const DemandaNoAtendida = lazy(() => import('./direccion/paginas/DemandaNoAtendida'));
 
+// Comandas en persona: las mismas páginas se montan en empleado, gerencia,
+// dirección y producción; cada una arma sus enlaces con la base del área
+// (useBaseComandas). La hoja de impresión va fuera de los layouts.
+const AgendaComandas = lazy(() => import('./comandas/AgendaComandas'));
+const DetalleComanda = lazy(() => import('./comandas/DetalleComanda'));
+const FormularioComanda = lazy(() => import('./comandas/FormularioComanda'));
+const OpcionesComandas = lazy(() => import('./comandas/OpcionesComandas'));
+const ImpresionComanda = lazy(() => import('./comandas/ImpresionComanda'));
+
 // Indicador mientras se descarga el chunk de la ruta. role="status" +
 // aria-label para que un lector de pantalla anuncie la carga.
 function CargandoRuta() {
@@ -110,7 +122,7 @@ function CargandoRuta() {
 }
 
 // Componente para rutas protegidas
-function ProtectedRoute({ children, allowedRoles }: { children: ReactNode; allowedRoles?: string[] }) {
+function ProtectedRoute({ children, allowedRoles }: { children: ReactNode; allowedRoles?: UserRole[] }) {
   const { isAuthenticated, user, isLoading } = useAuth();
 
   if (isLoading) {
@@ -121,11 +133,26 @@ function ProtectedRoute({ children, allowedRoles }: { children: ReactNode; allow
     return <Navigate to="/login" replace />;
   }
 
+  // Rol sin acceso a esta área: a su propio panel, no a la portada (p. ej.
+  // hornos que abre un enlace de /empleado/comandas cae en sus comandas)
   if (allowedRoles && user && !allowedRoles.includes(user.rol)) {
-    return <Navigate to="/" replace />;
+    return <Navigate to={rutaInicioPorRol(user.rol)} replace />;
   }
 
   return <>{children}</>;
+}
+
+// La PWA instalada en la cocina abre en "/": hornos y decoración van
+// directo a sus comandas en lugar de la portada pública. Los demás roles
+// (y los visitantes) ven la portada de siempre.
+function Portada() {
+  const { user } = useAuth();
+
+  if (user && (user.rol === 'hornos' || user.rol === 'decoracion')) {
+    return <Navigate to={rutaInicioPorRol(user.rol)} replace />;
+  }
+
+  return <Inicio />;
 }
 
 function AppRoutes() {
@@ -136,7 +163,7 @@ function AppRoutes() {
         {/* RUTAS PÚBLICAS CON LAYOUT PÚBLICO           */}
         {/* ============================================ */}
         <Route element={<LayoutPublico />}>
-          <Route path="/" element={<Inicio />} />
+          <Route path="/" element={<Portada />} />
           <Route path="/login" element={<Login />} />
           <Route path="/registro" element={<Registro />} />
           <Route path="/recuperar-contrasena" element={<RecuperarContrasena />} />
@@ -155,6 +182,17 @@ function AppRoutes() {
         {/* Páginas de error */}
         <Route path="/error-400" element={<PaginaError400 />} />
         <Route path="/error-500" element={<PaginaError500 />} />
+
+        {/* Hoja imprimible de una comanda: SIN layout (se abre en pestaña
+            nueva desde el detalle). Solo quienes capturan pueden imprimir. */}
+        <Route
+          path="/comandas/:id/imprimir"
+          element={
+            <ProtectedRoute allowedRoles={['empleado', 'gerencia', 'direccion_general']}>
+              <ImpresionComanda />
+            </ProtectedRoute>
+          }
+        />
 
         {/* ============================================ */}
         {/* RUTAS PROTEGIDAS - CLIENTE CON LAYOUT       */}
@@ -201,6 +239,11 @@ function AppRoutes() {
           <Route path="/empleado/resenas" element={<GestionResenas />} />
           <Route path="/empleado/reportes" element={<ReportesOperativos />} />
           <Route path="/empleado/notificaciones" element={<NotificacionesEmpleado />} />
+          {/* Comandas (las rutas fijas antes que /:id) */}
+          <Route path="/empleado/comandas" element={<AgendaComandas />} />
+          <Route path="/empleado/comandas/nueva" element={<FormularioComanda />} />
+          <Route path="/empleado/comandas/:id" element={<DetalleComanda />} />
+          <Route path="/empleado/comandas/:id/editar" element={<FormularioComanda />} />
         </Route>
 
         {/* ============================================ */}
@@ -243,6 +286,12 @@ function AppRoutes() {
           <Route path="/gerencia/reembolsos" element={<GestionReembolsos />} />
           <Route path="/gerencia/quejas" element={<GestionQuejas />} />
           <Route path="/gerencia/resenas" element={<GestionResenas />} />
+          {/* Comandas: captura, supervisión y opciones (las rutas fijas antes que /:id) */}
+          <Route path="/gerencia/comandas" element={<AgendaComandas />} />
+          <Route path="/gerencia/comandas/nueva" element={<FormularioComanda />} />
+          <Route path="/gerencia/comandas/opciones" element={<OpcionesComandas />} />
+          <Route path="/gerencia/comandas/:id" element={<DetalleComanda />} />
+          <Route path="/gerencia/comandas/:id/editar" element={<FormularioComanda />} />
         </Route>
 
         {/* ============================================ */}
@@ -269,11 +318,32 @@ function AppRoutes() {
           <Route path="/direccion/demanda" element={<PrediccionDemanda />} />
           <Route path="/direccion/demanda-no-atendida" element={<DemandaNoAtendida />} />
           <Route path="/direccion/galeria" element={<GaleriaLocal />} />
+          {/* Comandas: captura, supervisión y opciones (las rutas fijas antes que /:id) */}
+          <Route path="/direccion/comandas" element={<AgendaComandas />} />
+          <Route path="/direccion/comandas/nueva" element={<FormularioComanda />} />
+          <Route path="/direccion/comandas/opciones" element={<OpcionesComandas />} />
+          <Route path="/direccion/comandas/:id" element={<DetalleComanda />} />
+          <Route path="/direccion/comandas/:id/editar" element={<FormularioComanda />} />
           {/* Rutas reubicadas: se conservan como redirecciones */}
           <Route path="/direccion/sorteos" element={<SorteosRifas />} />
           <Route path="/direccion/simulador" element={<Navigate to="/gerencia/prediccion" replace />} />
           <Route path="/direccion/personalizacion" element={<Navigate to="/direccion/configuracion" replace />} />
           <Route path="/direccion/contenido" element={<Navigate to="/direccion/configuracion" replace />} />
+        </Route>
+
+        {/* ============================================ */}
+        {/* RUTAS PROTEGIDAS - PRODUCCIÓN (HORNOS Y     */}
+        {/* DECORACIÓN): solo comandas, sin menú lateral */}
+        {/* ============================================ */}
+        <Route
+          element={
+            <ProtectedRoute allowedRoles={['hornos', 'decoracion']}>
+              <LayoutProduccion />
+            </ProtectedRoute>
+          }
+        >
+          <Route path="/produccion/comandas" element={<AgendaComandas />} />
+          <Route path="/produccion/comandas/:id" element={<DetalleComanda />} />
         </Route>
 
         {/* Ruta 404 - Catch all */}

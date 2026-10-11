@@ -1,10 +1,12 @@
-import React, { useState, useMemo, useCallback, useEffect } from 'react';
+import React, { useState, useMemo, useCallback, useEffect, useId } from 'react';
 import {
   Users, Search, Check, AlertTriangle, Shield, Crown,
   ChevronDown, ChevronUp, Clock, Mail, ToggleLeft, ToggleRight,
-  Activity, Eye, Loader2, Phone, Briefcase, Bike
+  Activity, Eye, Loader2, Phone, Briefcase, Bike, Flame, Palette
 } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { useAutoRefresh } from '../../hooks/useAutoRefresh';
+import type { UserRole } from '../../types/user';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
@@ -40,13 +42,29 @@ interface Toast {
   tipo: 'exito' | 'error';
 }
 
-const ROL_CONFIG: Record<string, { label: string; color: string; icon: React.FC<{ size?: number; className?: string }> }> = {
+interface ConfigRol {
+  label: string;
+  color: string;
+  icon: LucideIcon;
+}
+
+// Record<UserRole, …>: si se agrega un rol, el compilador exige su etiqueta.
+// El orden es el de la lista del modal "Cambiar rol".
+const ROL_CONFIG: Record<UserRole, ConfigRol> = {
   cliente: { label: 'Cliente', color: 'bg-green-50 text-green-700', icon: Users },
   empleado: { label: 'Empleado', color: 'bg-blue-50 text-blue-700', icon: Shield },
   repartidor: { label: 'Repartidor', color: 'bg-amber-50 text-amber-700', icon: Bike },
+  hornos: { label: 'Hornos', color: 'bg-orange-50 text-orange-700', icon: Flame },
+  decoracion: { label: 'Decoración', color: 'bg-pink-50 text-pink-700', icon: Palette },
   gerencia: { label: 'Gerencia', color: 'bg-indigo-50 text-indigo-700', icon: Eye },
   direccion_general: { label: 'Dirección', color: 'bg-purple-50 text-purple-700', icon: Crown },
 };
+
+const esRolConocido = (rol: string): rol is UserRole => Object.prototype.hasOwnProperty.call(ROL_CONFIG, rol);
+
+/** El rol llega de la API como texto: uno desconocido se muestra tal cual */
+const configDeRol = (rol: string): ConfigRol =>
+  esRolConocido(rol) ? ROL_CONFIG[rol] : { label: rol, color: 'bg-gray-50 text-gray-700', icon: Users };
 
 const GestionUsuariosRoles: React.FC = () => {
   const [usuarios, setUsuarios] = useState<Usuario[]>([]);
@@ -135,9 +153,22 @@ const GestionUsuariosRoles: React.FC = () => {
     clientes: usuarios.filter(u => u.rol === 'cliente').length,
     empleados: usuarios.filter(u => u.rol === 'empleado').length,
     repartidores: usuarios.filter(u => u.rol === 'repartidor').length,
+    hornos: usuarios.filter(u => u.rol === 'hornos').length,
+    decoracion: usuarios.filter(u => u.rol === 'decoracion').length,
     gerencia: usuarios.filter(u => u.rol === 'gerencia').length,
     direccion: usuarios.filter(u => u.rol === 'direccion_general').length,
   }), [usuarios]);
+
+  // Modal "Cambiar rol": Escape lo cierra (salvo mientras guarda)
+  const idTituloCambiarRol = useId();
+  useEffect(() => {
+    if (!modalCambiarRol) return;
+    const alTeclear = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !guardando) setModalCambiarRol(null);
+    };
+    document.addEventListener('keydown', alTeclear);
+    return () => document.removeEventListener('keydown', alTeclear);
+  }, [modalCambiarRol, guardando]);
 
   const cambiarRol = async () => {
     if (!modalCambiarRol || !nuevoRol) return;
@@ -152,7 +183,7 @@ const GestionUsuariosRoles: React.FC = () => {
       if (data.success) {
         // El PUT solo devuelve algunos campos: se mezclan sobre el usuario existente
         setUsuarios(p => p.map(u => u.id === modalCambiarRol.id ? { ...u, ...data.usuario } : u));
-        mostrarToast(data.message || `Rol de ${modalCambiarRol.nombre} cambiado a ${ROL_CONFIG[nuevoRol]?.label}`, 'exito');
+        mostrarToast(data.message || `Rol de ${modalCambiarRol.nombre} cambiado a ${configDeRol(nuevoRol).label}`, 'exito');
       } else {
         mostrarToast(data.message || 'Error al cambiar rol', 'error');
       }
@@ -208,14 +239,16 @@ const GestionUsuariosRoles: React.FC = () => {
         </button>
       </div>
 
-      {/* Stats */}
-      <div className="grid grid-cols-3 lg:grid-cols-7 gap-3">
+      {/* Stats: 9 tarjetas → 3×3 y en una sola fila solo cuando caben (xl) */}
+      <div className="grid grid-cols-3 xl:grid-cols-9 gap-3">
         {[
           { label: 'Total', val: conteos.total, color: 'bg-gray-100 text-gray-700' },
           { label: 'Activos', val: conteos.activos, color: 'bg-green-50 text-green-700' },
           { label: 'Clientes', val: conteos.clientes, color: 'bg-green-50 text-green-600' },
           { label: 'Empleados', val: conteos.empleados, color: 'bg-blue-50 text-blue-600' },
           { label: 'Repartidores', val: conteos.repartidores, color: 'bg-amber-50 text-amber-600' },
+          { label: 'Hornos', val: conteos.hornos, color: 'bg-orange-50 text-orange-600' },
+          { label: 'Decoración', val: conteos.decoracion, color: 'bg-pink-50 text-pink-600' },
           { label: 'Gerencia', val: conteos.gerencia, color: 'bg-indigo-50 text-indigo-600' },
           { label: 'Dirección', val: conteos.direccion, color: 'bg-purple-50 text-purple-600' },
         ].map((s) => (
@@ -283,6 +316,8 @@ const GestionUsuariosRoles: React.FC = () => {
           <option value="cliente">Clientes</option>
           <option value="empleado">Empleados</option>
           <option value="repartidor">Repartidores</option>
+          <option value="hornos">Hornos</option>
+          <option value="decoracion">Decoración</option>
           <option value="gerencia">Gerencia</option>
           <option value="direccion_general">Dirección</option>
         </select>
@@ -311,7 +346,7 @@ const GestionUsuariosRoles: React.FC = () => {
           </div>
         ) : filtrados.map(u => {
           const isExp = expandido === u.id;
-          const rolConf = ROL_CONFIG[u.rol] || { label: u.rol, color: 'bg-gray-50 text-gray-700', icon: Users };
+          const rolConf = configDeRol(u.rol);
           const nombreCompleto = `${u.nombre} ${u.apellido}`;
           const iniciales = `${u.nombre.charAt(0)}${u.apellido.charAt(0)}`;
           return (
@@ -399,10 +434,17 @@ const GestionUsuariosRoles: React.FC = () => {
 
       {/* Modal cambiar rol */}
       {modalCambiarRol && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+        // !mt-0: es hijo directo del space-y-6 de la página, que le sumaba
+        // 24 px arriba y dejaba sin cubrir la franja superior
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 !mt-0">
           <div className="absolute inset-0 bg-black/50 backdrop-blur-sm anim-velo" onClick={() => { if (!guardando) setModalCambiarRol(null); }} />
-          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 anim-pop">
-            <h3 className="text-lg font-bold text-gray-800 mb-2">Cambiar rol</h3>
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={idTituloCambiarRol}
+            className="relative bg-white rounded-2xl shadow-2xl w-full max-w-sm max-h-[calc(100vh-2rem)] overflow-y-auto p-6 anim-pop"
+          >
+            <h3 id={idTituloCambiarRol} className="text-lg font-bold text-gray-800 mb-2">Cambiar rol</h3>
             <p className="text-sm text-gray-500 mb-4">
               Asignar nuevo rol a <span className="font-semibold">{modalCambiarRol.nombre} {modalCambiarRol.apellido}</span>
             </p>
@@ -410,11 +452,16 @@ const GestionUsuariosRoles: React.FC = () => {
               {Object.entries(ROL_CONFIG).map(([key, conf]) => (
                 <button
                   key={key}
+                  type="button"
                   onClick={() => setNuevoRol(key)}
                   disabled={guardando}
+                  aria-pressed={nuevoRol === key}
                   className={`w-full flex items-center gap-3 p-3 rounded-xl border text-left transition-all ${nuevoRol === key ? 'bg-purple-50 border-purple-300' : 'border-gray-200 hover:border-gray-300'}`}
                 >
-                  <span className={`text-xs px-2 py-0.5 rounded-full font-semibold ${conf.color}`}>{conf.label}</span>
+                  <span className={`inline-flex items-center gap-1.5 text-xs px-2 py-0.5 rounded-full font-semibold ${conf.color}`}>
+                    <conf.icon size={12} aria-hidden="true" />
+                    {conf.label}
+                  </span>
                   {nuevoRol === key && <Check size={14} className="ml-auto text-purple-600" />}
                 </button>
               ))}

@@ -24,11 +24,26 @@ interface SidebarAdminProps {
   items: AdminNavItem[];
 }
 
+/**
+ * Entrada que corresponde a la ruta actual: la exacta o la que es prefijo
+ * por segmentos (/x/comandas/5003 marca "Comandas"). Si varias aplican,
+ * gana la más larga para no resaltar dos a la vez.
+ */
+const rutaDeEntradaActiva = (pathname: string, items: AdminNavItem[]): string | null => {
+  let activa: string | null = null;
+  for (const { path } of items) {
+    const coincide = pathname === path || pathname.startsWith(`${path}/`);
+    if (coincide && (activa === null || path.length > activa.length)) activa = path;
+  }
+  return activa;
+};
+
 const SidebarAdmin: React.FC<SidebarAdminProps> = ({ subtitle, tagline, taglineIcon: TaglineIcon, accent, items }) => {
   const [collapsed, setCollapsed] = useState(false);
   const location = useLocation();
 
-  const isActive = (path: string) => location.pathname === path;
+  const rutaActiva = rutaDeEntradaActiva(location.pathname, items);
+  const isActive = (path: string) => path === rutaActiva;
 
   return (
     <aside className={`fixed top-0 left-0 h-screen ${accent.gradient} text-white z-40 transition-all duration-300 flex flex-col ${collapsed ? 'w-[72px]' : 'w-64'}`}>
@@ -57,6 +72,7 @@ const SidebarAdmin: React.FC<SidebarAdminProps> = ({ subtitle, tagline, taglineI
           const active = isActive(item.path);
           return (
             <Link key={item.path} to={item.path} title={collapsed ? item.name : undefined}
+              aria-current={active ? (location.pathname === item.path ? 'page' : 'true') : undefined}
               className={`group flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-200 relative ${active ? 'bg-white/15 text-white shadow-lg shadow-black/10' : 'text-white/60 hover:text-white hover:bg-white/8 hover:translate-x-0.5'} active:scale-[0.98]`}>
               {active && <div className={`absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 ${accent.activeBar} rounded-r-full`} />}
               <div className={`flex-shrink-0 transition-transform duration-200 group-hover:scale-110 ${active ? accent.activeIcon : 'text-white/60 group-hover:text-white'}`}><Icon size={20} /></div>

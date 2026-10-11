@@ -13,6 +13,9 @@ const pageTitles: Record<string, string> = {
   '/empleado/resenas': 'Gestión de Reseñas',
   '/empleado/reportes': 'Reportes Operativos',
   '/empleado/notificaciones': 'Notificaciones',
+  // El detalle y la edición (/empleado/comandas/:id…) toman el de la agenda
+  '/empleado/comandas': 'Comandas',
+  '/empleado/comandas/nueva': 'Nueva comanda',
 };
 
 const EncabezadoEmpleado: React.FC = () => (

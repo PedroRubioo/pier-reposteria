@@ -1,4 +1,13 @@
-export type UserRole = 'cliente' | 'empleado' | 'repartidor' | 'gerencia' | 'direccion_general';
+// hornos y decoracion: personal de producción. Solo usan el módulo de
+// comandas (ver Diseno_Modulo_Comandas.md §5.3).
+export type UserRole =
+  | 'cliente'
+  | 'empleado'
+  | 'repartidor'
+  | 'gerencia'
+  | 'direccion_general'
+  | 'hornos'
+  | 'decoracion';
 
 export interface User {
   id?: number;
