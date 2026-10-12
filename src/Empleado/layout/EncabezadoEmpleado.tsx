@@ -6,6 +6,7 @@ const pageTitles: Record<string, string> = {
   '/empleado/categorias': 'Gestión de Categorías',
   '/empleado/productos': 'Gestión de Productos',
   '/empleado/promociones': 'Promociones y Marketing',
+  '/empleado/publicaciones': 'Publicaciones del inicio',
   '/empleado/pedidos': 'Gestión de Pedidos',
   '/empleado/pagos': 'Gestión de Pagos',
   '/empleado/reembolsos': 'Gestión de Reembolsos',

@@ -5,9 +5,11 @@ const pageTitles: Record<string, string> = {
   '/gerencia/dashboard': 'Dashboard Gerencial',
   '/gerencia/usuarios': 'Gestión de Usuarios',
   '/gerencia/supervision': 'Supervisión de Operaciones',
+  '/gerencia/actividad': 'Actividad del equipo',
   '/gerencia/reportes': 'Reportes Gerenciales',
   '/gerencia/sorteos': 'Sorteos y Rifas',
   '/gerencia/prediccion': 'Análisis y Predicción',
+  '/gerencia/publicaciones': 'Publicaciones del inicio',
   // El detalle y la edición (/gerencia/comandas/:id…) toman el de la agenda
   '/gerencia/comandas': 'Comandas',
   '/gerencia/comandas/nueva': 'Nueva comanda',

@@ -62,6 +62,9 @@ const DashboardEmpleado = lazy(() => import('./Empleado/paginas/DashboardEmplead
 const GestionCategorias = lazy(() => import('./Empleado/paginas/GestionCategorias'));
 const GestionProductos = lazy(() => import('./Empleado/paginas/GestionProductos'));
 const GestionPromociones = lazy(() => import('./Empleado/paginas/GestionPromociones'));
+// Publicaciones del inicio del cliente: la misma página se monta en
+// empleado, gerencia y dirección
+const GestionPublicaciones = lazy(() => import('./Empleado/paginas/GestionPublicaciones'));
 const GestionPedidos = lazy(() => import('./Empleado/paginas/GestionPedidos'));
 const GestionPagos = lazy(() => import('./Empleado/paginas/GestionPagos'));
 const GestionReembolsos = lazy(() => import('./Empleado/paginas/GestionReembolsos'));
@@ -232,6 +235,7 @@ function AppRoutes() {
           <Route path="/empleado/categorias" element={<GestionCategorias />} />
           <Route path="/empleado/productos" element={<GestionProductos />} />
           <Route path="/empleado/promociones" element={<GestionPromociones />} />
+          <Route path="/empleado/publicaciones" element={<GestionPublicaciones />} />
           <Route path="/empleado/pedidos" element={<GestionPedidos />} />
           <Route path="/empleado/pagos" element={<GestionPagos />} />
           <Route path="/empleado/reembolsos" element={<GestionReembolsos />} />
@@ -278,11 +282,14 @@ function AppRoutes() {
           {/* Sorteos pasó a Dirección General */}
           <Route path="/gerencia/sorteos" element={<Navigate to="/direccion/sorteos" replace />} />
           <Route path="/gerencia/prediccion" element={<SimuladorProduccion />} />
+          {/* Actividad del equipo: la misma página de dirección (sus enlaces siguen el área) */}
+          <Route path="/gerencia/actividad" element={<ActividadEquipo />} />
           {/* Módulos operativos heredados del empleado (mismos componentes,
               el backend ya autoriza al rol gerencia) */}
           <Route path="/gerencia/pedidos" element={<GestionPedidos />} />
           <Route path="/gerencia/productos" element={<GestionProductos />} />
           <Route path="/gerencia/promociones" element={<GestionPromociones />} />
+          <Route path="/gerencia/publicaciones" element={<GestionPublicaciones />} />
           <Route path="/gerencia/reembolsos" element={<GestionReembolsos />} />
           <Route path="/gerencia/quejas" element={<GestionQuejas />} />
           <Route path="/gerencia/resenas" element={<GestionResenas />} />
@@ -318,6 +325,8 @@ function AppRoutes() {
           <Route path="/direccion/demanda" element={<PrediccionDemanda />} />
           <Route path="/direccion/demanda-no-atendida" element={<DemandaNoAtendida />} />
           <Route path="/direccion/galeria" element={<GaleriaLocal />} />
+          {/* Publicaciones del inicio del cliente: la misma página del empleado */}
+          <Route path="/direccion/publicaciones" element={<GestionPublicaciones />} />
           {/* Comandas: captura, supervisión y opciones (las rutas fijas antes que /:id) */}
           <Route path="/direccion/comandas" element={<AgendaComandas />} />
           <Route path="/direccion/comandas/nueva" element={<FormularioComanda />} />

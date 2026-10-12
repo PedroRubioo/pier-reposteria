@@ -2,7 +2,7 @@ import React from 'react';
 import {
   LayoutDashboard, Users, Settings, Plug, BarChart3,
   Database, Shield, Crown, Truck, Activity, BrainCircuit, UsersRound, Images, Gift,
-  CalendarDays, SearchX, ClipboardPen
+  CalendarDays, SearchX, ClipboardPen, Newspaper
 } from 'lucide-react';
 import SidebarAdmin, { type AdminNavItem } from '../../components/admin/SidebarAdmin';
 
@@ -12,6 +12,7 @@ const navItems: AdminNavItem[] = [
   { name: 'Actividad del Equipo', path: '/direccion/actividad', icon: UsersRound },
   { name: 'Usuarios y Roles', path: '/direccion/usuarios', icon: Users },
   { name: 'Configuración', path: '/direccion/configuracion', icon: Settings },
+  { name: 'Publicaciones', path: '/direccion/publicaciones', icon: Newspaper },
   { name: 'Galería del Local', path: '/direccion/galeria', icon: Images },
   { name: 'Sorteos', path: '/direccion/sorteos', icon: Gift },
   { name: 'Zonas de Envío', path: '/direccion/zonas-envio', icon: Truck },

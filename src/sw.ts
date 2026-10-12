@@ -124,12 +124,18 @@ registerRoute(
 //    Solo se atienden las peticiones sin CORS: una respuesta opaca no
 //    sirve para una imagen pedida con crossOrigin (la galería 3D de
 //    Conócenos), y esas se dejan pasar a la red.
+//    Las fotos del feed y las de comandas tampoco se guardan: las del feed
+//    desplazarían al catálogo que se consulta sin conexión y las de
+//    comandas son privadas.
 // ---------------------------------------------------------------------
+const CARPETAS_SIN_CACHE = ['/pier-reposteria/feed/', '/pier-reposteria/comandas/'];
+
 registerRoute(
   ({ url, request }) =>
     url.origin === 'https://res.cloudinary.com' &&
     request.destination === 'image' &&
-    request.mode === 'no-cors',
+    request.mode === 'no-cors' &&
+    !CARPETAS_SIN_CACHE.some((carpeta) => url.pathname.includes(carpeta)),
   new CacheFirst({
     cacheName: 'pier-imagenes',
     plugins: [

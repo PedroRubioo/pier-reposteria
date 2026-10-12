@@ -77,6 +77,23 @@ const EncabezadoCliente = () => {
     return () => clearInterval(intervalo);
   }, [location.pathname, authHeaders]);
 
+  // Al agregar algo al carrito desde la página (p. ej. el feed del inicio),
+  // el contador cambia al instante sin esperar el refresco de 30 s
+  useEffect(() => {
+    const actualizarCarrito = async () => {
+      if (!getToken()) return;
+      try {
+        const res = await fetch(`${API_URL}/api/carrito/count`, { headers: authHeaders() });
+        const data = await res.json();
+        if (data.success) setItemsCarrito(data.count);
+      } catch {
+        // Silencio - el refresco periódico lo corrige
+      }
+    };
+    window.addEventListener('pier:carrito-actualizado', actualizarCarrito);
+    return () => window.removeEventListener('pier:carrito-actualizado', actualizarCarrito);
+  }, [authHeaders]);
+
   // Scroll listener
   useEffect(() => {
     const handleScroll = () => setIsScrolled(window.scrollY > 20);
