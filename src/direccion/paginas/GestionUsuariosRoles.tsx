@@ -2,11 +2,12 @@ import React, { useState, useMemo, useCallback, useEffect, useId } from 'react';
 import {
   Users, Search, Check, AlertTriangle, Shield, Crown,
   ChevronDown, ChevronUp, Clock, Mail, ToggleLeft, ToggleRight,
-  Activity, Eye, Loader2, Phone, Briefcase, Bike, Flame, Palette
+  Activity, Eye, Loader2, Phone, Briefcase, Bike, Flame, Palette, RefreshCw
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useAutoRefresh } from '../../hooks/useAutoRefresh';
 import type { UserRole } from '../../types/user';
+import { detallesLegibles, estiloEntidad, etiquetaRol, nombreActor } from '../../utils/etiquetasAuditoria';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
@@ -28,13 +29,24 @@ interface Usuario {
   ultimo_acceso: string | null;
 }
 
+// Fila de GET /api/reportes/auditoria?entidad=usuario (Diseno_Bitacora.md §4)
 interface LogAuditoria {
   id: number;
-  usuario_nombre: string;
-  usuario_apellido: string;
+  usuario_nombre: string | null;
+  usuario_apellido: string | null;
+  usuario_rol: string | null;
   accion: string;
-  tabla: string;
+  entidad: string | null;
+  entidad_id: number | null;
+  detalles: string | null;
   created_at: string;
+}
+
+/** Respuesta tal como llega (detalles se normaliza a texto al recibirla) */
+interface RespuestaLogs {
+  success: boolean;
+  message?: string;
+  auditoria?: (Omit<LogAuditoria, 'detalles'> & { detalles: unknown })[];
 }
 
 interface Toast {
@@ -71,6 +83,7 @@ const GestionUsuariosRoles: React.FC = () => {
   const [logs, setLogs] = useState<LogAuditoria[]>([]);
   const [cargandoUsuarios, setCargandoUsuarios] = useState(true);
   const [cargandoLogs, setCargandoLogs] = useState(false);
+  const [errorLogs, setErrorLogs] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
   const [busqueda, setBusqueda] = useState('');
   const [filtroRol, setFiltroRol] = useState('todos');
@@ -105,17 +118,26 @@ const GestionUsuariosRoles: React.FC = () => {
   }, [mostrarToast]);
 
   const fetchLogs = useCallback(async (silencioso = false) => {
-    if (!silencioso) setCargandoLogs(true);
+    if (!silencioso) {
+      setCargandoLogs(true);
+      setErrorLogs(null);
+    }
     try {
-      const res = await fetch(`${API_URL}/api/reportes/auditoria`, { headers: getHeaders() });
-      const data: { success: boolean; auditoria: LogAuditoria[] } = await res.json();
+      // Solo los movimientos sobre cuentas de usuario (rol, estado, acceso por voz)
+      const res = await fetch(`${API_URL}/api/reportes/auditoria?entidad=usuario`, { headers: getHeaders() });
+      const data: RespuestaLogs = await res.json();
       if (data.success) {
-        setLogs(data.auditoria);
+        setLogs((data.auditoria ?? []).map(l => ({ ...l, detalles: detallesLegibles(l.detalles) })));
+        setErrorLogs(null);
       } else if (!silencioso) {
+        setErrorLogs(data.message || 'No se pudo cargar la auditoría');
         mostrarToast('Error al cargar auditoría', 'error');
       }
     } catch {
-      if (!silencioso) mostrarToast('Error de conexión al cargar auditoría', 'error');
+      if (!silencioso) {
+        setErrorLogs('No se pudo conectar con el servidor');
+        mostrarToast('Error de conexión al cargar auditoría', 'error');
+      }
     } finally {
       if (!silencioso) setCargandoLogs(false);
     }
@@ -158,6 +180,9 @@ const GestionUsuariosRoles: React.FC = () => {
     gerencia: usuarios.filter(u => u.rol === 'gerencia').length,
     direccion: usuarios.filter(u => u.rol === 'direccion_general').length,
   }), [usuarios]);
+
+  const idPanelLogs = useId();
+  const idTituloLogs = useId();
 
   // Modal "Cambiar rol": Escape lo cierra (salvo mientras guarda)
   const idTituloCambiarRol = useId();
@@ -232,10 +257,13 @@ const GestionUsuariosRoles: React.FC = () => {
           <p className="text-sm text-gray-500 mt-1">Control total de todos los usuarios del sistema</p>
         </div>
         <button
+          type="button"
           onClick={() => setVistaLogs(!vistaLogs)}
+          aria-expanded={vistaLogs}
+          aria-controls={vistaLogs ? idPanelLogs : undefined}
           className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium border transition-colors ${vistaLogs ? 'bg-purple-50 border-purple-200 text-purple-700' : 'bg-white border-gray-200 text-gray-700 hover:bg-gray-50'}`}
         >
-          <Activity size={16} /> Auditoría
+          <Activity size={16} aria-hidden="true" /> Auditoría
         </button>
       </div>
 
@@ -261,36 +289,62 @@ const GestionUsuariosRoles: React.FC = () => {
 
       {/* Logs */}
       {vistaLogs && (
-        <div className="bg-white rounded-xl border border-gray-100 shadow-sm">
+        <div id={idPanelLogs} className="bg-white rounded-xl border border-gray-100 shadow-sm">
           <div className="px-5 py-4 border-b border-gray-100">
-            <h3 className="font-bold text-gray-800 flex items-center gap-2">
-              <Activity size={16} className="text-purple-600" /> Auditoría de cambios
+            <h3 id={idTituloLogs} className="font-bold text-gray-800 flex items-center gap-2">
+              <Activity size={16} className="text-purple-600" aria-hidden="true" /> Auditoría de cambios
             </h3>
+            <p className="text-xs text-gray-500 mt-0.5">Cambios de rol, de estado y de acceso por voz, con quién los hizo.</p>
           </div>
           {cargandoLogs ? (
-            <div className="flex items-center justify-center py-10">
-              <Loader2 size={24} className="animate-spin text-purple-500" />
+            <div className="flex items-center justify-center py-10" role="status">
+              <Loader2 size={24} className="animate-spin text-purple-500" aria-hidden="true" />
               <span className="ml-2 text-sm text-gray-500">Cargando auditoría...</span>
+            </div>
+          ) : errorLogs ? (
+            <div role="alert" className="py-8 px-5 text-center">
+              <p className="text-sm text-red-600">{errorLogs}</p>
+              <button
+                type="button"
+                onClick={() => fetchLogs()}
+                className="mt-3 inline-flex items-center gap-2 text-xs font-medium text-purple-600 hover:bg-purple-50 px-3 py-2 rounded-lg transition-colors"
+              >
+                <RefreshCw size={14} aria-hidden="true" /> Reintentar
+              </button>
             </div>
           ) : logs.length === 0 ? (
             <div className="py-10 text-center text-sm text-gray-400">No hay registros de auditoría</div>
           ) : (
-            <div className="divide-y divide-gray-50 max-h-48 overflow-y-auto">
-              {logs.map((l) => (
-                <div key={l.id} className="flex items-start gap-3 px-5 py-3">
-                  <div className="w-2 h-2 bg-purple-500 rounded-full mt-1.5 flex-shrink-0" />
-                  <div>
-                    <p className="text-sm text-gray-700">
-                      <span className="font-semibold">{l.usuario_nombre} {l.usuario_apellido}</span>{' '}
-                      {l.accion} en <span className="font-medium text-purple-600">{l.tabla}</span>
-                    </p>
-                    <p className="text-[10px] text-gray-400 flex items-center gap-1">
-                      <Clock size={10} />{formatFechaHora(l.created_at)}
-                    </p>
-                  </div>
-                </div>
-              ))}
-            </div>
+            // Enfocable para recorrerla con el teclado (tiene su propio scroll)
+            <ul
+              tabIndex={0}
+              aria-labelledby={idTituloLogs}
+              className="divide-y divide-gray-50 max-h-72 overflow-y-auto rounded-b-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-400"
+            >
+              {logs.map((l) => {
+                const estilo = estiloEntidad(l.entidad);
+                const Icono = estilo.icono;
+                const rolActor = etiquetaRol(l.usuario_rol);
+                return (
+                  <li key={l.id} className="flex items-start gap-3 px-5 py-3">
+                    <div className={`w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 ${estilo.chip}`} aria-hidden="true">
+                      <Icono size={14} />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-sm text-gray-700 break-words">
+                        <span className="font-semibold">{nombreActor(l.usuario_nombre, l.usuario_apellido)}</span>
+                        {rolActor && <span className="text-gray-500"> ({rolActor})</span>}
+                        {' · '}{l.accion}
+                      </p>
+                      {l.detalles && <p className="text-xs text-gray-500 break-words">{l.detalles}</p>}
+                      <p className="text-[10px] text-gray-400 flex items-center gap-1">
+                        <Clock size={10} aria-hidden="true" />{formatFechaHora(l.created_at)}
+                      </p>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
           )}
         </div>
       )}
