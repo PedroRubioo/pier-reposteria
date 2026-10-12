@@ -27,9 +27,10 @@ const LayoutEmpleado: React.FC = () => {
       <SidebarEmpleado />
 
       {/* Contenido principal con offset del sidebar */}
+      {/* En teléfono el menú desplegado se encima: el contenido no se encoge */}
       <div
         className={`transition-all duration-300 ${
-          sidebarCollapsed ? 'ml-[72px]' : 'ml-64'
+          sidebarCollapsed ? 'ml-[72px]' : 'ml-[72px] md:ml-64'
         }`}
       >
         {/* Header fijo */}

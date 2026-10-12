@@ -19,7 +19,8 @@ const LayoutDireccion: React.FC = () => {
   return (
     <div className="min-h-screen bg-gray-50">
       <SidebarDireccion />
-      <div className={`transition-all duration-300 ${sidebarCollapsed ? 'ml-[72px]' : 'ml-64'}`}>
+      {/* En teléfono el menú desplegado se encima: el contenido no se encoge */}
+      <div className={`transition-all duration-300 ${sidebarCollapsed ? 'ml-[72px]' : 'ml-[72px] md:ml-64'}`}>
         <EncabezadoDireccion />
         <main className="p-6 min-h-[calc(100vh-4rem)]">
           <TransicionPagina />
