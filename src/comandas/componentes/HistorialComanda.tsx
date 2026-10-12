@@ -1,4 +1,4 @@
-import type { EventoHistorial } from '../tipos';
+import type { CambioCampo, EventoHistorial } from '../tipos';
 import { fechaHoraEvento } from '../utilidades';
 import { CambiosLista } from './CajaCambios';
 import { ESTILO_EVENTO, ETIQUETA_EVENTO, ICONO_EVENTO, cambiosVisibles } from './presentacion';
@@ -10,22 +10,43 @@ interface HistorialComandaProps {
   verDinero: boolean;
 }
 
+interface EventoVisible {
+  evento: EventoHistorial;
+  /** Los cambios que esta persona puede ver */
+  cambios: CambioCampo[];
+  /** Una edición que sube la versión es un cambio para producción */
+  nuevaVersion: boolean;
+}
+
+/**
+ * Los eventos con lo que esta persona puede ver. Para producción, una edición
+ * que solo cambió dinero no pasó: se omite en lugar de dejar un "Se modificó"
+ * vacío (el servidor ya no se la manda; esto cubre que llegara).
+ */
+function eventosVisibles(historial: EventoHistorial[], verDinero: boolean): EventoVisible[] {
+  return historial.flatMap((evento, i) => {
+    const anterior = historial[i + 1];
+    const todos = Array.isArray(evento.cambios) ? evento.cambios : [];
+    const cambios = cambiosVisibles(todos, verDinero);
+    const nuevaVersion = evento.evento === 'modificada' && anterior !== undefined && evento.version > anterior.version;
+    const soloDinero = evento.evento === 'modificada' && !nuevaVersion && todos.length > 0 && cambios.length === 0;
+    return soloDinero ? [] : [{ evento, cambios, nuevaVersion }];
+  });
+}
+
 /** Línea de tiempo (lo más reciente arriba) con lo que cambió en cada edición */
 const HistorialComanda = ({ historial, verDinero }: HistorialComandaProps) => {
-  if (historial.length === 0) {
+  const eventos = eventosVisibles(historial, verDinero);
+  if (eventos.length === 0) {
     return <p className="text-sm text-gray-500">Aún no hay movimientos registrados.</p>;
   }
 
   return (
     <ol className="space-y-6">
-      {historial.map((evento, i) => {
+      {eventos.map(({ evento, cambios, nuevaVersion }, i) => {
         const Icono = ICONO_EVENTO[evento.evento];
-        const anterior = historial[i + 1];
-        const cambios = cambiosVisibles(Array.isArray(evento.cambios) ? evento.cambios : [], verDinero);
         const esModificacion = evento.evento === 'modificada';
-        // Una edición que sube la versión es un cambio para producción
-        const nuevaVersion = esModificacion && anterior !== undefined && evento.version > anterior.version;
-        const ultimo = i === historial.length - 1;
+        const ultimo = i === eventos.length - 1;
 
         return (
           <li key={evento.id} className="relative pl-12">
@@ -46,7 +67,12 @@ const HistorialComanda = ({ historial, verDinero }: HistorialComandaProps) => {
                     nuevaVersion ? 'bg-amber-100 text-amber-800' : 'bg-gray-100 text-gray-500'
                   }`}
                 >
-                  {nuevaVersion ? 'Producción vuelve a confirmar' : 'Solo datos del cliente o del cobro'}
+                  {/* Para producción, lo que queda de una edición sin nueva versión es del cliente */}
+                  {nuevaVersion
+                    ? 'Producción vuelve a confirmar'
+                    : verDinero
+                      ? 'Solo datos del cliente o del cobro'
+                      : 'Solo datos del cliente'}
                 </span>
               )}
             </div>

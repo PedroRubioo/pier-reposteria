@@ -64,7 +64,8 @@ const TarjetaPastel = ({ pastel: p, numero, verDinero }: TarjetaPastelProps) => 
       {p.descripcion && <BloqueTexto titulo="Descripción" texto={p.descripcion} />}
       {p.insumos && <BloqueTexto titulo="Insumos" texto={p.insumos} />}
 
-      {verDinero && (
+      {/* Sin precio (producción lo recibe en null) no queda un pie vacío */}
+      {verDinero && p.precio_unitario !== null && p.subtotal !== null && (
         <footer className="mt-3 flex flex-wrap justify-between gap-2 border-t border-gray-200/70 pt-3 text-sm text-gray-600">
           <span className="tabular-nums">{moneda(p.precio_unitario)} c/u</span>
           <span className="font-semibold tabular-nums text-gray-800">Subtotal {moneda(p.subtotal)}</span>

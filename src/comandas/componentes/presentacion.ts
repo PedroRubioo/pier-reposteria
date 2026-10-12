@@ -125,11 +125,16 @@ export const ICONO_EVENTO: Record<TipoEvento, LucideIcon> = {
 };
 
 /**
- * Renglones de dinero del diff (precios, descuento, anticipo; etiquetas fijas
- * del contrato §4.6). Producción no ve el cobro, así que tampoco estos cambios.
+ * Etiquetas fijas de los cambios de dinero (contrato §4.6): descuento,
+ * anticipo y el saldo cobrado al entregar. Es la misma lista de
+ * esCambioDeDinero en utils/comandas.js del backend, que ya le quita estos
+ * cambios a producción; aquí se filtran otra vez por si llegaran.
  */
+const CAMPOS_DINERO: ReadonlySet<string> = new Set(['Descuento', 'Anticipo', 'Saldo cobrado']);
+
+/** Descuento, anticipo, saldo cobrado o el precio de un renglón ('Precio de Pastel 1') */
 export const esCambioDeDinero = (cambio: CambioCampo): boolean =>
-  cambio.campo === 'Descuento' || cambio.campo === 'Anticipo' || cambio.campo.startsWith('Precio de ');
+  CAMPOS_DINERO.has(cambio.campo) || cambio.campo.startsWith('Precio de ');
 
 /** Los cambios que esta persona debe ver: quien cobra, todos; producción, sin los de dinero */
 export const cambiosVisibles = (cambios: CambioCampo[], verDinero: boolean): CambioCampo[] =>

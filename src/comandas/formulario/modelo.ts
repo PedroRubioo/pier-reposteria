@@ -78,7 +78,8 @@ export interface GuardadoProducto {
   categoria: string | null;
   imagen_url: string | null;
   tamano_catalogo: 'chico' | 'grande';
-  precio_unitario: string;
+  /** null si no llegó: solo quien cobra recibe montos */
+  precio_unitario: string | null;
 }
 
 export interface ProductoForm {
@@ -196,10 +197,13 @@ const centavosSeguros = (texto: string): number => {
 };
 
 /** NUMERIC del backend ('450.00') en centavos */
-export const centavosDe = (valor: string | number | null | undefined): number => Math.round(aNumero(valor) * 100);
+export const centavosDe = (valor: string | number): number => Math.round(aNumero(valor) * 100);
 
 /** Centavos como texto editable: '450.00' */
 export const textoMonto = (centavos: number): string => (centavos / 100).toFixed(2);
+
+/** Monto del backend como texto editable; vacío si no llegó (nunca un cero inventado) */
+const textoMontoDe = (valor: string | null): string => (valor === null ? '' : textoMonto(centavosDe(valor)));
 
 /** Anticipo mínimo en centavos: pct del total redondeado hacia arriba al centavo */
 export const anticipoMinimo = (totalCentavos: number, pct: number): number =>
@@ -213,7 +217,9 @@ export function precioProducto(renglon: ProductoForm, producto: ProductoCatalogo
     const precio = renglon.tamano_catalogo === 'grande' ? producto.precio_grande : producto.precio_chico;
     return precio === null ? null : centavosDe(precio);
   }
-  return renglon.guardado ? centavosDe(renglon.guardado.precio_unitario) : null;
+  return renglon.guardado && renglon.guardado.precio_unitario !== null
+    ? centavosDe(renglon.guardado.precio_unitario)
+    : null;
 }
 
 export function precioUnitario(renglon: RenglonForm, productos: ReadonlyMap<number, ProductoCatalogo>): number | null {
@@ -267,7 +273,7 @@ export function publicIdDesdeUrl(url: string): string {
 
 /** El detalle de una comanda como formulario editable */
 export function formDesdeDetalle(d: DetalleComanda): FormComanda {
-  const descuento = centavosDe(d.descuento);
+  const descuento = d.descuento === null ? 0 : centavosDe(d.descuento);
   return {
     cliente_nombre: d.cliente_nombre,
     cliente_telefono: d.cliente_telefono,
@@ -278,7 +284,7 @@ export function formDesdeDetalle(d: DetalleComanda): FormComanda {
     mesa_color_betun: d.mesa_color_betun ?? '',
     mesa_color_grageas: d.mesa_color_grageas ?? '',
     descuento: descuento > 0 ? textoMonto(descuento) : '',
-    anticipo: textoMonto(centavosDe(d.anticipo)),
+    anticipo: textoMontoDe(d.anticipo),
     renglones: [...d.items]
       .sort((a, b) => a.orden - b.orden)
       .map((item): RenglonForm =>
@@ -296,7 +302,7 @@ export function formDesdeDetalle(d: DetalleComanda): FormComanda {
               leyenda: item.leyenda ?? '',
               descripcion: item.descripcion ?? '',
               insumos: item.insumos ?? '',
-              precio_unitario: textoMonto(centavosDe(item.precio_unitario)),
+              precio_unitario: textoMontoDe(item.precio_unitario),
               previos: { sabor: item.sabor, tamano: item.tamano, forma: item.forma, decoracion: item.decoracion },
             }
           : {

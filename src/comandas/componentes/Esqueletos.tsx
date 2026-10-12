@@ -47,8 +47,8 @@ export function EsqueletoPendientes() {
   );
 }
 
-/** Detalle: encabezado grande, secciones y columna lateral */
-export function EsqueletoDetalle() {
+/** Detalle: encabezado grande, secciones y columna lateral (el cobro, solo para quien lo verá) */
+export function EsqueletoDetalle({ conCobro }: { conCobro: boolean }) {
   return (
     <div role="status" aria-label="Cargando la comanda" className="space-y-6">
       <div className="tarjeta-admin overflow-hidden" aria-hidden="true">
@@ -84,10 +84,12 @@ export function EsqueletoDetalle() {
             <div className="h-5 w-40 esqueleto" />
             <div className="h-11 w-44 esqueleto" />
           </div>
-          <div className="tarjeta-admin space-y-3 p-5">
-            <div className="h-6 w-24 esqueleto" />
-            <div className="h-28 esqueleto" />
-          </div>
+          {conCobro && (
+            <div className="tarjeta-admin space-y-3 p-5">
+              <div className="h-6 w-24 esqueleto" />
+              <div className="h-28 esqueleto" />
+            </div>
+          )}
         </div>
       </div>
     </div>

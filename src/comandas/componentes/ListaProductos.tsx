@@ -11,7 +11,8 @@ interface ListaProductosProps {
 /**
  * Productos del catálogo: cantidad, tamaño, categoría e indicaciones. En
  * teléfono el precio va debajo del nombre para que el nombre y las
- * indicaciones usen todo el ancho; desde tableta, a la derecha.
+ * indicaciones usen todo el ancho; desde tableta, a la derecha. Sin precio
+ * (producción lo recibe en null) el renglón queda solo con lo de producir.
  */
 const ListaProductos = ({ productos, verDinero }: ListaProductosProps) => (
   <ul className="divide-y divide-gray-100">
@@ -34,7 +35,7 @@ const ListaProductos = ({ productos, verDinero }: ListaProductosProps) => (
             <p className="min-w-0 font-semibold text-gray-800 [overflow-wrap:anywhere]">
               <span className="tabular-nums">{p.cantidad} ×</span> {p.nombre}
             </p>
-            {verDinero && (
+            {verDinero && p.precio_unitario !== null && p.subtotal !== null && (
               <p className="shrink-0 text-sm tabular-nums sm:text-right">
                 <span className="font-semibold text-gray-800">{moneda(p.subtotal)}</span>
                 <span className="text-xs text-gray-400 sm:block">

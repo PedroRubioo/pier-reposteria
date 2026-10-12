@@ -53,7 +53,10 @@ export default function RenglonProducto({
 
   // Al editar: avisar si el catálogo cambió de precio desde que se capturó
   const precioGuardado =
-    renglon.guardado && producto && renglon.guardado.tamano_catalogo === renglon.tamano_catalogo
+    renglon.guardado &&
+    renglon.guardado.precio_unitario !== null &&
+    producto &&
+    renglon.guardado.tamano_catalogo === renglon.tamano_catalogo
       ? centavosDe(renglon.guardado.precio_unitario)
       : null;
   const cambioPrecio = precioGuardado !== null && precio !== null && precioGuardado !== precio;

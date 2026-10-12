@@ -31,7 +31,7 @@ import type {
   RespuestaDetalle,
   RespuestaSimple,
 } from './tipos';
-import { areaDeRol, esCaptura, useBaseComandas } from './utilidades';
+import { areaDeRol, esCaptura, tieneMontos, useBaseComandas } from './utilidades';
 import AccionesComanda from './componentes/AccionesComanda';
 import AvisoEstado from './componentes/AvisoEstado';
 import BarraEnterado from './componentes/BarraEnterado';
@@ -71,6 +71,8 @@ import {
 //  - Producción: botón Enterado del color de su área, ligado a la versión
 //    que tiene en pantalla. Si la comanda cambió, primero ve qué cambió.
 //  - Captura: editar, imprimir, marcar entregada y cancelar.
+// El dinero se ve solo con rol de captura Y si los montos llegaron: a hornos
+// y decoración el servidor se los manda en null.
 
 type ModalAbierto =
   | { tipo: 'enterado'; area: AreaProduccion; version: number }
@@ -121,7 +123,6 @@ const VistaDetalle = () => {
   const base = useBaseComandas();
   const { user } = useAuth();
   const miArea = areaDeRol(user?.rol);
-  const verDinero = esCaptura(user?.rol);
   const location = useLocation();
   const navigate = useNavigate();
   const { aviso, mostrar, cerrar: cerrarAviso } = useAvisos();
@@ -245,6 +246,9 @@ const VistaDetalle = () => {
   }, [destello]);
 
   const comanda = datos?.comanda ?? null;
+  // Rol de captura y, ya cargada, que el servidor haya mandado los montos: con
+  // una sesión vieja (rol cambiado a producción) la página sigue al servidor
+  const verDinero = esCaptura(user?.rol) && (comanda === null || tieneMontos(comanda));
   const items = useMemo(() => (comanda ? [...comanda.items].sort((a, b) => a.orden - b.orden) : []), [comanda]);
   const imagenes = useMemo(
     () => (comanda ? [...comanda.imagenes].sort((a, b) => a.orden - b.orden) : []),
@@ -406,7 +410,7 @@ const VistaDetalle = () => {
             }
           />
         ) : (
-          <EsqueletoDetalle />
+          <EsqueletoDetalle conCobro={verDinero} />
         )}
       </>,
     );
@@ -542,7 +546,7 @@ const VistaDetalle = () => {
             </a>
           </SeccionDetalle>
 
-          {verDinero && (
+          {verDinero && tieneMontos(comanda) && (
             <SeccionDetalle titulo="Cobro" icono={Wallet}>
               <ResumenCobro comanda={comanda} />
             </SeccionDetalle>
@@ -580,7 +584,7 @@ const VistaDetalle = () => {
           onCerrar={cerrarModal}
         />
       )}
-      {modal?.tipo === 'entregar' && (
+      {modal?.tipo === 'entregar' && tieneMontos(comanda) && (
         <ModalEntregar
           comanda={comanda}
           procesando={procesando}

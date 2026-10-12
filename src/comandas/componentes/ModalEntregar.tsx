@@ -1,13 +1,14 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { LoaderCircle, PackageCheck, TriangleAlert } from 'lucide-react';
-import type { DetalleComanda } from '../tipos';
+import type { DetalleConMontos } from '../tipos';
 import { aNumero, moneda } from '../utilidades';
 import Modal from './Modal';
 import { BOTON_PRIMARIO, BOTON_SECUNDARIO, areasSinConfirmar, listaAreas, parsearMonto } from './presentacion';
 
 interface ModalEntregarProps {
-  comanda: DetalleComanda;
+  /** Con montos: el saldo pendiente se propone como saldo cobrado */
+  comanda: DetalleConMontos;
   procesando: boolean;
   error: string | null;
   onConfirmar: (saldoCobrado: number) => void;

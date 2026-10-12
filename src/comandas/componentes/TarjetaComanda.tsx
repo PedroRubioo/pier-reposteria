@@ -10,7 +10,7 @@ interface TarjetaComandaProps {
   enlace: string;
   /** Agenda con su vista y búsqueda, para que "Volver" regrese al mismo lugar */
   volverA: string;
-  /** Saldo por cobrar: solo para quien captura */
+  /** Saldo por cobrar: solo para quien captura (a producción además le llega en null) */
   mostrarSaldo: boolean;
   /** Área del usuario de producción: marca si le toca confirmar */
   areaPropia: AreaProduccion | null;
@@ -20,12 +20,12 @@ interface TarjetaComandaProps {
 const TarjetaComanda = ({ comanda: c, enlace, volverA, mostrarSaldo, areaPropia }: TarjetaComandaProps) => {
   const activa = c.estado === 'activa';
   const franja = c.semaforo ? ESTILO_SEMAFORO[c.semaforo].franja : ESTILO_ESTADO[c.estado].franja;
-  const saldo = aNumero(c.saldo);
+  // Sin saldo no hay línea de cobro: ni "Por cobrar" ni "Pagada por completo"
+  const saldo = mostrarSaldo && activa && c.saldo !== null ? aNumero(c.saldo) : null;
   const firmaPropia = activa && areaPropia ? estadoFirma(c.firmas[areaPropia]) : null;
   const momento = c.estado === 'entregada' ? c.entregada_at : c.estado === 'cancelada' ? c.cancelada_at : null;
   const verFirmas = c.estado !== 'cancelada';
-  const verSaldo = mostrarSaldo && activa;
-  const hayPie = verFirmas || c.num_imagenes > 0 || verSaldo;
+  const hayPie = verFirmas || c.num_imagenes > 0 || saldo !== null;
 
   return (
     <Link
@@ -92,7 +92,7 @@ const TarjetaComanda = ({ comanda: c, enlace, volverA, mostrarSaldo, areaPropia 
                 )}
               </div>
             )}
-            {verSaldo && (
+            {saldo !== null && (
               <p className={`text-sm font-semibold tabular-nums ${saldo > 0 ? 'text-amber-700' : 'text-green-700'}`}>
                 {saldo > 0 ? `Por cobrar ${moneda(saldo)}` : 'Pagada por completo'}
               </p>

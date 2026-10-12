@@ -1,5 +1,5 @@
 import { useLocation } from 'react-router-dom';
-import type { AreaProduccion, FirmaArea, Semaforo } from './tipos';
+import type { AreaProduccion, DetalleComanda, DetalleConMontos, FirmaArea, Semaforo } from './tipos';
 
 // ── Ruta base según el área desde la que se abrió el módulo ──
 
@@ -104,15 +104,23 @@ export function textoDiasRestantes(dias: number): string {
 }
 
 // ── Dinero (NUMERIC llega como string) ──
+//
+// A hornos y decoración los montos les llegan en null. Estas funciones no
+// aceptan null a propósito: un monto que no llegó no se muestra, nunca se
+// convierte en "$0.00" ni en "Pagada por completo".
 
-export const aNumero = (valor: string | number | null | undefined): number => {
-  const n = typeof valor === 'number' ? valor : Number.parseFloat(valor ?? '');
+export const aNumero = (valor: string | number): number => {
+  const n = typeof valor === 'number' ? valor : Number.parseFloat(valor);
   return Number.isFinite(n) ? n : 0;
 };
 
-export function moneda(valor: string | number | null | undefined): string {
+export function moneda(valor: string | number): string {
   return `$${aNumero(valor).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
+
+/** Si llegaron los montos de la comanda: solo quien cobra los recibe */
+export const tieneMontos = (c: DetalleComanda): c is DetalleConMontos =>
+  c.subtotal !== null && c.descuento !== null && c.total !== null && c.anticipo !== null && c.saldo !== null;
 
 // ── Semáforo (colores fijos: los pier-* cambian por temporada) ──
 

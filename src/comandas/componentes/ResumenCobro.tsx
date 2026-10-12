@@ -1,4 +1,4 @@
-import type { DetalleComanda } from '../tipos';
+import type { DetalleConMontos } from '../tipos';
 import { aNumero, moneda } from '../utilidades';
 
 const Fila = ({ etiqueta, valor, fuerte = false }: { etiqueta: string; valor: string; fuerte?: boolean }) => (
@@ -8,8 +8,8 @@ const Fila = ({ etiqueta, valor, fuerte = false }: { etiqueta: string; valor: st
   </div>
 );
 
-/** Subtotal, descuento, total, anticipo y saldo (solo para quien captura) */
-const ResumenCobro = ({ comanda: c }: { comanda: DetalleComanda }) => {
+/** Subtotal, descuento, total, anticipo y saldo (solo para quien captura, el único que recibe montos) */
+const ResumenCobro = ({ comanda: c }: { comanda: DetalleConMontos }) => {
   const saldo = aNumero(c.saldo);
   const descuento = aNumero(c.descuento);
 

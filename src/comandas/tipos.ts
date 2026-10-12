@@ -1,6 +1,10 @@
 // Tipos del módulo de comandas. Reflejan exactamente las respuestas de
 // /api/comandas (ver Diseno_Modulo_Comandas.md §4.4 y §4.5): si cambia el
 // backend, se cambia aquí y el compilador señala cada pantalla afectada.
+//
+// Los montos solo llegan a quien cobra (empleado, gerencia y dirección): a
+// hornos y decoración el servidor se los manda en null (ocultarDinero en
+// utils/comandas.js del backend).
 
 export type EstadoComanda = 'activa' | 'entregada' | 'cancelada';
 export type Semaforo = 'vencida' | 'rojo' | 'naranja' | 'amarillo' | 'verde';
@@ -53,9 +57,10 @@ export interface ResumenComanda {
   num_productos: number;
   tiene_pastel: boolean;
   num_imagenes: number;
-  total: string;
-  anticipo: string;
-  saldo: string;
+  /** Montos: null para hornos y decoración */
+  total: string | null;
+  anticipo: string | null;
+  saldo: string | null;
   tomado_por: PersonaRef;
   firmas: FirmasComanda;
   created_at: string;
@@ -78,8 +83,9 @@ export interface ItemPastel {
   leyenda: string | null;
   descripcion: string | null;
   insumos: string | null;
-  precio_unitario: string;
-  subtotal: string;
+  /** Montos: null para hornos y decoración */
+  precio_unitario: string | null;
+  subtotal: string | null;
 }
 
 export interface ItemProducto {
@@ -93,8 +99,9 @@ export interface ItemProducto {
   imagen_url: string | null;
   tamano_catalogo: 'chico' | 'grande';
   indicaciones: string | null;
-  precio_unitario: string;
-  subtotal: string;
+  /** Montos: null para hornos y decoración */
+  precio_unitario: string | null;
+  subtotal: string | null;
 }
 
 export type ItemComanda = ItemPastel | ItemProducto;
@@ -146,11 +153,12 @@ export interface DetalleComanda {
   mesa_color_capacillos: string | null;
   mesa_color_betun: string | null;
   mesa_color_grageas: string | null;
-  subtotal: string;
-  descuento: string;
-  total: string;
-  anticipo: string;
-  saldo: string;
+  /** Montos: null para hornos y decoración */
+  subtotal: string | null;
+  descuento: string | null;
+  total: string | null;
+  anticipo: string | null;
+  saldo: string | null;
   version: number;
   /** updated_at ISO: se devuelve tal cual al editar (control de concurrencia) */
   actualizada_en: string;
@@ -158,6 +166,7 @@ export interface DetalleComanda {
   created_at: string;
   entregada_at: string | null;
   entregada_por_nombre: string | null;
+  /** null mientras no se entrega; para hornos y decoración, siempre */
   saldo_cobrado: string | null;
   cancelada_at: string | null;
   cancelada_por_nombre: string | null;
@@ -172,6 +181,18 @@ export interface DetalleComanda {
   /** Solo producción: qué cambió desde la última versión que confirmó su área */
   cambios_pendientes: CambioCampo[] | null;
 }
+
+/** Montos de la comanda tal como llegan a quien cobra (NUMERIC como string) */
+export interface MontosComanda {
+  subtotal: string;
+  descuento: string;
+  total: string;
+  anticipo: string;
+  saldo: string;
+}
+
+/** Detalle con sus montos: lo que piden el cobro, la entrega y la hoja impresa */
+export type DetalleConMontos = DetalleComanda & MontosComanda;
 
 export interface PermisosComanda {
   editar: boolean;

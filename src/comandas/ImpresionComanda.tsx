@@ -5,7 +5,7 @@ import { AlertTriangle, ArrowLeft, Loader2, Printer } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { ErrorComandas, mensajeError, pedir } from './api';
 import type { DetalleComanda, ItemComanda, ItemPastel, PermisosComanda, RespuestaDetalle } from './tipos';
-import { aNumero, fechaHoraEvento, fechaLarga, horaLegible, moneda } from './utilidades';
+import { aNumero, fechaHoraEvento, fechaLarga, horaLegible, moneda, tieneMontos } from './utilidades';
 import { conMayuscula, telefonoLegible } from './formulario/formato';
 
 // Hoja imprimible de una comanda (§5.4 "Impresión"), fuera de los layouts.
@@ -13,7 +13,9 @@ import { conMayuscula, telefonoLegible } from './formulario/formato';
 // Blanco y negro a propósito: los colores pier-* cambian por temporada y la
 // hoja debe verse igual en cualquier impresora. Tamaño carta. Al abrir se
 // lanza el cuadro de impresión una sola vez, cuando ya cargaron los datos
-// y las imágenes de referencia (si no, saldrían en blanco).
+// y las imágenes de referencia (si no, saldrían en blanco). Solo imprime
+// quien cobra, que siempre recibe los montos; si no llegaran, la hoja sale
+// sin precios ni cobro.
 
 type Estado =
   | { tipo: 'cargando' }
@@ -96,11 +98,15 @@ function RenglonHoja({ item, numero }: { item: ItemComanda; numero: number }) {
           <span className="tabular-nums">{numero}.</span> {item.cantidad} × {item.nombre}
           {item.tipo === 'producto' && item.tamano_catalogo === 'grande' ? ' (grande)' : ''}
         </p>
-        <p className="whitespace-nowrap font-semibold tabular-nums">{moneda(item.subtotal)}</p>
+        {item.subtotal !== null && (
+          <p className="whitespace-nowrap font-semibold tabular-nums">{moneda(item.subtotal)}</p>
+        )}
       </div>
-      <p className="text-xs tabular-nums text-gray-600">
-        {item.cantidad} × {moneda(item.precio_unitario)}
-      </p>
+      {item.precio_unitario !== null && (
+        <p className="text-xs tabular-nums text-gray-600">
+          {item.cantidad} × {moneda(item.precio_unitario)}
+        </p>
+      )}
       {item.tipo === 'pastel' ? (
         <DetallePastel item={item} />
       ) : (
@@ -240,18 +246,20 @@ function Hoja({ comanda, impresaEn, onImagenLista }: { comanda: DetalleComanda; 
         </Bloque>
       )}
 
-      <section className="mt-6 flex break-inside-avoid justify-end">
-        <dl className="w-full max-w-xs space-y-1 text-sm">
-          <FilaCobro etiqueta="Subtotal" valor={moneda(comanda.subtotal)} />
-          {aNumero(comanda.descuento) > 0 && <FilaCobro etiqueta="Descuento" valor={`−${moneda(comanda.descuento)}`} />}
-          <FilaCobro etiqueta="Total" valor={moneda(comanda.total)} fuerte />
-          <FilaCobro etiqueta="Anticipo" valor={moneda(comanda.anticipo)} />
-          <div className="!mt-2 flex items-center justify-between gap-4 rounded-md border-2 border-gray-900 px-3 py-2">
-            <dt className="text-xs font-bold uppercase leading-tight tracking-wide">Saldo a pagar al recoger</dt>
-            <dd className="text-lg font-bold tabular-nums">{moneda(comanda.saldo)}</dd>
-          </div>
-        </dl>
-      </section>
+      {tieneMontos(comanda) && (
+        <section className="mt-6 flex break-inside-avoid justify-end">
+          <dl className="w-full max-w-xs space-y-1 text-sm">
+            <FilaCobro etiqueta="Subtotal" valor={moneda(comanda.subtotal)} />
+            {aNumero(comanda.descuento) > 0 && <FilaCobro etiqueta="Descuento" valor={`−${moneda(comanda.descuento)}`} />}
+            <FilaCobro etiqueta="Total" valor={moneda(comanda.total)} fuerte />
+            <FilaCobro etiqueta="Anticipo" valor={moneda(comanda.anticipo)} />
+            <div className="!mt-2 flex items-center justify-between gap-4 rounded-md border-2 border-gray-900 px-3 py-2">
+              <dt className="text-xs font-bold uppercase leading-tight tracking-wide">Saldo a pagar al recoger</dt>
+              <dd className="text-lg font-bold tabular-nums">{moneda(comanda.saldo)}</dd>
+            </div>
+          </dl>
+        </section>
+      )}
 
       <footer className="mt-8 border-t border-gray-300 pt-2 text-[11px] text-gray-600">
         Tomó el pedido: {comanda.tomado_por.nombre} · Versión {comanda.version} · Impresa el {fechaHoraEvento(impresaEn)}
