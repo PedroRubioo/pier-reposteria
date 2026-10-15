@@ -93,12 +93,20 @@ const VideoScrollPromo = () => {
       rafId = requestAnimationFrame(ciclo);
     };
 
+    // Con preload="none" el navegador nunca pedía el video: sin duración no
+    // hay a dónde mover el scrub y se quedaba en el poster. Al acercarse la
+    // sección se descarga completo, y al conocer la duración se recalcula
+    // la posición sin esperar al siguiente scroll.
+    video.addEventListener('loadedmetadata', medir);
+    if (video.readyState < HTMLMediaElement.HAVE_METADATA) video.load();
+
     window.addEventListener('scroll', medir, { passive: true });
     window.addEventListener('resize', medir);
     medir();
     rafId = requestAnimationFrame(ciclo);
 
     return () => {
+      video.removeEventListener('loadedmetadata', medir);
       window.removeEventListener('scroll', medir);
       window.removeEventListener('resize', medir);
       cancelAnimationFrame(rafId);
@@ -143,7 +151,7 @@ const VideoScrollPromo = () => {
             height={592}
             muted
             playsInline
-            preload="none"
+            preload={cargarVideo ? 'auto' : 'none'}
             aria-label="Animación de la promoción: arma tu caja Pier con 4 rebanadas"
             className="w-full h-auto block"
           />
