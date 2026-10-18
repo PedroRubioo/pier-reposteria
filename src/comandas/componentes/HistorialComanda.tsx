@@ -38,7 +38,7 @@ function eventosVisibles(historial: EventoHistorial[], verDinero: boolean): Even
 const HistorialComanda = ({ historial, verDinero }: HistorialComandaProps) => {
   const eventos = eventosVisibles(historial, verDinero);
   if (eventos.length === 0) {
-    return <p className="text-sm text-gray-500">Aún no hay movimientos registrados.</p>;
+    return <p className="text-sm text-stone-500">Aún no hay movimientos registrados.</p>;
   }
 
   return (
@@ -50,21 +50,21 @@ const HistorialComanda = ({ historial, verDinero }: HistorialComandaProps) => {
 
         return (
           <li key={evento.id} className="relative pl-12">
-            {!ultimo && <span aria-hidden="true" className="absolute -bottom-6 left-[19px] top-10 w-px bg-gray-200" />}
+            {!ultimo && <span aria-hidden="true" className="absolute -bottom-6 left-[19px] top-10 w-px bg-stone-200" />}
             <span
-              className={`absolute left-0 top-0 flex h-10 w-10 items-center justify-center rounded-full ring-4 ring-white ${ESTILO_EVENTO[evento.evento]}`}
+              className={`absolute left-0 top-0 flex h-10 w-10 items-center justify-center rounded-full border border-stone-200 bg-white ${ESTILO_EVENTO[evento.evento]}`}
             >
               <Icono size={18} aria-hidden="true" />
             </span>
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-0.5">
-              <p className="font-semibold text-gray-800">{ETIQUETA_EVENTO[evento.evento]}</p>
-              <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-semibold text-gray-600">
+              <p className="font-semibold text-stone-800">{ETIQUETA_EVENTO[evento.evento]}</p>
+              <span className="rounded-full bg-stone-100 px-2 py-0.5 text-xs font-semibold text-stone-600">
                 Versión {evento.version}
               </span>
               {esModificacion && (
                 <span
-                  className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                    nuevaVersion ? 'bg-amber-100 text-amber-800' : 'bg-gray-100 text-gray-500'
+                  className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
+                    nuevaVersion ? 'bg-amber-100 text-amber-800' : 'bg-stone-100 text-stone-500'
                   }`}
                 >
                   {/* Para producción, lo que queda de una edición sin nueva versión es del cliente */}
@@ -76,11 +76,11 @@ const HistorialComanda = ({ historial, verDinero }: HistorialComandaProps) => {
                 </span>
               )}
             </div>
-            <p className="text-sm text-gray-500">
+            <p className="text-sm text-stone-500">
               {evento.usuario_nombre} · <time dateTime={evento.created_at}>{fechaHoraEvento(evento.created_at)}</time>
             </p>
             {cambios.length > 0 && (
-              <div className="mt-2 rounded-xl bg-gray-50 p-3 ring-1 ring-inset ring-gray-100">
+              <div className="mt-2 rounded-xl bg-stone-50 p-3 ring-1 ring-inset ring-stone-100">
                 <CambiosLista cambios={cambios} />
               </div>
             )}

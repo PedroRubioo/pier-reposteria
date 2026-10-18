@@ -1,29 +1,47 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useLayoutEffect } from 'react';
+import { Outlet, useLocation } from 'react-router-dom';
 import SidebarDireccion from './SidebarDireccion';
 import EncabezadoDireccion from './EncabezadoDireccion';
-import TransicionPagina from '../../components/TransicionPagina';
+import { useMenuLateral } from '../../components/admin/menuLateral';
 
+// Armazón de Dirección General (contrato §1 y §2): fondo lienzo, menú
+// lateral fijo en escritorio (cajón en teléfono y tableta) y el contenido en
+// un contenedor de 1320 px; el Editor del sitio va a ancho completo. Sin
+// transición entre páginas: el panel no usa animaciones decorativas.
 const LayoutDireccion: React.FC = () => {
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const { pathname } = useLocation();
+  const { angosto } = useMenuLateral();
 
-  useEffect(() => {
-    const sidebar = document.querySelector('aside');
-    if (!sidebar) return;
-    const observer = new ResizeObserver((entries) => {
-      for (const entry of entries) setSidebarCollapsed(entry.contentRect.width < 100);
-    });
-    observer.observe(sidebar);
-    return () => observer.disconnect();
+  // Las piezas compartidas (comandas, publicaciones, pedidos…) toman el
+  // acento morado del panel desde index.css
+  useLayoutEffect(() => {
+    const raiz = document.documentElement;
+    raiz.dataset.panel = 'direccion';
+    return () => {
+      delete raiz.dataset.panel;
+    };
   }, []);
 
+  // Cada página arranca arriba
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
+
+  const anchoCompleto = pathname === '/direccion/sitio';
+
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-lienzo">
       <SidebarDireccion />
-      {/* En teléfono el menú desplegado se encima: el contenido no se encoge */}
-      <div className={`transition-all duration-300 ${sidebarCollapsed ? 'ml-[72px]' : 'ml-[72px] md:ml-64'}`}>
+      <div className={`transition-[margin] duration-200 ${angosto ? 'lg:ml-[72px]' : 'lg:ml-64'}`}>
         <EncabezadoDireccion />
-        <main className="p-6 min-h-[calc(100vh-4rem)]">
-          <TransicionPagina />
+        <main
+          className={
+            anchoCompleto
+              ? 'px-4 py-6 sm:px-6 lg:px-8'
+              : 'mx-auto max-w-[1320px] px-4 py-6 sm:px-6 lg:px-8'
+          }
+        >
+          <Outlet />
         </main>
       </div>
     </div>

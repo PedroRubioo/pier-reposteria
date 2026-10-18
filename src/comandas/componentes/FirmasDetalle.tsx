@@ -45,7 +45,7 @@ const FirmasDetalle = ({ comanda: c, areaPropia }: FirmasDetalleProps) => (
           <div className="flex items-center justify-between gap-2">
             <ChipArea area={area} />
             {areaPropia === area && (
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-gray-500">Tu área</span>
+              <span className="text-xs font-semibold uppercase tracking-wider text-stone-500">Tu área</span>
             )}
           </div>
           <p className="mt-3 flex items-start gap-2 font-bold">
@@ -55,10 +55,10 @@ const FirmasDetalle = ({ comanda: c, areaPropia }: FirmasDetalleProps) => (
           {detalle && <p className="mt-1 pl-7 text-sm opacity-90">{detalle}</p>}
           {anteriores.length > 0 && (
             <details className="mt-3 pl-7 text-sm">
-              <summary className="cursor-pointer select-none text-xs font-semibold text-gray-600">
+              <summary className="cursor-pointer select-none text-xs font-semibold text-stone-600">
                 Confirmaciones anteriores ({anteriores.length})
               </summary>
-              <ul className="mt-2 space-y-1 text-xs text-gray-600">
+              <ul className="mt-2 space-y-1 text-xs text-stone-600">
                 {anteriores.map((conf) => (
                   <li key={conf.id}>
                     Versión {conf.version} · {conf.usuario_nombre} · {fechaHoraEvento(conf.created_at)}

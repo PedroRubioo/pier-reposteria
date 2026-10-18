@@ -6,7 +6,6 @@ import {
   ArrowLeft,
   Cake,
   CalendarClock,
-  ClipboardPen,
   Images,
   Info,
   Lock,
@@ -77,8 +76,8 @@ type EstadoCarga = { tipo: 'cargando' } | { tipo: 'error'; mensaje: string; noEx
 const SIN_ERRORES: Errores = {};
 
 const BOTON_AGREGAR =
-  'flex min-h-[3.25rem] items-center justify-center gap-2 rounded-xl border-2 border-dashed border-pier-verde/30 bg-pier-verde/5 ' +
-  'px-4 py-3 text-sm font-semibold text-pier-verde-oscuro transition-colors hover:border-pier-verde/50 hover:bg-pier-verde/10 ' +
+  'flex min-h-[3.25rem] items-center justify-center gap-2 rounded-xl border-2 border-dashed border-acento/30 bg-acento/5 ' +
+  'px-4 py-3 text-sm font-semibold text-acento transition-colors hover:border-acento/50 hover:bg-acento/10 ' +
   'disabled:cursor-not-allowed disabled:opacity-50 presionable';
 
 function EsqueletoFormulario() {
@@ -108,10 +107,11 @@ interface ErrorCargaProps {
 
 function ErrorCarga({ mensaje, noExiste, volverA, onReintentar }: ErrorCargaProps) {
   return (
-    <div className="tarjeta-admin mx-auto max-w-lg p-8 text-center anim-aparicion" role="alert">
+    <div className="tarjeta-admin mx-auto max-w-lg p-8 text-center" role="alert">
       <AlertTriangle size={40} className="mx-auto mb-3 text-amber-500" aria-hidden="true" />
-      <h2 className="text-lg font-bold text-gray-800">{noExiste ? 'No encontramos esta comanda' : 'No se pudo abrir el formulario'}</h2>
-      <p className="mt-1 text-sm text-gray-500">{noExiste ? 'Puede que el enlace esté mal escrito.' : mensaje}</p>
+      {/* Esta pantalla va sola (sin EncabezadoPagina): su título es el h1 */}
+      <h1 className="text-lg font-bold text-stone-800">{noExiste ? 'No encontramos esta comanda' : 'No se pudo abrir el formulario'}</h1>
+      <p className="mt-1 text-sm text-stone-500">{noExiste ? 'Puede que el enlace esté mal escrito.' : mensaje}</p>
       <div className="mt-5 flex flex-col-reverse justify-center gap-2 sm:flex-row">
         <Link to={volverA} className={BOTON_SECUNDARIO}>
           <ArrowLeft size={16} aria-hidden="true" /> Volver a comandas
@@ -134,10 +134,10 @@ function NoEditable({ detalle, volverA }: { detalle: DetalleComanda; volverA: st
         ? `La comanda #${detalle.folio} está cancelada y no se puede modificar.`
         : `Solo quien tomó el pedido, gerencia o dirección pueden modificar la comanda #${detalle.folio}.`;
   return (
-    <div className="tarjeta-admin mx-auto max-w-lg p-8 text-center anim-aparicion">
-      <Lock size={40} className="mx-auto mb-3 text-gray-300" aria-hidden="true" />
-      <h2 className="text-lg font-bold text-gray-800">Esta comanda no se puede editar</h2>
-      <p className="mt-1 text-sm text-gray-500">{motivo}</p>
+    <div className="tarjeta-admin mx-auto max-w-lg p-8 text-center">
+      <Lock size={40} className="mx-auto mb-3 text-stone-300" aria-hidden="true" />
+      <h1 className="text-lg font-bold text-stone-800">Esta comanda no se puede editar</h1>
+      <p className="mt-1 text-sm text-stone-500">{motivo}</p>
       <Link to={volverA} className={`${BOTON_PRIMARIO} mt-5`}>
         Ver la comanda
       </Link>
@@ -603,8 +603,6 @@ function PaginaFormulario({ idRuta }: { idRuta: string | null }) {
             ? `Versión ${detalle.version} · tomada por ${detalle.tomado_por.nombre}`
             : 'Captura el pedido tal como lo pide el cliente; producción lo verá en cuanto lo guardes'
         }
-        icono={ClipboardPen}
-        acento="bg-pier-dorado/15 text-pier-dorado-oscuro"
         acciones={
           <Link to={volverA} onClick={confirmarSalida(volverA)} className={BOTON_SECUNDARIO}>
             <ArrowLeft size={16} aria-hidden="true" /> {detalle ? 'Volver a la comanda' : 'Volver a comandas'}
@@ -613,9 +611,9 @@ function PaginaFormulario({ idRuta }: { idRuta: string | null }) {
       />
 
       {avisoBorrador && !detalle && (
-        <div className="flex flex-col gap-3 rounded-xl border border-pier-verde/20 bg-pier-verde/5 px-4 py-3 anim-aparicion sm:flex-row sm:items-center sm:justify-between">
-          <p className="flex items-start gap-2 text-sm text-gray-700">
-            <RotateCcw size={18} className="mt-0.5 flex-shrink-0 text-pier-verde-oscuro" aria-hidden="true" />
+        <div className="flex flex-col gap-3 rounded-xl border border-stone-200 bg-white px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <p className="flex items-start gap-2 text-sm text-stone-700">
+            <RotateCcw size={18} className="mt-0.5 flex-shrink-0 text-stone-500" aria-hidden="true" />
             <span>
               Recuperamos la comanda que estabas capturando
               {horaDeMarca(avisoBorrador) ? ` (guardada a las ${horaDeMarca(avisoBorrador)})` : ''}.
@@ -633,8 +631,8 @@ function PaginaFormulario({ idRuta }: { idRuta: string | null }) {
       )}
 
       {detalle && (
-        <div className="flex items-start gap-3 rounded-xl border border-blue-100 bg-blue-50/70 px-4 py-3 text-sm text-blue-900 anim-aparicion">
-          <Info size={18} className="mt-0.5 flex-shrink-0 text-blue-600" aria-hidden="true" />
+        <div className="flex items-start gap-3 rounded-xl border border-stone-200 bg-white px-4 py-3 text-sm text-stone-700">
+          <Info size={18} className="mt-0.5 flex-shrink-0 text-stone-500" aria-hidden="true" />
           <p>
             Si cambias la fecha, la hora, los pasteles, los productos, las imágenes, las notas o la mesa de postres, hornos y
             decoración tendrán que <b>volver a confirmar de enterado</b>. Los cambios de cliente, teléfono o cobro no les llegan.
@@ -718,7 +716,7 @@ function PaginaFormulario({ idRuta }: { idRuta: string | null }) {
               </div>
             )}
             {conservaFechaPasada && (
-              <p className="mt-3 text-xs text-gray-500">
+              <p className="mt-3 text-xs text-stone-500">
                 La fecha original ya pasó. Puedes conservarla, pero si la cambias debe ser de hoy en adelante.
               </p>
             )}
@@ -731,7 +729,7 @@ function PaginaFormulario({ idRuta }: { idRuta: string | null }) {
             icono={Package}
             extra={
               form.renglones.length > 0 ? (
-                <span className="rounded-full bg-gray-100 px-2.5 py-1 text-xs font-semibold text-gray-600">
+                <span className="rounded-full bg-stone-100 px-2.5 py-1 text-xs font-semibold text-stone-600">
                   {plural(form.renglones.length, 'renglón', 'renglones')} · {plural(piezasTotales(form), 'pieza', 'piezas')}
                 </span>
               ) : undefined
@@ -742,12 +740,12 @@ function PaginaFormulario({ idRuta }: { idRuta: string | null }) {
                 id="campo-renglones"
                 tabIndex={-1}
                 className={`rounded-2xl border-2 border-dashed px-4 py-8 text-center outline-none ${
-                  errorDe('renglones') ? 'border-red-200 bg-red-50/40' : 'border-gray-200'
+                  errorDe('renglones') ? 'border-red-200 bg-red-50/40' : 'border-stone-200'
                 }`}
               >
-                <Cake size={40} className="mx-auto mb-2 text-gray-300" aria-hidden="true" />
-                <p className="text-sm font-medium text-gray-600">Todavía no hay productos en la comanda</p>
-                <p className="mx-auto mt-1 max-w-sm text-xs text-gray-400">
+                <Cake size={40} className="mx-auto mb-2 text-stone-300" aria-hidden="true" />
+                <p className="text-sm font-medium text-stone-600">Todavía no hay productos en la comanda</p>
+                <p className="mx-auto mt-1 max-w-sm text-xs text-stone-400">
                   Agrega un pastel personalizado o productos del catálogo; puedes combinar ambos.
                 </p>
                 {errorDe('renglones') && <p className="mt-2 text-xs font-medium text-red-600">{errorDe('renglones')}</p>}
@@ -791,7 +789,7 @@ function PaginaFormulario({ idRuta }: { idRuta: string | null }) {
                   </p>
                 )}
                 {lleno && (
-                  <p className="mt-3 text-xs text-gray-500">Llegaste al máximo de 30 renglones por comanda.</p>
+                  <p className="mt-3 text-xs text-stone-500">Llegaste al máximo de 30 renglones por comanda.</p>
                 )}
                 <div className="mt-4">{botonesAgregar}</div>
               </>
@@ -941,8 +939,8 @@ function PaginaFormulario({ idRuta }: { idRuta: string | null }) {
             </>
           }
         >
-          <p className="text-sm text-gray-700">{conflicto}</p>
-          <p className="mt-3 text-sm text-gray-500">
+          <p className="text-sm text-stone-700">{conflicto}</p>
+          <p className="mt-3 text-sm text-stone-500">
             Tus cambios todavía no se guardaron. Al cargar la versión actual se reemplaza lo que tienes en pantalla, así que
             anota antes lo que quieras volver a cambiar.
           </p>
@@ -966,7 +964,7 @@ function PaginaFormulario({ idRuta }: { idRuta: string | null }) {
             </>
           }
         >
-          <p className="text-sm text-gray-700">
+          <p className="text-sm text-stone-700">
             Hiciste cambios en la comanda #{detalle.folio} que todavía no se guardan. Si sales ahora, se pierden.
           </p>
         </Modal>

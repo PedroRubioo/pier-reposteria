@@ -17,7 +17,7 @@ const GaleriaImagenes = ({ imagenes, onAbrir }: GaleriaImagenesProps) => (
           type="button"
           onClick={() => onAbrir(i)}
           aria-label={`Ver en grande la imagen ${i + 1} de ${imagenes.length}`}
-          className="group relative block aspect-square w-full overflow-hidden rounded-xl bg-gray-100 ring-1 ring-inset ring-gray-200 presionable"
+          className="group relative block aspect-square w-full overflow-hidden rounded-xl bg-stone-100 ring-1 ring-inset ring-stone-200 presionable"
         >
           <img
             src={miniatura(imagen.url, 320)}

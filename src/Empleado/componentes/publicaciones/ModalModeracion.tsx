@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { BadgeCheck, Eye, EyeOff, Loader2, MessagesSquare, RefreshCw, Send } from 'lucide-react';
+import EstadoVacio from '../../../components/admin/EstadoVacio';
+import Insignia from '../../../components/admin/Insignia';
 import { mensajeErrorFeed } from '../../../cliente/feed/api';
 import AvatarMarca from '../../../cliente/feed/AvatarMarca';
 import type { ComentarioAdmin, PublicacionAdmin } from '../../../cliente/feed/tipos';
@@ -30,10 +32,10 @@ const motivoOculto = (comentario: ComentarioAdmin): string => {
 const Avatar = ({ comentario }: { comentario: ComentarioAdmin }) => {
   if (comentario.es_oficial) return <AvatarMarca chico />;
   if (comentario.autor.avatar_url) {
-    return <img src={comentario.autor.avatar_url} alt="" loading="lazy" className="h-8 w-8 flex-shrink-0 rounded-full bg-gray-100 object-cover" />;
+    return <img src={comentario.autor.avatar_url} alt="" loading="lazy" className="h-8 w-8 flex-shrink-0 rounded-full bg-stone-100 object-cover" />;
   }
   return (
-    <span aria-hidden="true" className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-pier-arena text-[11px] font-bold text-pier-verde-oscuro">
+    <span aria-hidden="true" className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-stone-100 text-xs font-semibold text-stone-600">
       {iniciales(comentario.autor_completo || comentario.autor.nombre)}
     </span>
   );
@@ -54,40 +56,40 @@ const FilaComentario = ({ comentario, ocupado, onCambiarOculto }: FilaComentario
   return (
     <li
       data-comentario={comentario.id}
-      className={`rounded-xl border p-3 ${
+      className={`rounded-lg border p-3 ${
         comentario.oculto
-          ? 'border-dashed border-gray-300 bg-gray-50'
+          ? 'border-dashed border-stone-300 bg-stone-50'
           : comentario.es_oficial
-            ? 'border-pier-verde/25 bg-pier-verde/5'
-            : 'border-gray-100 bg-white'
+            ? 'border-stone-200 bg-stone-50'
+            : 'border-stone-200 bg-white'
       }`}
     >
       <div className="flex items-start gap-3">
         <Avatar comentario={comentario} />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-            <p className="text-sm font-semibold text-gray-800">{nombre}</p>
+            <p className="text-sm font-semibold text-stone-900">{nombre}</p>
             {comentario.es_oficial && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-pier-verde/10 px-2 py-0.5 text-[11px] font-semibold text-pier-verde-oscuro">
+              <Insignia>
                 <BadgeCheck size={12} aria-hidden="true" /> Respuesta oficial
-              </span>
+              </Insignia>
             )}
-            <time dateTime={comentario.created_at} title={fechaHora(comentario.created_at)} className="text-xs text-gray-400">
+            <time dateTime={comentario.created_at} title={fechaHora(comentario.created_at)} className="text-xs text-stone-500">
               {haceCuanto(comentario.created_at)}
             </time>
           </div>
           {/* El cliente aparece en el inicio solo con nombre e inicial; el personal ve el nombre completo */}
           {!comentario.es_oficial && comentario.autor_completo && comentario.autor_completo !== comentario.autor.nombre && (
-            <p className="text-xs text-gray-400">En el inicio aparece como «{comentario.autor.nombre}»</p>
+            <p className="text-xs text-stone-500">En el inicio aparece como «{comentario.autor.nombre}»</p>
           )}
           {comentario.es_oficial && comentario.autor_completo && comentario.autor_completo !== 'Pier Repostería' && (
-            <p className="text-xs text-gray-400">Respondió {comentario.autor_completo}</p>
+            <p className="text-xs text-stone-500">Respondió {comentario.autor_completo}</p>
           )}
-          <p className={`mt-1 whitespace-pre-line break-words text-sm ${comentario.oculto ? 'text-gray-500' : 'text-gray-700'}`}>
+          <p className={`mt-1 whitespace-pre-line break-words text-sm ${comentario.oculto ? 'text-stone-500' : 'text-stone-700'}`}>
             {comentario.texto}
           </p>
           {comentario.oculto && (
-            <p className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-amber-50 px-2 py-1 text-xs font-medium text-amber-800 ring-1 ring-inset ring-amber-200">
+            <p className="mt-2 inline-flex items-center gap-1.5 rounded-md bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 ring-1 ring-inset ring-amber-200">
               <EyeOff size={13} aria-hidden="true" /> {motivoOculto(comentario)}
             </p>
           )}
@@ -213,13 +215,14 @@ const ModalModeracion = ({ publicacion, onCerrar, avisar, onCambio }: ModalModer
   let cuerpo: ReactNode;
   if (cargando) {
     cuerpo = (
-      <div role="status" aria-label="Cargando comentarios" className="space-y-3">
+      <div role="status" className="space-y-3">
+        <span className="sr-only">Cargando comentarios…</span>
         {[0, 1, 2].map((i) => (
           <div key={i} className="flex gap-3" aria-hidden="true">
-            <div className="h-9 w-9 flex-shrink-0 rounded-full esqueleto" />
+            <div className="h-8 w-8 flex-shrink-0 rounded-full bg-stone-100" />
             <div className="flex-1 space-y-2">
-              <div className="h-3.5 w-40 esqueleto" />
-              <div className="h-4 w-full esqueleto" />
+              <div className="h-3.5 w-40 rounded bg-stone-100" />
+              <div className="h-4 w-full rounded bg-stone-100" />
             </div>
           </div>
         ))}
@@ -236,16 +239,16 @@ const ModalModeracion = ({ publicacion, onCerrar, avisar, onCambio }: ModalModer
     );
   } else if (comentarios.length === 0) {
     cuerpo = (
-      <div className="py-8 text-center">
-        <MessagesSquare size={36} className="mx-auto text-gray-300" aria-hidden="true" />
-        <p className="mt-2 text-sm font-medium text-gray-600">Aún no hay comentarios</p>
-        {publicada && <p className="mt-1 text-xs text-gray-400">Puedes escribir el primero como Pier Repostería.</p>}
-      </div>
+      <EstadoVacio
+        icono={MessagesSquare}
+        titulo="Aún no hay comentarios"
+        descripcion={publicada ? 'Puedes escribir el primero como Pier Repostería.' : undefined}
+      />
     );
   } else {
     cuerpo = (
       <>
-        <p className="mb-3 text-xs text-gray-500">
+        <p className="mb-3 text-sm text-stone-500">
           {plural(comentarios.length, 'comentario', 'comentarios')}
           {ocultos > 0 && ` · ${plural(ocultos, 'oculto', 'ocultos')}`}. Los ocultos solo los ve el personal.
         </p>
@@ -267,10 +270,10 @@ const ModalModeracion = ({ publicacion, onCerrar, avisar, onCambio }: ModalModer
   const pie = publicada ? (
     <form onSubmit={responder} className="space-y-2">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-        <label htmlFor={idRespuesta} className="text-sm font-semibold text-gray-700">
+        <label htmlFor={idRespuesta} className="text-sm font-medium text-stone-700">
           Responder como Pier Repostería
         </label>
-        <span id={idContador} className={`text-xs tabular-nums ${excedida ? 'font-semibold text-red-600' : 'text-gray-400'}`}>
+        <span id={idContador} className={`text-xs tabular-nums ${excedida ? 'font-medium text-red-700' : 'text-stone-500'}`}>
           {largoRespuesta.toLocaleString('es-MX')} / {MAX_RESPUESTA.toLocaleString('es-MX')} caracteres
         </span>
       </div>
@@ -302,7 +305,7 @@ const ModalModeracion = ({ publicacion, onCerrar, avisar, onCambio }: ModalModer
     </form>
   ) : (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-      <p className="text-xs text-gray-500">La publicación está eliminada: ya nadie la ve, así que no se puede responder.</p>
+      <p className="text-sm text-stone-500">La publicación está eliminada: ya nadie la ve, así que no se puede responder.</p>
       <button type="button" onClick={onCerrar} className={BOTON_SECUNDARIO}>
         Cerrar
       </button>
@@ -312,12 +315,11 @@ const ModalModeracion = ({ publicacion, onCerrar, avisar, onCambio }: ModalModer
   return (
     <Modal
       titulo="Comentarios de la publicación"
-      icono={MessagesSquare}
       ancho="amplio"
       descripcion={
         <>
-          <span className="font-medium text-gray-600">{extracto(publicacion.texto) || 'Publicación solo con fotos o videos'}</span>
-          <span className="block text-xs text-gray-400">Publicada el {fechaHora(publicacion.created_at)}</span>
+          <span className="font-medium text-stone-700">{extracto(publicacion.texto) || 'Publicación solo con fotos o videos'}</span>
+          <span className="block text-xs text-stone-500">Publicada el {fechaHora(publicacion.created_at)}</span>
         </>
       }
       pie={pie}

@@ -1,5 +1,10 @@
-import { AlertTriangle, Calendar, Check, Gift, Info, Loader2, Play, Sparkles, Trophy } from 'lucide-react';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Gift, RotateCcw, Trophy } from 'lucide-react';
+import React, { useCallback, useEffect, useId, useState } from 'react';
+import Aviso from '../../components/admin/Aviso';
+import Boton from '../../components/admin/Boton';
+import EncabezadoPagina from '../../components/admin/EncabezadoPagina';
+import EstadoVacio from '../../components/admin/EstadoVacio';
+import { telefonoLegible } from '../../utils/telefono';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
@@ -16,6 +21,8 @@ interface Sorteo {
   ganador_id: number | null;
   ganador_nombre: string | null;
   ganador_apellido: string | null;
+  /** Solo si el servidor lo incluye en la lista */
+  ganador_telefono?: string | null;
   total_participantes: number | null;
   created_at: string;
 }
@@ -24,25 +31,37 @@ interface GanadorResult {
   nombre: string;
   apellido: string;
   email: string;
+  /** undefined: el servidor no lo mandó; null o vacío: el cliente no tiene teléfono */
+  telefono?: string | null;
   totalParticipantes: number;
+  /** Nombre y premio del sorteo tal como se ejecutó (los campos pueden cambiar después) */
+  sorteo: string;
+  premio: string;
 }
 
-const NOMBRES_ANIMACION = [
-  'Seleccionando...', 'Buscando ganador...', 'Calculando...', 'Revisando pedidos...',
-  'Eligiendo al azar...', 'Un momento...', 'Casi listo...', 'Preparando resultado...',
-];
+const CAMPO =
+  'h-9 w-full rounded-lg border border-stone-300 bg-white px-3 text-sm text-stone-900 placeholder:text-stone-400 ' +
+  'focus:border-acento focus:outline-none focus:ring-2 focus:ring-acento/15 disabled:bg-stone-50 disabled:text-stone-500';
 
+const enlaceTelefono = (telefono: string): string => {
+  const digitos = telefono.replace(/\D/g, '');
+  return digitos.length === 10 ? `tel:+52${digitos}` : `tel:${digitos}`;
+};
+
+const plural = (cantidad: number, uno: string, varios: string) => `${cantidad.toLocaleString('es-MX')} ${cantidad === 1 ? uno : varios}`;
+
+// Sorteos: se crea el sorteo y el servidor elige al azar al ganador entre
+// los clientes que cumplen el mínimo de pedidos
 const SorteosRifas: React.FC = () => {
   const [minPedidos, setMinPedidos] = useState(1);
   const [nombre, setNombre] = useState('');
   const [premio, setPremio] = useState('');
   const [girando, setGirando] = useState(false);
-  const [textoAnimacion, setTextoAnimacion] = useState('');
   const [ganador, setGanador] = useState<GanadorResult | null>(null);
   const [historial, setHistorial] = useState<Sorteo[]>([]);
   const [cargandoHistorial, setCargandoHistorial] = useState(true);
   const [toast, setToast] = useState<{ msg: string; tipo: 'exito' | 'error' } | null>(null);
-  const intervalo = useRef<ReturnType<typeof setInterval> | null>(null);
+  const idBase = useId();
 
   const mostrarToast = useCallback((m: string, t: 'exito' | 'error') => {
     setToast({ msg: m, tipo: t });
@@ -68,9 +87,6 @@ const SorteosRifas: React.FC = () => {
 
   useEffect(() => {
     cargarHistorial();
-    return () => {
-      if (intervalo.current) clearInterval(intervalo.current);
-    };
   }, [cargarHistorial]);
 
   const iniciar = async () => {
@@ -80,7 +96,7 @@ const SorteosRifas: React.FC = () => {
     setGanador(null);
     setGirando(true);
 
-    // Step 1: Create the sorteo record
+    // Paso 1: crear el sorteo
     let sorteoId: number;
     try {
       const res = await fetch(`${API_URL}/api/sorteos`, {
@@ -101,56 +117,46 @@ const SorteosRifas: React.FC = () => {
       return;
     }
 
-    // Step 2: Start spinning animation
-    let ciclo = 0;
-    intervalo.current = setInterval(() => {
-      setTextoAnimacion(NOMBRES_ANIMACION[ciclo % NOMBRES_ANIMACION.length]);
-      ciclo++;
-    }, 120);
-
-    // Step 3: Execute the sorteo on the backend
+    // Paso 2: el servidor elige al ganador al azar
     try {
       const res = await fetch(`${API_URL}/api/sorteos/${sorteoId}/ejecutar`, {
         method: 'POST',
         headers: getHeaders(),
       });
-      const data: { success: boolean; ganador: { id: number; nombre: string; apellido: string; email: string }; total_participantes: number; message?: string } = await res.json();
-
-      // Let the animation run a bit more for dramatic effect
-      await new Promise<void>(resolve => setTimeout(resolve, 1500));
-
-      if (intervalo.current) clearInterval(intervalo.current);
+      const data: {
+        success: boolean;
+        ganador: { id: number; nombre: string; apellido: string; email: string; telefono?: string | null };
+        total_participantes: number;
+        message?: string;
+      } = await res.json();
 
       if (!data.success) {
         setGirando(false);
-        setTextoAnimacion('');
         mostrarToast(data.message || 'No hay participantes elegibles', 'error');
         await cargarHistorial();
         return;
       }
 
-      // Step 4: Show the winner
       setGanador({
         nombre: data.ganador.nombre,
         apellido: data.ganador.apellido,
         email: data.ganador.email,
+        telefono: data.ganador.telefono,
         totalParticipantes: data.total_participantes,
+        sorteo: nombre.trim(),
+        premio: premio.trim(),
       });
       setGirando(false);
-      setTextoAnimacion('');
       mostrarToast(`${data.ganador.nombre} ganó el sorteo`, 'exito');
       await cargarHistorial();
     } catch {
-      if (intervalo.current) clearInterval(intervalo.current);
       setGirando(false);
-      setTextoAnimacion('');
       mostrarToast('Error de conexión al ejecutar el sorteo', 'error');
     }
   };
 
   const reiniciar = () => {
     setGanador(null);
-    setTextoAnimacion('');
     setNombre('');
     setPremio('');
   };
@@ -163,182 +169,158 @@ const SorteosRifas: React.FC = () => {
     }
   };
 
+  const telefonoGanador = ganador ? telefonoLegible(ganador.telefono) : null;
+
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-2xl font-bold text-gray-800">Sorteos y Rifas</h2>
-        <p className="text-sm text-gray-500 mt-1">Selecciona aleatoriamente un cliente como ganador</p>
-      </div>
+      <EncabezadoPagina
+        titulo="Sorteos"
+        subtitulo="Elige al azar a un cliente ganador entre quienes cumplen el mínimo de pedidos."
+      />
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Panel principal */}
-        <div className="lg:col-span-2 space-y-6">
-          {/* Configuración */}
-          <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-6">
-            <h3 className="font-bold text-gray-800 mb-4 flex items-center gap-2">
-              <Gift size={18} className="text-purple-600" /> Nuevo sorteo
-            </h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
+        <div className="space-y-6 lg:col-span-2">
+          <section aria-labelledby={`${idBase}-nuevo`} className="tarjeta-admin p-5 sm:p-6">
+            <h2 id={`${idBase}-nuevo`} className="text-[15px] font-semibold text-stone-900">Nuevo sorteo</h2>
+            <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1.5">Nombre del sorteo</label>
+                <label htmlFor={`${idBase}-nombre`} className="block text-sm font-medium text-stone-700">Nombre del sorteo</label>
                 <input
+                  id={`${idBase}-nombre`}
                   type="text"
                   value={nombre}
                   onChange={(e) => setNombre(e.target.value)}
-                  placeholder="Ej: Sorteo Día de las Madres"
-                  className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500"
+                  placeholder="Ej.: Sorteo Día de las Madres"
+                  className={`${CAMPO} mt-1.5`}
                   disabled={girando}
                 />
               </div>
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1.5">Premio</label>
+                <label htmlFor={`${idBase}-premio`} className="block text-sm font-medium text-stone-700">Premio</label>
                 <input
+                  id={`${idBase}-premio`}
                   type="text"
                   value={premio}
                   onChange={(e) => setPremio(e.target.value)}
-                  placeholder="Ej: Cheesecake gratis"
-                  className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500"
+                  placeholder="Ej.: Cheesecake gratis"
+                  className={`${CAMPO} mt-1.5`}
                   disabled={girando}
                 />
               </div>
-            </div>
-            <div className="flex items-center gap-4">
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1.5">Pedidos mínimos para participar</label>
+                <label htmlFor={`${idBase}-minimo`} className="block text-sm font-medium text-stone-700">Pedidos mínimos para participar</label>
                 <input
+                  id={`${idBase}-minimo`}
                   type="number"
                   value={minPedidos}
                   onChange={(e) => setMinPedidos(Number(e.target.value))}
                   min={1}
-                  className="w-24 px-3 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-purple-500"
+                  aria-describedby={`${idBase}-ayuda`}
+                  className={`${CAMPO} mt-1.5 w-28 tabular-nums`}
                   disabled={girando}
                 />
               </div>
             </div>
-            <div className="mt-3 flex items-start gap-2 text-xs text-gray-400">
-              <Info size={14} className="mt-0.5 shrink-0" />
-              <span>Los participantes se calculan automáticamente del sistema (clientes activos con {minPedidos}+ pedidos completados)</span>
-            </div>
-          </div>
-
-          {/* Área de sorteo */}
-          <div className={`bg-white rounded-2xl border-2 shadow-sm p-8 text-center transition-all ${girando ? 'border-purple-400 bg-purple-50/30' : ganador ? 'border-green-400 bg-green-50/30' : 'border-gray-100'}`}>
-            {!textoAnimacion && !ganador && (
-              <div className="py-8">
-                <Gift size={64} className="mx-auto text-gray-300 mb-4" />
-                <p className="text-gray-500 text-lg">Configura el sorteo y presiona el botón</p>
-              </div>
-            )}
-
-            {girando && textoAnimacion && (
-              <div className="py-4 space-y-4">
-                <div className="w-20 h-20 mx-auto bg-gradient-to-br from-purple-500 to-purple-700 rounded-2xl flex items-center justify-center shadow-lg animate-pulse">
-                  <Gift size={40} className="text-white" />
-                </div>
-                <div>
-                  <p className="text-xs text-purple-600 font-semibold uppercase tracking-wider mb-1">Sorteando...</p>
-                  <h3 className="text-2xl font-bold text-gray-800 transition-all">{textoAnimacion}</h3>
-                </div>
-              </div>
-            )}
-
-            {ganador && (
-              <div className="py-4 space-y-4">
-                <div className="w-20 h-20 mx-auto bg-gradient-to-br from-yellow-400 to-yellow-600 rounded-2xl flex items-center justify-center shadow-lg">
-                  <Trophy size={40} className="text-white" />
-                </div>
-                <div>
-                  <p className="text-xs text-green-600 font-semibold uppercase tracking-wider mb-1">Ganador</p>
-                  <h3 className="text-3xl font-bold text-gray-800">{ganador.nombre} {ganador.apellido}</h3>
-                  <p className="text-sm text-gray-500 mt-1">{ganador.email}</p>
-                  <p className="text-xs text-gray-400 mt-1">De {ganador.totalParticipantes} participantes elegibles</p>
-                </div>
-                <div className="inline-flex items-center gap-2 px-4 py-2 bg-green-100 rounded-xl">
-                  <Sparkles size={16} className="text-green-600" />
-                  <span className="text-sm font-semibold text-green-700">Premio: {premio}</span>
-                </div>
-              </div>
-            )}
-
-            <div className="mt-6 flex items-center justify-center gap-3">
+            <p id={`${idBase}-ayuda`} className="mt-3 text-sm text-stone-500">
+              Participan los clientes activos con al menos{' '}
+              {plural(minPedidos, 'pedido completado o entregado', 'pedidos completados o entregados')}.
+            </p>
+            <div className="mt-5 flex justify-end border-t border-stone-100 pt-4">
               {!ganador ? (
-                <button
-                  onClick={iniciar}
-                  disabled={girando}
-                  className={`flex items-center gap-2 px-8 py-3 rounded-xl text-sm font-bold text-white transition-all ${girando ? 'bg-purple-400 cursor-not-allowed' : 'bg-gradient-to-r from-[#2d1b4e] to-[#5a3d7a] hover:shadow-lg hover:scale-105'}`}
-                >
-                  {girando ? <Loader2 size={18} className="animate-spin" /> : <Play size={18} />}
-                  {girando ? 'Sorteando...' : 'Iniciar sorteo'}
-                </button>
+                <Boton icono={Gift} cargando={girando} onClick={iniciar}>
+                  {girando ? 'Sorteando…' : 'Iniciar sorteo'}
+                </Boton>
               ) : (
-                <button
-                  onClick={reiniciar}
-                  className="flex items-center gap-2 px-6 py-3 bg-white border border-gray-200 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-50"
-                >
-                  <Gift size={16} /> Nuevo sorteo
-                </button>
+                <Boton variante="secundario" icono={RotateCcw} onClick={reiniciar}>Nuevo sorteo</Boton>
               )}
             </div>
-          </div>
+          </section>
+
+          {ganador && (
+            <section aria-labelledby={`${idBase}-resultado`} className="tarjeta-admin p-5 sm:p-6">
+              <p id={`${idBase}-resultado`} className="flex items-center gap-2 text-sm text-stone-500">
+                <Trophy size={16} aria-hidden="true" /> Ganador de «{ganador.sorteo}»
+              </p>
+              <p className="mt-1 text-2xl font-semibold leading-tight text-stone-900">{ganador.nombre} {ganador.apellido}</p>
+              <dl className="mt-5 grid grid-cols-1 gap-4 border-t border-stone-100 pt-4 text-sm sm:grid-cols-2">
+                <div className="min-w-0">
+                  <dt className="text-xs text-stone-500">Correo</dt>
+                  <dd className="mt-0.5 break-all">
+                    <a href={`mailto:${ganador.email}`} className="text-stone-900 hover:text-acento hover:underline">{ganador.email}</a>
+                  </dd>
+                </div>
+                {ganador.telefono !== undefined && (
+                  <div>
+                    <dt className="text-xs text-stone-500">Teléfono</dt>
+                    <dd className="mt-0.5">
+                      {telefonoGanador ? (
+                        <a href={enlaceTelefono(ganador.telefono ?? '')} className="tabular-nums text-stone-900 hover:text-acento hover:underline">
+                          {telefonoGanador}
+                        </a>
+                      ) : (
+                        <span className="text-stone-500">Sin teléfono registrado</span>
+                      )}
+                    </dd>
+                  </div>
+                )}
+                <div>
+                  <dt className="text-xs text-stone-500">Premio</dt>
+                  <dd className="mt-0.5 text-stone-900">{ganador.premio}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-stone-500">Participaron</dt>
+                  <dd className="mt-0.5 tabular-nums text-stone-900">{plural(ganador.totalParticipantes, 'cliente elegible', 'clientes elegibles')}</dd>
+                </div>
+              </dl>
+            </section>
+          )}
         </div>
 
-        {/* Panel derecho - Historial */}
-        <div className="space-y-6">
-          <div className="bg-white rounded-xl border border-gray-100 shadow-sm">
-            <div className="px-5 py-4 border-b border-gray-100">
-              <h3 className="font-bold text-gray-800 flex items-center gap-2">
-                <Calendar size={16} className="text-purple-600" /> Historial
-              </h3>
-            </div>
-            {cargandoHistorial ? (
-              <div className="flex items-center justify-center py-10">
-                <Loader2 size={24} className="animate-spin text-purple-500" />
-              </div>
-            ) : historial.length === 0 ? (
-              <div className="px-5 py-8 text-center">
-                <Trophy size={32} className="mx-auto text-gray-300 mb-2" />
-                <p className="text-sm text-gray-400">No hay sorteos registrados</p>
-              </div>
-            ) : (
-              <div className="max-h-[500px] overflow-y-auto divide-y divide-gray-50">
-                {historial.map(s => (
-                  <div key={s.id} className="px-5 py-3">
-                    <div className="flex items-center justify-between">
-                      <p className="text-sm font-semibold text-gray-800">{s.nombre}</p>
-                      <span className="text-[10px] text-gray-400">{formatearFecha(s.created_at)}</span>
+        <section aria-labelledby={`${idBase}-historial`} className="tarjeta-admin overflow-hidden">
+          <h2 id={`${idBase}-historial`} className="border-b border-stone-200 px-5 py-4 text-[15px] font-semibold text-stone-900">Historial</h2>
+          {cargandoHistorial && historial.length === 0 ? (
+            <p role="status" className="px-5 py-10 text-center text-sm text-stone-500">Cargando sorteos…</p>
+          ) : historial.length === 0 ? (
+            <EstadoVacio titulo="Aún no hay sorteos" descripcion="Cada sorteo que hagas queda registrado aquí con su ganador." />
+          ) : (
+            <ul className="max-h-[560px] divide-y divide-stone-100 overflow-y-auto">
+              {historial.map(s => {
+                const telefonoHistorial = telefonoLegible(s.ganador_telefono);
+                return (
+                  <li key={s.id} className="px-5 py-3">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <p className="min-w-0 truncate text-sm font-medium text-stone-900">{s.nombre}</p>
+                      <span className="flex-shrink-0 text-xs text-stone-500">{formatearFecha(s.created_at)}</span>
                     </div>
-                    <p className="text-xs text-gray-500 mt-0.5">Premio: {s.premio}</p>
-                    {s.min_pedidos != null && (
-                      <p className="text-[10px] text-gray-400 mt-0.5">Min. pedidos: {s.min_pedidos}</p>
-                    )}
+                    <p className="mt-0.5 text-sm text-stone-600">Premio: {s.premio}</p>
                     {s.ganador_nombre ? (
-                      <div className="flex items-center gap-2 mt-1">
-                        <Trophy size={12} className="text-yellow-500" />
-                        <span className="text-xs font-medium text-green-700">
-                          {s.ganador_nombre} {s.ganador_apellido}
-                        </span>
+                      <p className="mt-1 text-sm">
+                        <span className="font-medium text-oliva-700">{s.ganador_nombre} {s.ganador_apellido}</span>
                         {s.total_participantes != null && (
-                          <span className="text-[10px] text-gray-400">de {s.total_participantes} participantes</span>
+                          <span className="text-stone-500"> · de {plural(s.total_participantes, 'participante', 'participantes')}</span>
                         )}
-                      </div>
+                      </p>
                     ) : (
-                      <p className="text-[10px] text-gray-400 mt-1 italic">Sin ganador aún</p>
+                      <p className="mt-1 text-sm text-stone-500">Sin ganador</p>
                     )}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
+                    {s.ganador_nombre && telefonoHistorial && (
+                      <p className="mt-0.5 text-xs tabular-nums text-stone-500">Tel. {telefonoHistorial}</p>
+                    )}
+                    {s.min_pedidos != null && (
+                      <p className="mt-0.5 text-xs text-stone-500">Mínimo: {plural(s.min_pedidos, 'pedido', 'pedidos')}</p>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
       </div>
 
       {toast && (
-        <div className="fixed bottom-6 right-6 z-50 animate-fade-in-up">
-          <div className={`flex items-center gap-3 px-5 py-3 rounded-xl shadow-lg border ${toast.tipo === 'exito' ? 'bg-green-50 border-green-200 text-green-800' : 'bg-red-50 border-red-200 text-red-800'}`}>
-            {toast.tipo === 'exito' ? <Check size={18} className="text-green-600" /> : <AlertTriangle size={18} className="text-red-600" />}
-            <p className="text-sm font-medium">{toast.msg}</p>
-          </div>
-        </div>
+        <Aviso flotante tono={toast.tipo === 'exito' ? 'exito' : 'error'} alCerrar={() => setToast(null)}>
+          {toast.msg}
+        </Aviso>
       )}
     </div>
   );

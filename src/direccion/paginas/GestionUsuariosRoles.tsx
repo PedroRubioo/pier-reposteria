@@ -1,13 +1,19 @@
-import React, { useState, useMemo, useCallback, useEffect, useId } from 'react';
-import {
-  Users, Search, Check, AlertTriangle, Shield, Crown,
-  ChevronDown, ChevronUp, Clock, Mail, ToggleLeft, ToggleRight,
-  Activity, Eye, Loader2, Phone, Briefcase, Bike, Flame, Palette, RefreshCw
-} from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
+import { useState, useMemo, useCallback, useEffect, useId, type FormEvent, type ReactNode } from 'react';
+import { Check, Copy, History, RefreshCw, Search, UserPlus, Users } from 'lucide-react';
+import EncabezadoPagina from '../../components/admin/EncabezadoPagina';
+import Pestanas, { PanelPestana } from '../../components/admin/Pestanas';
+import { usePestanaUrl } from '../../components/admin/usePestanaUrl';
+import Boton from '../../components/admin/Boton';
+import Insignia from '../../components/admin/Insignia';
+import EstadoVacio from '../../components/admin/EstadoVacio';
+import Aviso from '../../components/admin/Aviso';
+import Dialogo from '../../components/admin/Dialogo';
+import { clasesTabla } from '../../components/admin/clasesTabla';
 import { useAutoRefresh } from '../../hooks/useAutoRefresh';
+import { useAuth } from '../../context/AuthContext';
 import type { UserRole } from '../../types/user';
-import { detallesLegibles, estiloEntidad, etiquetaRol, nombreActor } from '../../utils/etiquetasAuditoria';
+import { decodificarSanitizado, detallesLegibles, nombreActor } from '../../utils/etiquetasAuditoria';
+import { telefonoEditable, telefonoLegible } from '../../utils/telefono';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
@@ -16,10 +22,11 @@ const getHeaders = (): Record<string, string> => ({
   'Content-Type': 'application/json',
 });
 
+// Fila de GET /api/usuarios
 interface Usuario {
   id: number;
   nombre: string;
-  apellido: string;
+  apellido: string | null;
   email: string;
   telefono: string | null;
   rol: string;
@@ -42,80 +49,174 @@ interface LogAuditoria {
   created_at: string;
 }
 
-/** Respuesta tal como llega (detalles se normaliza a texto al recibirla) */
-interface RespuestaLogs {
+interface RespuestaApi {
   success: boolean;
   message?: string;
+}
+
+interface RespuestaUsuarios extends RespuestaApi {
+  usuarios?: Usuario[];
+}
+
+/** Respuesta tal como llega (detalles se normaliza a texto al recibirla) */
+interface RespuestaLogs extends RespuestaApi {
   auditoria?: (Omit<LogAuditoria, 'detalles'> & { detalles: unknown })[];
 }
 
-interface Toast {
-  msg: string;
-  tipo: 'exito' | 'error';
+// POST /api/usuarios (contrato Diseno_Panel_Direccion.md §4.4): 201 con la
+// contraseña temporal en claro, que solo existe en esta respuesta
+interface RespuestaAlta extends RespuestaApi {
+  usuario?: { email?: string };
+  contrasena_temporal?: string;
 }
 
-interface ConfigRol {
-  label: string;
-  color: string;
-  icon: LucideIcon;
-}
+type RolEquipo = Exclude<UserRole, 'cliente'>;
 
-// Record<UserRole, …>: si se agrega un rol, el compilador exige su etiqueta.
-// El orden es el de la lista del modal "Cambiar rol".
-const ROL_CONFIG: Record<UserRole, ConfigRol> = {
-  cliente: { label: 'Cliente', color: 'bg-green-50 text-green-700', icon: Users },
-  empleado: { label: 'Empleado', color: 'bg-blue-50 text-blue-700', icon: Shield },
-  repartidor: { label: 'Repartidor', color: 'bg-amber-50 text-amber-700', icon: Bike },
-  hornos: { label: 'Hornos', color: 'bg-orange-50 text-orange-700', icon: Flame },
-  decoracion: { label: 'Decoración', color: 'bg-pink-50 text-pink-700', icon: Palette },
-  gerencia: { label: 'Gerencia', color: 'bg-indigo-50 text-indigo-700', icon: Eye },
-  direccion_general: { label: 'Dirección', color: 'bg-purple-50 text-purple-700', icon: Crown },
+// Record<UserRole, …>: si se agrega un rol, el compilador exige su etiqueta
+const ETIQUETA_ROL: Record<UserRole, string> = {
+  cliente: 'Cliente',
+  empleado: 'Empleado',
+  repartidor: 'Repartidor',
+  hornos: 'Hornos',
+  decoracion: 'Decoración',
+  gerencia: 'Gerencia',
+  direccion_general: 'Dirección general',
 };
 
-const esRolConocido = (rol: string): rol is UserRole => Object.prototype.hasOwnProperty.call(ROL_CONFIG, rol);
+/** Roles del personal, en el orden de los formularios (el alta solo acepta estos) */
+const ROLES_EQUIPO: readonly RolEquipo[] = ['empleado', 'repartidor', 'hornos', 'decoracion', 'gerencia', 'direccion_general'];
+const ROLES_TODOS: readonly UserRole[] = ['cliente', ...ROLES_EQUIPO];
+
+const esRol = (rol: string): rol is UserRole => Object.prototype.hasOwnProperty.call(ETIQUETA_ROL, rol);
 
 /** El rol llega de la API como texto: uno desconocido se muestra tal cual */
-const configDeRol = (rol: string): ConfigRol =>
-  esRolConocido(rol) ? ROL_CONFIG[rol] : { label: rol, color: 'bg-gray-50 text-gray-700', icon: Users };
+const etiquetaDeRol = (rol: string | null): string => (rol ? (esRol(rol) ? ETIQUETA_ROL[rol] : rol) : '');
 
-const GestionUsuariosRoles: React.FC = () => {
+const PESTANAS = ['equipo', 'clientes'] as const;
+type FiltroEstado = 'todos' | 'activo' | 'inactivo';
+
+interface FormularioAlta {
+  nombre: string;
+  apellido: string;
+  email: string;
+  rol: RolEquipo;
+  puesto: string;
+  telefono: string;
+}
+
+const ALTA_VACIA: FormularioAlta = { nombre: '', apellido: '', email: '', rol: 'empleado', puesto: '', telefono: '' };
+
+interface Credencial {
+  nombre: string;
+  email: string;
+  contrasena: string;
+}
+
+interface Toast {
+  id: number;
+  texto: string;
+  tono: 'exito' | 'error';
+}
+
+const nombreCompleto = (u: Pick<Usuario, 'nombre' | 'apellido'>): string =>
+  decodificarSanitizado([u.nombre, u.apellido].filter(Boolean).join(' '));
+
+const nombreCorto = (u: Pick<Usuario, 'nombre'>): string => decodificarSanitizado(u.nombre);
+
+const fechaCorta = (f: string) => new Date(f).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' });
+const fechaHora = (f: string) =>
+  new Date(f).toLocaleString('es-MX', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+/** Lee el JSON de la respuesta; si no lo es (p. ej. un 404 en HTML), null */
+async function leerJson<T>(res: Response): Promise<T | null> {
+  try {
+    return (await res.json()) as T;
+  } catch {
+    return null;
+  }
+}
+
+/** Mensaje para la persona: el del servidor o uno de conexión (fetch falla con TypeError en inglés) */
+const textoError = (e: unknown): string =>
+  e instanceof Error && !(e instanceof TypeError) && e.message
+    ? e.message
+    : 'No se pudo conectar con el servidor. Revisa tu conexión e intenta de nuevo.';
+
+const CLASE_CAMPO =
+  'h-9 w-full rounded-lg border border-stone-300 bg-white px-3 text-sm text-stone-900 placeholder:text-stone-400 focus:border-acento focus:outline-none focus:ring-1 focus:ring-acento';
+const CLASE_ETIQUETA = 'mb-1 block text-sm font-medium text-stone-700';
+
+const Dato = ({ etiqueta, children, vacio }: { etiqueta: string; children: ReactNode; vacio?: boolean }) => (
+  <div className="min-w-0">
+    <dt className="text-xs text-stone-500">{etiqueta}</dt>
+    <dd className={`mt-0.5 break-words text-sm ${vacio ? 'text-stone-400' : 'text-stone-900'}`}>{children}</dd>
+  </div>
+);
+
+// Usuarios y roles (contrato §3): pestañas Equipo y Clientes, alta de
+// personal con contraseña temporal, puesto y teléfono editables, y cambio de
+// rol o de estado (nunca sobre la propia cuenta).
+const GestionUsuariosRoles = () => {
+  const { user } = useAuth();
+  const miId = user?.id ?? null;
+  const [pestana, setPestana] = usePestanaUrl(PESTANAS, 'equipo');
+  const idPestanas = useId();
+  const idPanelCambios = useId();
+  const idTituloCambios = useId();
+  const idFormAlta = useId();
+  const idFormEdicion = useId();
+  const idRadiosRol = useId();
+
   const [usuarios, setUsuarios] = useState<Usuario[]>([]);
-  const [logs, setLogs] = useState<LogAuditoria[]>([]);
   const [cargandoUsuarios, setCargandoUsuarios] = useState(true);
-  const [cargandoLogs, setCargandoLogs] = useState(false);
-  const [errorLogs, setErrorLogs] = useState<string | null>(null);
-  const [guardando, setGuardando] = useState(false);
+  const [errorUsuarios, setErrorUsuarios] = useState<string | null>(null);
   const [busqueda, setBusqueda] = useState('');
   const [filtroRol, setFiltroRol] = useState('todos');
-  const [filtroEstado, setFiltroEstado] = useState('todos');
-  const [expandido, setExpandido] = useState<number | null>(null);
-  const [vistaLogs, setVistaLogs] = useState(false);
-  const [modalCambiarRol, setModalCambiarRol] = useState<Usuario | null>(null);
-  const [nuevoRol, setNuevoRol] = useState('');
-  const [confirmarToggle, setConfirmarToggle] = useState<Usuario | null>(null);
+  const [filtroEstado, setFiltroEstado] = useState<FiltroEstado>('todos');
+
+  const [vistaCambios, setVistaCambios] = useState(false);
+  const [logs, setLogs] = useState<LogAuditoria[]>([]);
+  const [cargandoLogs, setCargandoLogs] = useState(false);
+  const [errorLogs, setErrorLogs] = useState<string | null>(null);
+
+  const [fichaId, setFichaId] = useState<number | null>(null);
+  const [altaAbierta, setAltaAbierta] = useState(false);
+  const [formAlta, setFormAlta] = useState<FormularioAlta>(ALTA_VACIA);
+  const [errorAlta, setErrorAlta] = useState<string | null>(null);
+  const [credencial, setCredencial] = useState<Credencial | null>(null);
+  const [estadoCopia, setEstadoCopia] = useState<'nada' | 'copiada' | 'error'>('nada');
+  const [edicion, setEdicion] = useState<Usuario | null>(null);
+  const [formEdicion, setFormEdicion] = useState({ puesto: '', telefono: '' });
+  const [errorEdicion, setErrorEdicion] = useState<string | null>(null);
+  const [cambioRol, setCambioRol] = useState<Usuario | null>(null);
+  const [nuevoRol, setNuevoRol] = useState<UserRole | null>(null);
+  const [cambioEstado, setCambioEstado] = useState<Usuario | null>(null);
+  const [errorAccion, setErrorAccion] = useState<string | null>(null);
+  const [guardando, setGuardando] = useState(false);
   const [toast, setToast] = useState<Toast | null>(null);
 
-  const mostrarToast = useCallback((m: string, t: 'exito' | 'error') => {
-    setToast({ msg: m, tipo: t });
-    setTimeout(() => setToast(null), 3000);
+  const mostrarToast = useCallback((texto: string, tono: Toast['tono']) => {
+    setToast({ id: Date.now(), texto, tono });
   }, []);
 
   const fetchUsuarios = useCallback(async (silencioso = false) => {
-    if (!silencioso) setCargandoUsuarios(true);
+    if (!silencioso) {
+      setCargandoUsuarios(true);
+      setErrorUsuarios(null);
+    }
     try {
       const res = await fetch(`${API_URL}/api/usuarios`, { headers: getHeaders() });
-      const data: { success: boolean; usuarios: Usuario[] } = await res.json();
-      if (data.success) {
-        setUsuarios(data.usuarios);
-      } else if (!silencioso) {
-        mostrarToast('Error al cargar usuarios', 'error');
-      }
-    } catch {
-      if (!silencioso) mostrarToast('Error de conexión al cargar usuarios', 'error');
+      const data = await leerJson<RespuestaUsuarios>(res);
+      if (!res.ok || !data?.success || !data.usuarios) throw new Error(data?.message || 'No se pudo cargar la lista de usuarios.');
+      setUsuarios(data.usuarios);
+      setErrorUsuarios(null);
+    } catch (e) {
+      // Un refresco silencioso que falla conserva la última lista
+      if (!silencioso) setErrorUsuarios(textoError(e));
     } finally {
       if (!silencioso) setCargandoUsuarios(false);
     }
-  }, [mostrarToast]);
+  }, []);
 
   const fetchLogs = useCallback(async (silencioso = false) => {
     if (!silencioso) {
@@ -123,470 +224,751 @@ const GestionUsuariosRoles: React.FC = () => {
       setErrorLogs(null);
     }
     try {
-      // Solo los movimientos sobre cuentas de usuario (rol, estado, acceso por voz)
+      // Solo los movimientos sobre cuentas de usuario
       const res = await fetch(`${API_URL}/api/reportes/auditoria?entidad=usuario`, { headers: getHeaders() });
-      const data: RespuestaLogs = await res.json();
-      if (data.success) {
-        setLogs((data.auditoria ?? []).map(l => ({ ...l, detalles: detallesLegibles(l.detalles) })));
-        setErrorLogs(null);
-      } else if (!silencioso) {
-        setErrorLogs(data.message || 'No se pudo cargar la auditoría');
-        mostrarToast('Error al cargar auditoría', 'error');
-      }
-    } catch {
-      if (!silencioso) {
-        setErrorLogs('No se pudo conectar con el servidor');
-        mostrarToast('Error de conexión al cargar auditoría', 'error');
-      }
+      const data = await leerJson<RespuestaLogs>(res);
+      if (!res.ok || !data?.success) throw new Error(data?.message || 'No se pudo cargar el historial de cambios.');
+      setLogs((data.auditoria ?? []).map(l => ({ ...l, detalles: detallesLegibles(l.detalles) })));
+      setErrorLogs(null);
+    } catch (e) {
+      if (!silencioso) setErrorLogs(textoError(e));
     } finally {
       if (!silencioso) setCargandoLogs(false);
     }
-  }, [mostrarToast]);
+  }, []);
 
   useEffect(() => {
     fetchUsuarios();
   }, [fetchUsuarios]);
 
   useEffect(() => {
-    if (vistaLogs) {
-      fetchLogs();
-    }
-  }, [vistaLogs, fetchLogs]);
+    if (vistaCambios) fetchLogs();
+  }, [vistaCambios, fetchLogs]);
 
   // Datos al momento: se refrescan solos sin recargar la página
   useAutoRefresh(() => {
     fetchUsuarios(true);
-    if (vistaLogs) fetchLogs(true);
+    if (vistaCambios) fetchLogs(true);
   }, 30000);
 
-  const filtrados = useMemo(() => usuarios.filter(u => {
-    const nombreCompleto = `${u.nombre} ${u.apellido}`.toLowerCase();
-    const matchBusq = nombreCompleto.includes(busqueda.toLowerCase()) || u.email.toLowerCase().includes(busqueda.toLowerCase());
-    const matchRol = filtroRol === 'todos' || u.rol === filtroRol;
-    const matchEst = filtroEstado === 'todos'
-      || (filtroEstado === 'activo' && u.activo)
-      || (filtroEstado === 'inactivo' && !u.activo);
-    return matchBusq && matchRol && matchEst;
-  }), [usuarios, busqueda, filtroRol, filtroEstado]);
+  const equipo = useMemo(() => usuarios.filter(u => u.rol !== 'cliente'), [usuarios]);
+  const clientes = useMemo(() => usuarios.filter(u => u.rol === 'cliente'), [usuarios]);
 
-  const conteos = useMemo(() => ({
-    total: usuarios.length,
-    activos: usuarios.filter(u => u.activo).length,
-    clientes: usuarios.filter(u => u.rol === 'cliente').length,
-    empleados: usuarios.filter(u => u.rol === 'empleado').length,
-    repartidores: usuarios.filter(u => u.rol === 'repartidor').length,
-    hornos: usuarios.filter(u => u.rol === 'hornos').length,
-    decoracion: usuarios.filter(u => u.rol === 'decoracion').length,
-    gerencia: usuarios.filter(u => u.rol === 'gerencia').length,
-    direccion: usuarios.filter(u => u.rol === 'direccion_general').length,
-  }), [usuarios]);
+  const filtrados = useMemo(() => {
+    const texto = busqueda.trim().toLowerCase();
+    return (pestana === 'equipo' ? equipo : clientes).filter(u => {
+      const coincideTexto = !texto
+        || nombreCompleto(u).toLowerCase().includes(texto)
+        || u.email.toLowerCase().includes(texto);
+      const coincideRol = pestana !== 'equipo' || filtroRol === 'todos' || u.rol === filtroRol;
+      const coincideEstado = filtroEstado === 'todos' || (filtroEstado === 'activo') === u.activo;
+      return coincideTexto && coincideRol && coincideEstado;
+    });
+  }, [pestana, equipo, clientes, busqueda, filtroRol, filtroEstado]);
 
-  const idPanelLogs = useId();
-  const idTituloLogs = useId();
+  const hayFiltros = busqueda.trim() !== '' || filtroEstado !== 'todos' || (pestana === 'equipo' && filtroRol !== 'todos');
+  const ficha = fichaId !== null ? usuarios.find(u => u.id === fichaId) ?? null : null;
 
-  // Modal "Cambiar rol": Escape lo cierra (salvo mientras guarda)
-  const idTituloCambiarRol = useId();
-  useEffect(() => {
-    if (!modalCambiarRol) return;
-    const alTeclear = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !guardando) setModalCambiarRol(null);
-    };
-    document.addEventListener('keydown', alTeclear);
-    return () => document.removeEventListener('keydown', alTeclear);
-  }, [modalCambiarRol, guardando]);
+  // ── Alta de personal ──
+  const abrirAlta = () => {
+    setFormAlta(ALTA_VACIA);
+    setErrorAlta(null);
+    setAltaAbierta(true);
+  };
 
-  const cambiarRol = async () => {
-    if (!modalCambiarRol || !nuevoRol) return;
+  const enviarAlta = async (e: FormEvent) => {
+    e.preventDefault();
+    const nombre = formAlta.nombre.trim();
+    const apellido = formAlta.apellido.trim();
+    const email = formAlta.email.trim();
+    const puesto = formAlta.puesto.trim();
+    const telefono = formAlta.telefono.replace(/\D/g, '');
+    if (nombre.length < 2 || apellido.length < 2) {
+      setErrorAlta('Escribe el nombre y el apellido.');
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setErrorAlta('Escribe un correo válido.');
+      return;
+    }
+    if (telefono && telefono.length !== 10) {
+      setErrorAlta('El teléfono debe tener 10 dígitos (o déjalo vacío).');
+      return;
+    }
     setGuardando(true);
+    setErrorAlta(null);
     try {
-      const res = await fetch(`${API_URL}/api/usuarios/${modalCambiarRol.id}/rol`, {
+      const res = await fetch(`${API_URL}/api/usuarios`, {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify({
+          nombre,
+          apellido,
+          email,
+          rol: formAlta.rol,
+          puesto: puesto || undefined,
+          telefono: telefono || undefined,
+        }),
+      });
+      const data = await leerJson<RespuestaAlta>(res);
+      if (!res.ok || !data?.success) throw new Error(data?.message || 'No se pudo dar de alta a la persona.');
+      setAltaAbierta(false);
+      setPestana('equipo');
+      fetchUsuarios(true);
+      if (data.contrasena_temporal) {
+        setEstadoCopia('nada');
+        setCredencial({ nombre: `${nombre} ${apellido}`, email: data.usuario?.email ?? email, contrasena: data.contrasena_temporal });
+      } else {
+        mostrarToast(`${nombre} ya está en el equipo, pero el servidor no devolvió la contraseña temporal.`, 'error');
+      }
+    } catch (err) {
+      setErrorAlta(textoError(err));
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  const copiarContrasena = async () => {
+    if (!credencial) return;
+    try {
+      await navigator.clipboard.writeText(credencial.contrasena);
+      setEstadoCopia('copiada');
+    } catch {
+      setEstadoCopia('error');
+    }
+  };
+
+  // ── Acciones desde la ficha (la ficha se cierra y se abre el diálogo) ──
+  const abrirEdicion = (u: Usuario) => {
+    setFichaId(null);
+    setFormEdicion({ puesto: u.puesto ? decodificarSanitizado(u.puesto) : '', telefono: telefonoEditable(u.telefono) });
+    setErrorEdicion(null);
+    setEdicion(u);
+  };
+
+  const abrirCambioRol = (u: Usuario) => {
+    setFichaId(null);
+    setNuevoRol(esRol(u.rol) ? u.rol : null);
+    setErrorAccion(null);
+    setCambioRol(u);
+  };
+
+  const abrirCambioEstado = (u: Usuario) => {
+    setFichaId(null);
+    setErrorAccion(null);
+    setCambioEstado(u);
+  };
+
+  const enviarEdicion = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!edicion) return;
+    const puesto = formEdicion.puesto.trim();
+    const telefono = formEdicion.telefono.replace(/\D/g, '');
+    if (telefono && telefono.length !== 10) {
+      setErrorEdicion('El teléfono debe tener 10 dígitos (o déjalo vacío).');
+      return;
+    }
+    setGuardando(true);
+    setErrorEdicion(null);
+    try {
+      const res = await fetch(`${API_URL}/api/usuarios/${edicion.id}`, {
+        method: 'PUT',
+        headers: getHeaders(),
+        body: JSON.stringify({ puesto: puesto || null, telefono: telefono || null }),
+      });
+      const data = await leerJson<RespuestaApi>(res);
+      if (!res.ok || !data?.success) throw new Error(data?.message || 'No se pudieron guardar el puesto y el teléfono.');
+      mostrarToast(`Se guardaron los datos de ${nombreCorto(edicion)}.`, 'exito');
+      setEdicion(null);
+      fetchUsuarios(true);
+    } catch (err) {
+      setErrorEdicion(textoError(err));
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  const confirmarRol = async () => {
+    if (!cambioRol || !nuevoRol || nuevoRol === cambioRol.rol) return;
+    setGuardando(true);
+    setErrorAccion(null);
+    try {
+      const res = await fetch(`${API_URL}/api/usuarios/${cambioRol.id}/rol`, {
         method: 'PUT',
         headers: getHeaders(),
         body: JSON.stringify({ rol: nuevoRol }),
       });
-      const data: { success: boolean; usuario: Usuario; message: string } = await res.json();
-      if (data.success) {
-        // El PUT solo devuelve algunos campos: se mezclan sobre el usuario existente
-        setUsuarios(p => p.map(u => u.id === modalCambiarRol.id ? { ...u, ...data.usuario } : u));
-        mostrarToast(data.message || `Rol de ${modalCambiarRol.nombre} cambiado a ${configDeRol(nuevoRol).label}`, 'exito');
-      } else {
-        mostrarToast(data.message || 'Error al cambiar rol', 'error');
-      }
-    } catch {
-      mostrarToast('Error de conexión al cambiar rol', 'error');
+      const data = await leerJson<RespuestaApi>(res);
+      if (!res.ok || !data?.success) throw new Error(data?.message || 'No se pudo cambiar el rol.');
+      setUsuarios(p => p.map(u => (u.id === cambioRol.id ? { ...u, rol: nuevoRol } : u)));
+      mostrarToast(`${nombreCorto(cambioRol)} ahora tiene el rol ${ETIQUETA_ROL[nuevoRol]}.`, 'exito');
+      setCambioRol(null);
+    } catch (err) {
+      setErrorAccion(textoError(err));
     } finally {
       setGuardando(false);
-      setModalCambiarRol(null);
-      setNuevoRol('');
     }
   };
 
-  const toggleEstado = async () => {
-    if (!confirmarToggle) return;
-    const nuevoActivo = !confirmarToggle.activo;
+  const confirmarEstado = async () => {
+    if (!cambioEstado) return;
+    const activo = !cambioEstado.activo;
     setGuardando(true);
+    setErrorAccion(null);
     try {
-      const res = await fetch(`${API_URL}/api/usuarios/${confirmarToggle.id}/estado`, {
+      const res = await fetch(`${API_URL}/api/usuarios/${cambioEstado.id}/estado`, {
         method: 'PUT',
         headers: getHeaders(),
-        body: JSON.stringify({ activo: nuevoActivo }),
+        body: JSON.stringify({ activo }),
       });
-      const data: { success: boolean; usuario: Usuario; message: string } = await res.json();
-      if (data.success) {
-        setUsuarios(p => p.map(u => u.id === confirmarToggle.id ? { ...u, ...data.usuario } : u));
-        mostrarToast(data.message || `${confirmarToggle.nombre} ${nuevoActivo ? 'activado' : 'desactivado'}`, 'exito');
-      } else {
-        mostrarToast(data.message || 'Error al cambiar estado', 'error');
-      }
-    } catch {
-      mostrarToast('Error de conexión al cambiar estado', 'error');
+      const data = await leerJson<RespuestaApi>(res);
+      if (!res.ok || !data?.success) throw new Error(data?.message || 'No se pudo cambiar el estado de la cuenta.');
+      setUsuarios(p => p.map(u => (u.id === cambioEstado.id ? { ...u, activo } : u)));
+      mostrarToast(`${activo ? 'Se reactivó' : 'Se desactivó'} la cuenta de ${nombreCorto(cambioEstado)}.`, 'exito');
+      setCambioEstado(null);
+    } catch (err) {
+      setErrorAccion(textoError(err));
     } finally {
       setGuardando(false);
-      setConfirmarToggle(null);
     }
   };
 
-  const formatFecha = (f: string) => new Date(f).toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' });
-  const formatFechaHora = (f: string) => new Date(f).toLocaleDateString('es-MX', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const celdaPersona = (u: Usuario) => (
+    <td className={clasesTabla.td}>
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <button
+          type="button"
+          onClick={(e) => { e.stopPropagation(); setFichaId(u.id); }}
+          className="rounded text-left font-medium text-stone-900 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-acento/40"
+        >
+          {nombreCompleto(u)}
+        </button>
+        {u.id === miId && <Insignia>Tú</Insignia>}
+      </div>
+      <p className="break-all text-stone-500">{u.email}</p>
+      {pestana === 'equipo' && <p className="text-stone-500 sm:hidden">{etiquetaDeRol(u.rol)}</p>}
+    </td>
+  );
+
+  const vacio = (texto: string) => <span className="text-stone-400">{texto}</span>;
+
+  const tabla = (
+    <div className={clasesTabla.contenedor}>
+      {cargandoUsuarios ? (
+        <p role="status" className="px-6 py-12 text-center text-sm text-stone-500">Cargando usuarios…</p>
+      ) : filtrados.length === 0 ? (
+        <EstadoVacio
+          icono={Users}
+          titulo={hayFiltros ? 'Nadie coincide con la búsqueda' : pestana === 'equipo' ? 'Aún no hay personal' : 'Aún no hay clientes'}
+          descripcion={hayFiltros ? 'Prueba con otro nombre o quita los filtros.' : pestana === 'equipo' ? 'Agrega a la primera persona de tu equipo.' : undefined}
+          accion={!hayFiltros && pestana === 'equipo' ? <Boton icono={UserPlus} onClick={abrirAlta}>Agregar persona</Boton> : undefined}
+        />
+      ) : (
+        <table className={clasesTabla.tabla}>
+          <thead className={clasesTabla.cabecera}>
+            {pestana === 'equipo' ? (
+              <tr>
+                <th scope="col" className={clasesTabla.th}>Persona</th>
+                <th scope="col" className={`${clasesTabla.th} hidden sm:table-cell`}>Rol</th>
+                <th scope="col" className={`${clasesTabla.th} hidden md:table-cell`}>Puesto</th>
+                <th scope="col" className={`${clasesTabla.th} hidden lg:table-cell`}>Teléfono</th>
+                <th scope="col" className={`${clasesTabla.th} hidden xl:table-cell`}>Último acceso</th>
+                <th scope="col" className={clasesTabla.th}>Estado</th>
+              </tr>
+            ) : (
+              <tr>
+                <th scope="col" className={clasesTabla.th}>Cliente</th>
+                <th scope="col" className={`${clasesTabla.th} hidden sm:table-cell`}>Teléfono</th>
+                <th scope="col" className={`${clasesTabla.th} hidden md:table-cell`}>Cuenta creada</th>
+                <th scope="col" className={`${clasesTabla.th} hidden lg:table-cell`}>Último acceso</th>
+                <th scope="col" className={clasesTabla.th}>Estado</th>
+              </tr>
+            )}
+          </thead>
+          <tbody className={clasesTabla.cuerpo}>
+            {filtrados.map(u => {
+              const telefono = telefonoLegible(u.telefono);
+              return (
+                <tr key={u.id} className={`${clasesTabla.fila} cursor-pointer`} onClick={() => setFichaId(u.id)}>
+                  {celdaPersona(u)}
+                  {pestana === 'equipo' ? (
+                    <>
+                      <td className={`${clasesTabla.td} hidden sm:table-cell`}>{etiquetaDeRol(u.rol)}</td>
+                      <td className={`${clasesTabla.td} hidden md:table-cell`}>
+                        {u.puesto ? decodificarSanitizado(u.puesto) : vacio('Sin puesto')}
+                      </td>
+                      <td className={`${clasesTabla.td} hidden whitespace-nowrap tabular-nums lg:table-cell`}>{telefono ?? vacio('Sin teléfono')}</td>
+                      <td className={`${clasesTabla.td} hidden whitespace-nowrap xl:table-cell`}>
+                        {u.ultimo_acceso ? fechaHora(u.ultimo_acceso) : vacio('Nunca')}
+                      </td>
+                    </>
+                  ) : (
+                    <>
+                      <td className={`${clasesTabla.td} hidden whitespace-nowrap tabular-nums sm:table-cell`}>{telefono ?? vacio('Sin teléfono')}</td>
+                      <td className={`${clasesTabla.td} hidden whitespace-nowrap md:table-cell`}>{fechaCorta(u.created_at)}</td>
+                      <td className={`${clasesTabla.td} hidden whitespace-nowrap lg:table-cell`}>
+                        {u.ultimo_acceso ? fechaHora(u.ultimo_acceso) : vacio('Nunca')}
+                      </td>
+                    </>
+                  )}
+                  <td className={clasesTabla.td}>
+                    <Insignia tono={u.activo ? 'positivo' : 'neutro'}>{u.activo ? 'Activa' : 'Inactiva'}</Insignia>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
+    </div>
+  );
+
+  const fichaEsPropia = ficha !== null && ficha.id === miId;
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h2 className="text-2xl font-bold text-gray-800">Usuarios y Roles</h2>
-          <p className="text-sm text-gray-500 mt-1">Control total de todos los usuarios del sistema</p>
-        </div>
-        <button
-          type="button"
-          onClick={() => setVistaLogs(!vistaLogs)}
-          aria-expanded={vistaLogs}
-          aria-controls={vistaLogs ? idPanelLogs : undefined}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium border transition-colors ${vistaLogs ? 'bg-purple-50 border-purple-200 text-purple-700' : 'bg-white border-gray-200 text-gray-700 hover:bg-gray-50'}`}
-        >
-          <Activity size={16} aria-hidden="true" /> Auditoría
-        </button>
-      </div>
+      <EncabezadoPagina
+        titulo="Usuarios y roles"
+        subtitulo="Tu equipo de trabajo y las cuentas de clientes."
+        acciones={
+          <>
+            <Boton
+              variante="secundario"
+              icono={History}
+              onClick={() => setVistaCambios(v => !v)}
+              aria-expanded={vistaCambios}
+              aria-controls={vistaCambios ? idPanelCambios : undefined}
+            >
+              Historial de cambios
+            </Boton>
+            <Boton icono={UserPlus} onClick={abrirAlta}>Agregar persona</Boton>
+          </>
+        }
+      />
 
-      {/* Stats: 9 tarjetas → 3×3 y en una sola fila solo cuando caben (xl) */}
-      <div className="grid grid-cols-3 xl:grid-cols-9 gap-3">
-        {[
-          { label: 'Total', val: conteos.total, color: 'bg-gray-100 text-gray-700' },
-          { label: 'Activos', val: conteos.activos, color: 'bg-green-50 text-green-700' },
-          { label: 'Clientes', val: conteos.clientes, color: 'bg-green-50 text-green-600' },
-          { label: 'Empleados', val: conteos.empleados, color: 'bg-blue-50 text-blue-600' },
-          { label: 'Repartidores', val: conteos.repartidores, color: 'bg-amber-50 text-amber-600' },
-          { label: 'Hornos', val: conteos.hornos, color: 'bg-orange-50 text-orange-600' },
-          { label: 'Decoración', val: conteos.decoracion, color: 'bg-pink-50 text-pink-600' },
-          { label: 'Gerencia', val: conteos.gerencia, color: 'bg-indigo-50 text-indigo-600' },
-          { label: 'Dirección', val: conteos.direccion, color: 'bg-purple-50 text-purple-600' },
-        ].map((s) => (
-          <div key={s.label} className={`p-3 rounded-xl text-center ${s.color}`}>
-            <p className="text-xl font-bold">{cargandoUsuarios ? '-' : s.val}</p>
-            <p className="text-[10px] font-medium">{s.label}</p>
-          </div>
-        ))}
-      </div>
-
-      {/* Logs */}
-      {vistaLogs && (
-        <div id={idPanelLogs} className="bg-white rounded-xl border border-gray-100 shadow-sm">
-          <div className="px-5 py-4 border-b border-gray-100">
-            <h3 id={idTituloLogs} className="font-bold text-gray-800 flex items-center gap-2">
-              <Activity size={16} className="text-purple-600" aria-hidden="true" /> Auditoría de cambios
-            </h3>
-            <p className="text-xs text-gray-500 mt-0.5">Cambios de rol, de estado y de acceso por voz, con quién los hizo.</p>
+      {vistaCambios && (
+        <section id={idPanelCambios} aria-labelledby={idTituloCambios} className="tarjeta-admin">
+          <div className="border-b border-stone-200 px-5 py-4">
+            <h2 id={idTituloCambios} className="text-[15px] font-semibold text-stone-900">Historial de cambios en cuentas</h2>
+            <p className="mt-0.5 text-sm text-stone-500">Lo que se ha cambiado en las cuentas de usuario y quién lo hizo.</p>
           </div>
           {cargandoLogs ? (
-            <div className="flex items-center justify-center py-10" role="status">
-              <Loader2 size={24} className="animate-spin text-purple-500" aria-hidden="true" />
-              <span className="ml-2 text-sm text-gray-500">Cargando auditoría...</span>
-            </div>
+            <p role="status" className="px-5 py-8 text-center text-sm text-stone-500">Cargando el historial…</p>
           ) : errorLogs ? (
-            <div role="alert" className="py-8 px-5 text-center">
-              <p className="text-sm text-red-600">{errorLogs}</p>
-              <button
-                type="button"
-                onClick={() => fetchLogs()}
-                className="mt-3 inline-flex items-center gap-2 text-xs font-medium text-purple-600 hover:bg-purple-50 px-3 py-2 rounded-lg transition-colors"
+            <div className="p-5">
+              <Aviso
+                tono="error"
+                accion={<Boton variante="secundario" icono={RefreshCw} onClick={() => fetchLogs()}>Reintentar</Boton>}
               >
-                <RefreshCw size={14} aria-hidden="true" /> Reintentar
-              </button>
+                {errorLogs}
+              </Aviso>
             </div>
           ) : logs.length === 0 ? (
-            <div className="py-10 text-center text-sm text-gray-400">No hay registros de auditoría</div>
+            <EstadoVacio titulo="Sin cambios registrados" descripcion="Aquí aparecerá cada cambio de rol, de estado o de datos." />
           ) : (
             // Enfocable para recorrerla con el teclado (tiene su propio scroll)
             <ul
               tabIndex={0}
-              aria-labelledby={idTituloLogs}
-              className="divide-y divide-gray-50 max-h-72 overflow-y-auto rounded-b-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-400"
+              aria-labelledby={idTituloCambios}
+              className="max-h-80 divide-y divide-stone-100 overflow-y-auto rounded-b-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-acento/40"
             >
-              {logs.map((l) => {
-                const estilo = estiloEntidad(l.entidad);
-                const Icono = estilo.icono;
-                const rolActor = etiquetaRol(l.usuario_rol);
+              {logs.map(l => {
+                const rolActor = etiquetaDeRol(l.usuario_rol);
                 return (
-                  <li key={l.id} className="flex items-start gap-3 px-5 py-3">
-                    <div className={`w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 ${estilo.chip}`} aria-hidden="true">
-                      <Icono size={14} />
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-sm text-gray-700 break-words">
-                        <span className="font-semibold">{nombreActor(l.usuario_nombre, l.usuario_apellido)}</span>
-                        {rolActor && <span className="text-gray-500"> ({rolActor})</span>}
-                        {' · '}{l.accion}
-                      </p>
-                      {l.detalles && <p className="text-xs text-gray-500 break-words">{l.detalles}</p>}
-                      <p className="text-[10px] text-gray-400 flex items-center gap-1">
-                        <Clock size={10} aria-hidden="true" />{formatFechaHora(l.created_at)}
-                      </p>
-                    </div>
+                  <li key={l.id} className="px-5 py-3">
+                    <p className="break-words text-sm text-stone-700">
+                      <span className="font-medium text-stone-900">{nombreActor(l.usuario_nombre, l.usuario_apellido)}</span>
+                      {rolActor && <span className="text-stone-500"> ({rolActor})</span>}
+                      {' · '}{l.accion}
+                    </p>
+                    {l.detalles && <p className="mt-0.5 break-words text-sm text-stone-500">{l.detalles}</p>}
+                    <p className="mt-0.5 text-xs text-stone-500">{fechaHora(l.created_at)}</p>
                   </li>
                 );
               })}
             </ul>
           )}
-        </div>
+        </section>
       )}
 
-      {/* Filtros */}
-      <div className="bg-white rounded-xl p-4 border border-gray-100 shadow-sm flex flex-col sm:flex-row gap-3">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
-          <input
-            type="text"
-            placeholder="Buscar por nombre o email..."
-            value={busqueda}
-            onChange={(e) => setBusqueda(e.target.value)}
-            className="w-full pl-9 pr-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500"
-          />
-        </div>
-        <select
-          value={filtroRol}
-          onChange={(e) => setFiltroRol(e.target.value)}
-          className="px-4 py-2.5 border border-gray-200 rounded-xl text-sm bg-white focus:outline-none focus:border-purple-500 cursor-pointer"
-        >
-          <option value="todos">Todos los roles</option>
-          <option value="cliente">Clientes</option>
-          <option value="empleado">Empleados</option>
-          <option value="repartidor">Repartidores</option>
-          <option value="hornos">Hornos</option>
-          <option value="decoracion">Decoración</option>
-          <option value="gerencia">Gerencia</option>
-          <option value="direccion_general">Dirección</option>
-        </select>
-        <select
-          value={filtroEstado}
-          onChange={(e) => setFiltroEstado(e.target.value)}
-          className="px-4 py-2.5 border border-gray-200 rounded-xl text-sm bg-white focus:outline-none focus:border-purple-500 cursor-pointer"
-        >
-          <option value="todos">Todos</option>
-          <option value="activo">Activos</option>
-          <option value="inactivo">Inactivos</option>
-        </select>
-      </div>
+      <div className="space-y-4">
+        <Pestanas
+          pestanas={[
+            { valor: 'equipo', etiqueta: 'Equipo', contador: cargandoUsuarios ? undefined : equipo.length },
+            { valor: 'clientes', etiqueta: 'Clientes', contador: cargandoUsuarios ? undefined : clientes.length },
+          ]}
+          valor={pestana}
+          alCambiar={setPestana}
+          etiqueta="Tipo de cuenta"
+          idBase={idPestanas}
+        />
 
-      {/* Lista */}
-      <div className="space-y-2">
-        {cargandoUsuarios ? (
-          <div className="bg-white rounded-xl py-16 text-center border border-gray-100">
-            <Loader2 size={48} className="mx-auto text-purple-400 mb-4 animate-spin" />
-            <h3 className="text-lg font-semibold text-gray-500">Cargando usuarios...</h3>
-          </div>
-        ) : filtrados.length === 0 ? (
-          <div className="bg-white rounded-xl py-16 text-center border border-gray-100">
-            <Users size={48} className="mx-auto text-gray-300 mb-4" />
-            <h3 className="text-lg font-semibold text-gray-500">No se encontraron usuarios</h3>
-          </div>
-        ) : filtrados.map(u => {
-          const isExp = expandido === u.id;
-          const rolConf = configDeRol(u.rol);
-          const nombreCompleto = `${u.nombre} ${u.apellido}`;
-          const iniciales = `${u.nombre.charAt(0)}${u.apellido.charAt(0)}`;
-          return (
-            <div
-              key={u.id}
-              className={`bg-white rounded-xl border shadow-sm overflow-hidden ${!u.activo ? 'border-gray-200 opacity-70' : 'border-gray-100'}`}
+        <PanelPestana idBase={idPestanas} valor={pestana} className="space-y-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <div className="relative sm:w-72">
+              <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" aria-hidden="true" />
+              <input
+                type="search"
+                value={busqueda}
+                onChange={(e) => setBusqueda(e.target.value)}
+                placeholder="Buscar por nombre o correo"
+                aria-label="Buscar por nombre o correo"
+                className={`${CLASE_CAMPO} pl-9`}
+              />
+            </div>
+            {pestana === 'equipo' && (
+              <select
+                value={filtroRol}
+                onChange={(e) => setFiltroRol(e.target.value)}
+                aria-label="Filtrar por rol"
+                className={`${CLASE_CAMPO} sm:w-48`}
+              >
+                <option value="todos">Todos los roles</option>
+                {ROLES_EQUIPO.map(rol => <option key={rol} value={rol}>{ETIQUETA_ROL[rol]}</option>)}
+              </select>
+            )}
+            <select
+              value={filtroEstado}
+              onChange={(e) => {
+                const valor = e.target.value;
+                setFiltroEstado(valor === 'activo' || valor === 'inactivo' ? valor : 'todos');
+              }}
+              aria-label="Filtrar por estado"
+              className={`${CLASE_CAMPO} sm:w-44`}
             >
-              <div
-                className="flex items-center justify-between p-4 cursor-pointer hover:bg-gray-50"
-                onClick={() => setExpandido(isExp ? null : u.id)}
-              >
-                <div className="flex items-center gap-4">
-                  <div className="w-10 h-10 bg-gradient-to-br from-[#2d1b4e] to-[#5a3d7a] rounded-xl flex items-center justify-center text-white text-xs font-bold">
-                    {iniciales}
-                  </div>
-                  <div>
-                    <p className="font-semibold text-gray-800">{nombreCompleto}</p>
-                    <p className="text-xs text-gray-400">{u.email}</p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-3">
-                  <span className={`text-[10px] px-2.5 py-0.5 rounded-full font-semibold ${rolConf.color}`}>
-                    {rolConf.label}
-                  </span>
-                  <span className={`text-[10px] px-2 py-0.5 rounded-full font-semibold ${u.activo ? 'bg-green-50 text-green-700' : 'bg-gray-100 text-gray-500'}`}>
-                    {u.activo ? 'Activo' : 'Inactivo'}
-                  </span>
-                  {isExp ? <ChevronUp size={16} className="text-gray-400" /> : <ChevronDown size={16} className="text-gray-400" />}
-                </div>
-              </div>
-              {isExp && (
-                <div className="border-t border-gray-100 p-4 bg-gray-50/50 space-y-3">
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3 lista-escalonada">
-                    <div>
-                      <p className="text-xs text-gray-500">Email</p>
-                      <p className="text-sm font-medium flex items-center gap-1">
-                        <Mail size={12} className="text-gray-400" />{u.email}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-xs text-gray-500">Teléfono</p>
-                      <p className="text-sm font-medium flex items-center gap-1">
-                        <Phone size={12} className="text-gray-400" />{u.telefono || 'No registrado'}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-xs text-gray-500">Puesto</p>
-                      <p className="text-sm font-medium flex items-center gap-1">
-                        <Briefcase size={12} className="text-gray-400" />{u.puesto || 'Sin puesto'}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-xs text-gray-500">Rol actual</p>
-                      <p className="text-sm font-medium">{rolConf.label}</p>
-                    </div>
-                    <div>
-                      <p className="text-xs text-gray-500">Registro</p>
-                      <p className="text-sm font-medium">{formatFecha(u.created_at)}</p>
-                    </div>
-                    <div>
-                      <p className="text-xs text-gray-500">Último acceso</p>
-                      <p className="text-sm font-medium">{u.ultimo_acceso ? formatFechaHora(u.ultimo_acceso) : 'Nunca'}</p>
-                    </div>
-                  </div>
-                  <div className="flex items-center justify-between pt-2 border-t border-gray-100">
-                    <button
-                      onClick={() => setConfirmarToggle(u)}
-                      className={`flex items-center gap-2 text-xs font-medium px-3 py-2 rounded-lg transition-colors ${u.activo ? 'text-red-600 hover:bg-red-50' : 'text-green-600 hover:bg-green-50'}`}
-                    >
-                      {u.activo ? <><ToggleRight size={14} /> Desactivar</> : <><ToggleLeft size={14} /> Activar</>}
-                    </button>
-                    <button
-                      onClick={() => { setModalCambiarRol(u); setNuevoRol(u.rol); }}
-                      className="flex items-center gap-2 text-xs font-medium text-purple-600 hover:bg-purple-50 px-3 py-2 rounded-lg transition-colors"
-                    >
-                      <Crown size={14} /> Cambiar rol
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          );
-        })}
+              <option value="todos">Activas e inactivas</option>
+              <option value="activo">Solo activas</option>
+              <option value="inactivo">Solo inactivas</option>
+            </select>
+          </div>
+
+          {errorUsuarios ? (
+            <Aviso
+              tono="error"
+              titulo="No pudimos cargar los usuarios"
+              accion={<Boton variante="secundario" icono={RefreshCw} onClick={() => fetchUsuarios()}>Reintentar</Boton>}
+            >
+              {errorUsuarios}
+            </Aviso>
+          ) : tabla}
+        </PanelPestana>
       </div>
 
-      {/* Modal cambiar rol */}
-      {modalCambiarRol && (
-        // !mt-0: es hijo directo del space-y-6 de la página, que le sumaba
-        // 24 px arriba y dejaba sin cubrir la franja superior
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 !mt-0">
-          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm anim-velo" onClick={() => { if (!guardando) setModalCambiarRol(null); }} />
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby={idTituloCambiarRol}
-            className="relative bg-white rounded-2xl shadow-2xl w-full max-w-sm max-h-[calc(100vh-2rem)] overflow-y-auto p-6 anim-pop"
-          >
-            <h3 id={idTituloCambiarRol} className="text-lg font-bold text-gray-800 mb-2">Cambiar rol</h3>
-            <p className="text-sm text-gray-500 mb-4">
-              Asignar nuevo rol a <span className="font-semibold">{modalCambiarRol.nombre} {modalCambiarRol.apellido}</span>
-            </p>
-            <div className="space-y-2 mb-6">
-              {Object.entries(ROL_CONFIG).map(([key, conf]) => (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setNuevoRol(key)}
-                  disabled={guardando}
-                  aria-pressed={nuevoRol === key}
-                  className={`w-full flex items-center gap-3 p-3 rounded-xl border text-left transition-all ${nuevoRol === key ? 'bg-purple-50 border-purple-300' : 'border-gray-200 hover:border-gray-300'}`}
-                >
-                  <span className={`inline-flex items-center gap-1.5 text-xs px-2 py-0.5 rounded-full font-semibold ${conf.color}`}>
-                    <conf.icon size={12} aria-hidden="true" />
-                    {conf.label}
-                  </span>
-                  {nuevoRol === key && <Check size={14} className="ml-auto text-purple-600" />}
-                </button>
-              ))}
-            </div>
-            <div className="flex gap-3">
-              <button
-                onClick={() => setModalCambiarRol(null)}
-                disabled={guardando}
-                className="flex-1 px-4 py-2.5 text-sm font-medium text-gray-700 bg-gray-100 rounded-xl hover:bg-gray-200 disabled:opacity-50"
-              >
-                Cancelar
-              </button>
-              <button
-                onClick={cambiarRol}
-                disabled={guardando || nuevoRol === modalCambiarRol.rol}
-                className="flex-1 px-4 py-2.5 text-sm font-medium text-white bg-[#2d1b4e] rounded-xl hover:bg-[#3a2260] disabled:opacity-50 flex items-center justify-center gap-2"
-              >
-                {guardando ? <><Loader2 size={14} className="animate-spin" /> Guardando...</> : 'Confirmar'}
-              </button>
-            </div>
+      {/* Ficha de la persona: datos y acciones */}
+      <Dialogo
+        abierto={ficha !== null}
+        alCerrar={() => setFichaId(null)}
+        titulo={ficha ? nombreCompleto(ficha) : ''}
+        descripcion={ficha?.email}
+        pie={ficha && (
+          <>
+            {!fichaEsPropia && (
+              <Boton variante="secundario" onClick={() => abrirCambioEstado(ficha)}>
+                {ficha.activo ? 'Desactivar cuenta' : 'Reactivar cuenta'}
+              </Boton>
+            )}
+            {!fichaEsPropia && (
+              <Boton variante="secundario" onClick={() => abrirCambioRol(ficha)}>Cambiar rol</Boton>
+            )}
+            {ficha.rol !== 'cliente' && (
+              <Boton onClick={() => abrirEdicion(ficha)}>Editar puesto y teléfono</Boton>
+            )}
+          </>
+        )}
+      >
+        {ficha && (
+          <div className="space-y-4">
+            <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
+              <Dato etiqueta="Rol">{etiquetaDeRol(ficha.rol)}</Dato>
+              <Dato etiqueta="Estado">{ficha.activo ? 'Activa' : 'Inactiva'}</Dato>
+              {ficha.rol !== 'cliente' && (
+                <Dato etiqueta="Puesto" vacio={!ficha.puesto}>{ficha.puesto ? decodificarSanitizado(ficha.puesto) : 'Sin puesto'}</Dato>
+              )}
+              <Dato etiqueta="Teléfono" vacio={!telefonoLegible(ficha.telefono)}>{telefonoLegible(ficha.telefono) ?? 'Sin teléfono'}</Dato>
+              <Dato etiqueta="Cuenta creada">{fechaCorta(ficha.created_at)}</Dato>
+              <Dato etiqueta="Último acceso" vacio={!ficha.ultimo_acceso}>{ficha.ultimo_acceso ? fechaHora(ficha.ultimo_acceso) : 'Nunca'}</Dato>
+            </dl>
+            {fichaEsPropia && (
+              <p className="text-sm text-stone-500">Es tu cuenta: tu rol y tu estado no se cambian desde aquí.</p>
+            )}
           </div>
-        </div>
-      )}
+        )}
+      </Dialogo>
 
-      {/* Modal confirmar toggle */}
-      {confirmarToggle && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm anim-velo" onClick={() => { if (!guardando) setConfirmarToggle(null); }} />
-          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 text-center anim-pop">
-            <div className={`w-12 h-12 mx-auto rounded-xl flex items-center justify-center mb-4 ${confirmarToggle.activo ? 'bg-red-50' : 'bg-green-50'}`}>
-              {confirmarToggle.activo ? <ToggleRight size={24} className="text-red-500" /> : <ToggleLeft size={24} className="text-green-500" />}
+      {/* Alta de personal (contrato §4.4) */}
+      <Dialogo
+        abierto={altaAbierta}
+        alCerrar={() => setAltaAbierta(false)}
+        titulo="Agregar persona al equipo"
+        descripcion="Se crea la cuenta activa con una contraseña temporal que verás una sola vez."
+        bloqueado={guardando}
+        pie={
+          <>
+            <Boton variante="secundario" onClick={() => setAltaAbierta(false)} disabled={guardando}>Cancelar</Boton>
+            <Boton type="submit" form={idFormAlta} cargando={guardando}>Agregar al equipo</Boton>
+          </>
+        }
+      >
+        <form id={idFormAlta} onSubmit={enviarAlta} noValidate className="space-y-4">
+          {errorAlta && <Aviso tono="error">{errorAlta}</Aviso>}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor={`${idFormAlta}-nombre`} className={CLASE_ETIQUETA}>Nombre</label>
+              <input
+                id={`${idFormAlta}-nombre`}
+                type="text"
+                maxLength={50}
+                autoComplete="off"
+                value={formAlta.nombre}
+                onChange={(e) => setFormAlta(f => ({ ...f, nombre: e.target.value }))}
+                className={CLASE_CAMPO}
+              />
             </div>
-            <h3 className="text-lg font-bold text-gray-800 mb-2">
-              {confirmarToggle.activo ? 'Desactivar usuario' : 'Activar usuario'}
-            </h3>
-            <p className="text-sm text-gray-500 mb-1">
-              {confirmarToggle.activo
-                ? `¿Desactivar a ${confirmarToggle.nombre}? Perderá acceso al sistema.`
-                : `¿Reactivar a ${confirmarToggle.nombre}?`}
-            </p>
-            <div className="flex gap-3 mt-6">
-              <button
-                onClick={() => setConfirmarToggle(null)}
-                disabled={guardando}
-                className="flex-1 px-4 py-2.5 text-sm font-medium text-gray-700 bg-gray-100 rounded-xl hover:bg-gray-200 disabled:opacity-50"
-              >
-                Cancelar
-              </button>
-              <button
-                onClick={toggleEstado}
-                disabled={guardando}
-                className={`flex-1 px-4 py-2.5 text-sm font-medium text-white rounded-xl flex items-center justify-center gap-2 ${confirmarToggle.activo ? 'bg-red-500 hover:bg-red-600' : 'bg-green-600 hover:bg-green-700'} disabled:opacity-50`}
-              >
-                {guardando
-                  ? <><Loader2 size={14} className="animate-spin" /> Guardando...</>
-                  : confirmarToggle.activo ? 'Desactivar' : 'Activar'}
-              </button>
+            <div>
+              <label htmlFor={`${idFormAlta}-apellido`} className={CLASE_ETIQUETA}>Apellido</label>
+              <input
+                id={`${idFormAlta}-apellido`}
+                type="text"
+                maxLength={50}
+                autoComplete="off"
+                value={formAlta.apellido}
+                onChange={(e) => setFormAlta(f => ({ ...f, apellido: e.target.value }))}
+                className={CLASE_CAMPO}
+              />
             </div>
           </div>
-        </div>
-      )}
+          <div>
+            <label htmlFor={`${idFormAlta}-email`} className={CLASE_ETIQUETA}>Correo</label>
+            <input
+              id={`${idFormAlta}-email`}
+              type="email"
+              maxLength={120}
+              autoComplete="off"
+              value={formAlta.email}
+              onChange={(e) => setFormAlta(f => ({ ...f, email: e.target.value }))}
+              className={CLASE_CAMPO}
+            />
+            <p className="mt-1 text-xs text-stone-500">Con este correo iniciará sesión.</p>
+          </div>
+          <div>
+            <label htmlFor={`${idFormAlta}-rol`} className={CLASE_ETIQUETA}>Rol</label>
+            <select
+              id={`${idFormAlta}-rol`}
+              value={formAlta.rol}
+              onChange={(e) => {
+                const elegido = ROLES_EQUIPO.find(r => r === e.target.value);
+                if (elegido) setFormAlta(f => ({ ...f, rol: elegido }));
+              }}
+              className={CLASE_CAMPO}
+            >
+              {ROLES_EQUIPO.map(rol => <option key={rol} value={rol}>{ETIQUETA_ROL[rol]}</option>)}
+            </select>
+            {formAlta.rol === 'direccion_general' && (
+              <Aviso tono="aviso" className="mt-2">Tendrá acceso completo al panel de dirección, igual que tú.</Aviso>
+            )}
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor={`${idFormAlta}-puesto`} className={CLASE_ETIQUETA}>
+                Puesto <span className="font-normal text-stone-500">(opcional)</span>
+              </label>
+              <input
+                id={`${idFormAlta}-puesto`}
+                type="text"
+                maxLength={100}
+                placeholder="Ej. Repostera"
+                value={formAlta.puesto}
+                onChange={(e) => setFormAlta(f => ({ ...f, puesto: e.target.value }))}
+                className={CLASE_CAMPO}
+              />
+            </div>
+            <div>
+              <label htmlFor={`${idFormAlta}-telefono`} className={CLASE_ETIQUETA}>
+                Teléfono <span className="font-normal text-stone-500">(opcional)</span>
+              </label>
+              <input
+                id={`${idFormAlta}-telefono`}
+                type="tel"
+                inputMode="numeric"
+                maxLength={14}
+                placeholder="10 dígitos"
+                value={formAlta.telefono}
+                onChange={(e) => setFormAlta(f => ({ ...f, telefono: e.target.value }))}
+                className={CLASE_CAMPO}
+              />
+            </div>
+          </div>
+        </form>
+      </Dialogo>
+
+      {/* Contraseña temporal: se muestra una sola vez y solo se cierra con "Listo" */}
+      <Dialogo
+        abierto={credencial !== null}
+        alCerrar={() => setCredencial(null)}
+        titulo="Cuenta creada"
+        descripcion={credencial ? `Comparte estos datos con ${credencial.nombre}. La contraseña temporal solo se muestra esta vez.` : undefined}
+        bloqueado
+        pie={<Boton onClick={() => setCredencial(null)}>Listo, ya la guardé</Boton>}
+      >
+        {credencial && (
+          <div className="space-y-4">
+            <dl className="space-y-3">
+              <Dato etiqueta="Correo para iniciar sesión">{credencial.email}</Dato>
+              <div>
+                <dt className="text-xs text-stone-500">Contraseña temporal</dt>
+                <dd className="mt-1 flex flex-wrap items-center gap-3">
+                  <span className="select-all rounded-lg border border-stone-200 bg-stone-50 px-3 py-1.5 font-mono text-base tracking-wide text-stone-900">
+                    {credencial.contrasena}
+                  </span>
+                  <Boton variante="secundario" icono={estadoCopia === 'copiada' ? Check : Copy} onClick={copiarContrasena}>
+                    {estadoCopia === 'copiada' ? 'Copiada' : 'Copiar'}
+                  </Boton>
+                </dd>
+              </div>
+            </dl>
+            {estadoCopia === 'error' && (
+              <Aviso tono="aviso">No se pudo copiar automáticamente: selecciónala y cópiala a mano.</Aviso>
+            )}
+            <p className="text-sm text-stone-500">
+              Con su correo y esta contraseña ya puede iniciar sesión. Si la pierde, puede usar «¿Olvidaste tu contraseña?» en el inicio de sesión.
+            </p>
+          </div>
+        )}
+      </Dialogo>
+
+      {/* Editar puesto y teléfono */}
+      <Dialogo
+        abierto={edicion !== null}
+        alCerrar={() => setEdicion(null)}
+        titulo="Editar puesto y teléfono"
+        descripcion={edicion ? nombreCompleto(edicion) : undefined}
+        tamano="sm"
+        bloqueado={guardando}
+        pie={
+          <>
+            <Boton variante="secundario" onClick={() => setEdicion(null)} disabled={guardando}>Cancelar</Boton>
+            <Boton type="submit" form={idFormEdicion} cargando={guardando}>Guardar</Boton>
+          </>
+        }
+      >
+        <form id={idFormEdicion} onSubmit={enviarEdicion} noValidate className="space-y-4">
+          {errorEdicion && <Aviso tono="error">{errorEdicion}</Aviso>}
+          <div>
+            <label htmlFor={`${idFormEdicion}-puesto`} className={CLASE_ETIQUETA}>Puesto</label>
+            <input
+              id={`${idFormEdicion}-puesto`}
+              type="text"
+              maxLength={100}
+              placeholder="Ej. Repostera"
+              value={formEdicion.puesto}
+              onChange={(e) => setFormEdicion(f => ({ ...f, puesto: e.target.value }))}
+              className={CLASE_CAMPO}
+            />
+          </div>
+          <div>
+            <label htmlFor={`${idFormEdicion}-telefono`} className={CLASE_ETIQUETA}>Teléfono</label>
+            <input
+              id={`${idFormEdicion}-telefono`}
+              type="tel"
+              inputMode="numeric"
+              maxLength={14}
+              placeholder="10 dígitos"
+              value={formEdicion.telefono}
+              onChange={(e) => setFormEdicion(f => ({ ...f, telefono: e.target.value }))}
+              className={CLASE_CAMPO}
+            />
+            <p className="mt-1 text-xs text-stone-500">Déjalo vacío si no tiene teléfono.</p>
+          </div>
+        </form>
+      </Dialogo>
+
+      {/* Cambiar rol (nunca la propia cuenta) */}
+      <Dialogo
+        abierto={cambioRol !== null}
+        alCerrar={() => setCambioRol(null)}
+        titulo="Cambiar rol"
+        descripcion={cambioRol ? `Elige el nuevo rol de ${nombreCompleto(cambioRol)}.` : undefined}
+        tamano="sm"
+        bloqueado={guardando}
+        pie={
+          <>
+            <Boton variante="secundario" onClick={() => setCambioRol(null)} disabled={guardando}>Cancelar</Boton>
+            <Boton onClick={confirmarRol} cargando={guardando} disabled={!nuevoRol || nuevoRol === cambioRol?.rol}>
+              Guardar
+            </Boton>
+          </>
+        }
+      >
+        {cambioRol && (
+          <div className="space-y-4">
+            <fieldset>
+              <legend className="sr-only">Nuevo rol</legend>
+              <div className="space-y-2">
+                {ROLES_TODOS.map(rol => (
+                  <label
+                    key={rol}
+                    className={`flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2.5 text-sm transition-colors ${
+                      nuevoRol === rol ? 'border-acento bg-acento/5 text-stone-900' : 'border-stone-200 text-stone-700 hover:bg-stone-50'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name={idRadiosRol}
+                      value={rol}
+                      checked={nuevoRol === rol}
+                      onChange={() => setNuevoRol(rol)}
+                      disabled={guardando}
+                      className="h-4 w-4 accent-acento"
+                    />
+                    {ETIQUETA_ROL[rol]}
+                    {cambioRol.rol === rol && <span className="ml-auto text-xs text-stone-500">Rol actual</span>}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            {nuevoRol === 'direccion_general' && cambioRol.rol !== 'direccion_general' && (
+              <Aviso tono="aviso">Tendrá acceso completo al panel de dirección, igual que tú.</Aviso>
+            )}
+            {nuevoRol === 'cliente' && cambioRol.rol !== 'cliente' && (
+              <Aviso tono="aviso">Perderá el acceso al panel y solo podrá comprar como cliente.</Aviso>
+            )}
+            {errorAccion && <Aviso tono="error">{errorAccion}</Aviso>}
+          </div>
+        )}
+      </Dialogo>
+
+      {/* Activar o desactivar (nunca la propia cuenta) */}
+      <Dialogo
+        abierto={cambioEstado !== null}
+        alCerrar={() => setCambioEstado(null)}
+        titulo={cambioEstado?.activo ? 'Desactivar cuenta' : 'Reactivar cuenta'}
+        tamano="sm"
+        bloqueado={guardando}
+        pie={
+          <>
+            <Boton variante="secundario" onClick={() => setCambioEstado(null)} disabled={guardando}>Cancelar</Boton>
+            <Boton variante={cambioEstado?.activo ? 'peligro' : 'principal'} onClick={confirmarEstado} cargando={guardando}>
+              {cambioEstado?.activo ? 'Desactivar' : 'Reactivar'}
+            </Boton>
+          </>
+        }
+      >
+        {cambioEstado && (
+          <div className="space-y-4">
+            <p>
+              {cambioEstado.activo
+                ? `${nombreCompleto(cambioEstado)} ya no podrá iniciar sesión. Puedes reactivar su cuenta cuando quieras.`
+                : `${nombreCompleto(cambioEstado)} podrá volver a iniciar sesión.`}
+            </p>
+            {errorAccion && <Aviso tono="error">{errorAccion}</Aviso>}
+          </div>
+        )}
+      </Dialogo>
 
       {toast && (
-        <div className="fixed bottom-6 right-6 z-50 animate-fade-in-up">
-          <div className={`flex items-center gap-3 px-5 py-3 rounded-xl shadow-lg border ${toast.tipo === 'exito' ? 'bg-green-50 border-green-200 text-green-800' : 'bg-red-50 border-red-200 text-red-800'}`}>
-            {toast.tipo === 'exito'
-              ? <Check size={18} className="text-green-600" />
-              : <AlertTriangle size={18} className="text-red-600" />}
-            <p className="text-sm font-medium">{toast.msg}</p>
-          </div>
-        </div>
+        <Aviso key={toast.id} tono={toast.tono} flotante autoCerrarMs={4000} alCerrar={() => setToast(null)}>
+          {toast.texto}
+        </Aviso>
       )}
     </div>
   );

@@ -28,9 +28,7 @@ export default function VistaPrevia({ ref, ruta, version, dispositivo, lista, ti
 
   return (
     <div
-      className={`relative h-full overflow-hidden rounded-2xl border border-gray-200 ${
-        telefono ? 'bg-gradient-to-b from-gray-100 to-gray-200/80' : 'bg-white shadow-sm'
-      }`}
+      className={`relative h-full overflow-hidden rounded-xl border border-stone-200 ${telefono ? 'bg-stone-100' : 'bg-white'}`}
     >
       {/* Teléfono: 390 px de pantalla + 6 px de marco por lado. La misma
           estructura en ambas vistas para que el iframe no se vuelva a montar.
@@ -39,7 +37,7 @@ export default function VistaPrevia({ ref, ruta, version, dispositivo, lista, ti
       <div className={telefono ? 'mx-auto h-full w-[402px] max-w-full py-4 drop-shadow-xl' : 'h-full w-full'}>
         <div
           className={
-            telefono ? 'h-full w-full overflow-hidden rounded-[2rem] border-[6px] border-gray-800 bg-white' : 'h-full w-full'
+            telefono ? 'h-full w-full overflow-hidden rounded-[2rem] border-[6px] border-stone-800 bg-white' : 'h-full w-full'
           }
         >
           <iframe
@@ -55,9 +53,9 @@ export default function VistaPrevia({ ref, ruta, version, dispositivo, lista, ti
       {!lista && (
         <div
           role="status"
-          className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-white/80 text-sm text-gray-500"
+          className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-white/80 text-sm text-stone-500"
         >
-          <Loader2 size={28} aria-hidden="true" className="text-[#2d1b4e] motion-safe:animate-spin" />
+          <Loader2 size={28} aria-hidden="true" className="text-acento motion-safe:animate-spin" />
           Cargando la página…
         </div>
       )}

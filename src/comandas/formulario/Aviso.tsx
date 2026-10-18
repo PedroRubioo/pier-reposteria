@@ -3,9 +3,9 @@ import { AlertCircle, CheckCircle2, Info, X } from 'lucide-react';
 import type { EstadoAviso, TipoAviso } from './useAviso';
 
 const ESTILO: Record<TipoAviso, { caja: string; icono: typeof Info; colorIcono: string }> = {
-  exito: { caja: 'border-green-200 bg-green-50 text-green-800', icono: CheckCircle2, colorIcono: 'text-green-600' },
+  exito: { caja: 'border-oliva-200 bg-oliva-50 text-oliva-800', icono: CheckCircle2, colorIcono: 'text-oliva-700' },
   error: { caja: 'border-red-200 bg-red-50 text-red-800', icono: AlertCircle, colorIcono: 'text-red-600' },
-  info: { caja: 'border-gray-200 bg-white text-gray-800', icono: Info, colorIcono: 'text-gray-500' },
+  info: { caja: 'border-stone-200 bg-white text-stone-800', icono: Info, colorIcono: 'text-stone-500' },
 };
 
 interface AvisoProps {
@@ -29,7 +29,7 @@ export default function Aviso({ aviso, onCerrar }: AvisoProps) {
       {aviso && estilo && (
         <div
           key={aviso.id}
-          className={`pointer-events-auto flex w-full max-w-md items-start gap-3 rounded-xl border px-4 py-3 shadow-lg anim-pop ${estilo.caja}`}
+          className={`pointer-events-auto flex w-full max-w-md items-start gap-3 rounded-xl border px-4 py-3 shadow-lg ${estilo.caja}`}
         >
           <Icono size={18} className={`mt-0.5 flex-shrink-0 ${estilo.colorIcono}`} aria-hidden="true" />
           <p className="min-w-0 flex-1 text-sm font-medium">{aviso.mensaje}</p>

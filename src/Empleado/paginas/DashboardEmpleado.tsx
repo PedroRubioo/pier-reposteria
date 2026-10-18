@@ -204,9 +204,9 @@ export default function DashboardEmpleado() {
       {/* Bienvenida */}
       <div className="relative overflow-hidden bg-gradient-to-r from-pier-verde to-pier-verde-oscuro rounded-2xl p-6 text-white anim-aparicion">
         <Croissant size={120} className="absolute -right-4 -bottom-8 text-white/10 rotate-12 pointer-events-none" />
-        <h2 className="text-2xl font-bold mb-1">
+        <h1 className="text-2xl font-bold mb-1">
           Buen día, {user?.nombre?.split(' ')[0] || 'Empleado'}
-        </h2>
+        </h1>
         <p className="text-white/80 text-sm">
           Tienes {stats.pedidosPendientes} pedido{stats.pedidosPendientes !== 1 ? 's' : ''} pendiente{stats.pedidosPendientes !== 1 ? 's' : ''} y {stats.reembolsosPendientes} reembolso{stats.reembolsosPendientes !== 1 ? 's' : ''} por revisar hoy.
         </p>

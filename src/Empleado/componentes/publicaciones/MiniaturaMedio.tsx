@@ -16,10 +16,10 @@ interface MiniaturaMedioProps {
 
 const BASE_BOTON =
   'flex h-8 w-8 items-center justify-center rounded-lg bg-white/95 shadow-sm ring-1 ring-black/5 transition-colors ' +
-  'hover:bg-white disabled:cursor-not-allowed disabled:opacity-40 presionable';
+  'hover:bg-white disabled:cursor-not-allowed disabled:opacity-40';
 
-const BOTON = `${BASE_BOTON} text-gray-700 hover:text-gray-900`;
-const BOTON_QUITAR = `${BASE_BOTON} text-gray-700 hover:text-red-600`;
+const BOTON = `${BASE_BOTON} text-stone-700 hover:text-stone-900`;
+const BOTON_QUITAR = `${BASE_BOTON} text-stone-700 hover:text-red-700`;
 
 /** Qué está pasando con el archivo, en palabras */
 const leyenda = (medio: MedioCompositor): string => {
@@ -48,10 +48,10 @@ const MiniaturaMedio = ({ medio, posicion, total, onMover, onQuitar, onReintenta
   const enCurso = medio.estado === 'en_cola' || medio.estado === 'subiendo' || medio.estado === 'procesando';
 
   return (
-    <li data-medio={medio.id} className="relative aspect-square min-w-0 overflow-hidden rounded-xl bg-pier-arena ring-1 ring-black/5">
+    <li data-medio={medio.id} className="relative aspect-square min-w-0 overflow-hidden rounded-lg bg-stone-100 ring-1 ring-stone-200">
       {medio.tipo === 'imagen' ? (
         vistaFallida === medio.vista ? (
-          <div className="flex h-full w-full items-center justify-center text-pier-verde-oscuro/50">
+          <div className="flex h-full w-full items-center justify-center text-stone-400">
             <ImageIcon size={28} aria-hidden="true" />
             <span className="sr-only">
               Foto {posicion} de {total}
@@ -77,7 +77,7 @@ const MiniaturaMedio = ({ medio, posicion, total, onMover, onQuitar, onReintenta
         />
       )}
 
-      <span className="absolute left-1.5 top-1.5 flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-bold text-white">
+      <span className="absolute left-1.5 top-1.5 flex items-center gap-1 rounded-md bg-black/60 px-2 py-0.5 text-xs font-semibold text-white">
         {medio.tipo === 'video' && <Film size={11} aria-hidden="true" />}
         {posicion}
       </span>
@@ -113,7 +113,7 @@ const MiniaturaMedio = ({ medio, posicion, total, onMover, onQuitar, onReintenta
             type="button"
             onClick={onReintentar}
             aria-label={`Volver a subir ${etiqueta}`}
-            className="inline-flex min-h-[32px] items-center gap-1 rounded-lg bg-white px-2.5 text-xs font-semibold text-red-700 presionable"
+            className="inline-flex min-h-[32px] items-center gap-1 rounded-lg bg-white px-2.5 text-xs font-semibold text-red-700"
           >
             <RotateCcw size={13} aria-hidden="true" /> Reintentar
           </button>

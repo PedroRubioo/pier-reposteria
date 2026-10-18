@@ -1,6 +1,12 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
-import { Link } from 'react-router-dom';
-import { Search, Check, AlertTriangle, MessageSquareWarning, Clock, Send,  ChevronDown, ChevronUp,  ExternalLink } from 'lucide-react';
+import { useState, useEffect, useMemo, useCallback, useId } from 'react';
+import { Link, useLocation } from 'react-router-dom';
+import { ChevronDown, Clock, Search, Send } from 'lucide-react';
+import Aviso from '../../components/admin/Aviso';
+import Boton from '../../components/admin/Boton';
+import EncabezadoPagina from '../../components/admin/EncabezadoPagina';
+import EstadoVacio from '../../components/admin/EstadoVacio';
+import FranjaKpi from '../../components/admin/FranjaKpi';
+import Insignia, { type TonoInsignia } from '../../components/admin/Insignia';
 import { useAutoRefresh } from '../../hooks/useAutoRefresh';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
@@ -9,17 +15,32 @@ interface Queja {
   id: number; ticket: string; tipo: 'queja' | 'sugerencia' | 'comentario';
   categoria: 'producto' | 'servicio' | 'plataforma' | 'otro';
   cliente_nombre: string; cliente_email: string; asunto: string; descripcion: string;
-  pedido_numero: string | null;
+  pedido_numero?: string | null;
+  /** GET /api/quejas manda el id del pedido relacionado (no su número) */
+  pedido_id?: number | null;
   prioridad: 'alta' | 'media' | 'baja';
   estado: 'pendiente' | 'en_proceso' | 'resuelto';
   respuesta: string; created_at: string; updated_at: string;
 }
 
+interface Etiquetado {
+  etiqueta: string;
+  tono: TonoInsignia;
+}
 
-const TIPOS = { queja: { label: 'Queja', color: 'bg-red-50 text-red-600' }, sugerencia: { label: 'Sugerencia', color: 'bg-blue-50 text-blue-600' }, comentario: { label: 'Comentario', color: 'bg-green-50 text-green-600' } };
-const CATEGORIAS = { producto: 'Producto', servicio: 'Servicio', plataforma: 'Plataforma', otro: 'Otro' };
-const PRIORIDADES = { alta: { label: 'Alta', color: 'text-red-600 bg-red-50' }, media: { label: 'Media', color: 'text-yellow-600 bg-yellow-50' }, baja: { label: 'Baja', color: 'text-gray-500 bg-gray-100' } };
-const ESTADOS_QUEJA = { pendiente: { label: 'Pendiente', color: 'bg-yellow-50 text-yellow-700', dot: 'bg-yellow-500' }, en_proceso: { label: 'En proceso', color: 'bg-blue-50 text-blue-700', dot: 'bg-blue-500' }, resuelto: { label: 'Resuelto', color: 'bg-green-50 text-green-700', dot: 'bg-green-500' } };
+const TIPOS: Record<Queja['tipo'], string> = { queja: 'Queja', sugerencia: 'Sugerencia', comentario: 'Comentario' };
+const CATEGORIAS: Record<Queja['categoria'], string> = { producto: 'Producto', servicio: 'Servicio', plataforma: 'Plataforma', otro: 'Otro' };
+// Color solo para el estado (contrato §1): lo que espera respuesta en ámbar
+const PRIORIDADES: Record<Queja['prioridad'], Etiquetado> = {
+  alta: { etiqueta: 'Prioridad alta', tono: 'aviso' },
+  media: { etiqueta: 'Prioridad media', tono: 'neutro' },
+  baja: { etiqueta: 'Prioridad baja', tono: 'neutro' },
+};
+const ESTADOS_QUEJA: Record<Queja['estado'], Etiquetado> = {
+  pendiente: { etiqueta: 'Pendiente', tono: 'aviso' },
+  en_proceso: { etiqueta: 'En proceso', tono: 'neutro' },
+  resuelto: { etiqueta: 'Resuelto', tono: 'positivo' },
+};
 
 const RESPUESTAS_RAPIDAS: Record<string, string[]> = {
   queja: [
@@ -39,21 +60,39 @@ const RESPUESTAS_RAPIDAS: Record<string, string[]> = {
   ],
 };
 
-const GestionQuejas = () => {
-  const [quejas, setQuejas] = useState<Queja[]>([]);
-  
-  const getToken = () => localStorage.getItem('pierreposteria_token');
-  const authHeaders = () => ({ 'Authorization': `Bearer ${getToken()}`, 'Content-Type': 'application/json' });
+const CAMPO =
+  'h-9 w-full rounded-lg border border-stone-300 bg-white px-3 text-sm text-stone-900 placeholder:text-stone-400 ' +
+  'focus:border-acento focus:outline-none focus:ring-2 focus:ring-acento/15';
+const CAMPO_TEXTO =
+  'block w-full resize-none rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 placeholder:text-stone-400 ' +
+  'focus:border-acento focus:outline-none focus:ring-2 focus:ring-acento/15';
 
-  const cargarQuejas = async () => {
+const getToken = () => localStorage.getItem('pierreposteria_token');
+const authHeaders = () => ({ 'Authorization': `Bearer ${getToken()}`, 'Content-Type': 'application/json' });
+
+interface GestionQuejasProps {
+  /** Dentro de otra página que ya pone el título (Atención a clientes de dirección) */
+  incrustada?: boolean;
+}
+
+// Quejas, sugerencias y comentarios: la misma página en /empleado, /gerencia
+// y en la pestaña Quejas de Atención a clientes (dirección)
+const GestionQuejas = ({ incrustada = false }: GestionQuejasProps) => {
+  const [quejas, setQuejas] = useState<Queja[]>([]);
+  const [cargando, setCargando] = useState(true);
+  // Los enlaces al pedido se quedan en el panel que muestra la página
+  const panel = useLocation().pathname.split('/')[1] || 'empleado';
+  const rutaPedidos = `/${panel}/pedidos`;
+
+  const cargarQuejas = useCallback(async () => {
     try {
       const res = await fetch(`${API_URL}/api/quejas`, { headers: authHeaders() });
       const data = await res.json();
       if (data.success) setQuejas(data.quejas);
     } catch { console.error('Error cargando quejas'); }
-    
-  };
-  useEffect(() => { cargarQuejas(); }, []);
+    finally { setCargando(false); }
+  }, []);
+  useEffect(() => { cargarQuejas(); }, [cargarQuejas]);
 
   // Datos al momento: se refrescan solos sin recargar la página
   useAutoRefresh(cargarQuejas, 30000);
@@ -64,6 +103,7 @@ const GestionQuejas = () => {
   const [quejaExpandida, setQuejaExpandida] = useState<number | null>(null);
   const [respuestaTexto, setRespuestaTexto] = useState('');
   const [toast, setToast] = useState<{ mensaje: string; tipo: 'exito' | 'error' } | null>(null);
+  const idBase = useId();
 
   const mostrarToast = useCallback((mensaje: string, tipo: 'exito' | 'error') => {
     setToast({ mensaje, tipo });
@@ -104,7 +144,7 @@ const GestionQuejas = () => {
     const dias = Math.floor(horas / 24);
     if (dias > 2) return { texto: `${dias} días sin respuesta`, urgente: true };
     if (dias >= 1) return { texto: `${dias} día${dias > 1 ? 's' : ''} sin respuesta`, urgente: true };
-    if (horas >= 1) return { texto: `${horas}h sin respuesta`, urgente: horas > 12 };
+    if (horas >= 1) return { texto: `${horas} h sin respuesta`, urgente: horas > 12 };
     return { texto: 'Reciente', urgente: false };
   };
 
@@ -117,157 +157,180 @@ const GestionQuejas = () => {
 
   const formatearFecha = (f: string) => new Date(f).toLocaleDateString('es-MX', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
 
+  const hayFiltros = busqueda.trim() !== '' || filtroEstado !== 'todos' || filtroTipo !== 'todos';
+
   return (
     <div className="space-y-6">
-      <h2 className="text-2xl font-bold text-gray-800">Quejas y Sugerencias</h2>
+      {!incrustada && (
+        <EncabezadoPagina
+          titulo="Quejas y sugerencias"
+          subtitulo="Lo que los clientes reportan o proponen: responde y da seguimiento a cada ticket."
+        />
+      )}
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 lista-escalonada">
-        {[
-          { icon: Clock, bg: 'bg-yellow-50', color: 'text-yellow-600', val: stats.pendientes, label: 'Pendientes' },
-          { icon: MessageSquareWarning, bg: 'bg-blue-50', color: 'text-blue-600', val: stats.enProceso, label: 'En proceso' },
-          { icon: Check, bg: 'bg-green-50', color: 'text-green-600', val: stats.resueltos, label: 'Resueltos' },
-          { icon: AlertTriangle, bg: 'bg-red-50', color: 'text-red-500', val: stats.quejasTotales, label: 'Quejas' },
-        ].map((s, i) => (
-          <div key={i} className="bg-white rounded-xl p-4 border border-gray-100 shadow-sm">
-            <div className="flex items-center gap-3">
-              <div className={`w-10 h-10 ${s.bg} rounded-lg flex items-center justify-center`}><s.icon size={20} className={s.color} /></div>
-              <div><p className="text-2xl font-bold text-gray-800">{s.val}</p><p className="text-xs text-gray-500">{s.label}</p></div>
-            </div>
-          </div>
-        ))}
-      </div>
+      <FranjaKpi
+        etiqueta="Resumen de quejas y sugerencias"
+        cargando={cargando}
+        celdasCargando={4}
+        cifras={[
+          { etiqueta: 'Pendientes', valor: stats.pendientes.toLocaleString('es-MX') },
+          { etiqueta: 'En proceso', valor: stats.enProceso.toLocaleString('es-MX') },
+          { etiqueta: 'Resueltos', valor: stats.resueltos.toLocaleString('es-MX') },
+          { etiqueta: 'Quejas recibidas', valor: stats.quejasTotales.toLocaleString('es-MX') },
+        ]}
+      />
 
-      <div className="bg-white rounded-xl p-4 border border-gray-100 shadow-sm flex flex-col sm:flex-row gap-3">
+      <div className="flex flex-col gap-3 sm:flex-row">
         <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
-          <input type="text" placeholder="Buscar por ticket, cliente o asunto..." value={busqueda} onChange={(e) => setBusqueda(e.target.value)}
-            className="w-full pl-9 pr-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-pier-verde focus:ring-1 focus:ring-pier-verde" />
+          <label htmlFor={`${idBase}-busqueda`} className="sr-only">Buscar por ticket, cliente o asunto</label>
+          <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" aria-hidden="true" />
+          <input id={`${idBase}-busqueda`} type="search" placeholder="Buscar por ticket, cliente o asunto" value={busqueda} onChange={(e) => setBusqueda(e.target.value)}
+            className={`${CAMPO} pl-9`} />
         </div>
-        <select value={filtroTipo} onChange={(e) => setFiltroTipo(e.target.value)}
-          className="px-4 py-2.5 border border-gray-200 rounded-xl text-sm bg-white focus:outline-none focus:border-pier-verde cursor-pointer">
+        <label htmlFor={`${idBase}-tipo`} className="sr-only">Tipo</label>
+        <select id={`${idBase}-tipo`} value={filtroTipo} onChange={(e) => setFiltroTipo(e.target.value)} className={`${CAMPO} cursor-pointer sm:w-48`}>
           <option value="todos">Todos los tipos</option>
           <option value="queja">Quejas</option>
           <option value="sugerencia">Sugerencias</option>
           <option value="comentario">Comentarios</option>
         </select>
-        <select value={filtroEstado} onChange={(e) => setFiltroEstado(e.target.value)}
-          className="px-4 py-2.5 border border-gray-200 rounded-xl text-sm bg-white focus:outline-none focus:border-pier-verde cursor-pointer">
-          <option value="todos">Todos</option>
+        <label htmlFor={`${idBase}-estado`} className="sr-only">Estado</label>
+        <select id={`${idBase}-estado`} value={filtroEstado} onChange={(e) => setFiltroEstado(e.target.value)} className={`${CAMPO} cursor-pointer sm:w-48`}>
+          <option value="todos">Todos los estados</option>
           <option value="pendiente">Pendientes</option>
           <option value="en_proceso">En proceso</option>
           <option value="resuelto">Resueltos</option>
         </select>
       </div>
 
-      <div className="space-y-3">
-        {quejasFiltradas.length === 0 ? (
-          <div className="bg-white rounded-xl py-16 text-center border border-gray-100">
-            <MessageSquareWarning size={48} className="mx-auto text-gray-300 mb-4" />
-            <h3 className="text-lg font-semibold text-gray-500">No hay mensajes</h3>
-          </div>
-        ) : quejasFiltradas.map(queja => {
-          const isExpanded = quejaExpandida === queja.id;
-          const tipoInfo = TIPOS[queja.tipo];
-          const estadoInfo = ESTADOS_QUEJA[queja.estado];
-          const prioridadInfo = PRIORIDADES[queja.prioridad];
-          const tiempo = queja.estado !== 'resuelto' ? tiempoTranscurrido(queja.created_at) : null;
-          return (
-            <div key={queja.id} className={`bg-white rounded-xl border shadow-sm overflow-hidden ${
-              tiempo?.urgente ? 'border-red-200' : 'border-gray-100'
-            }`}>
-              <div className="flex items-center justify-between p-4 cursor-pointer hover:bg-gray-50" onClick={() => { setQuejaExpandida(isExpanded ? null : queja.id); setRespuestaTexto(''); }}>
-                <div className="flex items-center gap-4 min-w-0">
-                  <div className="flex flex-col items-center gap-1">
-                    <span className={`text-[10px] px-2 py-0.5 rounded-full font-semibold ${tipoInfo.color}`}>{tipoInfo.label}</span>
-                    <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${prioridadInfo.color}`}>{prioridadInfo.label}</span>
-                  </div>
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <code className="text-xs text-gray-400">{queja.ticket}</code>
-                      <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold ${estadoInfo.color}`}>
-                        <span className={`w-1 h-1 rounded-full ${estadoInfo.dot}`} />{estadoInfo.label}
-                      </span>
+      {cargando ? (
+        <div className="tarjeta-admin">
+          <p role="status" className="px-4 py-12 text-center text-sm text-stone-500">Cargando tickets…</p>
+        </div>
+      ) : quejasFiltradas.length === 0 ? (
+        <div className="tarjeta-admin">
+          <EstadoVacio
+            titulo={hayFiltros ? 'Ningún ticket coincide' : 'No hay quejas ni sugerencias'}
+            descripcion={hayFiltros ? 'Prueba con otra búsqueda o con otro filtro.' : 'Cuando un cliente envíe una queja, sugerencia o comentario, aparecerá aquí.'}
+          />
+        </div>
+      ) : (
+        <ul className="space-y-3">
+          {quejasFiltradas.map(queja => {
+            const isExpanded = quejaExpandida === queja.id;
+            const tipo = TIPOS[queja.tipo] ?? queja.tipo;
+            const estadoInfo: Etiquetado = ESTADOS_QUEJA[queja.estado] ?? { etiqueta: queja.estado, tono: 'neutro' };
+            const prioridadInfo: Etiquetado = PRIORIDADES[queja.prioridad] ?? { etiqueta: queja.prioridad, tono: 'neutro' };
+            const tiempo = queja.estado !== 'resuelto' ? tiempoTranscurrido(queja.created_at) : null;
+            const idDetalle = `${idBase}-queja-${queja.id}`;
+            return (
+              <li key={queja.id} className="tarjeta-admin overflow-hidden">
+                <button
+                  type="button"
+                  aria-expanded={isExpanded}
+                  aria-controls={idDetalle}
+                  onClick={() => { setQuejaExpandida(isExpanded ? null : queja.id); setRespuestaTexto(''); }}
+                  className="flex w-full items-start justify-between gap-4 px-4 py-3.5 text-left transition-colors hover:bg-stone-50 sm:px-5"
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="flex flex-wrap items-center gap-1.5">
+                      <Insignia>{tipo}</Insignia>
+                      <Insignia tono={estadoInfo.tono}>{estadoInfo.etiqueta}</Insignia>
+                      <Insignia tono={prioridadInfo.tono}>{prioridadInfo.etiqueta}</Insignia>
                       {tiempo && (
-                        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium ${
-                          tiempo.urgente ? 'bg-red-50 text-red-600' : 'bg-gray-50 text-gray-400'
-                        }`}>
-                          <Clock size={9} />{tiempo.texto}
+                        <span className={`inline-flex items-center gap-1 text-xs ${tiempo.urgente ? 'font-medium text-red-700' : 'text-stone-500'}`}>
+                          <Clock size={12} aria-hidden="true" />{tiempo.texto}
                         </span>
                       )}
-                    </div>
-                    <p className="font-semibold text-gray-800 truncate">{queja.asunto}</p>
-                    <p className="text-xs text-gray-400">{queja.cliente_nombre} · {formatearFecha(queja.created_at)}</p>
-                  </div>
-                </div>
-                {isExpanded ? <ChevronUp size={16} className="text-gray-400" /> : <ChevronDown size={16} className="text-gray-400" />}
-              </div>
-              {isExpanded && (
-                <div className="border-t border-gray-100 p-4 bg-gray-50/50 space-y-4">
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
-                    <div><p className="text-xs text-gray-500">Cliente</p><p className="font-medium">{queja.cliente_nombre}</p><p className="text-xs text-gray-400">{queja.cliente_email}</p></div>
-                    <div><p className="text-xs text-gray-500">Categoría</p><p className="font-medium">{CATEGORIAS[queja.categoria]}</p></div>
-                    <div><p className="text-xs text-gray-500">Pedido</p>
-                      {queja.pedido_numero ? (
-                        <Link to="/empleado/pedidos" className="text-sm font-medium text-pier-verde hover:text-pier-verde-oscuro flex items-center gap-1">
-                          {queja.pedido_numero} <ExternalLink size={12} />
-                        </Link>
-                      ) : <p className="font-medium text-gray-400">N/A</p>}
-                    </div>
-                    <div><p className="text-xs text-gray-500">Fecha</p><p className="font-medium">{formatearFecha(queja.created_at)}</p></div>
-                  </div>
-                  <div><p className="text-xs text-gray-500 mb-1">Mensaje del cliente</p><p className="text-sm text-gray-700 bg-white p-3 rounded-xl border border-gray-100">{queja.descripcion}</p></div>
-                  {queja.respuesta && (
-                    <div className="p-3 bg-pier-verde/5 rounded-xl border border-pier-verde/10">
-                      <p className="text-xs font-semibold text-pier-verde mb-1">Respuesta de Pier Repostería</p>
-                      <p className="text-sm text-gray-700">{queja.respuesta}</p>
-                    </div>
-                  )}
-                  {queja.estado !== 'resuelto' && (
-                    <div className="space-y-3">
-                      {queja.estado === 'pendiente' && (
-                        <button onClick={() => marcarEnProceso(queja.id)}
-                          className="text-xs text-blue-600 hover:text-blue-800 font-medium">Marcar como en proceso</button>
-                      )}
+                    </span>
+                    <span className="mt-1.5 block truncate text-sm font-semibold text-stone-900">{queja.asunto}</span>
+                    <span className="mt-0.5 block text-xs text-stone-500">
+                      {queja.ticket} · {queja.cliente_nombre} · {formatearFecha(queja.created_at)}
+                    </span>
+                  </span>
+                  <ChevronDown size={18} aria-hidden="true"
+                    className={`mt-0.5 flex-shrink-0 text-stone-400 transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
+                </button>
+                {isExpanded && (
+                  <div id={idDetalle} className="space-y-4 border-t border-stone-200 px-4 py-4 sm:px-5">
+                    <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm md:grid-cols-4">
+                      <div className="min-w-0">
+                        <dt className="text-xs text-stone-500">Cliente</dt>
+                        <dd className="mt-0.5 font-medium text-stone-900">{queja.cliente_nombre}</dd>
+                        {queja.cliente_email && <dd className="break-all text-xs text-stone-500">{queja.cliente_email}</dd>}
+                      </div>
                       <div>
-                        <label className="block text-xs font-semibold text-gray-700 mb-1.5">Responder al cliente</label>
-                        <div className="flex flex-wrap gap-1.5 mb-2">
+                        <dt className="text-xs text-stone-500">Categoría</dt>
+                        <dd className="mt-0.5 text-stone-900">{CATEGORIAS[queja.categoria] ?? queja.categoria}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-xs text-stone-500">Pedido</dt>
+                        <dd className="mt-0.5">
+                          {queja.pedido_numero || queja.pedido_id ? (
+                            <Link to={rutaPedidos} className="font-medium text-acento hover:underline">
+                              {queja.pedido_numero || 'Ver pedidos'}
+                            </Link>
+                          ) : <span className="text-stone-500">Sin pedido</span>}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-xs text-stone-500">Fecha</dt>
+                        <dd className="mt-0.5 text-stone-900">{formatearFecha(queja.created_at)}</dd>
+                      </div>
+                    </dl>
+
+                    <div>
+                      <p className="text-xs text-stone-500">Mensaje del cliente</p>
+                      <p className="mt-1 whitespace-pre-line rounded-lg bg-stone-50 p-3 text-sm text-stone-700">{queja.descripcion}</p>
+                    </div>
+
+                    {queja.respuesta && (
+                      <div className="border-l-2 border-oliva-600 pl-3">
+                        <p className="text-xs font-medium text-oliva-700">Respuesta de Pier Repostería</p>
+                        <p className="mt-0.5 text-sm text-stone-700">{queja.respuesta}</p>
+                      </div>
+                    )}
+
+                    {queja.estado !== 'resuelto' && (
+                      <div className="space-y-3 border-t border-stone-100 pt-4">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <label htmlFor={`${idDetalle}-respuesta`} className="text-sm font-medium text-stone-700">Responder al cliente</label>
+                          {queja.estado === 'pendiente' && (
+                            <Boton variante="secundario" onClick={() => marcarEnProceso(queja.id)}>Marcar en proceso</Boton>
+                          )}
+                        </div>
+                        <div role="group" aria-label="Respuestas rápidas" className="flex flex-wrap gap-1.5">
                           {(RESPUESTAS_RAPIDAS[queja.tipo] || RESPUESTAS_RAPIDAS.comentario).map((nota, idx) => (
-                            <button key={idx} onClick={() => setRespuestaTexto(nota)}
-                              className={`text-[11px] px-3 py-1.5 rounded-full border transition-all ${
+                            <button key={idx} type="button" title={nota} aria-pressed={respuestaTexto === nota} onClick={() => setRespuestaTexto(nota)}
+                              className={`rounded-md border px-2.5 py-1 text-left text-xs transition-colors ${
                                 respuestaTexto === nota
-                                  ? 'bg-pier-verde/10 border-pier-verde/30 text-pier-verde font-semibold'
-                                  : 'bg-white border-gray-200 text-gray-600 hover:border-pier-verde/30 hover:bg-pier-verde/5'
+                                  ? 'border-acento/30 bg-acento/10 text-acento'
+                                  : 'border-stone-200 bg-white text-stone-600 hover:bg-stone-50 hover:text-stone-900'
                               }`}>
-                              {nota.slice(0, 50)}...
+                              {nota.slice(0, 50)}…
                             </button>
                           ))}
                         </div>
-                        <textarea value={respuestaTexto} onChange={(e) => setRespuestaTexto(e.target.value)}
-                          rows={3} placeholder="Escribe tu respuesta o selecciona una respuesta rápida..."
-                          className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-pier-verde focus:ring-1 focus:ring-pier-verde resize-none" />
+                        <textarea id={`${idDetalle}-respuesta`} value={respuestaTexto} onChange={(e) => setRespuestaTexto(e.target.value)}
+                          rows={3} placeholder="Escribe tu respuesta o elige una respuesta rápida"
+                          className={CAMPO_TEXTO} />
+                        <div className="flex justify-end">
+                          <Boton icono={Send} onClick={() => enviarRespuesta(queja.id)}>Enviar respuesta</Boton>
+                        </div>
                       </div>
-                      <div className="flex justify-end">
-                        <button onClick={() => enviarRespuesta(queja.id)}
-                          className="flex items-center gap-2 bg-pier-verde text-white px-5 py-2.5 rounded-xl text-sm font-medium hover:bg-pier-verde-oscuro transition-colors">
-                          <Send size={14} /> Enviar respuesta
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
+                    )}
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
 
       {toast && (
-        <div className="fixed bottom-6 right-6 z-50 animate-fade-in-up">
-          <div className={`flex items-center gap-3 px-5 py-3 rounded-xl shadow-lg border ${toast.tipo === 'exito' ? 'bg-green-50 border-green-200 text-green-800' : 'bg-red-50 border-red-200 text-red-800'}`}>
-            {toast.tipo === 'exito' ? <Check size={18} className="text-green-600" /> : <AlertTriangle size={18} className="text-red-600" />}
-            <p className="text-sm font-medium">{toast.mensaje}</p>
-          </div>
-        </div>
+        <Aviso flotante tono={toast.tipo === 'exito' ? 'exito' : 'error'} alCerrar={() => setToast(null)}>
+          {toast.mensaje}
+        </Aviso>
       )}
     </div>
   );

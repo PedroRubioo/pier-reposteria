@@ -1,8 +1,10 @@
 // Piezas de presentación compartidas por la agenda y el detalle de comandas.
 //
-// Los estados (firmas, estado de la comanda, eventos del historial) usan
-// colores fijos de Tailwind: los pier-* cambian con el tema de temporada y
-// un "pendiente" no puede cambiar de color en Navidad.
+// Los estados (firmas, estado de la comanda, eventos del historial) usan los
+// colores fijos del panel (contrato Diseno_Panel_Direccion.md §1): positivo
+// oliva, aviso ámbar, peligro rojo y neutro stone; lo activo y los botones
+// principales, el acento del panel que muestra la página. Nada depende del
+// tema de temporada: un "pendiente" no puede cambiar de color en Navidad.
 
 import { Ban, CircleCheck, CirclePlus, Clock, PackageCheck, PencilLine, RotateCw } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
@@ -39,9 +41,9 @@ export const limpiarBusqueda = (texto: string): string => texto.trim().replace(/
 
 export const ESTILO_FIRMA: Record<EstadoFirma, { chip: string; caja: string; icono: string }> = {
   vigente: {
-    chip: 'bg-green-50 text-green-700 ring-1 ring-inset ring-green-200',
-    caja: 'border-green-200 bg-green-50/70 text-green-900',
-    icono: 'text-green-600',
+    chip: 'bg-oliva-50 text-oliva-700 ring-1 ring-inset ring-oliva-200',
+    caja: 'border-oliva-200 bg-oliva-50/70 text-oliva-900',
+    icono: 'text-oliva-600',
   },
   refirmar: {
     chip: 'bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-300',
@@ -49,9 +51,9 @@ export const ESTILO_FIRMA: Record<EstadoFirma, { chip: string; caja: string; ico
     icono: 'text-amber-600',
   },
   pendiente: {
-    chip: 'bg-gray-100 text-gray-600 ring-1 ring-inset ring-gray-200',
-    caja: 'border-gray-200 bg-gray-50 text-gray-700',
-    icono: 'text-gray-400',
+    chip: 'bg-stone-100 text-stone-600 ring-1 ring-inset ring-stone-200',
+    caja: 'border-stone-200 bg-stone-50 text-stone-700',
+    icono: 'text-stone-400',
   },
 };
 
@@ -94,9 +96,9 @@ export const ETIQUETA_ESTADO: Record<EstadoComanda, string> = {
 };
 
 export const ESTILO_ESTADO: Record<EstadoComanda, { chip: string; franja: string }> = {
-  activa: { chip: 'bg-sky-50 text-sky-700 ring-1 ring-inset ring-sky-200', franja: 'bg-sky-400' },
-  entregada: { chip: 'bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200', franja: 'bg-emerald-500' },
-  cancelada: { chip: 'bg-gray-100 text-gray-600 ring-1 ring-inset ring-gray-200', franja: 'bg-gray-300' },
+  activa: { chip: 'bg-acento/5 text-acento ring-1 ring-inset ring-acento/20', franja: 'bg-acento' },
+  entregada: { chip: 'bg-oliva-50 text-oliva-700 ring-1 ring-inset ring-oliva-200', franja: 'bg-oliva-600' },
+  cancelada: { chip: 'bg-stone-100 text-stone-600 ring-1 ring-inset ring-stone-200', franja: 'bg-stone-300' },
 };
 
 // ── Historial ──
@@ -110,11 +112,12 @@ export const ETIQUETA_EVENTO: Record<TipoEvento, string> = {
   entregada: 'Se entregó',
 };
 
+/** Color del ícono de cada evento (va en un círculo blanco con borde: sin fondos de color) */
 export const ESTILO_EVENTO: Record<TipoEvento, string> = {
-  creada: 'bg-sky-100 text-sky-700',
-  modificada: 'bg-amber-100 text-amber-700',
-  cancelada: 'bg-gray-200 text-gray-600',
-  entregada: 'bg-emerald-100 text-emerald-700',
+  creada: 'text-acento',
+  modificada: 'text-amber-700',
+  cancelada: 'text-stone-500',
+  entregada: 'text-oliva-700',
 };
 
 export const ICONO_EVENTO: Record<TipoEvento, LucideIcon> = {
@@ -148,15 +151,16 @@ export function cambiosDesdeVersion(historial: EventoHistorial[], version: numbe
     .flatMap((evento) => (Array.isArray(evento.cambios) ? evento.cambios : []));
 }
 
-// ── Botones (marca del panel; mínimo 44 px de alto para pantallas táctiles) ──
+// ── Botones (los del panel, contrato §1: acento, borde stone-300 o rojo, sin
+// sombra; mínimo 44 px de alto para pantallas táctiles) ──
 
 const BOTON_BASE =
-  'inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors presionable disabled:cursor-not-allowed disabled:opacity-60';
+  'inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 rounded-lg text-sm font-medium transition-colors presionable disabled:cursor-not-allowed disabled:opacity-60';
 
-export const BOTON_PRIMARIO = `${BOTON_BASE} bg-pier-verde-oscuro text-white hover:bg-pier-verde-oscuro/90`;
-export const BOTON_SECUNDARIO = `${BOTON_BASE} border border-gray-200 bg-white text-gray-700 hover:bg-gray-50`;
-export const BOTON_PELIGRO = `${BOTON_BASE} border border-red-200 bg-white text-red-600 hover:bg-red-50`;
-export const BOTON_PELIGRO_SOLIDO = `${BOTON_BASE} bg-red-600 text-white hover:bg-red-700`;
+export const BOTON_PRIMARIO = `${BOTON_BASE} bg-acento text-white hover:bg-acento/90`;
+export const BOTON_SECUNDARIO = `${BOTON_BASE} border border-stone-300 bg-white text-stone-700 hover:bg-stone-50 hover:text-stone-900`;
+export const BOTON_PELIGRO = `${BOTON_BASE} border border-red-200 bg-white text-red-700 hover:bg-red-50`;
+export const BOTON_PELIGRO_SOLIDO = `${BOTON_BASE} bg-red-700 text-white hover:bg-red-800`;
 
 export const hayAcciones = (permisos: PermisosComanda): boolean =>
   permisos.editar || permisos.imprimir || permisos.entregar || permisos.cancelar;

@@ -1,22 +1,11 @@
 import { useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import type { ReactNode } from 'react';
-import type { LucideIcon } from 'lucide-react';
 import { X } from 'lucide-react';
 import { useDialogo } from './useDialogo';
 
-type TonoModal = 'normal' | 'peligro' | 'aviso';
-
-const TONO_ICONO: Record<TonoModal, string> = {
-  normal: 'bg-pier-verde/10 text-pier-verde-oscuro',
-  peligro: 'bg-red-100 text-red-600',
-  aviso: 'bg-amber-100 text-amber-700',
-};
-
 interface ModalProps {
   titulo: string;
-  icono: LucideIcon;
-  tono?: TonoModal;
   /** Texto que explica la acción (lo lee el lector de pantalla al abrir) */
   descripcion?: ReactNode;
   /** Ancho en tableta y escritorio */
@@ -29,21 +18,13 @@ interface ModalProps {
   bloqueado?: boolean;
 }
 
-// En teléfono sale desde abajo (más fácil de alcanzar con el pulgar); en
-// tableta y escritorio, centrado. Se monta en <body> para que la
-// transición de página (transform) no lo desacomode. Si el contenido es
-// largo, solo el cuerpo se desplaza: el pie queda siempre a la vista.
-const Modal = ({
-  titulo,
-  icono: Icono,
-  tono = 'normal',
-  descripcion,
-  ancho = 'angosto',
-  children,
-  pie,
-  onCerrar,
-  bloqueado = false,
-}: ModalProps) => {
+// Mismo aspecto que el Dialogo del panel (contrato §1): rounded-2xl,
+// shadow-xl y velo plano bg-stone-900/40, sin blur ni animación. En teléfono
+// sale desde abajo (más fácil de alcanzar con el pulgar); en tableta y
+// escritorio, centrado. Se monta en <body> para que la transición de página
+// (transform) no lo desacomode. Si el contenido es largo, solo el cuerpo se
+// desplaza: el pie queda siempre a la vista.
+const Modal = ({ titulo, descripcion, ancho = 'angosto', children, pie, onCerrar, bloqueado = false }: ModalProps) => {
   const idTitulo = useId();
   const idDescripcion = useId();
   const dialogo = useRef<HTMLDivElement>(null);
@@ -55,7 +36,7 @@ const Modal = ({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 anim-velo sm:items-center sm:p-4"
+      className="fixed inset-0 z-[60] flex items-end justify-center bg-stone-900/40 sm:items-center sm:p-4"
       onPointerDown={(evento) => {
         pulsoEnFondo.current = evento.target === evento.currentTarget;
       }}
@@ -73,20 +54,17 @@ const Modal = ({
         aria-describedby={descripcion ? idDescripcion : undefined}
         aria-busy={bloqueado}
         tabIndex={-1}
-        className={`anim-pop flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl focus:outline-none sm:rounded-2xl ${
-          ancho === 'amplio' ? 'sm:max-w-2xl' : 'sm:max-w-md'
+        className={`flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-2xl bg-white shadow-xl focus:outline-none sm:max-h-[calc(100dvh-2rem)] sm:rounded-2xl ${
+          ancho === 'amplio' ? 'sm:max-w-2xl' : 'sm:max-w-lg'
         }`}
       >
-        <div className="flex items-start gap-3 border-b border-gray-100 px-5 py-4">
-          <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${TONO_ICONO[tono]}`}>
-            <Icono size={20} aria-hidden="true" />
-          </div>
-          <div className="min-w-0 flex-1 pt-0.5">
-            <h2 id={idTitulo} className="text-lg font-bold leading-snug text-gray-800">
+        <div className="flex items-start justify-between gap-4 border-b border-stone-200 px-5 py-4 sm:px-6">
+          <div className="min-w-0">
+            <h2 id={idTitulo} className="text-base font-semibold text-stone-900">
               {titulo}
             </h2>
             {descripcion && (
-              <div id={idDescripcion} className="mt-1 text-sm leading-relaxed text-gray-500">
+              <div id={idDescripcion} className="mt-1 text-sm text-stone-500">
                 {descripcion}
               </div>
             )}
@@ -96,14 +74,16 @@ const Modal = ({
             onClick={onCerrar}
             disabled={bloqueado}
             aria-label="Cerrar"
-            className="-mr-2 -mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-700 disabled:opacity-40"
+            className="-mr-2 -mt-1 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-stone-500 transition-colors hover:bg-stone-100 hover:text-stone-900 disabled:opacity-50"
           >
-            <X size={20} aria-hidden="true" />
+            <X size={18} aria-hidden="true" />
           </button>
         </div>
-        {children && <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4">{children}</div>}
+        {children && (
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5 text-sm text-stone-700 sm:px-6">{children}</div>
+        )}
         {pie && (
-          <div className="border-t border-gray-100 px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 sm:pb-4">{pie}</div>
+          <div className="border-t border-stone-200 px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 sm:px-6 sm:pb-4">{pie}</div>
         )}
       </div>
     </div>,

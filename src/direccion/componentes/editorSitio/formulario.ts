@@ -28,12 +28,12 @@ export const conMayuscula = (texto: string): string => texto.charAt(0).toUpperCa
 export const hayErrorEn = (errores: ErroresCampo, ruta: string): boolean =>
   Object.keys(errores).some((campo) => ruta === '' || campo === ruta || campo.startsWith(`${ruta}.`));
 
-/** Caja de texto del panel de dirección (morado al enfocar, rojo con error) */
+/** Caja de texto del panel de dirección (acento del panel al enfocar, rojo con error) */
 export const claseEntrada = (conError: boolean): string =>
-  `w-full rounded-xl border bg-white px-3 py-2 text-sm text-gray-800 placeholder:text-gray-400 transition-colors focus:outline-none focus:ring-2 ${
+  `w-full rounded-lg border bg-white px-3 py-2 text-sm text-stone-800 placeholder:text-stone-400 transition-colors focus:outline-none focus:ring-2 ${
     conError
       ? 'border-red-300 focus:border-red-400 focus:ring-red-100'
-      : 'border-gray-200 focus:border-purple-500 focus:ring-purple-100'
+      : 'border-stone-300 focus:border-acento focus:ring-acento/20'
   }`;
 
 /** Ids de las ayudas de un control (los pinta EnvolturaCampo) para aria-describedby */

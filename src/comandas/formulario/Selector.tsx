@@ -29,7 +29,7 @@ export default function Selector({ id, valor, onCambio, error, describedBy, chil
       <ChevronDown
         size={16}
         aria-hidden="true"
-        className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400"
+        className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-stone-400"
       />
     </div>
   );

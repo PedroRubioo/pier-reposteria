@@ -1,11 +1,19 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import {
-  Plus, Search, Edit3, Trash2, X, Eye, EyeOff, AlertTriangle, Check,
-  Image as ImageIcon, Package, Star, DollarSign, Tag,
-  ChevronLeft, ChevronRight, Sparkles, Zap, Leaf, TrendingUp, Megaphone, Info
+  Plus, Search, Pencil, Trash2, X, Eye, EyeOff, Image as ImageIcon, Package,
+  ChevronLeft, ChevronRight, Sparkles, LoaderCircle,
 } from 'lucide-react';
 import { useAutoRefresh } from '../../hooks/useAutoRefresh';
+import EncabezadoPagina from '../../components/admin/EncabezadoPagina';
+import FranjaKpi from '../../components/admin/FranjaKpi';
+import Boton from '../../components/admin/Boton';
+import Insignia from '../../components/admin/Insignia';
+import EstadoVacio from '../../components/admin/EstadoVacio';
+import Aviso from '../../components/admin/Aviso';
+import Dialogo from '../../components/admin/Dialogo';
+import Segmentado, { type OpcionSegmentado } from '../../components/admin/Segmentado';
+import { clasesTabla } from '../../components/admin/clasesTabla';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
@@ -67,6 +75,8 @@ interface FormProducto {
   stock_online: number;
 }
 
+type FiltroEstado = 'todos' | 'activo' | 'inactivo';
+
 // ============================================
 // OPCIONES
 // ============================================
@@ -82,19 +92,55 @@ interface OpcionCategoria {
   nombre: string;
 }
 
+const OPCIONES_ESTADO: readonly OpcionSegmentado<FiltroEstado>[] = [
+  { valor: 'todos', etiqueta: 'Todos' },
+  { valor: 'activo', etiqueta: 'Visibles' },
+  { valor: 'inactivo', etiqueta: 'Ocultos' },
+];
 
-
-const PROMO_ICON: Record<string, typeof Sparkles> = {
-  nuevo: Sparkles, relampago: Zap, temporada: Leaf, destacado: TrendingUp, banner: Megaphone,
+// Nombre legible de cada promoción activa (sin colores: solo el estado lleva color)
+const NOMBRE_PROMO: Record<PromoActiva['tipo'], string> = {
+  nuevo: 'Nuevo', relampago: 'Relámpago', temporada: 'Temporada', destacado: 'Destacado', banner: 'Banner',
 };
-const PROMO_COLOR: Record<string, string> = {
-  nuevo: 'bg-purple-50 text-purple-700', relampago: 'bg-red-50 text-red-600',
-  temporada: 'bg-orange-50 text-orange-700', destacado: 'bg-amber-50 text-amber-700', banner: 'bg-green-50 text-green-700',
+const NOMBRE_DESTACADO: Record<string, string> = {
+  mas_vendido: 'Más vendido', popular: 'Popular', favorito: 'Favorito', premium: 'Premium',
+};
+const textoPromo = (promo: PromoActiva): string => {
+  if (promo.tipo === 'relampago') return `${NOMBRE_PROMO.relampago} ${promo.label}`;
+  if (promo.tipo === 'destacado') return NOMBRE_DESTACADO[promo.label] ?? promo.label;
+  if (promo.tipo === 'temporada') return promo.label;
+  return NOMBRE_PROMO[promo.tipo];
 };
 
-// ============================================
-// DATOS MOCK
-// ============================================
+// Campos del formulario con el sistema de diseño del panel (contrato §1)
+const BASE_CAMPO =
+  'rounded-lg border bg-white px-3 text-sm text-stone-900 placeholder:text-stone-400 focus:outline-none focus:ring-1';
+const campo = (error?: string) =>
+  `${BASE_CAMPO} ${error ? 'border-red-300 focus:border-red-600 focus:ring-red-600' : 'border-stone-300 focus:border-acento focus:ring-acento'}`;
+const ETIQUETA = 'mb-1.5 block text-sm font-medium text-stone-700';
+const OPCIONAL = 'font-normal text-stone-400';
+const BOTON_ICONO =
+  'inline-flex h-8 w-8 items-center justify-center rounded-lg text-stone-500 transition-colors hover:bg-stone-100 hover:text-stone-900';
+const ENLACE_TEXTO = 'inline-flex items-center gap-1 text-xs font-medium text-acento hover:underline';
+
+const ErrorCampo = ({ mensaje }: { mensaje?: string }) =>
+  mensaje ? <p className="mt-1 text-xs text-red-700">{mensaje}</p> : null;
+
+/** Foto pequeña del producto; sin foto (o si no carga) queda un recuadro gris */
+const Miniatura = ({ url }: { url: string }) => (
+  <div className="relative h-10 w-10 flex-shrink-0 overflow-hidden rounded-lg bg-stone-100">
+    <ImageIcon size={16} className="absolute inset-0 m-auto text-stone-400" aria-hidden="true" />
+    {url && (
+      <img
+        src={url}
+        alt=""
+        loading="lazy"
+        className="relative h-full w-full object-cover"
+        onError={(e) => { e.currentTarget.style.display = 'none'; }}
+      />
+    )}
+  </div>
+);
 
 const formVacio: FormProducto = {
   nombre: '', descripcion: '', categoria_id: 0, precio_chico: 0, precio_grande: null,
@@ -104,13 +150,24 @@ const formVacio: FormProducto = {
 
 const PRODUCTOS_POR_PAGINA = 10;
 
+interface GestionProductosProps {
+  /** Dentro de las pestañas de Dirección › Productos: sin h1 propio y con
+   *  "Nuevo producto" en la barra de filtros */
+  incrustada?: boolean;
+}
+
 // ============================================
 // COMPONENTE
 // ============================================
-const GestionProductos = () => {
+const GestionProductos = ({ incrustada = false }: GestionProductosProps) => {
   const [productos, setProductos] = useState<Producto[]>([]);
+  const [cargando, setCargando] = useState(true);
   const [categoriasAPI, setCategoriasAPI] = useState<{id:number;nombre:string}[]>([]);
   const [promosPorProducto, setPromosPorProducto] = useState<Record<number, PromoActiva[]>>({});
+
+  // La página se usa en empleado, gerencia y dirección: Promociones vive en el mismo panel
+  const { pathname } = useLocation();
+  const rutaPromociones = `/${pathname.split('/')[1] || 'empleado'}/promociones`;
 
   // Opciones dinámicas por categoría
   const [tiposCategoria, setTiposCategoria] = useState<OpcionCategoria[]>([]);
@@ -271,7 +328,7 @@ const GestionProductos = () => {
           const pid = Number(p.producto_id);
           if (!pid) return;
           const entry: PromoActiva = { tipo: String(p.tipo) as PromoActiva['tipo'], label: '', detalle: '' };
-          if (p.tipo === 'relampago') { entry.label = `-${p.descuento_porcentaje}%`; entry.detalle = `$${p.precio_oferta} (era $${p.precio_original})`; }
+          if (p.tipo === 'relampago') { entry.label = `-${Number(p.descuento_porcentaje)}%`; entry.detalle = `$${p.precio_oferta} (era $${p.precio_original})`; }
           else if (p.tipo === 'banner') { entry.label = 'Banner'; entry.detalle = String(p.titulo_banner || ''); }
           else if (p.tipo === 'temporada') { entry.label = String(p.nombre_temporada || 'Temporada'); entry.detalle = ''; }
           else if (p.tipo === 'destacado') { entry.label = String(p.badge_destacado || 'Destacado'); entry.detalle = 'Sin expiración'; }
@@ -282,6 +339,7 @@ const GestionProductos = () => {
         setPromosPorProducto(map);
       }
     } catch { console.error('Error cargando productos'); }
+    finally { setCargando(false); }
   };
 
   useEffect(() => { cargarProductos(); }, []);
@@ -291,7 +349,7 @@ const GestionProductos = () => {
 
   const [busqueda, setBusqueda] = useState('');
   const [filtroCategoria, setFiltroCategoria] = useState<number>(0);
-  const [filtroEstado, setFiltroEstado] = useState<'todos' | 'activo' | 'inactivo'>('todos');
+  const [filtroEstado, setFiltroEstado] = useState<FiltroEstado>('todos');
   const [paginaActual, setPaginaActual] = useState(1);
   const [modalAbierto, setModalAbierto] = useState(false);
   const [modoEdicion, setModoEdicion] = useState(false);
@@ -405,6 +463,7 @@ const GestionProductos = () => {
   };
 
   const confirmarEliminar = (p: Producto) => { setProductoEliminar(p); setModalEliminar(true); };
+  const cerrarEliminar = () => { setModalEliminar(false); setProductoEliminar(null); };
   const eliminarProducto = async () => {
     if (!productoEliminar) return;
     try {
@@ -430,598 +489,559 @@ const GestionProductos = () => {
   };
 
   const formatearPrecio = (p: number) => `$${p.toLocaleString('es-MX')}`;
- 
 
+  const agregarIngrediente = () => {
+    const val = inputIngrediente.trim();
+    if (val && !form.ingredientes.includes(val)) { setForm(p => ({ ...p, ingredientes: [...p.ingredientes, val] })); setInputIngrediente(''); }
+  };
+
+  // Lo que hay en el catálogo; "agotados" son los visibles con existencia 0
+  // (stock_online = 0 no se puede pedir en línea)
   const stats = useMemo(() => ({
-    total: productos.length, activos: productos.filter(p => p.activo).length,
+    total: productos.length,
+    activos: productos.filter(p => p.activo).length,
     inactivos: productos.filter(p => !p.activo).length,
-    populares: productos.filter(p => p.popular).length, categorias: new Set(productos.map(p => p.categoria_id)).size,
+    agotados: productos.filter(p => p.activo && (p.stock_online || 0) === 0).length,
   }), [productos]);
+
+  const listaCategorias = categoriasAPI.length > 0 ? categoriasAPI : CATEGORIAS;
+  const botonNuevo = <Boton icono={Plus} onClick={abrirCrear}>Nuevo producto</Boton>;
+  const promosEditando = modoEdicion && productoEditando ? promosPorProducto[productoEditando] : undefined;
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h2 className="text-2xl font-bold text-gray-800">Productos</h2>
-          <p className="text-sm text-gray-500 mt-1">Administra el catálogo de productos de Pier Repostería</p>
+      {!incrustada && (
+        <EncabezadoPagina
+          titulo="Productos"
+          subtitulo="Catálogo de la tienda en línea: precios, existencias y fotos."
+          acciones={botonNuevo}
+        />
+      )}
+
+      <FranjaKpi
+        etiqueta="Resumen del catálogo"
+        cargando={cargando}
+        cifras={[
+          { etiqueta: 'Productos', valor: String(stats.total) },
+          { etiqueta: 'Visibles en la tienda', valor: String(stats.activos) },
+          { etiqueta: 'Ocultos', valor: String(stats.inactivos) },
+          { etiqueta: 'Agotados', valor: String(stats.agotados), nota: 'Visibles con existencia en 0' },
+        ]}
+      />
+
+      {/* Búsqueda y filtros */}
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+        <div className="relative min-w-0 flex-1 lg:max-w-sm">
+          <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" aria-hidden="true" />
+          <input type="text" placeholder="Buscar por nombre o descripción" aria-label="Buscar productos" value={busqueda}
+            onChange={(e) => handleBusqueda(e.target.value)} className={`${campo()} h-9 w-full pl-9 pr-9`} />
+          {busqueda && (
+            <button type="button" onClick={() => handleBusqueda('')} aria-label="Limpiar búsqueda"
+              className="absolute right-1 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-stone-400 hover:text-stone-700">
+              <X size={14} aria-hidden="true" />
+            </button>
+          )}
         </div>
-        <button onClick={abrirCrear} className="flex items-center gap-2 bg-pier-verde text-white px-5 py-2.5 rounded-xl font-medium hover:bg-pier-verde-oscuro transition-colors shadow-lg shadow-pier-verde/20">
-          <Plus size={18} /> Nuevo Producto
-        </button>
-      </div>
-
-      {/* Stats */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-4 lista-escalonada">
-        {[
-          { icon: Package, bg: 'bg-pier-verde/10', color: 'text-pier-verde', val: stats.total, label: 'Total' },
-          { icon: Eye, bg: 'bg-green-50', color: 'text-green-600', val: stats.activos, label: 'Activos' },
-          { icon: EyeOff, bg: 'bg-gray-100', color: 'text-gray-500', val: stats.inactivos, label: 'Inactivos' },
-          { icon: Star, bg: 'bg-pier-dorado/10', color: 'text-pier-dorado', val: stats.populares, label: 'Populares' },
-          { icon: Tag, bg: 'bg-blue-50', color: 'text-blue-600', val: stats.categorias, label: 'Categorías' },
-        ].map((s, i) => (
-          <div key={i} className="bg-white rounded-xl p-4 border border-gray-100 shadow-sm">
-            <div className="flex items-center gap-3">
-              <div className={`w-10 h-10 ${s.bg} rounded-lg flex items-center justify-center`}><s.icon size={20} className={s.color} /></div>
-              <div><p className="text-2xl font-bold text-gray-800">{s.val}</p><p className="text-xs text-gray-500">{s.label}</p></div>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {/* Filtros */}
-      <div className="bg-white rounded-xl p-4 border border-gray-100 shadow-sm">
-        <div className="flex flex-col md:flex-row gap-3">
-          <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
-            <input type="text" placeholder="Buscar productos..." value={busqueda} onChange={(e) => handleBusqueda(e.target.value)}
-              className="w-full pl-9 pr-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-pier-verde focus:ring-1 focus:ring-pier-verde" />
-            {busqueda && <button onClick={() => handleBusqueda('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"><X size={14} /></button>}
-          </div>
-          <select value={filtroCategoria} onChange={(e) => handleFiltroCategoria(parseInt(e.target.value))}
-            className="px-4 py-2.5 border border-gray-200 rounded-xl text-sm bg-white focus:outline-none focus:border-pier-verde cursor-pointer">
+        <div className="flex flex-wrap items-center gap-3">
+          <select value={filtroCategoria} onChange={(e) => handleFiltroCategoria(parseInt(e.target.value))} aria-label="Filtrar por categoría"
+            className={`${campo()} h-9 cursor-pointer`}>
             <option value={0}>Todas las categorías</option>
-            {(categoriasAPI.length > 0 ? categoriasAPI : CATEGORIAS).map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+            {listaCategorias.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
           </select>
-          <select value={filtroEstado} onChange={(e) => handleFiltroEstado(e.target.value as typeof filtroEstado)}
-            className="px-4 py-2.5 border border-gray-200 rounded-xl text-sm bg-white focus:outline-none focus:border-pier-verde cursor-pointer">
-            <option value="todos">Todos</option><option value="activo">Activos</option><option value="inactivo">Inactivos</option>
-          </select>
+          <Segmentado opciones={OPCIONES_ESTADO} valor={filtroEstado} alCambiar={handleFiltroEstado} etiqueta="Filtrar por estado" />
         </div>
-        <p className="text-xs text-gray-400 mt-3">Mostrando {productosPaginados.length} de {productosFiltrados.length} productos</p>
+        {incrustada && <div className="lg:ml-auto">{botonNuevo}</div>}
       </div>
 
       {/* Tabla */}
-      <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
-        {productosFiltrados.length === 0 ? (
-          <div className="py-16 text-center"><Package size={48} className="mx-auto text-gray-300 mb-4" /><h3 className="text-lg font-semibold text-gray-500">No se encontraron productos</h3></div>
+      <div className={clasesTabla.contenedor}>
+        {cargando ? (
+          <p className="px-4 py-12 text-center text-sm text-stone-500">Cargando productos…</p>
+        ) : productosFiltrados.length === 0 ? (
+          <EstadoVacio
+            icono={Package}
+            titulo="No se encontraron productos"
+            descripcion={productos.length > 0 ? 'Prueba con otra búsqueda o filtro.' : 'Agrega el primer producto del catálogo.'}
+          />
         ) : (
           <>
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead>
-                  <tr className="bg-gray-50 border-b border-gray-100">
-                    <th className="text-left px-6 py-3.5 text-xs font-semibold text-gray-500 uppercase tracking-wider">Producto</th>
-                    <th className="text-left px-6 py-3.5 text-xs font-semibold text-gray-500 uppercase tracking-wider hidden md:table-cell">Categoría</th>
-                    <th className="text-right px-6 py-3.5 text-xs font-semibold text-gray-500 uppercase tracking-wider">Precio</th>
-                    <th className="text-center px-6 py-3.5 text-xs font-semibold text-gray-500 uppercase tracking-wider hidden md:table-cell">Stock</th>
-                    <th className="text-center px-6 py-3.5 text-xs font-semibold text-gray-500 uppercase tracking-wider hidden lg:table-cell">Promos</th>
-                    <th className="text-center px-6 py-3.5 text-xs font-semibold text-gray-500 uppercase tracking-wider">Estado</th>
-                    <th className="text-right px-6 py-3.5 text-xs font-semibold text-gray-500 uppercase tracking-wider">Acciones</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-50">
-                  {productosPaginados.map(producto => {
-                    const promos = promosPorProducto[producto.id] || [];
-                    return (
-                      <tr key={producto.id} className="hover:bg-pier-arena/20 transition-colors">
-                        <td className="px-6 py-4">
-                          <div className="flex items-center gap-3">
-                            <div className="w-12 h-12 rounded-xl overflow-hidden bg-gray-100 flex-shrink-0 relative">
-                              <img src={producto.imagen_url || "https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=100"} alt={producto.nombre} className="w-full h-full object-cover"
-                                onError={(e) => { (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=100'; }} />
-                              {producto.popular && (
-                                <div className="absolute -top-1 -right-1 w-5 h-5 bg-pier-dorado rounded-full flex items-center justify-center">
-                                  <Star size={10} className="text-white fill-white" />
-                                </div>
-                              )}
+            <table className={clasesTabla.tabla}>
+              <thead className={clasesTabla.cabecera}>
+                <tr>
+                  <th scope="col" className={clasesTabla.th}>Producto</th>
+                  <th scope="col" className={`${clasesTabla.th} hidden md:table-cell`}>Categoría</th>
+                  <th scope="col" className={clasesTabla.thNumero}>Precio</th>
+                  <th scope="col" className={`${clasesTabla.thNumero} hidden md:table-cell`}>Existencia</th>
+                  <th scope="col" className={`${clasesTabla.th} hidden lg:table-cell`}>Promociones</th>
+                  <th scope="col" className={clasesTabla.th}>Estado</th>
+                  {/* relative: el texto oculto (absoluto) queda dentro del scroll de la tabla y no ensancha la página */}
+                  <th scope="col" className={`${clasesTabla.th} relative`}><span className="sr-only">Acciones</span></th>
+                </tr>
+              </thead>
+              <tbody className={clasesTabla.cuerpo}>
+                {productosPaginados.map(producto => {
+                  const promos = promosPorProducto[producto.id] || [];
+                  const stock = producto.stock_online || 0;
+                  return (
+                    <tr key={producto.id} className={clasesTabla.fila}>
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-3">
+                          <Miniatura url={producto.imagen_url} />
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <p className="max-w-[220px] truncate font-medium text-stone-900">{producto.nombre}</p>
+                              {producto.es_nuevo && <Insignia>Nuevo</Insignia>}
+                              {producto.popular && <Insignia>Popular</Insignia>}
                             </div>
-                            <div className="min-w-0">
-                              <div className="flex items-center gap-1.5">
-                                <p className="font-semibold text-gray-800 truncate max-w-[180px]">{producto.nombre}</p>
-                                {producto.es_nuevo && (
-                                  <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-purple-100 text-purple-700 font-bold flex-shrink-0">NUEVO</span>
-                                )}
-                              </div>
-                              <p className="text-xs text-gray-400 truncate max-w-[200px]">{producto.descripcion}</p>
-                            </div>
+                            <p className="max-w-[260px] truncate text-xs text-stone-500">{producto.descripcion}</p>
                           </div>
-                        </td>
-                        <td className="px-6 py-4 hidden md:table-cell">
-                          <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-medium bg-pier-verde/10 text-pier-verde">{producto.categoria}</span>
-                        </td>
-                        <td className="px-6 py-4 text-right">
-                          <p className="font-bold text-gray-800">{formatearPrecio(producto.precio_chico)}</p>
-                          {producto.precio_grande && <p className="text-[11px] text-gray-400">Grande: {formatearPrecio(producto.precio_grande)}</p>}
-                        </td>
-                        <td className="px-6 py-4 text-center hidden md:table-cell">
-                          {(() => { const stock = producto.stock_online || 0; return stock > 0
-                            ? <span className={`text-xs font-semibold px-2 py-1 rounded-lg ${stock <= 5 ? 'bg-red-50 text-red-600' : stock <= 15 ? 'bg-yellow-50 text-yellow-700' : 'bg-green-50 text-green-700'}`}>{stock}</span>
-                            : <span className="text-xs font-bold px-2 py-1 rounded-lg bg-red-100 text-red-700">Agotado</span>;
-                          })()}
-                        </td>
-                        {/* Promos activas */}
-                        <td className="px-6 py-4 text-center hidden lg:table-cell">
-                          {promos.length > 0 ? (
-                            <div className="flex flex-wrap justify-center gap-1">
-                              {promos.map((pr, i) => {
-                                const Icon = PROMO_ICON[pr.tipo];
-                                return (
-                                  <span key={i} className={`inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full font-semibold ${PROMO_COLOR[pr.tipo]}`}>
-                                    <Icon size={10} /> {pr.label}
-                                  </span>
-                                );
-                              })}
-                            </div>
-                          ) : (
-                            <span className="text-xs text-gray-300">—</span>
+                        </div>
+                      </td>
+                      <td className={`${clasesTabla.td} hidden whitespace-nowrap md:table-cell`}>{producto.categoria}</td>
+                      <td className={clasesTabla.tdNumero}>
+                        <p className="font-medium text-stone-900">{formatearPrecio(producto.precio_chico)}</p>
+                        {producto.precio_grande && <p className="text-xs text-stone-500">Grande {formatearPrecio(producto.precio_grande)}</p>}
+                      </td>
+                      <td className={`${clasesTabla.tdNumero} hidden md:table-cell`}>
+                        {stock === 0 ? <Insignia tono="peligro">Agotado</Insignia>
+                          : stock <= 5 ? <Insignia tono="aviso">Quedan {stock}</Insignia>
+                          : stock}
+                      </td>
+                      <td className={`${clasesTabla.td} hidden lg:table-cell`}>
+                        {promos.length > 0 ? (
+                          <div className="flex max-w-[220px] flex-wrap gap-1">
+                            {promos.map((pr, i) => <Insignia key={i}>{textoPromo(pr)}</Insignia>)}
+                          </div>
+                        ) : (
+                          <span className="text-stone-400">—</span>
+                        )}
+                      </td>
+                      <td className={clasesTabla.td}>
+                        <Insignia tono={producto.activo ? 'positivo' : 'neutro'}>{producto.activo ? 'Visible' : 'Oculto'}</Insignia>
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex items-center justify-end gap-1">
+                          {producto.es_nuevo && (
+                            <button type="button" onClick={() => quitarNuevo(producto.id)} className={BOTON_ICONO}
+                              aria-label={`Quitar la etiqueta Nuevo de ${producto.nombre}`} title="Quitar la etiqueta Nuevo">
+                              <Sparkles size={16} aria-hidden="true" />
+                            </button>
                           )}
-                        </td>
-                        <td className="px-6 py-4 text-center">
-                          <button onClick={() => toggleEstado(producto.id)}
-                            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-all ${
-                              producto.activo ? 'bg-green-50 text-green-700 hover:bg-green-100' : 'bg-gray-100 text-gray-500 hover:bg-gray-200'
-                            }`}>
-                            <span className={`w-1.5 h-1.5 rounded-full ${producto.activo ? 'bg-green-500' : 'bg-gray-400'}`} />
-                            {producto.activo ? 'Activo' : 'Inactivo'}
+                          <button type="button" onClick={() => toggleEstado(producto.id)} className={BOTON_ICONO}
+                            aria-label={producto.activo ? `Ocultar ${producto.nombre}` : `Mostrar ${producto.nombre}`}
+                            title={producto.activo ? 'Ocultar en la tienda' : 'Mostrar en la tienda'}>
+                            {producto.activo ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
                           </button>
-                        </td>
-                        <td className="px-6 py-4 text-right">
-                          <div className="flex items-center justify-end gap-1">
-                            {producto.es_nuevo && (
-                              <button onClick={() => quitarNuevo(producto.id)} className="p-2 text-purple-400 hover:text-purple-600 hover:bg-purple-50 rounded-lg transition-all" title="Quitar badge Nuevo">
-                                <Sparkles size={16} />
-                              </button>
-                            )}
-                            <button onClick={() => abrirEditar(producto)} className="p-2 text-gray-400 hover:text-pier-verde hover:bg-pier-verde/10 rounded-lg transition-all" title="Editar">
-                              <Edit3 size={16} />
-                            </button>
-                            <button onClick={() => confirmarEliminar(producto)} className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all" title="Eliminar">
-                              <Trash2 size={16} />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-            {totalPaginas > 1 && (
-              <div className="flex items-center justify-between px-6 py-4 border-t border-gray-100">
-                <p className="text-xs text-gray-500">Página {paginaActual} de {totalPaginas}</p>
-                <div className="flex items-center gap-1">
-                  <button onClick={() => setPaginaActual(p => Math.max(1, p - 1))} disabled={paginaActual === 1}
-                    className="p-2 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed"><ChevronLeft size={16} /></button>
+                          <button type="button" onClick={() => abrirEditar(producto)} className={BOTON_ICONO}
+                            aria-label={`Editar ${producto.nombre}`} title="Editar">
+                            <Pencil size={16} aria-hidden="true" />
+                          </button>
+                          <button type="button" onClick={() => confirmarEliminar(producto)} className={`${BOTON_ICONO} hover:bg-red-50 hover:text-red-700`}
+                            aria-label={`Eliminar ${producto.nombre}`} title="Eliminar">
+                            <Trash2 size={16} aria-hidden="true" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            <div className="flex flex-col gap-3 border-t border-stone-200 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-sm text-stone-500">
+                Mostrando {productosPaginados.length} de {productosFiltrados.length} productos
+              </p>
+              {totalPaginas > 1 && (
+                <nav aria-label="Páginas de productos" className="flex flex-wrap items-center gap-1">
+                  <button type="button" onClick={() => setPaginaActual(p => Math.max(1, p - 1))} disabled={paginaActual === 1}
+                    aria-label="Página anterior" className={`${BOTON_ICONO} disabled:pointer-events-none disabled:opacity-40`}>
+                    <ChevronLeft size={16} aria-hidden="true" />
+                  </button>
                   {Array.from({ length: totalPaginas }, (_, i) => i + 1).map(p => (
-                    <button key={p} onClick={() => setPaginaActual(p)}
-                      className={`w-8 h-8 rounded-lg text-xs font-medium ${p === paginaActual ? 'bg-pier-verde text-white' : 'text-gray-600 hover:bg-gray-100'}`}>{p}</button>
+                    <button key={p} type="button" onClick={() => setPaginaActual(p)} aria-current={p === paginaActual ? 'page' : undefined}
+                      className={`h-8 min-w-8 rounded-lg px-2 text-sm font-medium tabular-nums transition-colors ${p === paginaActual ? 'bg-acento/10 text-acento' : 'text-stone-600 hover:bg-stone-100'}`}>
+                      {p}
+                    </button>
                   ))}
-                  <button onClick={() => setPaginaActual(p => Math.min(totalPaginas, p + 1))} disabled={paginaActual === totalPaginas}
-                    className="p-2 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed"><ChevronRight size={16} /></button>
-                </div>
-              </div>
-            )}
+                  <button type="button" onClick={() => setPaginaActual(p => Math.min(totalPaginas, p + 1))} disabled={paginaActual === totalPaginas}
+                    aria-label="Página siguiente" className={`${BOTON_ICONO} disabled:pointer-events-none disabled:opacity-40`}>
+                    <ChevronRight size={16} aria-hidden="true" />
+                  </button>
+                </nav>
+              )}
+            </div>
           </>
         )}
       </div>
 
-      {/* MODAL CREAR / EDITAR */}
-      {modalAbierto && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm anim-velo" onClick={() => setModalAbierto(false)} />
-          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[92vh] flex flex-col anim-pop">
-            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
-              <div>
-                <h3 className="text-lg font-bold text-gray-800">{modoEdicion ? 'Editar Producto' : 'Nuevo Producto'}</h3>
-                <p className="text-xs text-gray-500 mt-0.5">{modoEdicion ? 'Modifica los datos del producto' : 'Completa todos los campos obligatorios'}</p>
+      {/* DIÁLOGO CREAR / EDITAR */}
+      <Dialogo
+        abierto={modalAbierto}
+        alCerrar={() => setModalAbierto(false)}
+        titulo={modoEdicion ? 'Editar producto' : 'Nuevo producto'}
+        descripcion={modoEdicion ? 'Modifica los datos del producto.' : 'Completa los datos del producto.'}
+        tamano="lg"
+        pie={
+          <>
+            <Boton variante="secundario" onClick={() => setModalAbierto(false)}>Cancelar</Boton>
+            <Boton onClick={guardarProducto}>{modoEdicion ? 'Guardar cambios' : 'Crear producto'}</Boton>
+          </>
+        }
+      >
+        <div className="space-y-5">
+          {/* Promos activas del producto (solo en edición) */}
+          {promosEditando && (
+            <div className="rounded-lg border border-stone-200 bg-stone-50 p-4">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm font-medium text-stone-900">Promociones activas</p>
+                <Link to={rutaPromociones} className={ENLACE_TEXTO}>Administrar en Promociones</Link>
               </div>
-              <button onClick={() => setModalAbierto(false)} className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg"><X size={18} /></button>
+              <ul className="space-y-1 text-sm text-stone-700">
+                {promosEditando.map((pr, i) => (
+                  <li key={i}>
+                    {textoPromo(pr)}
+                    {pr.detalle && <span className="text-stone-500"> · {pr.detalle}</span>}
+                  </li>
+                ))}
+              </ul>
             </div>
+          )}
 
-            <div className="px-6 py-5 space-y-5 overflow-y-auto flex-1">
-              {/* Promos activas del producto (solo en edición) */}
-              {modoEdicion && productoEditando && promosPorProducto[productoEditando] && (
-                <div className="p-4 bg-pier-arena/30 rounded-xl border border-pier-dorado/20">
-                  <div className="flex items-center justify-between mb-2">
-                    <p className="text-sm font-semibold text-gray-700">Promociones activas</p>
-                    <Link to="/empleado/promociones" className="text-xs text-pier-verde hover:text-pier-verde-oscuro font-medium">
-                      Gestionar en Promociones →
-                    </Link>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    {promosPorProducto[productoEditando].map((pr, i) => {
-                      const Icon = PROMO_ICON[pr.tipo];
-                      return (
-                        <span key={i} className={`inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg font-medium ${PROMO_COLOR[pr.tipo]}`}>
-                          <Icon size={12} /> {pr.label} <span className="text-gray-400">·</span> <span className="font-normal">{pr.detalle}</span>
-                        </span>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
+          {/* Nombre */}
+          <div>
+            <label htmlFor="producto-nombre" className={ETIQUETA}>Nombre</label>
+            <input id="producto-nombre" type="text" value={form.nombre}
+              onChange={(e) => { setForm(p => ({ ...p, nombre: e.target.value })); if (erroresForm.nombre) setErroresForm(p => ({ ...p, nombre: undefined })); }}
+              placeholder="Ej.: Pastel tres leches con durazno" aria-invalid={erroresForm.nombre ? true : undefined}
+              className={`${campo(erroresForm.nombre)} h-9 w-full`} />
+            <ErrorCampo mensaje={erroresForm.nombre} />
+          </div>
 
-              {/* Nombre */}
+          {/* Descripción */}
+          <div>
+            <label htmlFor="producto-descripcion" className={ETIQUETA}>Descripción</label>
+            <textarea id="producto-descripcion" value={form.descripcion}
+              onChange={(e) => { setForm(p => ({ ...p, descripcion: e.target.value })); if (erroresForm.descripcion) setErroresForm(p => ({ ...p, descripcion: undefined })); }}
+              placeholder="Describe el producto" rows={3} aria-invalid={erroresForm.descripcion ? true : undefined}
+              className={`${campo(erroresForm.descripcion)} w-full resize-none py-2`} />
+            <ErrorCampo mensaje={erroresForm.descripcion} />
+          </div>
+
+          {/* Ingredientes */}
+          <div>
+            <label htmlFor="producto-ingrediente" className={ETIQUETA}>
+              Ingredientes principales <span className={OPCIONAL}>({form.ingredientes.length} agregados)</span>
+            </label>
+            <div className="flex gap-2">
+              <input id="producto-ingrediente" type="text" value={inputIngrediente} onChange={(e) => setInputIngrediente(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); agregarIngrediente(); } }}
+                placeholder="Escribe uno y presiona Enter" className={`${campo()} h-9 min-w-0 flex-1`} />
+              <Boton variante="secundario" icono={Plus} onClick={agregarIngrediente} disabled={!inputIngrediente.trim()}>Agregar</Boton>
+            </div>
+            {form.ingredientes.length > 0 && (
+              <ul className="mt-2 flex flex-wrap gap-2">
+                {form.ingredientes.map((ing, i) => (
+                  <li key={i} className="inline-flex items-center gap-1 rounded-md border border-stone-200 bg-stone-50 py-1 pl-2.5 pr-1 text-sm text-stone-700">
+                    {ing}
+                    <button type="button" onClick={() => setForm(p => ({ ...p, ingredientes: p.ingredientes.filter((_, idx) => idx !== i) }))}
+                      aria-label={`Quitar ${ing}`} className="inline-flex h-6 w-6 items-center justify-center rounded text-stone-400 hover:bg-stone-200 hover:text-stone-700">
+                      <X size={14} aria-hidden="true" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          {/* Categoría */}
+          <div>
+            <label htmlFor="producto-categoria" className={ETIQUETA}>Categoría</label>
+            <select id="producto-categoria" value={form.categoria_id} onChange={(e) => {
+              const catId = parseInt(e.target.value);
+              setForm(p => ({ ...p, categoria_id: catId, tipo: '', sabor: '' }));
+              if (erroresForm.categoria_id) setErroresForm(p => ({ ...p, categoria_id: undefined }));
+              cargarOpcionesCategoria(catId);
+            }}
+              aria-invalid={erroresForm.categoria_id ? true : undefined}
+              className={`${campo(erroresForm.categoria_id)} h-9 w-full cursor-pointer`}>
+              <option value={0}>Seleccionar categoría</option>
+              {listaCategorias.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+            </select>
+            <ErrorCampo mensaje={erroresForm.categoria_id} />
+          </div>
+
+          {/* Sabor + Tipo (dinámicos por categoría) */}
+          {form.categoria_id > 0 && (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              {/* Sabor */}
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1.5">Nombre <span className="text-red-500">*</span></label>
-                <input type="text" value={form.nombre} onChange={(e) => { setForm(p => ({ ...p, nombre: e.target.value })); if (erroresForm.nombre) setErroresForm(p => ({ ...p, nombre: undefined })); }}
-                  placeholder="Ej: Pastel Tres Leches con Durazno" className={`w-full px-4 py-2.5 border rounded-xl text-sm focus:outline-none ${erroresForm.nombre ? 'border-red-300 focus:border-red-500 focus:ring-1 focus:ring-red-500' : 'border-gray-200 focus:border-pier-verde focus:ring-1 focus:ring-pier-verde'}`} />
-                {erroresForm.nombre && <p className="text-xs text-red-500 mt-1 flex items-center gap-1"><AlertTriangle size={12} /> {erroresForm.nombre}</p>}
-              </div>
-
-              {/* Descripción */}
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1.5">Descripción <span className="text-red-500">*</span></label>
-                <textarea value={form.descripcion} onChange={(e) => { setForm(p => ({ ...p, descripcion: e.target.value })); if (erroresForm.descripcion) setErroresForm(p => ({ ...p, descripcion: undefined })); }}
-                  placeholder="Describe el producto..." rows={3} className={`w-full px-4 py-2.5 border rounded-xl text-sm focus:outline-none resize-none ${erroresForm.descripcion ? 'border-red-300 focus:border-red-500 focus:ring-1 focus:ring-red-500' : 'border-gray-200 focus:border-pier-verde focus:ring-1 focus:ring-pier-verde'}`} />
-                {erroresForm.descripcion && <p className="text-xs text-red-500 mt-1 flex items-center gap-1"><AlertTriangle size={12} /> {erroresForm.descripcion}</p>}
-              </div>
-
-              {/* Ingredientes */}
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1.5">
-                  Ingredientes principales <span className="text-gray-400 font-normal">({form.ingredientes.length} agregados)</span>
-                </label>
-                <div className="flex gap-2 mb-2">
-                  <input type="text" value={inputIngrediente} onChange={(e) => setInputIngrediente(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') { e.preventDefault(); const val = inputIngrediente.trim(); if (val && !form.ingredientes.includes(val)) { setForm(p => ({ ...p, ingredientes: [...p.ingredientes, val] })); setInputIngrediente(''); } }
-                    }}
-                    placeholder="Escribe y presiona Enter..." className="flex-1 px-4 py-2 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-pier-verde focus:ring-1 focus:ring-pier-verde" />
-                  <button type="button" onClick={() => { const val = inputIngrediente.trim(); if (val && !form.ingredientes.includes(val)) { setForm(p => ({ ...p, ingredientes: [...p.ingredientes, val] })); setInputIngrediente(''); } }}
-                    disabled={!inputIngrediente.trim()}
-                    className="px-4 py-2 bg-pier-verde text-white rounded-xl text-sm font-medium hover:bg-pier-verde-oscuro disabled:opacity-40 disabled:cursor-not-allowed">
-                    <Plus size={16} />
-                  </button>
-                </div>
-                {form.ingredientes.length > 0 && (
-                  <div className="flex flex-wrap gap-2">
-                    {form.ingredientes.map((ing, i) => (
-                      <span key={i} className="inline-flex items-center gap-1.5 bg-pier-arena px-3 py-1.5 rounded-lg text-sm text-gray-700">
-                        {ing}
-                        <button type="button" onClick={() => setForm(p => ({ ...p, ingredientes: p.ingredientes.filter((_, idx) => idx !== i) }))}
-                          className="text-gray-400 hover:text-red-500 transition-colors"><X size={14} /></button>
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* Categoría */}
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1.5">Categoría <span className="text-red-500">*</span></label>
-                <select value={form.categoria_id} onChange={(e) => {
-                  const catId = parseInt(e.target.value);
-                  setForm(p => ({ ...p, categoria_id: catId, tipo: '', sabor: '' }));
-                  if (erroresForm.categoria_id) setErroresForm(p => ({ ...p, categoria_id: undefined }));
-                  cargarOpcionesCategoria(catId);
-                }}
-                  className={`w-full px-4 py-2.5 border rounded-xl text-sm focus:outline-none cursor-pointer ${erroresForm.categoria_id ? 'border-red-300' : 'border-gray-200 focus:border-pier-verde'}`}>
-                  <option value={0}>Seleccionar categoría</option>
-                  {(categoriasAPI.length > 0 ? categoriasAPI : CATEGORIAS).map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
-                </select>
-                {erroresForm.categoria_id && <p className="text-xs text-red-500 mt-1 flex items-center gap-1"><AlertTriangle size={12} /> {erroresForm.categoria_id}</p>}
-              </div>
-
-              {/* Sabor + Tipo (dinámicos por categoría) */}
-              {form.categoria_id > 0 && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {/* Sabor */}
-                  <div>
-                    <label className="block text-sm font-semibold text-gray-700 mb-1.5">Sabor <span className="text-red-500">*</span></label>
-                    {cargandoOpciones ? (
-                      <div className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-400">Cargando...</div>
-                    ) : (
-                      <>
-                        <select value={form.sabor} onChange={(e) => { setForm(p => ({ ...p, sabor: e.target.value })); if (erroresForm.sabor) setErroresForm(p => ({ ...p, sabor: undefined })); }}
-                          className={`w-full px-4 py-2.5 border rounded-xl text-sm focus:outline-none cursor-pointer ${erroresForm.sabor ? 'border-red-300' : 'border-gray-200 focus:border-pier-verde'}`}>
-                          <option value="">Seleccionar sabor</option>
-                          {saboresCategoria.map(s => <option key={s.id} value={s.nombre}>{s.nombre}</option>)}
-                        </select>
-                        <div className="flex items-center gap-1 mt-1.5">
-                          <button type="button" onClick={() => { setModalAgregarOpcion({ tipo: 'sabor' }); setNombreNuevaOpcion(''); }}
-                            className="text-[11px] text-pier-verde hover:text-pier-verde-oscuro font-medium flex items-center gap-1">
-                            <Plus size={12} /> Agregar sabor
-                          </button>
-                          {form.sabor && saboresCategoria.find(s => s.nombre === form.sabor) && (
-                            <>
-                              <span className="text-gray-300 mx-1">|</span>
-                              <button type="button" onClick={() => { const op = saboresCategoria.find(s => s.nombre === form.sabor); if (op) { setModalAgregarOpcion({ tipo: 'sabor', editando: op }); setNombreNuevaOpcion(op.nombre); } }}
-                                className="text-[11px] text-blue-500 hover:text-blue-700 font-medium flex items-center gap-1">
-                                <Edit3 size={10} /> Editar
-                              </button>
-                              <button type="button" onClick={() => { const op = saboresCategoria.find(s => s.nombre === form.sabor); if (op && confirm(`¿Eliminar sabor "${op.nombre}"?`)) eliminarOpcion(op.id, 'sabor'); }}
-                                className="text-[11px] text-red-400 hover:text-red-600 font-medium flex items-center gap-1">
-                                <Trash2 size={10} /> Eliminar
-                              </button>
-                            </>
-                          )}
-                        </div>
-                      </>
-                    )}
-                    {erroresForm.sabor && <p className="text-xs text-red-500 mt-1 flex items-center gap-1"><AlertTriangle size={12} /> {erroresForm.sabor}</p>}
-                  </div>
-                  {/* Tipo */}
-                  <div>
-                    <label className="block text-sm font-semibold text-gray-700 mb-1.5">Tipo de producto <span className="text-red-500">*</span></label>
-                    {cargandoOpciones ? (
-                      <div className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-400">Cargando...</div>
-                    ) : (
-                      <>
-                        <select value={form.tipo} onChange={(e) => { setForm(p => ({ ...p, tipo: e.target.value })); if (erroresForm.tipo) setErroresForm(p => ({ ...p, tipo: undefined })); }}
-                          className={`w-full px-4 py-2.5 border rounded-xl text-sm focus:outline-none cursor-pointer ${erroresForm.tipo ? 'border-red-300' : 'border-gray-200 focus:border-pier-verde'}`}>
-                          <option value="">Seleccionar tipo</option>
-                          {tiposCategoria.map(t => <option key={t.id} value={t.nombre}>{t.nombre}</option>)}
-                        </select>
-                        <div className="flex items-center gap-1 mt-1.5">
-                          <button type="button" onClick={() => { setModalAgregarOpcion({ tipo: 'tipo' }); setNombreNuevaOpcion(''); }}
-                            className="text-[11px] text-pier-verde hover:text-pier-verde-oscuro font-medium flex items-center gap-1">
-                            <Plus size={12} /> Agregar tipo
-                          </button>
-                          {form.tipo && tiposCategoria.find(t => t.nombre === form.tipo) && (
-                            <>
-                              <span className="text-gray-300 mx-1">|</span>
-                              <button type="button" onClick={() => { const op = tiposCategoria.find(t => t.nombre === form.tipo); if (op) { setModalAgregarOpcion({ tipo: 'tipo', editando: op }); setNombreNuevaOpcion(op.nombre); } }}
-                                className="text-[11px] text-blue-500 hover:text-blue-700 font-medium flex items-center gap-1">
-                                <Edit3 size={10} /> Editar
-                              </button>
-                              <button type="button" onClick={() => { const op = tiposCategoria.find(t => t.nombre === form.tipo); if (op && confirm(`¿Eliminar tipo "${op.nombre}"?`)) eliminarOpcion(op.id, 'tipo'); }}
-                                className="text-[11px] text-red-400 hover:text-red-600 font-medium flex items-center gap-1">
-                                <Trash2 size={10} /> Eliminar
-                              </button>
-                            </>
-                          )}
-                        </div>
-                      </>
-                    )}
-                    {erroresForm.tipo && <p className="text-xs text-red-500 mt-1 flex items-center gap-1"><AlertTriangle size={12} /> {erroresForm.tipo}</p>}
-                  </div>
-                </div>
-              )}
-
-              {/* Precios */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-1.5">Precio (Chico/Único) <span className="text-red-500">*</span></label>
-                  <div className="relative">
-                    <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
-                    <input type="number" value={form.precio_chico || ''} onChange={(e) => { setForm(p => ({ ...p, precio_chico: parseFloat(e.target.value) || 0 })); if (erroresForm.precio_chico) setErroresForm(p => ({ ...p, precio_chico: undefined })); }}
-                      placeholder="0.00" min={0} step={5} className={`w-full pl-9 pr-4 py-2.5 border rounded-xl text-sm focus:outline-none ${erroresForm.precio_chico ? 'border-red-300' : 'border-gray-200 focus:border-pier-verde'}`} />
-                  </div>
-                  {erroresForm.precio_chico && <p className="text-xs text-red-500 mt-1 flex items-center gap-1"><AlertTriangle size={12} /> {erroresForm.precio_chico}</p>}
-                </div>
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-1.5">Precio Grande <span className="text-xs text-gray-400 font-normal">(opcional)</span></label>
-                  <div className="relative">
-                    <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
-                    <input type="number" value={form.precio_grande ?? ''} onChange={(e) => { setForm(p => ({ ...p, precio_grande: e.target.value === '' ? null : parseFloat(e.target.value) || 0 })); if (erroresForm.precio_grande) setErroresForm(p => ({ ...p, precio_grande: undefined })); }}
-                      placeholder="Dejar vacío si no aplica" min={0} step={5} className={`w-full pl-9 pr-4 py-2.5 border rounded-xl text-sm focus:outline-none ${erroresForm.precio_grande ? 'border-red-300' : 'border-gray-200 focus:border-pier-verde'}`} />
-                  </div>
-                  {erroresForm.precio_grande && <p className="text-xs text-red-500 mt-1 flex items-center gap-1"><AlertTriangle size={12} /> {erroresForm.precio_grande}</p>}
-                </div>
-              </div>
-
-              {/* Stock + Tamaño auto */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-1.5">Stock disponible (online)</label>
-                  <input type="number" value={form.stock_online} onChange={(e) => setForm(p => ({ ...p, stock_online: parseInt(e.target.value) || 0 }))}
-                    placeholder="0 = sin límite" min={0} className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-pier-verde focus:ring-1 focus:ring-pier-verde" />
-                  <p className="text-[11px] text-gray-400 mt-1">0 = sin límite de stock</p>
-                </div>
-                <div className="flex items-end">
-                  <div className="w-full p-3 bg-gray-50 rounded-xl border border-gray-100">
-                    <p className="text-xs text-gray-500">
-                      <span className="font-semibold text-gray-700">Tamaño:</span>{' '}
-                      {form.precio_grande ? 'Chico y Grande' : 'Único'}
-                      <span className="text-gray-400"> — automático según precios</span>
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Imagen */}
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1.5">Imagen del producto</label>
-                <div className="flex items-center gap-4">
-                  <div className="w-20 h-20 rounded-xl overflow-hidden bg-gray-100 flex-shrink-0 border-2 border-dashed border-gray-200">
-                    {form.imagen_url ? (
-                      <img src={form.imagen_url || undefined} alt="Preview" className="w-full h-full object-cover" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }} />
-                    ) : (
-                      <div className="w-full h-full flex items-center justify-center text-gray-400"><ImageIcon size={24} /></div>
-                    )}
-                  </div>
-                  <div className="flex-1">
-                    <label className="flex items-center gap-2 px-4 py-2.5 border border-gray-200 rounded-xl text-sm cursor-pointer hover:bg-gray-50 transition-colors">
-                      <ImageIcon size={16} className="text-gray-400" />
-                      <span className="text-gray-500">{subiendoImagen ? 'Subiendo...' : form.imagen_url ? 'Cambiar imagen' : 'Seleccionar imagen'}</span>
-                      <input type="file" accept="image/*" className="hidden" disabled={subiendoImagen}
-                        onChange={async (e) => {
-                          const file = e.target.files?.[0];
-                          if (!file) return;
-                          const url = await subirImagen(file);
-                          if (url) setForm(p => ({ ...p, imagen_url: url }));
-                          else mostrarToast('Error al subir imagen', 'error');
-                        }} />
-                    </label>
-                    {form.imagen_url && <p className="text-[11px] text-green-600 mt-1 flex items-center gap-1"><Check size={10} /> Imagen cargada en Cloudinary</p>}
-                  </div>
-                </div>
-              </div>
-
-              {/* Galería de imágenes */}
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1.5">
-                  Galería de imágenes <span className="text-gray-400 font-normal">({form.imagenes.length}/7 — opcional)</span>
-                </label>
-                <div className="grid grid-cols-4 gap-2">
-                  {form.imagenes.map((img, idx) => (
-                    <div key={idx} className="relative w-full aspect-square rounded-xl overflow-hidden bg-gray-100 border-2 border-gray-200 group">
-                      <img src={img.url} alt={`Galería ${idx + 1}`} className="w-full h-full object-cover" />
-                      <button type="button" onClick={() => eliminarImagenGaleria(idx)}
-                        className="absolute top-1 right-1 w-6 h-6 bg-red-500 text-white rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity shadow-lg">
-                        <X size={12} />
+                <label htmlFor="producto-sabor" className={ETIQUETA}>Sabor</label>
+                {cargandoOpciones ? (
+                  <p className="flex h-9 items-center text-sm text-stone-500">Cargando…</p>
+                ) : (
+                  <>
+                    <select id="producto-sabor" value={form.sabor} onChange={(e) => { setForm(p => ({ ...p, sabor: e.target.value })); if (erroresForm.sabor) setErroresForm(p => ({ ...p, sabor: undefined })); }}
+                      aria-invalid={erroresForm.sabor ? true : undefined}
+                      className={`${campo(erroresForm.sabor)} h-9 w-full cursor-pointer`}>
+                      <option value="">Seleccionar sabor</option>
+                      {saboresCategoria.map(s => <option key={s.id} value={s.nombre}>{s.nombre}</option>)}
+                    </select>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <button type="button" onClick={() => { setModalAgregarOpcion({ tipo: 'sabor' }); setNombreNuevaOpcion(''); }} className={ENLACE_TEXTO}>
+                        <Plus size={12} aria-hidden="true" /> Agregar sabor
                       </button>
-                    </div>
-                  ))}
-                  {form.imagenes.length < 7 && (
-                    <label className="w-full aspect-square rounded-xl border-2 border-dashed border-gray-300 flex flex-col items-center justify-center cursor-pointer hover:border-pier-verde hover:bg-pier-verde/5 transition-colors">
-                      {subiendoGaleria ? (
-                        <div className="w-5 h-5 border-2 border-pier-verde border-t-transparent rounded-full animate-spin"></div>
-                      ) : (
+                      {form.sabor && saboresCategoria.find(s => s.nombre === form.sabor) && (
                         <>
-                          <Plus size={20} className="text-gray-400" />
-                          <span className="text-[10px] text-gray-400 mt-1">Agregar</span>
+                          <button type="button" onClick={() => { const op = saboresCategoria.find(s => s.nombre === form.sabor); if (op) { setModalAgregarOpcion({ tipo: 'sabor', editando: op }); setNombreNuevaOpcion(op.nombre); } }}
+                            className={ENLACE_TEXTO}>
+                            Editar
+                          </button>
+                          <button type="button" onClick={() => { const op = saboresCategoria.find(s => s.nombre === form.sabor); if (op && confirm(`¿Eliminar sabor "${op.nombre}"?`)) eliminarOpcion(op.id, 'sabor'); }}
+                            className="text-xs font-medium text-red-700 hover:underline">
+                            Eliminar
+                          </button>
                         </>
                       )}
-                      <input type="file" accept="image/*" className="hidden" disabled={subiendoGaleria}
-                        onChange={async (e) => {
-                          const file = e.target.files?.[0];
-                          if (!file) return;
-                          const img = await subirImagenGaleria(file);
-                          if (img) setForm(p => ({ ...p, imagenes: [...p.imagenes, img] }));
-                          else mostrarToast('Error al subir imagen', 'error');
-                          e.target.value = '';
-                        }} />
-                    </label>
-                  )}
-                </div>
-              </div>
-
-              {/* Popular + Estado */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-1.5">Producto popular</label>
-                  <button type="button" onClick={() => setForm(p => ({ ...p, popular: !p.popular }))}
-                    className={`w-full px-4 py-2.5 rounded-xl text-sm font-medium border flex items-center justify-center gap-2 ${
-                      form.popular ? 'bg-pier-dorado/10 border-pier-dorado/30 text-pier-dorado' : 'bg-gray-50 border-gray-200 text-gray-500 hover:bg-gray-100'
-                    }`}>
-                    <Star size={16} className={form.popular ? 'fill-pier-dorado' : ''} />
-                    {form.popular ? 'Marcado como popular' : 'No es popular'}
-                  </button>
-                </div>
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-1.5">Estado</label>
-                  <button type="button" onClick={() => setForm(p => ({ ...p, activo: !p.activo }))}
-                    className={`w-full px-4 py-2.5 rounded-xl text-sm font-medium border flex items-center justify-center gap-2 ${
-                      form.activo ? 'bg-green-50 border-green-200 text-green-700' : 'bg-gray-50 border-gray-200 text-gray-500 hover:bg-gray-100'
-                    }`}>
-                    {form.activo ? <Eye size={16} /> : <EyeOff size={16} />}
-                    {form.activo ? 'Activo (visible)' : 'Inactivo (oculto)'}
-                  </button>
-                </div>
-              </div>
-
-              {/* MARCAR COMO NUEVO (solo al crear) */}
-              {!modoEdicion && (
-                <div className="p-4 rounded-xl border border-purple-100 bg-purple-50/50">
-                  <div className="flex items-center justify-between mb-2">
-                    <div className="flex items-center gap-2">
-                      <Sparkles size={18} className="text-purple-500" />
-                      <p className="text-sm font-semibold text-gray-700">Marcar como producto nuevo</p>
                     </div>
-                    <button type="button" onClick={() => setForm(p => ({ ...p, marcar_nuevo: !p.marcar_nuevo }))}
-                      className={`relative w-11 h-6 rounded-full transition-colors ${form.marcar_nuevo ? 'bg-purple-500' : 'bg-gray-300'}`}>
-                      <span className={`absolute top-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${form.marcar_nuevo ? 'left-[22px]' : 'left-0.5'}`} />
-                    </button>
-                  </div>
-                  {form.marcar_nuevo && (
-                    <div className="flex items-start gap-2 mt-2">
-                      <Info size={14} className="text-purple-500 mt-0.5 flex-shrink-0" />
-                      <p className="text-xs text-purple-700">
-                        El badge <span className="font-bold">"Nuevo"</span> aparecerá junto al producto por <span className="font-bold">14 días</span> y se retirará automáticamente.
-                        Puedes quitarlo antes desde la tabla de productos o desde Promociones.
-                      </p>
+                  </>
+                )}
+                <ErrorCampo mensaje={erroresForm.sabor} />
+              </div>
+              {/* Tipo */}
+              <div>
+                <label htmlFor="producto-tipo" className={ETIQUETA}>Tipo de producto</label>
+                {cargandoOpciones ? (
+                  <p className="flex h-9 items-center text-sm text-stone-500">Cargando…</p>
+                ) : (
+                  <>
+                    <select id="producto-tipo" value={form.tipo} onChange={(e) => { setForm(p => ({ ...p, tipo: e.target.value })); if (erroresForm.tipo) setErroresForm(p => ({ ...p, tipo: undefined })); }}
+                      aria-invalid={erroresForm.tipo ? true : undefined}
+                      className={`${campo(erroresForm.tipo)} h-9 w-full cursor-pointer`}>
+                      <option value="">Seleccionar tipo</option>
+                      {tiposCategoria.map(t => <option key={t.id} value={t.nombre}>{t.nombre}</option>)}
+                    </select>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <button type="button" onClick={() => { setModalAgregarOpcion({ tipo: 'tipo' }); setNombreNuevaOpcion(''); }} className={ENLACE_TEXTO}>
+                        <Plus size={12} aria-hidden="true" /> Agregar tipo
+                      </button>
+                      {form.tipo && tiposCategoria.find(t => t.nombre === form.tipo) && (
+                        <>
+                          <button type="button" onClick={() => { const op = tiposCategoria.find(t => t.nombre === form.tipo); if (op) { setModalAgregarOpcion({ tipo: 'tipo', editando: op }); setNombreNuevaOpcion(op.nombre); } }}
+                            className={ENLACE_TEXTO}>
+                            Editar
+                          </button>
+                          <button type="button" onClick={() => { const op = tiposCategoria.find(t => t.nombre === form.tipo); if (op && confirm(`¿Eliminar tipo "${op.nombre}"?`)) eliminarOpcion(op.id, 'tipo'); }}
+                            className="text-xs font-medium text-red-700 hover:underline">
+                            Eliminar
+                          </button>
+                        </>
+                      )}
                     </div>
-                  )}
-                </div>
-              )}
-
-              {/* Link a promociones (solo en edición) */}
-              {modoEdicion && (
-                <Link to="/empleado/promociones"
-                  className="flex items-center justify-center gap-2 p-3 border-2 border-dashed border-gray-200 rounded-xl text-gray-500 hover:border-pier-verde hover:text-pier-verde transition-colors text-sm font-medium">
-                  <Megaphone size={16} /> Agregar oferta relámpago, temporada o destacado desde Promociones
-                </Link>
-              )}
+                  </>
+                )}
+                <ErrorCampo mensaje={erroresForm.tipo} />
+              </div>
             </div>
+          )}
 
-            {/* Footer */}
-            <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-gray-100 bg-gray-50/50">
-              <button onClick={() => setModalAbierto(false)} className="px-5 py-2.5 text-sm font-medium text-gray-700 bg-white border border-gray-200 rounded-xl hover:bg-gray-50">Cancelar</button>
-              <button onClick={guardarProducto} className="flex items-center gap-2 px-5 py-2.5 text-sm font-medium text-white bg-pier-verde rounded-xl hover:bg-pier-verde-oscuro shadow-lg shadow-pier-verde/20">
-                <Check size={16} /> {modoEdicion ? 'Guardar Cambios' : 'Crear Producto'}
-              </button>
+          {/* Precios */}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="producto-precio-chico" className={ETIQUETA}>Precio chico o único</label>
+              <div className="relative">
+                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-stone-400" aria-hidden="true">$</span>
+                <input id="producto-precio-chico" type="number" value={form.precio_chico || ''}
+                  onChange={(e) => { setForm(p => ({ ...p, precio_chico: parseFloat(e.target.value) || 0 })); if (erroresForm.precio_chico) setErroresForm(p => ({ ...p, precio_chico: undefined })); }}
+                  placeholder="0.00" min={0} step={5} aria-invalid={erroresForm.precio_chico ? true : undefined}
+                  className={`${campo(erroresForm.precio_chico)} h-9 w-full pl-7 tabular-nums`} />
+              </div>
+              <ErrorCampo mensaje={erroresForm.precio_chico} />
+            </div>
+            <div>
+              <label htmlFor="producto-precio-grande" className={ETIQUETA}>Precio grande <span className={OPCIONAL}>(opcional)</span></label>
+              <div className="relative">
+                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-stone-400" aria-hidden="true">$</span>
+                <input id="producto-precio-grande" type="number" value={form.precio_grande ?? ''}
+                  onChange={(e) => { setForm(p => ({ ...p, precio_grande: e.target.value === '' ? null : parseFloat(e.target.value) || 0 })); if (erroresForm.precio_grande) setErroresForm(p => ({ ...p, precio_grande: undefined })); }}
+                  placeholder="Vacío si no aplica" min={0} step={5} aria-invalid={erroresForm.precio_grande ? true : undefined}
+                  className={`${campo(erroresForm.precio_grande)} h-9 w-full pl-7 tabular-nums`} />
+              </div>
+              <ErrorCampo mensaje={erroresForm.precio_grande} />
             </div>
           </div>
-        </div>
-      )}
 
-      {/* MODAL ELIMINAR */}
-      {modalEliminar && productoEliminar && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm anim-velo" onClick={() => { setModalEliminar(false); setProductoEliminar(null); }} />
-          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 text-center anim-pop">
-            <div className="w-14 h-14 bg-red-50 rounded-full flex items-center justify-center mx-auto mb-4"><Trash2 size={24} className="text-red-500" /></div>
-            <h3 className="text-lg font-bold text-gray-800 mb-2">Eliminar producto</h3>
-            <p className="text-sm text-gray-500 mb-1">¿Eliminar <span className="font-bold">"{productoEliminar.nombre}"</span>?</p>
-            <p className="text-xs text-gray-400 mt-3">Esta acción no se puede deshacer.</p>
-            <div className="flex gap-3 mt-6">
-              <button onClick={() => { setModalEliminar(false); setProductoEliminar(null); }} className="flex-1 px-4 py-2.5 text-sm font-medium text-gray-700 bg-gray-100 rounded-xl hover:bg-gray-200">Cancelar</button>
-              <button onClick={eliminarProducto} className="flex-1 px-4 py-2.5 text-sm font-medium bg-red-500 text-white rounded-xl hover:bg-red-600">Eliminar</button>
+          {/* Existencia + tamaño automático */}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="producto-stock" className={ETIQUETA}>Existencia para venta en línea</label>
+              <input id="producto-stock" type="number" value={form.stock_online} onChange={(e) => setForm(p => ({ ...p, stock_online: parseInt(e.target.value) || 0 }))}
+                min={0} aria-describedby="producto-stock-ayuda" className={`${campo()} h-9 w-full tabular-nums`} />
+              <p id="producto-stock-ayuda" className="mt-1 text-xs text-stone-500">Con 0 el producto aparece agotado y no se puede pedir en línea.</p>
+            </div>
+            <div>
+              <p className={ETIQUETA}>Tamaño</p>
+              <p className="flex h-9 items-center text-sm text-stone-700">
+                {form.precio_grande ? 'Chico y grande' : 'Único'}
+                <span className="ml-1 text-stone-500">(según los precios)</span>
+              </p>
             </div>
           </div>
-        </div>
-      )}
 
-      {/* MODAL AGREGAR/EDITAR OPCIÓN */}
-      {modalAgregarOpcion && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm anim-velo" onClick={() => { setModalAgregarOpcion(null); setNombreNuevaOpcion(''); }} />
-          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 anim-pop">
-            <h3 className="text-lg font-bold text-gray-800 mb-4">
-              {modalAgregarOpcion.editando ? 'Editar' : 'Agregar'} {modalAgregarOpcion.tipo === 'tipo' ? 'tipo de producto' : 'sabor'}
-            </h3>
-            <p className="text-xs text-gray-500 mb-3">
-              Categoría: <span className="font-semibold">{(categoriasAPI.length > 0 ? categoriasAPI : CATEGORIAS).find(c => c.id === form.categoria_id)?.nombre}</span>
+          {/* Imagen */}
+          <div>
+            <p className={ETIQUETA}>Imagen del producto</p>
+            <div className="flex items-center gap-4">
+              <div className="flex h-20 w-20 flex-shrink-0 items-center justify-center overflow-hidden rounded-lg border border-stone-200 bg-stone-50">
+                {form.imagen_url ? (
+                  <img src={form.imagen_url || undefined} alt="Vista previa de la imagen" className="h-full w-full object-cover" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }} />
+                ) : (
+                  <ImageIcon size={24} className="text-stone-400" aria-hidden="true" />
+                )}
+              </div>
+              <div className="min-w-0 flex-1">
+                <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-stone-300 bg-white px-4 text-sm font-medium text-stone-700 transition-colors hover:bg-stone-50 focus-within:ring-2 focus-within:ring-acento">
+                  <ImageIcon size={16} aria-hidden="true" />
+                  {subiendoImagen ? 'Subiendo…' : form.imagen_url ? 'Cambiar imagen' : 'Seleccionar imagen'}
+                  <input type="file" accept="image/*" className="sr-only" disabled={subiendoImagen}
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      const url = await subirImagen(file);
+                      if (url) setForm(p => ({ ...p, imagen_url: url }));
+                      else mostrarToast('Error al subir imagen', 'error');
+                    }} />
+                </label>
+                {form.imagen_url && <p className="mt-1.5 text-xs text-oliva-700">Imagen cargada</p>}
+              </div>
+            </div>
+          </div>
+
+          {/* Galería de imágenes */}
+          <div>
+            <p className={ETIQUETA}>
+              Galería de imágenes <span className={OPCIONAL}>({form.imagenes.length} de 7, opcional)</span>
             </p>
-            <input type="text" value={nombreNuevaOpcion} onChange={(e) => setNombreNuevaOpcion(e.target.value)}
-              placeholder={`Nombre del ${modalAgregarOpcion.tipo === 'tipo' ? 'tipo' : 'sabor'}...`}
-              autoFocus
-              onKeyDown={(e) => { if (e.key === 'Enter') agregarOpcion(); }}
-              className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-pier-verde focus:ring-1 focus:ring-pier-verde mb-4" />
-            <div className="flex gap-3">
-              <button onClick={() => { setModalAgregarOpcion(null); setNombreNuevaOpcion(''); }}
-                className="flex-1 px-4 py-2.5 text-sm font-medium text-gray-700 bg-gray-100 rounded-xl hover:bg-gray-200">Cancelar</button>
-              <button onClick={agregarOpcion} disabled={!nombreNuevaOpcion.trim()}
-                className="flex-1 px-4 py-2.5 text-sm font-medium text-white bg-pier-verde rounded-xl hover:bg-pier-verde-oscuro disabled:opacity-40 disabled:cursor-not-allowed">
-                {modalAgregarOpcion.editando ? 'Guardar' : 'Agregar'}
-              </button>
+            <div className="grid grid-cols-4 gap-2">
+              {form.imagenes.map((img, idx) => (
+                <div key={idx} className="relative aspect-square w-full overflow-hidden rounded-lg border border-stone-200 bg-stone-100">
+                  <img src={img.url} alt={`Imagen ${idx + 1} de la galería`} className="h-full w-full object-cover" />
+                  <button type="button" onClick={() => eliminarImagenGaleria(idx)} aria-label={`Quitar la imagen ${idx + 1}`}
+                    className="absolute right-1 top-1 inline-flex h-7 w-7 items-center justify-center rounded-md border border-stone-200 bg-white/90 text-stone-700 hover:bg-white hover:text-red-700">
+                    <X size={14} aria-hidden="true" />
+                  </button>
+                </div>
+              ))}
+              {form.imagenes.length < 7 && (
+                <label className="flex aspect-square w-full cursor-pointer flex-col items-center justify-center rounded-lg border border-dashed border-stone-300 text-stone-500 transition-colors hover:border-stone-400 hover:bg-stone-50 focus-within:ring-2 focus-within:ring-acento">
+                  {subiendoGaleria ? (
+                    <LoaderCircle size={20} className="animate-spin" aria-label="Subiendo imagen" />
+                  ) : (
+                    <>
+                      <Plus size={20} aria-hidden="true" />
+                      <span className="mt-1 text-xs">Agregar</span>
+                    </>
+                  )}
+                  <input type="file" accept="image/*" className="sr-only" disabled={subiendoGaleria}
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      const img = await subirImagenGaleria(file);
+                      if (img) setForm(p => ({ ...p, imagenes: [...p.imagenes, img] }));
+                      else mostrarToast('Error al subir imagen', 'error');
+                      e.target.value = '';
+                    }} />
+                </label>
+              )}
             </div>
           </div>
-        </div>
-      )}
 
-      {/* Toast */}
-      {toast && (
-        <div className="fixed bottom-6 right-6 z-50 animate-fade-in-up">
-          <div className={`flex items-center gap-3 px-5 py-3 rounded-xl shadow-lg border ${toast.tipo === 'exito' ? 'bg-green-50 border-green-200 text-green-800' : 'bg-red-50 border-red-200 text-red-800'}`}>
-            {toast.tipo === 'exito' ? <Check size={18} className="text-green-600" /> : <AlertTriangle size={18} className="text-red-600" />}
-            <p className="text-sm font-medium">{toast.mensaje}</p>
-            <button onClick={() => setToast(null)} className="ml-2 text-gray-400 hover:text-gray-600"><X size={14} /></button>
-          </div>
+          {/* Popular + estado */}
+          <fieldset className="space-y-2">
+            <legend className={ETIQUETA}>Opciones</legend>
+            <label className="flex cursor-pointer items-center gap-2 text-sm text-stone-700">
+              <input type="checkbox" checked={form.popular} onChange={() => setForm(p => ({ ...p, popular: !p.popular }))}
+                className="h-4 w-4 rounded border-stone-300 accent-acento" />
+              Producto popular
+            </label>
+            <label className="flex cursor-pointer items-center gap-2 text-sm text-stone-700">
+              <input type="checkbox" checked={form.activo} onChange={() => setForm(p => ({ ...p, activo: !p.activo }))}
+                className="h-4 w-4 rounded border-stone-300 accent-acento" />
+              Visible en la tienda
+            </label>
+            {/* Marcar como nuevo (solo al crear) */}
+            {!modoEdicion && (
+              <div>
+                <label className="flex cursor-pointer items-center gap-2 text-sm text-stone-700">
+                  <input type="checkbox" checked={form.marcar_nuevo} onChange={() => setForm(p => ({ ...p, marcar_nuevo: !p.marcar_nuevo }))}
+                    className="h-4 w-4 rounded border-stone-300 accent-acento" />
+                  Marcar como producto nuevo
+                </label>
+                {form.marcar_nuevo && (
+                  <p className="ml-6 mt-1 text-xs text-stone-500">Muestra la etiqueta «Nuevo» junto al producto durante 14 días y se retira sola.</p>
+                )}
+              </div>
+            )}
+          </fieldset>
+
+          {/* Enlace a promociones (solo en edición) */}
+          {modoEdicion && (
+            <p className="border-t border-stone-200 pt-4 text-sm text-stone-500">
+              Las ofertas relámpago, de temporada y los destacados se crean en{' '}
+              <Link to={rutaPromociones} className="font-medium text-acento hover:underline">Promociones</Link>.
+            </p>
+          )}
         </div>
+      </Dialogo>
+
+      {/* DIÁLOGO ELIMINAR */}
+      <Dialogo
+        abierto={modalEliminar && productoEliminar !== null}
+        alCerrar={cerrarEliminar}
+        titulo="Eliminar producto"
+        tamano="sm"
+        pie={
+          <>
+            <Boton variante="secundario" onClick={cerrarEliminar}>Cancelar</Boton>
+            <Boton variante="peligro" onClick={eliminarProducto}>Eliminar</Boton>
+          </>
+        }
+      >
+        {productoEliminar && (
+          <p>
+            ¿Eliminar <span className="font-medium text-stone-900">"{productoEliminar.nombre}"</span>? Esta acción no se puede deshacer.
+          </p>
+        )}
+      </Dialogo>
+
+      {/* DIÁLOGO AGREGAR / EDITAR OPCIÓN */}
+      <Dialogo
+        abierto={modalAgregarOpcion !== null}
+        alCerrar={() => { setModalAgregarOpcion(null); setNombreNuevaOpcion(''); }}
+        titulo={modalAgregarOpcion
+          ? `${modalAgregarOpcion.editando ? 'Editar' : 'Agregar'} ${modalAgregarOpcion.tipo === 'tipo' ? 'tipo de producto' : 'sabor'}`
+          : ''}
+        descripcion={`Categoría: ${listaCategorias.find(c => c.id === form.categoria_id)?.nombre ?? ''}`}
+        tamano="sm"
+        pie={
+          <>
+            <Boton variante="secundario" onClick={() => { setModalAgregarOpcion(null); setNombreNuevaOpcion(''); }}>Cancelar</Boton>
+            <Boton onClick={agregarOpcion} disabled={!nombreNuevaOpcion.trim()}>
+              {modalAgregarOpcion?.editando ? 'Guardar' : 'Agregar'}
+            </Boton>
+          </>
+        }
+      >
+        <label htmlFor="producto-opcion" className={ETIQUETA}>Nombre</label>
+        <input id="producto-opcion" type="text" value={nombreNuevaOpcion} onChange={(e) => setNombreNuevaOpcion(e.target.value)}
+          placeholder={`Nombre del ${modalAgregarOpcion?.tipo === 'tipo' ? 'tipo' : 'sabor'}`}
+          onKeyDown={(e) => { if (e.key === 'Enter') agregarOpcion(); }}
+          className={`${campo()} h-9 w-full`} />
+      </Dialogo>
+
+      {toast && (
+        <Aviso flotante tono={toast.tipo === 'exito' ? 'exito' : 'error'} alCerrar={() => setToast(null)}>
+          {toast.mensaje}
+        </Aviso>
       )}
     </div>
   );

@@ -110,7 +110,7 @@ const conFirmaRegistrada = (datos: RespuestaDetalle, conf: Confirmacion): Respue
 const EnlaceVolver = ({ destino }: { destino: string }) => (
   <Link
     to={destino}
-    className="-ml-2 inline-flex min-h-[44px] items-center gap-2 rounded-xl px-2 text-sm font-semibold text-gray-600 transition-colors hover:bg-white hover:text-gray-800 presionable"
+    className="-ml-2 inline-flex min-h-[44px] items-center gap-2 rounded-xl px-2 text-sm font-semibold text-stone-600 transition-colors hover:bg-white hover:text-stone-800 presionable"
   >
     <ArrowLeft size={18} aria-hidden="true" /> Agenda de comandas
   </Link>
@@ -509,9 +509,9 @@ const VistaDetalle = () => {
             <SeccionDetalle titulo="Mesa de postres" icono={Palette}>
               <dl className="grid gap-3 sm:grid-cols-3">
                 {coloresMesa.map(([etiqueta, valor]) => (
-                  <div key={etiqueta} className="min-w-0 rounded-xl bg-gray-50 px-3 py-2.5 ring-1 ring-inset ring-gray-100">
-                    <dt className="text-xs text-gray-500">{etiqueta}</dt>
-                    <dd className={valor ? 'font-semibold text-gray-800 [overflow-wrap:anywhere]' : 'text-gray-400'}>
+                  <div key={etiqueta} className="min-w-0 rounded-xl bg-stone-50 px-3 py-2.5 ring-1 ring-inset ring-stone-100">
+                    <dt className="text-xs text-stone-500">{etiqueta}</dt>
+                    <dd className={valor ? 'font-semibold text-stone-800 [overflow-wrap:anywhere]' : 'text-stone-400'}>
                       {valor ?? 'Sin especificar'}
                     </dd>
                   </div>
@@ -522,7 +522,7 @@ const VistaDetalle = () => {
 
           {comanda.notas && (
             <SeccionDetalle titulo="Notas" icono={StickyNote}>
-              <p className="whitespace-pre-wrap text-gray-800 [overflow-wrap:anywhere]">{comanda.notas}</p>
+              <p className="whitespace-pre-wrap text-stone-800 [overflow-wrap:anywhere]">{comanda.notas}</p>
             </SeccionDetalle>
           )}
 
@@ -535,12 +535,12 @@ const VistaDetalle = () => {
 
         <div className="min-w-0 space-y-6">
           <SeccionDetalle titulo="Cliente" icono={UserRound}>
-            <p className="text-lg font-semibold text-gray-800 [overflow-wrap:anywhere]">{comanda.cliente_nombre}</p>
+            <p className="text-lg font-semibold text-stone-800 [overflow-wrap:anywhere]">{comanda.cliente_nombre}</p>
             <a
               href={enlaceTelefono(comanda.cliente_telefono)}
-              className="mt-3 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-gray-50 px-4 py-2 font-semibold text-gray-800 ring-1 ring-inset ring-gray-200 transition-colors hover:bg-gray-100 presionable"
+              className="mt-3 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-stone-50 px-4 py-2 font-semibold text-stone-800 ring-1 ring-inset ring-stone-200 transition-colors hover:bg-stone-100 presionable"
             >
-              <Phone size={17} className="text-gray-500" aria-hidden="true" />
+              <Phone size={17} className="text-stone-500" aria-hidden="true" />
               <span className="tabular-nums">{telefonoLegible(comanda.cliente_telefono)}</span>
               <span className="sr-only">(llamar)</span>
             </a>

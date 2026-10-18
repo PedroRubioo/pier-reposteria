@@ -1,5 +1,5 @@
 import type { AreaProduccion, EstadoComanda, FirmasComanda, Semaforo } from '../tipos';
-import { AREAS, ESTILO_AREA, ESTILO_SEMAFORO, ETIQUETA_AREA, ETIQUETA_SEMAFORO, estadoFirma } from '../utilidades';
+import { AREAS, ESTILO_SEMAFORO, ETIQUETA_AREA, ETIQUETA_SEMAFORO, estadoFirma } from '../utilidades';
 import { ESTILO_ESTADO, ESTILO_FIRMA, ETIQUETA_ESTADO, ICONO_FIRMA, TEXTO_FIRMA } from './presentacion';
 
 const TAMANO_CHICO = 'px-2.5 py-0.5 text-xs';
@@ -34,9 +34,10 @@ export function ChipEstado({ estado, grande = false }: { estado: EstadoComanda; 
   );
 }
 
+/** Nombre del área en neutro: el color queda para el estado de su firma (contrato §1) */
 export function ChipArea({ area }: { area: AreaProduccion }) {
   return (
-    <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold ${ESTILO_AREA[area].chip}`}>
+    <span className="inline-flex items-center rounded-md bg-white/80 px-2.5 py-0.5 text-xs font-bold text-stone-700 ring-1 ring-inset ring-stone-200">
       {ETIQUETA_AREA[area]}
     </span>
   );
@@ -52,7 +53,7 @@ export function FirmasCompactas({ firmas }: { firmas: FirmasComanda }) {
         return (
           <li
             key={area}
-            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${ESTILO_FIRMA[estado].chip}`}
+            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ${ESTILO_FIRMA[estado].chip}`}
           >
             <Icono size={12} className="shrink-0" aria-hidden="true" />
             {ETIQUETA_AREA[area]}

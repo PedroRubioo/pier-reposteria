@@ -1,40 +1,30 @@
-import { motion } from 'motion/react';
 import type { ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 
 interface EncabezadoPaginaProps {
+  /** El único h1 de la página */
   titulo: string;
-  subtitulo?: string;
-  icono?: LucideIcon;
-  /** Clases del chip del icono, con el acento del módulo
-   *  (p. ej. "bg-pier-verde/10 text-pier-verde-oscuro") */
-  acento?: string;
-  /** Botones o controles alineados a la derecha */
+  /** Línea gris bajo el título (p. ej. la fecha o qué se ve aquí) */
+  subtitulo?: ReactNode;
+  /** Botones o controles alineados a la derecha (p. ej. un Segmentado o un Boton) */
   acciones?: ReactNode;
+  /** @deprecated Ya no se pinta (el panel va sin íconos en el encabezado); se acepta para no romper páginas viejas */
+  icono?: LucideIcon;
+  /** @deprecated Ya no se pinta; se acepta para no romper páginas viejas */
+  acento?: string;
 }
 
-// Encabezado estándar de las páginas de administración: mismo orden y
-// jerarquía en todos los módulos, con entrada animada sutil.
-const EncabezadoPagina = ({ titulo, subtitulo, icono: Icono, acento = 'bg-pier-verde/10 text-pier-verde-oscuro', acciones }: EncabezadoPaginaProps) => (
-  <motion.div
-    initial={{ opacity: 0, y: 10 }}
-    animate={{ opacity: 1, y: 0 }}
-    transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-    className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4"
-  >
-    <div className="flex items-center gap-3">
-      {Icono && (
-        <div className={`w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 ${acento}`}>
-          <Icono size={22} />
-        </div>
-      )}
-      <div>
-        <h2 className="text-2xl font-bold text-gray-800 leading-tight">{titulo}</h2>
-        {subtitulo && <p className="text-sm text-gray-500 mt-0.5">{subtitulo}</p>}
-      </div>
+// Encabezado estándar de las páginas de los paneles (contrato §1): h1 y
+// subtítulo a la izquierda, acciones a la derecha y una línea fina debajo.
+// Sin ícono ni animación de entrada.
+const EncabezadoPagina = ({ titulo, subtitulo, acciones }: EncabezadoPaginaProps) => (
+  <div className="flex flex-col gap-4 border-b border-stone-200 pb-5 sm:flex-row sm:items-end sm:justify-between">
+    <div className="min-w-0">
+      <h1 className="font-heading text-[1.625rem] font-semibold leading-tight text-stone-900">{titulo}</h1>
+      {subtitulo && <p className="mt-1 text-sm text-stone-500">{subtitulo}</p>}
     </div>
-    {acciones && <div className="flex items-center gap-2 flex-wrap">{acciones}</div>}
-  </motion.div>
+    {acciones && <div className="flex flex-wrap items-center gap-2">{acciones}</div>}
+  </div>
 );
 
 export default EncabezadoPagina;

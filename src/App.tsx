@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useSearchParams } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import { lazy, Suspense } from 'react';
 import { MotionConfig } from 'motion/react';
@@ -88,22 +88,26 @@ const ReportesGerenciales = lazy(() => import('./gerencia/paginas/ReportesGerenc
 const SorteosRifas = lazy(() => import('./gerencia/paginas/SorteosRifas'));
 const SimuladorProduccion = lazy(() => import('./gerencia/paginas/SimuladorProduccion'));
 
-// Páginas de Dirección General
+// Páginas de Dirección General (menú agrupado del contrato
+// Diseno_Panel_Direccion.md §2; los grupos viven en direccion/layout/menuDireccion.ts)
 const DashboardDireccion = lazy(() => import('./direccion/paginas/DashboardDireccion'));
-const GestionUsuariosRoles = lazy(() => import('./direccion/paginas/GestionUsuariosRoles'));
-const Configuracion = lazy(() => import('./direccion/paginas/Configuracion'));
+const ReportesVentas = lazy(() => import('./direccion/paginas/ReportesVentas'));
+const ProductosDireccion = lazy(() => import('./direccion/paginas/ProductosDireccion'));
 const ZonasEnvio = lazy(() => import('./direccion/paginas/ZonasEnvio'));
-const Integraciones = lazy(() => import('./direccion/paginas/Integraciones'));
-const ReportesAuditoria = lazy(() => import('./direccion/paginas/ReportesAuditoria'));
+const AtencionClientes = lazy(() => import('./direccion/paginas/AtencionClientes'));
+const MineriaDatos = lazy(() => import('./direccion/paginas/MineriaDatos'));
+const GestionUsuariosRoles = lazy(() => import('./direccion/paginas/GestionUsuariosRoles'));
+const ActividadEquipo = lazy(() => import('./direccion/paginas/ActividadEquipo'));
+const Bitacora = lazy(() => import('./direccion/paginas/Bitacora'));
+const PrediccionDemanda = lazy(() => import('./direccion/paginas/PrediccionDemanda'));
+const DemandaNoAtendida = lazy(() => import('./direccion/paginas/DemandaNoAtendida'));
+// Textos y fotos de las páginas públicas, con vista previa real
+const EditorSitio = lazy(() => import('./direccion/paginas/EditorSitio'));
+const EstadoSistema = lazy(() => import('./direccion/paginas/EstadoSistema'));
 const Backups = lazy(() => import('./direccion/paginas/Backups'));
 const SeguridadBD = lazy(() => import('./direccion/paginas/SeguridadBD'));
 const MonitoreoBD = lazy(() => import('./direccion/paginas/MonitoreoBD'));
-const MineriaDatos = lazy(() => import('./direccion/paginas/MineriaDatos'));
-const ActividadEquipo = lazy(() => import('./direccion/paginas/ActividadEquipo'));
-// Textos y fotos de las páginas públicas, con vista previa real
-const EditorSitio = lazy(() => import('./direccion/paginas/EditorSitio'));
-const PrediccionDemanda = lazy(() => import('./direccion/paginas/PrediccionDemanda'));
-const DemandaNoAtendida = lazy(() => import('./direccion/paginas/DemandaNoAtendida'));
+const MiCuenta = lazy(() => import('./direccion/paginas/MiCuenta'));
 
 // Comandas en persona: las mismas páginas se montan en empleado, gerencia,
 // dirección y producción; cada una arma sus enlaces con la base del área
@@ -161,6 +165,18 @@ function Portada() {
   }
 
   return <Inicio />;
+}
+
+// Reportes de dirección es solo de ventas; el enlace viejo a la bitácora
+// (/direccion/reportes?vista=auditoria) lleva a su página propia
+function ReportesDireccion() {
+  const [params] = useSearchParams();
+
+  if (params.get('vista') === 'auditoria') {
+    return <Navigate to="/direccion/bitacora" replace />;
+  }
+
+  return <ReportesVentas />;
 }
 
 function AppRoutes() {
@@ -318,35 +334,54 @@ function AppRoutes() {
             </ProtectedRoute>
           }
         >
+          {/* Resumen */}
           <Route path="/direccion/dashboard" element={<DashboardDireccion />} />
-          <Route path="/direccion/usuarios" element={<GestionUsuariosRoles />} />
-          <Route path="/direccion/configuracion" element={<Configuracion />} />
-          <Route path="/direccion/zonas-envio" element={<ZonasEnvio />} />
-          <Route path="/direccion/integraciones" element={<Integraciones />} />
-          <Route path="/direccion/reportes" element={<ReportesAuditoria />} />
-          <Route path="/direccion/backups" element={<Backups />} />
-          <Route path="/direccion/seguridad-bd" element={<SeguridadBD />} />
-          <Route path="/direccion/monitoreo" element={<MonitoreoBD />} />
-          <Route path="/direccion/mineria" element={<MineriaDatos />} />
-          <Route path="/direccion/actividad" element={<ActividadEquipo />} />
-          <Route path="/direccion/demanda" element={<PrediccionDemanda />} />
-          <Route path="/direccion/demanda-no-atendida" element={<DemandaNoAtendida />} />
-          <Route path="/direccion/sitio" element={<EditorSitio />} />
-          {/* Publicaciones del inicio del cliente: la misma página del empleado */}
-          <Route path="/direccion/publicaciones" element={<GestionPublicaciones />} />
-          {/* Comandas: captura, supervisión y opciones (las rutas fijas antes que /:id) */}
+          {/* Ventas. Pedidos es la misma página del empleado; comandas:
+              captura, supervisión y opciones (las rutas fijas antes que /:id) */}
+          <Route path="/direccion/pedidos" element={<GestionPedidos />} />
           <Route path="/direccion/comandas" element={<AgendaComandas />} />
           <Route path="/direccion/comandas/nueva" element={<FormularioComanda />} />
           <Route path="/direccion/comandas/opciones" element={<OpcionesComandas />} />
           <Route path="/direccion/comandas/:id" element={<DetalleComanda />} />
           <Route path="/direccion/comandas/:id/editar" element={<FormularioComanda />} />
-          {/* Rutas reubicadas: se conservan como redirecciones */}
+          <Route path="/direccion/reportes" element={<ReportesDireccion />} />
+          {/* Catálogo. Productos lleva la pestaña Categorías; Promociones es
+              la página del empleado (con "Administrar temporadas") */}
+          <Route path="/direccion/productos" element={<ProductosDireccion />} />
+          <Route path="/direccion/promociones" element={<GestionPromociones />} />
+          <Route path="/direccion/zonas-envio" element={<ZonasEnvio />} />
+          {/* Clientes. Atención: Mensajes · Reembolsos · Quejas · Reseñas
+              (?tab=); Publicaciones del inicio: la página del empleado */}
+          <Route path="/direccion/atencion" element={<AtencionClientes />} />
+          <Route path="/direccion/publicaciones" element={<GestionPublicaciones />} />
           <Route path="/direccion/sorteos" element={<SorteosRifas />} />
-          <Route path="/direccion/simulador" element={<Navigate to="/gerencia/prediccion" replace />} />
-          <Route path="/direccion/personalizacion" element={<Navigate to="/direccion/configuracion" replace />} />
-          {/* Contenido y Galería del Local pasaron al Editor del sitio */}
+          <Route path="/direccion/segmentos" element={<MineriaDatos />} />
+          {/* Equipo */}
+          <Route path="/direccion/usuarios" element={<GestionUsuariosRoles />} />
+          <Route path="/direccion/actividad" element={<ActividadEquipo />} />
+          <Route path="/direccion/bitacora" element={<Bitacora />} />
+          {/* Planeación */}
+          <Route path="/direccion/demanda" element={<PrediccionDemanda />} />
+          <Route path="/direccion/demanda-no-atendida" element={<DemandaNoAtendida />} />
+          {/* Sitio web */}
+          <Route path="/direccion/sitio" element={<EditorSitio />} />
+          {/* Sistema (plegado al final del menú) */}
+          <Route path="/direccion/sistema" element={<EstadoSistema />} />
+          <Route path="/direccion/backups" element={<Backups />} />
+          <Route path="/direccion/seguridad-bd" element={<SeguridadBD />} />
+          <Route path="/direccion/monitoreo" element={<MonitoreoBD />} />
+          {/* Menú del avatar */}
+          <Route path="/direccion/cuenta" element={<MiCuenta />} />
+          {/* Rutas reubicadas: se conservan como redirecciones. Configuración
+              (tema de temporada), Personalización, Contenido y Galería del
+              Local pasaron al Editor del sitio */}
+          <Route path="/direccion/configuracion" element={<Navigate to="/direccion/sitio" replace />} />
+          <Route path="/direccion/personalizacion" element={<Navigate to="/direccion/sitio" replace />} />
           <Route path="/direccion/contenido" element={<Navigate to="/direccion/sitio" replace />} />
           <Route path="/direccion/galeria" element={<Navigate to="/direccion/sitio?pagina=conocenos" replace />} />
+          <Route path="/direccion/simulador" element={<Navigate to="/direccion/reportes" replace />} />
+          <Route path="/direccion/mineria" element={<Navigate to="/direccion/segmentos" replace />} />
+          <Route path="/direccion/integraciones" element={<Navigate to="/direccion/sistema" replace />} />
         </Route>
 
         {/* ============================================ */}

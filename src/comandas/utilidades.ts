@@ -122,7 +122,7 @@ export function moneda(valor: string | number): string {
 export const tieneMontos = (c: DetalleComanda): c is DetalleConMontos =>
   c.subtotal !== null && c.descuento !== null && c.total !== null && c.anticipo !== null && c.saldo !== null;
 
-// ── Semáforo (colores fijos: los pier-* cambian por temporada) ──
+// ── Semáforo (colores fijos de estado: no cambian con el tema de temporada) ──
 
 export const ETIQUETA_SEMAFORO: Record<Semaforo, string> = {
   vencida: 'Vencida',
@@ -144,11 +144,11 @@ interface EstiloSemaforo {
 }
 
 export const ESTILO_SEMAFORO: Record<Semaforo, EstiloSemaforo> = {
-  vencida: { chip: 'bg-gray-900 text-white', franja: 'bg-gray-900', punto: 'bg-gray-900', borde: 'border-gray-400' },
+  vencida: { chip: 'bg-stone-900 text-white', franja: 'bg-stone-900', punto: 'bg-stone-900', borde: 'border-stone-400' },
   rojo: { chip: 'bg-red-100 text-red-700', franja: 'bg-red-500', punto: 'bg-red-500', borde: 'border-red-200' },
   naranja: { chip: 'bg-orange-100 text-orange-700', franja: 'bg-orange-500', punto: 'bg-orange-500', borde: 'border-orange-200' },
   amarillo: { chip: 'bg-amber-100 text-amber-800', franja: 'bg-amber-400', punto: 'bg-amber-400', borde: 'border-amber-200' },
-  verde: { chip: 'bg-green-100 text-green-700', franja: 'bg-green-500', punto: 'bg-green-500', borde: 'border-gray-100' },
+  verde: { chip: 'bg-oliva-100 text-oliva-700', franja: 'bg-oliva-500', punto: 'bg-oliva-500', borde: 'border-stone-100' },
 };
 
 // ── Áreas de producción ──

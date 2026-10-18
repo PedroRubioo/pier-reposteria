@@ -29,13 +29,12 @@ const ModalEnterado = ({ folio, version, area, cambios, procesando, error, onCon
     <Modal
       titulo="¿Confirmas de enterado?"
       icono={TriangleAlert}
-      acentoIcono="bg-red-100 text-red-600"
       onCerrar={onCerrar}
       bloqueado={procesando}
       enfoqueInicial={volverRef}
       descripcion={
         <>
-          <p className="text-base text-gray-800">
+          <p className="text-base text-stone-800">
             Confirmo que leí la comanda <span className="font-bold">#{folio}</span> (versión {version}).{' '}
             <span className="font-bold text-red-700">Esta acción no se puede deshacer.</span>
           </p>
@@ -60,7 +59,7 @@ const ModalEnterado = ({ folio, version, area, cambios, procesando, error, onCon
             type="button"
             onClick={onConfirmar}
             disabled={procesando}
-            className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-xl bg-red-600 px-6 text-base font-bold text-white shadow-sm transition-colors hover:bg-red-700 presionable disabled:cursor-not-allowed disabled:opacity-70"
+            className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-xl bg-red-700 px-6 text-base font-bold text-white transition-colors hover:bg-red-800 presionable disabled:cursor-not-allowed disabled:opacity-70"
           >
             {procesando ? (
               <>

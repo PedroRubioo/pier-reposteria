@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { Eye, Newspaper } from 'lucide-react';
+import { Newspaper } from 'lucide-react';
 import TarjetaPublicacion from '../../../cliente/feed/TarjetaPublicacion';
 import type { MedioPublicacion, PublicacionAdmin, PublicacionFeed } from '../../../cliente/feed/tipos';
 import type { MedioCompositor } from './useCompositor';
@@ -56,18 +56,20 @@ const VistaPrevia = ({ texto, medios, editando }: VistaPreviaProps) => {
 
   return (
     <section aria-labelledby={idTitulo} className="min-w-0">
-      <div className="mb-3 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-        <h3 id={idTitulo} className="flex items-center gap-1.5 font-bold text-gray-800">
-          <Eye size={17} className="text-pier-verde" aria-hidden="true" /> Vista previa
-        </h3>
-        <p className="text-xs text-gray-500">Así la verán tus clientes en su inicio</p>
+      <div className="mb-3">
+        <h2 id={idTitulo} className="text-[15px] font-semibold text-stone-900">
+          Vista previa
+        </h2>
+        <p className="text-sm text-stone-500">Así la verán tus clientes en su inicio.</p>
       </div>
-      <div className="rounded-2xl bg-pier-arena p-3 ring-1 ring-black/5 sm:p-4">
+      {/* El marco lleva el fondo del inicio del cliente (pier-*): es la vista
+          del cliente, no del panel */}
+      <div className="rounded-xl border border-stone-200 bg-pier-arena p-3 sm:p-4">
         <div className="mx-auto w-full max-w-[34rem]">
           {vacia ? (
-            <div className="rounded-2xl border-2 border-dashed border-pier-arena-oscuro bg-white/70 px-6 py-12 text-center">
-              <Newspaper size={32} className="mx-auto text-pier-verde/40" aria-hidden="true" />
-              <p className="mt-2 text-sm font-medium text-gray-500">
+            <div className="rounded-xl border border-dashed border-stone-300 bg-white/70 px-6 py-12 text-center">
+              <Newspaper size={24} className="mx-auto text-stone-400" aria-hidden="true" />
+              <p className="mt-2 text-sm text-stone-500">
                 Aquí aparece la publicación en cuanto escribas algo o agregues fotos.
               </p>
             </div>

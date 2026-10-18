@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import type { LucideIcon } from 'lucide-react';
 import { Loader2 } from 'lucide-react';
 import { BOTON_PELIGRO, BOTON_PRIMARIO, BOTON_SECUNDARIO } from './estilos';
 import Modal from './Modal';
@@ -7,7 +6,7 @@ import Modal from './Modal';
 interface ModalConfirmacionProps {
   titulo: string;
   descripcion: ReactNode;
-  icono: LucideIcon;
+  /** peligro: el botón de confirmar va en rojo (eliminar) */
   tono: 'peligro' | 'aviso';
   textoConfirmar: string;
   textoProcesando?: string;
@@ -23,7 +22,6 @@ interface ModalConfirmacionProps {
 const ModalConfirmacion = ({
   titulo,
   descripcion,
-  icono,
   tono,
   textoConfirmar,
   textoProcesando = 'Un momento…',
@@ -34,8 +32,6 @@ const ModalConfirmacion = ({
 }: ModalConfirmacionProps) => (
   <Modal
     titulo={titulo}
-    icono={icono}
-    tono={tono}
     descripcion={descripcion}
     onCerrar={onCerrar}
     bloqueado={procesando}

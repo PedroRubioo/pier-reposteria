@@ -12,8 +12,8 @@ interface SelectorCantidadProps {
 }
 
 const BOTON_PASO =
-  'flex min-h-[2.75rem] w-11 flex-shrink-0 items-center justify-center rounded-xl border border-gray-200 bg-white text-gray-600 ' +
-  'shadow-sm transition-colors hover:bg-gray-50 hover:text-gray-900 disabled:cursor-not-allowed disabled:opacity-40 presionable';
+  'flex min-h-[2.75rem] w-11 flex-shrink-0 items-center justify-center rounded-lg border border-stone-200 bg-white text-stone-600 ' +
+  'transition-colors hover:bg-stone-50 hover:text-stone-900 disabled:cursor-not-allowed disabled:opacity-40 presionable';
 
 // Cantidad con botones − y + grandes (cómodos en tableta) y el número
 // editable en medio.

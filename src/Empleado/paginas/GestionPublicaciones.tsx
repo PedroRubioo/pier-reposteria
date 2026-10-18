@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Newspaper, PencilLine, Trash2 } from 'lucide-react';
 import EncabezadoPagina from '../../components/admin/EncabezadoPagina';
 import { useAutoRefresh } from '../../hooks/useAutoRefresh';
 import { mensajeErrorFeed } from '../../cliente/feed/api';
@@ -212,12 +211,11 @@ const GestionPublicaciones = () => {
     <div className="space-y-6">
       <EncabezadoPagina
         titulo="Publicaciones del inicio"
-        subtitulo="Lo que tus clientes ven al entrar a Pier: novedades, fotos y videos, con sus corazones y comentarios"
-        icono={Newspaper}
+        subtitulo="Lo que tus clientes ven al entrar a Pier: novedades, fotos y videos, con sus corazones y comentarios."
       />
 
       <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,32rem)]">
-        <div ref={zonaCompositor} className="min-w-0 scroll-mt-6 anim-aparicion">
+        <div ref={zonaCompositor} className="min-w-0 scroll-mt-6">
           <Compositor
             compositor={compositor}
             guardando={guardando}
@@ -229,7 +227,7 @@ const GestionPublicaciones = () => {
         </div>
 
         {/* En pantalla ancha la vista previa acompaña al compositor mientras se desplaza */}
-        <div className="min-w-0 anim-aparicion xl:sticky xl:top-6 xl:max-h-[calc(100vh-3rem)] xl:overflow-y-auto xl:pb-1">
+        <div className="min-w-0 xl:sticky xl:top-6 xl:max-h-[calc(100vh-3rem)] xl:overflow-y-auto xl:pb-1">
           <VistaPrevia texto={compositor.textoLimpio || null} medios={compositor.medios} editando={editando} />
         </div>
       </div>
@@ -262,11 +260,10 @@ const GestionPublicaciones = () => {
       {aEliminar && (
         <ModalConfirmacion
           titulo="¿Eliminar esta publicación?"
-          icono={Trash2}
           tono="peligro"
           descripcion={
             <>
-              <span className="block font-medium text-gray-600">
+              <span className="block font-medium text-stone-700">
                 {extracto(aEliminar.texto) || `Publicación del ${fechaHora(aEliminar.created_at)}`}
               </span>
               <span className="mt-2 block">
@@ -274,7 +271,7 @@ const GestionPublicaciones = () => {
                 «Eliminadas».
               </span>
               {editando?.id === aEliminar.id && (
-                <span className="mt-2 block font-medium text-amber-700">La estás editando: lo que cambiaste se descarta.</span>
+                <span className="mt-2 block font-medium text-amber-800">La estás editando: lo que cambiaste se descarta.</span>
               )}
             </>
           }
@@ -289,7 +286,6 @@ const GestionPublicaciones = () => {
       {descarte && (
         <ModalConfirmacion
           titulo={descarte.siguiente ? '¿Descartar lo que llevas para editar otra?' : '¿Descartar los cambios?'}
-          icono={PencilLine}
           tono="aviso"
           descripcion={
             editando

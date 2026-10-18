@@ -3,10 +3,12 @@ import { CircleAlert, CircleCheck, Info, X } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { Aviso, TipoAviso } from './useAvisos';
 
-const ESTILO: Record<TipoAviso, { caja: string; icono: LucideIcon; color: string }> = {
-  exito: { caja: 'border-green-200 bg-green-50 text-green-800', icono: CircleCheck, color: 'text-green-600' },
-  error: { caja: 'border-red-200 bg-red-50 text-red-800', icono: CircleAlert, color: 'text-red-600' },
-  info: { caja: 'border-amber-200 bg-amber-50 text-amber-900', icono: Info, color: 'text-amber-600' },
+// El mismo estilo que el Aviso flotante de components/admin (contrato §1):
+// éxito en oliva, error en rojo e información en neutro
+const ESTILO: Record<TipoAviso, { caja: string; icono: LucideIcon }> = {
+  exito: { caja: 'border-oliva-200 bg-oliva-50 text-oliva-800', icono: CircleCheck },
+  error: { caja: 'border-red-200 bg-red-50 text-red-700', icono: CircleAlert },
+  info: { caja: 'border-stone-200 bg-white text-stone-700', icono: Info },
 };
 
 interface RegionAvisosProps {
@@ -26,20 +28,20 @@ const RegionAvisos = ({ aviso, onCerrar }: RegionAvisosProps) => {
     <div
       role="status"
       aria-live="polite"
-      className="pointer-events-none fixed inset-x-4 bottom-4 z-[70] sm:inset-x-auto sm:bottom-6 sm:right-6 sm:w-96"
+      className="pointer-events-none fixed inset-x-4 bottom-4 z-[70] sm:inset-x-auto sm:right-6 sm:w-96"
     >
       {aviso && estilo && Icono && (
         <div
           key={aviso.id}
-          className={`pointer-events-auto flex items-start gap-3 rounded-xl border px-4 py-3 shadow-lg anim-pop ${estilo.caja}`}
+          className={`pointer-events-auto flex items-start gap-3 rounded-lg border px-4 py-3 text-sm shadow-lg ${estilo.caja}`}
         >
-          <Icono size={19} className={`mt-0.5 shrink-0 ${estilo.color}`} aria-hidden="true" />
-          <p className="min-w-0 flex-1 break-words text-sm font-semibold">{aviso.mensaje}</p>
+          <Icono size={18} className="mt-px shrink-0" aria-hidden="true" />
+          <p className="min-w-0 flex-1 break-words">{aviso.mensaje}</p>
           <button
             type="button"
             onClick={onCerrar}
             aria-label="Cerrar aviso"
-            className="-my-1.5 -mr-2 flex h-10 w-10 shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-black/5"
+            className="-m-1 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md opacity-70 transition-opacity hover:opacity-100"
           >
             <X size={16} aria-hidden="true" />
           </button>

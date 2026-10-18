@@ -14,7 +14,7 @@ interface EntradaMontoProps {
 export default function EntradaMonto({ id, valor, onCambio, error, describedBy, placeholder = '0.00' }: EntradaMontoProps) {
   return (
     <div className="relative">
-      <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-sm text-gray-400">
+      <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-sm text-stone-400">
         $
       </span>
       <input

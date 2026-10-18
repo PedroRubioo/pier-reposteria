@@ -1,70 +1,12 @@
-import { useState, useEffect } from 'react';
 import { Mic, Copy, Check, AlertCircle } from 'lucide-react';
+import { formatoTiempo, useCodigoAlexa } from '../hooks/useCodigoAlexa';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
-
-// Sección "Vincular con Alexa": genera un código de un solo uso (5 min)
-// para decirlo por voz a la skill. La usan cliente, empleado y repartidor
-// — el mismo flujo de inicio de sesión para todos los roles.
+// Sección "Vincular con Alexa" del sitio: genera un código de un solo uso
+// (5 min) para decirlo por voz a la skill. La usan el perfil del cliente y
+// los inicios de empleado y gerencia; Mi cuenta de dirección usa la misma
+// lógica (useCodigoAlexa) con el estilo del panel.
 const VincularAlexa = () => {
-  const [codigo, setCodigo] = useState<string | null>(null);
-  const [segundos, setSegundos] = useState(0);
-  const [generando, setGenerando] = useState(false);
-  const [error, setError] = useState('');
-  const [copiado, setCopiado] = useState(false);
-
-  useEffect(() => {
-    if (!codigo) return;
-    const timer = setInterval(() => {
-      setSegundos(prev => {
-        if (prev <= 1) {
-          setCodigo(null);
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [codigo]);
-
-  const generar = async () => {
-    setGenerando(true);
-    setError('');
-    setCopiado(false);
-    try {
-      const res = await fetch(`${API_URL}/api/auth/alexa/generar-codigo`, {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('pierreposteria_token')}`,
-          'Content-Type': 'application/json'
-        }
-      });
-      const data = await res.json();
-      if (data.success) {
-        setCodigo(data.codigo);
-        setSegundos(data.expira_en_segundos || 300);
-      } else {
-        setError(data.message || 'No se pudo generar el código');
-      }
-    } catch {
-      setError('Error de conexión, intenta de nuevo');
-    } finally {
-      setGenerando(false);
-    }
-  };
-
-  const copiar = async () => {
-    if (!codigo) return;
-    try {
-      await navigator.clipboard.writeText(codigo);
-      setCopiado(true);
-      setTimeout(() => setCopiado(false), 2000);
-    } catch {
-      setError('No se pudo copiar el código');
-    }
-  };
-
-  const formatoTiempo = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  const { codigo, segundos, generando, error, copiado, generar, copiar } = useCodigoAlexa();
 
   return (
     <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">

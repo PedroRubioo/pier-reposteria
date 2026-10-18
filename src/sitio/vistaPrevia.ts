@@ -13,6 +13,8 @@ import { esObjeto } from './normalizar';
 //   padre → iframe  { tipo: 'pier-editor:borrador', bloques }   borrador COMPLETO (reemplaza al anterior)
 //                   { tipo: 'pier-editor:ir-a', seccion }        lleva a esa sección
 //                   { tipo: 'pier-editor:resaltar', seccion | null }
+//                   { tipo: 'pier-editor:tema', tema | null }    tema de temporada a probar (id del
+//                                                                catálogo; null: el que está publicado)
 //   iframe → padre  { tipo: 'pier-editor:lista' }                al montar: el padre responde con el borrador
 //                   { tipo: 'pier-editor:editar', seccion }      clic en "Editar · <sección>"
 //                   { tipo: 'pier-editor:navego', ruta }         al montar y en cada cambio de ruta (pathname)
@@ -44,7 +46,8 @@ export const rutaVistaPrevia = (ruta: string): string =>
 export type MensajeAlIframe =
   | { tipo: 'pier-editor:borrador'; bloques: Record<string, unknown> }
   | { tipo: 'pier-editor:ir-a'; seccion: string }
-  | { tipo: 'pier-editor:resaltar'; seccion: string | null };
+  | { tipo: 'pier-editor:resaltar'; seccion: string | null }
+  | { tipo: 'pier-editor:tema'; tema: string | null };
 
 export type MensajeAlPadre =
   | { tipo: 'pier-editor:lista' }
@@ -68,6 +71,8 @@ export function leerMensajeAlIframe(evento: MessageEvent): MensajeAlIframe | nul
       return typeof dato.seccion === 'string' || dato.seccion === null
         ? { tipo: 'pier-editor:resaltar', seccion: dato.seccion }
         : null;
+    case 'pier-editor:tema':
+      return typeof dato.tema === 'string' || dato.tema === null ? { tipo: 'pier-editor:tema', tema: dato.tema } : null;
     default:
       return null;
   }

@@ -27,7 +27,7 @@ const BuscadorComandas = ({ valor, onCambiar, onAplicar, onLimpiar, buscando }: 
       </label>
       <Search
         size={17}
-        className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+        className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-stone-400"
         aria-hidden="true"
       />
       <input
@@ -40,11 +40,11 @@ const BuscadorComandas = ({ valor, onCambiar, onAplicar, onLimpiar, buscando }: 
         value={valor}
         onChange={(evento) => onCambiar(evento.target.value)}
         placeholder="Buscar por folio o cliente"
-        className="min-h-[44px] w-full rounded-xl border border-gray-200 bg-white pl-10 pr-11 text-sm shadow-sm focus:border-pier-verde focus:outline-none focus:ring-1 focus:ring-pier-verde"
+        className="min-h-[44px] w-full rounded-xl border border-stone-200 bg-white pl-10 pr-11 text-sm focus:border-acento focus:outline-none focus:ring-1 focus:ring-acento"
       />
       <div className="absolute right-1.5 top-1/2 -translate-y-1/2">
         {buscando ? (
-          <span className="flex h-9 w-9 items-center justify-center text-gray-400">
+          <span className="flex h-9 w-9 items-center justify-center text-stone-400">
             <LoaderCircle size={16} className="animate-spin" aria-hidden="true" />
             <span className="sr-only">Buscando…</span>
           </span>
@@ -53,7 +53,7 @@ const BuscadorComandas = ({ valor, onCambiar, onAplicar, onLimpiar, buscando }: 
             type="button"
             onClick={onLimpiar}
             aria-label="Limpiar búsqueda"
-            className="flex h-9 w-9 items-center justify-center rounded-lg text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-600"
+            className="flex h-9 w-9 items-center justify-center rounded-lg text-stone-400 transition-colors hover:bg-stone-100 hover:text-stone-600"
           >
             <X size={16} aria-hidden="true" />
           </button>

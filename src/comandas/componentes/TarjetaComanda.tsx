@@ -38,15 +38,15 @@ const TarjetaComanda = ({ comanda: c, enlace, volverA, mostrarSaldo, areaPropia 
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <p className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
-              <span className="text-lg font-bold tabular-nums text-gray-800">#{c.folio}</span>
+              <span className="text-lg font-bold tabular-nums text-stone-800">#{c.folio}</span>
               {activa && (
-                <span className="inline-flex items-center gap-1 text-sm font-semibold text-gray-700">
-                  <Clock size={14} className="text-gray-400" aria-hidden="true" />
+                <span className="inline-flex items-center gap-1 text-sm font-semibold text-stone-700">
+                  <Clock size={14} className="text-stone-400" aria-hidden="true" />
                   {horaLegible(c.hora_entrega)}
                 </span>
               )}
             </p>
-            <p className="truncate font-semibold text-gray-800">{c.cliente_nombre}</p>
+            <p className="truncate font-semibold text-stone-800">{c.cliente_nombre}</p>
           </div>
           {c.semaforo ? <ChipSemaforo semaforo={c.semaforo} /> : <ChipEstado estado={c.estado} />}
         </div>
@@ -57,18 +57,18 @@ const TarjetaComanda = ({ comanda: c, enlace, volverA, mostrarSaldo, areaPropia 
           </p>
         )}
         {firmaPropia === 'pendiente' && (
-          <p className="inline-flex w-fit items-center gap-1 rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-bold text-gray-700 ring-1 ring-inset ring-gray-200">
+          <p className="inline-flex w-fit items-center gap-1 rounded-full bg-stone-100 px-2.5 py-0.5 text-xs font-bold text-stone-700 ring-1 ring-inset ring-stone-200">
             <Clock size={12} aria-hidden="true" /> Por confirmar
           </p>
         )}
 
-        <p className="line-clamp-2 text-sm text-gray-600 [overflow-wrap:anywhere]">
-          {c.tiene_pastel && <Cake size={14} className="mr-1 inline-block -translate-y-px text-gray-400" aria-hidden="true" />}
+        <p className="line-clamp-2 text-sm text-stone-600 [overflow-wrap:anywhere]">
+          {c.tiene_pastel && <Cake size={14} className="mr-1 inline-block -translate-y-px text-stone-400" aria-hidden="true" />}
           {c.resumen}
         </p>
 
         {!activa && (
-          <p className="text-xs text-gray-500">
+          <p className="text-xs text-stone-500">
             Entrega programada: {fechaCorta(c.fecha_entrega)} · {horaLegible(c.hora_entrega)}
             {momento && (
               <>
@@ -79,12 +79,12 @@ const TarjetaComanda = ({ comanda: c, enlace, volverA, mostrarSaldo, areaPropia 
         )}
 
         {hayPie && (
-          <div className="mt-auto space-y-2 border-t border-gray-100 pt-3">
+          <div className="mt-auto space-y-2 border-t border-stone-100 pt-3">
             {(verFirmas || c.num_imagenes > 0) && (
               <div className="flex flex-wrap items-center gap-1.5">
                 {verFirmas && <FirmasCompactas firmas={c.firmas} />}
                 {c.num_imagenes > 0 && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-semibold text-gray-600">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-stone-100 px-2 py-0.5 text-xs font-semibold text-stone-600">
                     <Images size={12} aria-hidden="true" />
                     {c.num_imagenes}
                     <span className="sr-only">{c.num_imagenes === 1 ? ' imagen' : ' imágenes'} de referencia</span>
@@ -93,7 +93,7 @@ const TarjetaComanda = ({ comanda: c, enlace, volverA, mostrarSaldo, areaPropia 
               </div>
             )}
             {saldo !== null && (
-              <p className={`text-sm font-semibold tabular-nums ${saldo > 0 ? 'text-amber-700' : 'text-green-700'}`}>
+              <p className={`text-sm font-semibold tabular-nums ${saldo > 0 ? 'text-amber-800' : 'text-oliva-700'}`}>
                 {saldo > 0 ? `Por cobrar ${moneda(saldo)}` : 'Pagada por completo'}
               </p>
             )}

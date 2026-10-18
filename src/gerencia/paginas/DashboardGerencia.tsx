@@ -197,7 +197,7 @@ const DashboardGerencia: React.FC = () => {
       <div className="bg-gradient-to-r from-[#1a2744] to-[#2a4060] rounded-2xl p-6 text-white anim-aparicion">
         <div className="flex items-center justify-between flex-wrap gap-3">
           <div>
-            <h2 className="text-2xl font-bold mb-1">Buen día, {user?.nombre?.split(' ')[0] || 'Gerente'}</h2>
+            <h1 className="text-2xl font-bold mb-1">Buen día, {user?.nombre?.split(' ')[0] || 'Gerente'}</h1>
             <p className="text-white/70 text-sm">Resumen ejecutivo · {periodo === 'hoy' ? 'Hoy' : periodo === 'semana' ? 'Esta semana' : 'Este mes'}</p>
           </div>
           <div className="flex items-center gap-1 bg-white/10 rounded-xl p-1">

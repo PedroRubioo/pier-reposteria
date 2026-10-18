@@ -40,7 +40,6 @@ const ModalCancelar = ({ folio, procesando, error, onConfirmar, onCerrar }: Moda
     <Modal
       titulo={`Cancelar la comanda #${folio}`}
       icono={Ban}
-      acentoIcono="bg-red-100 text-red-600"
       onCerrar={onCerrar}
       bloqueado={procesando}
       enfoqueInicial={campo}
@@ -72,7 +71,7 @@ const ModalCancelar = ({ folio, procesando, error, onConfirmar, onCerrar }: Moda
     >
       <form id={idFormulario} onSubmit={enviar} noValidate className="space-y-3">
         <div>
-          <label htmlFor={idCampo} className="block text-sm font-semibold text-gray-700">
+          <label htmlFor={idCampo} className="block text-sm font-semibold text-stone-700">
             Motivo de la cancelación
           </label>
           <textarea
@@ -87,13 +86,13 @@ const ModalCancelar = ({ folio, procesando, error, onConfirmar, onCerrar }: Moda
             aria-invalid={tocado && invalido}
             aria-describedby={idAyuda}
             placeholder="Por ejemplo: el cliente cambió la fecha de su evento y pidió cancelar."
-            className="mt-1.5 w-full resize-none rounded-xl border-2 border-gray-200 px-3.5 py-3 text-sm text-gray-800 focus:border-red-400 focus:outline-none disabled:bg-gray-50"
+            className="mt-1.5 w-full resize-none rounded-xl border-2 border-stone-200 px-3.5 py-3 text-sm text-stone-800 focus:border-red-400 focus:outline-none disabled:bg-stone-50"
           />
           <div className="mt-1 flex items-start justify-between gap-3 text-xs">
-            <span id={idAyuda} className={tocado && invalido ? 'text-red-600' : 'text-gray-500'}>
+            <span id={idAyuda} className={tocado && invalido ? 'text-red-600' : 'text-stone-500'}>
               {tocado && invalido ? `Escribe al menos ${MINIMO} caracteres.` : `Entre ${MINIMO} y ${MAXIMO} caracteres.`}
             </span>
-            <span className="shrink-0 tabular-nums text-gray-400" aria-hidden="true">
+            <span className="shrink-0 tabular-nums text-stone-400" aria-hidden="true">
               {motivo.length}/{MAXIMO}
             </span>
           </div>

@@ -50,7 +50,7 @@ const VisorImagenes = ({ imagenes, indice, folio, onCambiar, onCerrar }: VisorIm
       aria-modal="true"
       aria-label={`Imágenes de referencia de la comanda #${folio}`}
       tabIndex={-1}
-      className="fixed inset-0 z-[60] flex flex-col bg-black/90 anim-velo focus:outline-none"
+      className="fixed inset-0 z-[60] flex flex-col bg-black/90 focus:outline-none"
       onTouchStart={(evento) => {
         inicioToque.current = evento.touches[0]?.clientX ?? null;
       }}
@@ -89,7 +89,7 @@ const VisorImagenes = ({ imagenes, indice, folio, onCambiar, onCerrar }: VisorIm
           src={imagen.url}
           alt={`Imagen de referencia ${indice + 1} de ${total}`}
           draggable={false}
-          className="max-h-full max-w-full select-none rounded-lg object-contain anim-aparicion"
+          className="max-h-full max-w-full select-none rounded-lg object-contain"
         />
         {total > 1 && (
           <>

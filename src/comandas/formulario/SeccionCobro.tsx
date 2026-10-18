@@ -53,7 +53,7 @@ export default function SeccionCobro({ totales, pct, descuento, anticipo, errorD
               onClick={() => onCambio('anticipo', textoMonto(totales.minimo))}
               aria-label={`Poner el anticipo mínimo: ${pctTexto} % del total, ${minimo}`}
               title={`Anticipo mínimo: ${minimo}`}
-              className="flex min-h-[2.75rem] flex-shrink-0 items-center justify-center rounded-xl border border-pier-verde/30 bg-pier-verde/10 px-3.5 text-sm font-bold tabular-nums text-pier-verde-oscuro transition-colors hover:bg-pier-verde/15 presionable"
+              className="flex min-h-[2.75rem] flex-shrink-0 items-center justify-center rounded-lg border border-acento/30 bg-acento/5 px-3.5 text-sm font-bold tabular-nums text-acento transition-colors hover:bg-acento/10 presionable"
             >
               {pctTexto} %
             </button>
@@ -61,28 +61,28 @@ export default function SeccionCobro({ totales, pct, descuento, anticipo, errorD
         </Campo>
       </div>
 
-      <dl className="h-fit space-y-2 rounded-2xl border border-gray-100 bg-pier-arena/60 p-4 text-sm">
+      <dl className="h-fit space-y-2 rounded-xl border border-stone-200 bg-stone-50 p-4 text-sm">
         <div className={FILA}>
-          <dt className="text-gray-600">Subtotal</dt>
-          <dd className="tabular-nums text-gray-800">{moneda(totales.subtotal / 100)}</dd>
+          <dt className="text-stone-600">Subtotal</dt>
+          <dd className="tabular-nums text-stone-800">{moneda(totales.subtotal / 100)}</dd>
         </div>
         {totales.descuento > 0 && (
           <div className={FILA}>
-            <dt className="text-gray-600">Descuento</dt>
-            <dd className="tabular-nums text-gray-800">−{moneda(totales.descuento / 100)}</dd>
+            <dt className="text-stone-600">Descuento</dt>
+            <dd className="tabular-nums text-stone-800">−{moneda(totales.descuento / 100)}</dd>
           </div>
         )}
-        <div className={`${FILA} border-t border-gray-200 pt-2`}>
-          <dt className="font-bold text-gray-800">Total</dt>
-          <dd className="text-lg font-bold tabular-nums text-gray-900">{moneda(totales.total / 100)}</dd>
+        <div className={`${FILA} border-t border-stone-200 pt-2`}>
+          <dt className="font-bold text-stone-800">Total</dt>
+          <dd className="text-lg font-bold tabular-nums text-stone-900">{moneda(totales.total / 100)}</dd>
         </div>
         <div className={FILA}>
-          <dt className="text-gray-600">Anticipo</dt>
-          <dd className="tabular-nums text-gray-800">{moneda(totales.anticipo / 100)}</dd>
+          <dt className="text-stone-600">Anticipo</dt>
+          <dd className="tabular-nums text-stone-800">{moneda(totales.anticipo / 100)}</dd>
         </div>
         <div className={`${FILA} rounded-xl bg-white px-3 py-2`}>
-          <dt className="font-semibold text-gray-800">Saldo al recoger</dt>
-          <dd className="text-base font-bold tabular-nums text-gray-900">{moneda(totales.saldo / 100)}</dd>
+          <dt className="font-semibold text-stone-800">Saldo al recoger</dt>
+          <dd className="text-base font-bold tabular-nums text-stone-900">{moneda(totales.saldo / 100)}</dd>
         </div>
       </dl>
     </div>

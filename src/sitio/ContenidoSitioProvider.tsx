@@ -127,9 +127,10 @@ export const ContenidoSitioProvider = ({ children }: { children: ReactNode }) =>
         setBorrador((previo) => conservarIguales(previo, bloques));
       } else if (mensaje.tipo === 'pier-editor:ir-a') {
         irASeccion(mensaje.seccion);
-      } else {
+      } else if (mensaje.tipo === 'pier-editor:resaltar') {
         setResaltada(mensaje.seccion);
       }
+      // 'pier-editor:tema' lo atiende TemaProvider
     };
     window.addEventListener('message', alMensaje);
     enviarAlPadre({ tipo: 'pier-editor:lista' });

@@ -1,31 +1,31 @@
-// Clases compartidas de la página de publicaciones. Los colores pier-* se
-// usan solo como marca (botón principal, enfoque); los estados (errores,
-// avisos, ocultos) llevan colores fijos de Tailwind.
+// Clases compartidas de la página de publicaciones, con el sistema de diseño
+// de los paneles (Diseno_Panel_Direccion.md §1): las mismas medidas que el
+// Boton de components/admin y, como color de acción, el acento del panel que
+// la muestra (empleado, gerencia o dirección). Los estados (errores, avisos,
+// ocultos) llevan sus colores fijos.
 
-export const BOTON_PRIMARIO =
-  'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-pier-verde px-5 py-2.5 text-sm font-semibold text-white ' +
-  'shadow-sm transition-colors hover:bg-pier-verde-oscuro disabled:cursor-not-allowed disabled:opacity-60 presionable';
+const BASE_BOTON =
+  'inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-lg px-4 text-sm font-medium transition-colors ' +
+  'disabled:cursor-not-allowed disabled:opacity-50';
 
-export const BOTON_SECUNDARIO =
-  'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold ' +
-  'text-gray-700 transition-colors hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-60 presionable';
+export const BOTON_PRIMARIO = `${BASE_BOTON} bg-acento text-white hover:bg-acento/90`;
 
-export const BOTON_PELIGRO =
-  'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-red-600 px-5 py-2.5 text-sm font-semibold text-white ' +
-  'shadow-sm transition-colors hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60 presionable';
+export const BOTON_SECUNDARIO = `${BASE_BOTON} border border-stone-300 bg-white text-stone-700 hover:bg-stone-50 hover:text-stone-900`;
+
+export const BOTON_PELIGRO = `${BASE_BOTON} bg-red-700 text-white hover:bg-red-800`;
+
+const BASE_ACCION =
+  'inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border bg-white px-3 text-sm font-medium ' +
+  'transition-colors disabled:cursor-not-allowed disabled:opacity-50';
 
 /** Botón chico de las tarjetas de la lista (Comentarios, Editar, Eliminar) */
-export const BOTON_ACCION =
-  'inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-semibold ' +
-  'text-gray-700 transition-colors hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-60 presionable';
+export const BOTON_ACCION = `${BASE_ACCION} border-stone-300 text-stone-700 hover:bg-stone-50 hover:text-stone-900`;
 
-export const BOTON_ACCION_PELIGRO =
-  'inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg border border-red-200 bg-white px-3 py-2 text-xs font-semibold ' +
-  'text-red-600 transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60 presionable';
+export const BOTON_ACCION_PELIGRO = `${BASE_ACCION} border-red-200 text-red-700 hover:bg-red-50`;
 
 const BASE_ENTRADA =
-  'block w-full rounded-xl border bg-white px-3.5 py-3 text-base text-gray-800 placeholder:text-gray-400 shadow-sm ' +
-  'transition-colors focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500 sm:text-sm';
+  'block w-full rounded-lg border bg-white px-3 py-2.5 text-base text-stone-900 placeholder:text-stone-400 ' +
+  'transition-colors focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:bg-stone-50 disabled:text-stone-500 sm:text-sm';
 
 /**
  * Campo de texto (textarea); en rojo si se pasa del límite. text-base en
@@ -35,5 +35,5 @@ export const claseEntrada = (error = false): string =>
   `${BASE_ENTRADA} ${
     error
       ? 'border-red-300 focus:border-red-400 focus:ring-red-100'
-      : 'border-gray-200 focus:border-pier-verde focus:ring-pier-verde/20'
+      : 'border-stone-300 focus:border-acento focus:ring-acento/15'
   }`;

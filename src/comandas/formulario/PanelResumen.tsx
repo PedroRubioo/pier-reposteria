@@ -66,42 +66,42 @@ export default function PanelResumen({
   const horaOk = esHoraValida(hora);
 
   return (
-    <div className="tarjeta-admin space-y-4 p-5 anim-aparicion">
+    <div className="tarjeta-admin space-y-4 p-5">
       <div>
-        <p className="text-[11px] font-bold uppercase tracking-wide text-gray-400">Resumen</p>
-        <p className="mt-1 flex items-center gap-2 text-base font-bold text-gray-800">
-          <User size={16} className="flex-shrink-0 text-gray-400" aria-hidden="true" />
+        <p className="text-xs font-bold uppercase tracking-wide text-stone-500">Resumen</p>
+        <p className="mt-1 flex items-center gap-2 text-base font-bold text-stone-800">
+          <User size={16} className="flex-shrink-0 text-stone-400" aria-hidden="true" />
           <span className="truncate">{cliente || 'Falta el nombre del cliente'}</span>
         </p>
-        <p className="mt-1 flex items-start gap-2 text-sm text-gray-600">
-          <CalendarClock size={16} className="mt-0.5 flex-shrink-0 text-gray-400" aria-hidden="true" />
+        <p className="mt-1 flex items-start gap-2 text-sm text-stone-600">
+          <CalendarClock size={16} className="mt-0.5 flex-shrink-0 text-stone-400" aria-hidden="true" />
           <span>
             {fechaOk ? conMayuscula(fechaLarga(fechaEntrega, anioActual)) : 'Falta la fecha de entrega'}
             {fechaOk && horaOk ? ` · ${horaLegible(hora)}` : ''}
           </span>
         </p>
-        <p className="mt-1 flex items-center gap-2 text-sm text-gray-600">
-          <Package size={16} className="flex-shrink-0 text-gray-400" aria-hidden="true" />
+        <p className="mt-1 flex items-center gap-2 text-sm text-stone-600">
+          <Package size={16} className="flex-shrink-0 text-stone-400" aria-hidden="true" />
           {numRenglones === 0 ? 'Sin productos todavía' : `${plural(numRenglones, 'renglón', 'renglones')} · ${plural(numPiezas, 'pieza', 'piezas')}`}
         </p>
-        <p className="mt-1 flex items-center gap-2 text-sm text-gray-600">
-          <Images size={16} className="flex-shrink-0 text-gray-400" aria-hidden="true" />
+        <p className="mt-1 flex items-center gap-2 text-sm text-stone-600">
+          <Images size={16} className="flex-shrink-0 text-stone-400" aria-hidden="true" />
           {numImagenes === 0 ? 'Sin imágenes de referencia' : plural(numImagenes, 'imagen', 'imágenes')}
         </p>
       </div>
 
-      <dl className="space-y-1.5 border-t border-gray-100 pt-4 text-sm">
+      <dl className="space-y-1.5 border-t border-stone-100 pt-4 text-sm">
         <div className={FILA}>
-          <dt className="text-gray-600">Total</dt>
-          <dd className="text-lg font-bold tabular-nums text-gray-900">{moneda(totales.total / 100)}</dd>
+          <dt className="text-stone-600">Total</dt>
+          <dd className="text-lg font-bold tabular-nums text-stone-900">{moneda(totales.total / 100)}</dd>
         </div>
         <div className={FILA}>
-          <dt className="text-gray-600">Anticipo</dt>
-          <dd className="tabular-nums text-gray-800">{moneda(totales.anticipo / 100)}</dd>
+          <dt className="text-stone-600">Anticipo</dt>
+          <dd className="tabular-nums text-stone-800">{moneda(totales.anticipo / 100)}</dd>
         </div>
         <div className={FILA}>
-          <dt className="text-gray-600">Saldo al recoger</dt>
-          <dd className="font-semibold tabular-nums text-gray-800">{moneda(totales.saldo / 100)}</dd>
+          <dt className="text-stone-600">Saldo al recoger</dt>
+          <dd className="font-semibold tabular-nums text-stone-800">{moneda(totales.saldo / 100)}</dd>
         </div>
       </dl>
 
@@ -133,8 +133,8 @@ export default function PanelResumen({
       )}
 
       {esperandoImagenes && (
-        <p id="aviso-subida" className="flex items-start gap-2 text-sm text-gray-600">
-          <Loader2 size={16} className="mt-0.5 flex-shrink-0 animate-spin text-pier-verde-oscuro" aria-hidden="true" />
+        <p id="aviso-subida" className="flex items-start gap-2 text-sm text-stone-600">
+          <Loader2 size={16} className="mt-0.5 flex-shrink-0 animate-spin text-acento" aria-hidden="true" />
           <span>
             {subiendo === 1 ? 'Subiendo 1 imagen…' : `Subiendo ${subiendo} imágenes…`} Podrás guardar en cuanto termine.
           </span>
@@ -165,7 +165,7 @@ export default function PanelResumen({
       </div>
 
       {!esEdicion && (
-        <p className="text-center text-[11px] leading-snug text-gray-400">
+        <p className="text-center text-xs leading-snug text-stone-500">
           {borradorEn
             ? `Borrador guardado en esta pestaña a las ${horaDeMarca(borradorEn)}. Si recargas, lo recuperas.`
             : 'Lo que captures se guarda como borrador en esta pestaña.'}

@@ -26,11 +26,12 @@ const ANCHO: Record<AnchoModal, string> = {
   lg: 'sm:max-w-2xl',
 };
 
+// Solo el color del ícono, sin cuadrito de fondo (contrato §1)
 const TONO_ICONO: Record<TonoModal, string> = {
-  normal: 'bg-pier-verde/10 text-pier-verde-oscuro',
-  peligro: 'bg-red-100 text-red-600',
-  aviso: 'bg-amber-100 text-amber-700',
-  exito: 'bg-green-100 text-green-700',
+  normal: 'text-stone-500',
+  peligro: 'text-red-700',
+  aviso: 'text-amber-700',
+  exito: 'text-oliva-700',
 };
 
 const ENFOCABLES =
@@ -40,8 +41,10 @@ const ENFOCABLES =
 // Ventana modal accesible: role="dialog" con aria-modal, el foco entra al
 // abrir, se queda dentro con Tab y regresa a donde estaba al cerrar. Se
 // cierra con Escape o con clic fuera, salvo mientras está procesando. En
-// teléfono sale desde abajo y ocupa todo el ancho. Se monta en <body>: las
-// secciones animadas de la página (transform) no la desacomodan.
+// teléfono sale desde abajo y ocupa todo el ancho. Se monta en <body>: ningún
+// contenedor con transform de la página la desacomoda. Estilo del Dialogo del
+// panel (contrato §1): rounded-2xl shadow-xl, velo bg-stone-900/40 sin blur ni
+// animación.
 export default function Modal({
   titulo,
   descripcion,
@@ -111,7 +114,7 @@ export default function Modal({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 anim-velo sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-stone-900/40 sm:items-center sm:p-4"
       onMouseDown={(e) => {
         pulsoEnFondo.current = e.target === e.currentTarget;
       }}
@@ -127,18 +130,16 @@ export default function Modal({
         aria-labelledby={idTitulo}
         aria-describedby={descripcion ? idDescripcion : undefined}
         tabIndex={-1}
-        className={`flex max-h-[92dvh] w-full flex-col rounded-t-2xl bg-white shadow-2xl outline-none anim-pop sm:rounded-2xl ${ANCHO[ancho]}`}
+        className={`flex max-h-[92dvh] w-full flex-col rounded-t-2xl bg-white shadow-xl outline-none sm:rounded-2xl ${ANCHO[ancho]}`}
       >
-        <div className="flex items-start gap-3 border-b border-gray-100 px-5 py-4">
-          {icono && (
-            <div className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl ${TONO_ICONO[tono]}`}>{icono}</div>
-          )}
+        <div className="flex items-start gap-3 border-b border-stone-200 px-5 py-4">
+          {icono && <span className={`mt-1 flex-shrink-0 ${TONO_ICONO[tono]}`}>{icono}</span>}
           <div className="min-w-0 flex-1">
-            <h2 id={idTitulo} className={`text-lg font-bold leading-snug ${tono === 'peligro' ? 'text-red-700' : 'text-gray-800'}`}>
+            <h2 id={idTitulo} className={`text-lg font-semibold leading-snug ${tono === 'peligro' ? 'text-red-700' : 'text-stone-900'}`}>
               {titulo}
             </h2>
             {descripcion && (
-              <div id={idDescripcion} className="mt-0.5 text-sm text-gray-500">
+              <div id={idDescripcion} className="mt-0.5 text-sm text-stone-500">
                 {descripcion}
               </div>
             )}
@@ -148,14 +149,14 @@ export default function Modal({
             onClick={onCerrar}
             disabled={bloqueado}
             aria-label="Cerrar"
-            className="-mr-1.5 -mt-1 flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-700 disabled:opacity-40"
+            className="-mr-1.5 -mt-1 flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg text-stone-400 transition-colors hover:bg-stone-100 hover:text-stone-700 disabled:opacity-40"
           >
             <X size={20} aria-hidden="true" />
           </button>
         </div>
         {children && <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">{children}</div>}
         {pie && (
-          <div className="flex flex-col-reverse gap-2 border-t border-gray-100 px-5 py-4 sm:flex-row sm:justify-end">{pie}</div>
+          <div className="flex flex-col-reverse gap-2 border-t border-stone-100 px-5 py-4 sm:flex-row sm:justify-end">{pie}</div>
         )}
       </div>
     </div>,

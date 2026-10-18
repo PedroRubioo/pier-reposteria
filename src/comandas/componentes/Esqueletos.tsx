@@ -7,7 +7,7 @@ export function EsqueletoTarjetas() {
     <div role="status" aria-label="Cargando comandas" className="space-y-8">
       {[0, 1].map((grupo) => (
         <div key={grupo} className="space-y-3" aria-hidden="true">
-          <div className="flex items-center justify-between gap-3 border-b border-gray-200/70 pb-2">
+          <div className="flex items-center justify-between gap-3 border-b border-stone-200/70 pb-2">
             <div className="h-5 w-56 max-w-[70%] esqueleto" />
             <div className="h-4 w-20 esqueleto" />
           </div>
@@ -23,7 +23,7 @@ export function EsqueletoTarjetas() {
                 </div>
                 <div className="h-4 w-full esqueleto" />
                 <div className="h-4 w-2/3 esqueleto" />
-                <div className="flex gap-2 border-t border-gray-100 pt-3">
+                <div className="flex gap-2 border-t border-stone-100 pt-3">
                   <div className="h-5 w-20 rounded-full esqueleto" />
                   <div className="h-5 w-24 rounded-full esqueleto" />
                 </div>
@@ -52,7 +52,7 @@ export function EsqueletoDetalle({ conCobro }: { conCobro: boolean }) {
   return (
     <div role="status" aria-label="Cargando la comanda" className="space-y-6">
       <div className="tarjeta-admin overflow-hidden" aria-hidden="true">
-        <div className="h-2 bg-gray-100" />
+        <div className="h-2 bg-stone-100" />
         <div className="flex flex-col gap-5 p-5 sm:p-6 md:flex-row md:justify-between">
           <div className="space-y-3">
             <div className="h-3 w-20 esqueleto" />

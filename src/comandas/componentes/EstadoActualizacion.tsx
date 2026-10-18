@@ -18,15 +18,15 @@ const EstadoActualizacion = ({ actualizado, error, recargando, onRecargar }: Est
 
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-xs">
-      <span className="inline-flex items-center gap-1.5 text-gray-500">
-        <span className={`h-2 w-2 rounded-full ${error ? 'bg-amber-500' : 'bg-green-500'}`} aria-hidden="true" />
+      <span className="inline-flex items-center gap-1.5 text-stone-500">
+        <span className={`h-2 w-2 rounded-full ${error ? 'bg-amber-500' : 'bg-oliva-600'}`} aria-hidden="true" />
         Actualizado {haceCuanto(actualizado, ahora)}
       </span>
       <button
         type="button"
         onClick={onRecargar}
         disabled={recargando}
-        className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-2.5 font-semibold text-gray-600 transition-colors hover:bg-white hover:text-gray-800 presionable disabled:opacity-60"
+        className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-2.5 font-semibold text-stone-600 transition-colors hover:bg-white hover:text-stone-800 presionable disabled:opacity-60"
       >
         <RefreshCw size={14} className={recargando ? 'animate-spin' : ''} aria-hidden="true" />
         {recargando ? 'Actualizando…' : 'Actualizar'}

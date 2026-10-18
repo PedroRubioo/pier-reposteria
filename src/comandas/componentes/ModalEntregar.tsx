@@ -47,14 +47,13 @@ const ModalEntregar = ({ comanda, procesando, error, onConfirmar, onCerrar }: Mo
     <Modal
       titulo={`Marcar entregada la comanda #${comanda.folio}`}
       icono={PackageCheck}
-      acentoIcono="bg-emerald-100 text-emerald-700"
       onCerrar={onCerrar}
       bloqueado={procesando}
       enfoqueInicial={campo}
       descripcion={
         <p>
           Registra cuánto se cobró al entregar. El saldo pendiente es{' '}
-          <span className="font-semibold text-gray-800">{moneda(saldoPendiente)}</span> (total {moneda(comanda.total)}{' '}
+          <span className="font-semibold text-stone-800">{moneda(saldoPendiente)}</span> (total {moneda(comanda.total)}{' '}
           menos anticipo {moneda(comanda.anticipo)}).
         </p>
       }
@@ -79,11 +78,11 @@ const ModalEntregar = ({ comanda, procesando, error, onConfirmar, onCerrar }: Mo
     >
       <form id={idFormulario} onSubmit={enviar} noValidate className="space-y-4">
         <div>
-          <label htmlFor={idCampo} className="block text-sm font-semibold text-gray-700">
+          <label htmlFor={idCampo} className="block text-sm font-semibold text-stone-700">
             Saldo cobrado
           </label>
           <div className="relative mt-1.5">
-            <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-lg font-semibold text-gray-400" aria-hidden="true">
+            <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-lg font-semibold text-stone-400" aria-hidden="true">
               $
             </span>
             <input
@@ -98,10 +97,10 @@ const ModalEntregar = ({ comanda, procesando, error, onConfirmar, onCerrar }: Mo
               disabled={procesando}
               aria-invalid={tocado && invalido}
               aria-describedby={idAyuda}
-              className="min-h-[52px] w-full rounded-xl border-2 border-gray-200 pl-8 pr-3 text-lg font-semibold tabular-nums text-gray-800 focus:border-pier-verde focus:outline-none disabled:bg-gray-50"
+              className="min-h-[52px] w-full rounded-xl border-2 border-stone-200 pl-8 pr-3 text-lg font-semibold tabular-nums text-stone-800 focus:border-acento focus:outline-none disabled:bg-stone-50"
             />
           </div>
-          <p id={idAyuda} className={`mt-1.5 text-xs ${tocado && invalido ? 'text-red-600' : 'text-gray-500'}`}>
+          <p id={idAyuda} className={`mt-1.5 text-xs ${tocado && invalido ? 'text-red-600' : 'text-stone-500'}`}>
             {tocado && invalido
               ? 'Escribe una cantidad válida: 0 o más, con hasta dos decimales.'
               : monto !== null && monto !== saldoPendiente

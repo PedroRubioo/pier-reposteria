@@ -1,14 +1,44 @@
-import { useState, useEffect, useCallback } from 'react';
-import {
-  Activity, BarChart3, Search, RefreshCw, Check, X, AlertCircle,
-  Zap, HardDrive, TrendingUp, Table2,
-  PlayCircle, Clock, Gauge, AlertTriangle, Copy, Layers, Trash2,
-  BarChart2, Server, Wind
-} from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Copy, Play, RefreshCw } from 'lucide-react';
+import EncabezadoPagina from '../../components/admin/EncabezadoPagina';
+import Aviso from '../../components/admin/Aviso';
+import type { TonoAviso } from '../../components/admin/Aviso';
+import Boton from '../../components/admin/Boton';
+import EstadoVacio from '../../components/admin/EstadoVacio';
+import FranjaKpi from '../../components/admin/FranjaKpi';
+import type { CifraKpi } from '../../components/admin/FranjaKpi';
+import Insignia from '../../components/admin/Insignia';
+import type { TonoInsignia } from '../../components/admin/Insignia';
+import Pestanas, { PanelPestana } from '../../components/admin/Pestanas';
+import type { OpcionPestana } from '../../components/admin/Pestanas';
+import Segmentado from '../../components/admin/Segmentado';
+import type { OpcionSegmentado } from '../../components/admin/Segmentado';
+import { usePestanaUrl } from '../../components/admin/usePestanaUrl';
+import { clasesTabla } from '../../components/admin/clasesTabla';
+import { coloresGrafica } from '../../components/admin/coloresGrafica';
+import ErrorConsulta from '../componentes/sistema/ErrorConsulta';
+import { esObjeto, listaDe, mensajeDe, pedirJson, useConsulta } from '../componentes/sistema/consultaSistema';
+import type { Cuerpo } from '../componentes/sistema/consultaSistema';
 
-// ══════════════════════════════════════════════
-// TIPOS
-// ══════════════════════════════════════════════
+// Dirección → Sistema → Monitoreo BD (/direccion/monitoreo). Entregable
+// escolar de rendimiento de PostgreSQL (esquema core): conexiones y consultas
+// en curso (pg_stat_activity), estadísticas de tablas e índices, EXPLAIN
+// ANALYZE de consultas SELECT y mantenimiento con VACUUM y ANALYZE. Cada
+// pestaña pide sus datos al abrirse.
+
+type Pestana = 'general' | 'conexiones' | 'tablas' | 'indices' | 'analizar' | 'mantenimiento';
+const PESTANAS_VALIDAS: readonly Pestana[] = ['general', 'conexiones', 'tablas', 'indices', 'analizar', 'mantenimiento'];
+const PESTANAS: readonly OpcionPestana<Pestana>[] = [
+  { valor: 'general', etiqueta: 'General' },
+  { valor: 'conexiones', etiqueta: 'Conexiones' },
+  { valor: 'tablas', etiqueta: 'Tablas' },
+  { valor: 'indices', etiqueta: 'Índices' },
+  { valor: 'analizar', etiqueta: 'Analizar consulta' },
+  { valor: 'mantenimiento', etiqueta: 'VACUUM y ANALYZE' },
+];
+
+const CADA_MS = 10000;
+
 interface Resumen {
   tamano_bd: string;
   conexiones: { activas: number; inactivas: number; total: number };
@@ -18,18 +48,14 @@ interface Resumen {
   cache_hit_ratio: number;
 }
 
-interface QueryActiva {
+interface ConsultaActiva {
   pid: number;
-  usuario: string;
-  estado: string;
-  query: string;
-  backend_start: string;
-  query_start: string | null;
-  state_change: string | null;
+  usuario: string | null;
+  estado: string | null;
+  query: string | null;
   wait_event_type: string | null;
   wait_event: string | null;
   duracion_seg: number;
-  ip_cliente: string | null;
 }
 
 interface EstadisticaTabla {
@@ -41,13 +67,15 @@ interface EstadisticaTabla {
   inserciones: string;
   actualizaciones: string;
   eliminaciones: string;
-  last_vacuum: string | null;
-  last_autovacuum: string | null;
-  last_analyze: string | null;
-  last_autoanalyze: string | null;
   tamano_total: string;
   tamano_bytes: string;
   pct_idx_uso: string;
+}
+
+interface TamanoTabla {
+  tabla: string;
+  tamano_total: string;
+  bytes_total: string;
 }
 
 interface Indice {
@@ -55,509 +83,387 @@ interface Indice {
   indice: string;
   escaneos: string;
   tuplas_leidas: string;
-  tuplas_obtenidas: string;
   tamano: string;
-  tamano_bytes: string;
   es_unico: boolean;
   es_primary: boolean;
   definicion: string;
 }
 
-interface ExplainResultado {
-  plan_texto: string[];
-  tiempo_planificacion: number;
-  tiempo_ejecucion: number;
-  nodo_raiz: {
-    tipo: string;
-    costo_total: number;
-    filas_estimadas: number;
-    filas_reales: number;
-    tiempo_real: number;
-  } | null;
-}
-
-interface QueryEjemplo {
-  nombre: string;
-  query: string;
-  descripcion: string;
-}
-
-interface TamanoTabla {
-  tabla: string;
-  tamano_total: string;
-  tamano_datos: string;
-  tamano_indices: string;
-  bytes_total: string;
+interface DatosIndices {
+  indices: Indice[];
+  sinUsar: number;
 }
 
 interface VacuumTabla {
   tabla: string;
   filas_vivas: string;
   filas_muertas: string;
-  pct_muertas: string;
   last_vacuum: string | null;
   last_autovacuum: string | null;
   last_analyze: string | null;
   last_autoanalyze: string | null;
-  vacuum_count: string;
-  autovacuum_count: string;
-  analyze_count: string;
-  autoanalyze_count: string;
   escaneos_seq: string;
   escaneos_idx: string;
   estado: 'ok' | 'atencion' | 'critico';
 }
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
-
-// ══════════════════════════════════════════════
-// COMPONENTES SVG — Gráficas
-// ══════════════════════════════════════════════
-
-function DonutChart({ value, max, label, color, size = 120 }: { value: number; max: number; label: string; color: string; size?: number }) {
-  const radius = (size - 16) / 2;
-  const circumference = 2 * Math.PI * radius;
-  const pct = max > 0 ? Math.min(value / max, 1) : 0;
-  const offset = circumference - pct * circumference;
-
-  return (
-    <div className="flex flex-col items-center">
-      <div className="relative">
-        <svg width={size} height={size} className="transform -rotate-90">
-          <circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke="#f1f5f9" strokeWidth="10" />
-          <circle
-            cx={size / 2} cy={size / 2} r={radius} fill="none"
-            stroke={color} strokeWidth="10" strokeLinecap="round"
-            strokeDasharray={circumference} strokeDashoffset={offset}
-            className="transition-all duration-1000 ease-out"
-          />
-        </svg>
-        <div className="absolute inset-0 flex flex-col items-center justify-center">
-          <span className="text-2xl font-bold text-gray-800">{max > 0 ? `${Math.round(pct * 100)}%` : '—'}</span>
-        </div>
-      </div>
-      <p className="text-xs text-gray-500 mt-2 font-medium text-center">{label}</p>
-    </div>
-  );
+interface Ejemplo {
+  nombre: string;
+  query: string;
+  descripcion: string;
 }
 
-function HorizontalBarChart({ data, maxValue }: { data: { label: string; value: number; color: string }[]; maxValue: number }) {
+interface ResultadoExplain {
+  plan_texto: string[];
+  tiempo_planificacion: number;
+  tiempo_ejecucion: number;
+  nodo_raiz: { tipo: string; filas_estimadas: number; filas_reales: number } | null;
+}
+
+const leerResumen = (cuerpo: Cuerpo): Resumen | null => (esObjeto(cuerpo.resumen) ? (cuerpo.resumen as unknown as Resumen) : null);
+const leerConsultas = (cuerpo: Cuerpo) => listaDe<ConsultaActiva>(cuerpo, 'queries');
+const leerTablas = (cuerpo: Cuerpo) => listaDe<EstadisticaTabla>(cuerpo, 'tablas');
+const leerTamanos = (cuerpo: Cuerpo) => listaDe<TamanoTabla>(cuerpo, 'tablas');
+const leerIndices = (cuerpo: Cuerpo): DatosIndices => ({
+  indices: listaDe<Indice>(cuerpo, 'indices'),
+  sinUsar: Number(cuerpo.indices_sin_usar) || 0,
+});
+const leerVacuum = (cuerpo: Cuerpo) => listaDe<VacuumTabla>(cuerpo, 'tablas');
+const leerEjemplos = (cuerpo: Cuerpo) => listaDe<Ejemplo>(cuerpo, 'ejemplos');
+
+const NUMERO = new Intl.NumberFormat('es-MX');
+const MS = new Intl.NumberFormat('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const HORA = new Intl.DateTimeFormat('es-MX', { timeStyle: 'medium', timeZone: 'America/Mexico_City' });
+const FECHA = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'America/Mexico_City' });
+
+const entero = (texto: string | number | null | undefined): number => Number.parseInt(String(texto ?? 0), 10) || 0;
+const cifra = (texto: string | number | null | undefined): string => NUMERO.format(entero(texto));
+const fecha = (valor: string | null): string => (valor ? FECHA.format(new Date(valor)) : 'Nunca');
+
+function duracion(segundos: number): string {
+  if (segundos < 1) return 'menos de 1 s';
+  if (segundos < 60) return `${segundos} s`;
+  if (segundos < 3600) return `${Math.floor(segundos / 60)} min ${segundos % 60} s`;
+  return `${Math.floor(segundos / 3600)} h ${Math.floor((segundos % 3600) / 60)} min`;
+}
+
+const ESTADOS_CONEXION: Record<string, { texto: string; tono: TonoInsignia }> = {
+  active: { texto: 'Activa', tono: 'positivo' },
+  idle: { texto: 'Inactiva', tono: 'neutro' },
+  'idle in transaction': { texto: 'En transacción', tono: 'aviso' },
+  'idle in transaction (aborted)': { texto: 'Transacción abortada', tono: 'peligro' },
+};
+
+type FiltroConexion = 'todas' | 'active' | 'idle' | 'idle in transaction';
+const FILTROS_CONEXION: readonly OpcionSegmentado<FiltroConexion>[] = [
+  { valor: 'todas', etiqueta: 'Todas' },
+  { valor: 'active', etiqueta: 'Activas' },
+  { valor: 'idle', etiqueta: 'Inactivas' },
+  { valor: 'idle in transaction', etiqueta: 'En transacción' },
+];
+
+type OrdenTablas = 'tamano' | 'filas' | 'movimientos';
+const ORDENES: readonly OpcionSegmentado<OrdenTablas>[] = [
+  { valor: 'tamano', etiqueta: 'Tamaño' },
+  { valor: 'filas', etiqueta: 'Filas' },
+  { valor: 'movimientos', etiqueta: 'Movimientos' },
+];
+
+type FiltroIndice = 'todos' | 'sin_usar' | 'primarios' | 'unicos';
+
+const ESTADOS_VACUUM: Record<VacuumTabla['estado'], { texto: string; tono: TonoInsignia }> = {
+  ok: { texto: 'Bien', tono: 'positivo' },
+  atencion: { texto: 'Atención', tono: 'aviso' },
+  critico: { texto: 'Crítico', tono: 'peligro' },
+};
+
+const indiceSinUsar = (indice: Indice) => entero(indice.escaneos) === 0 && !indice.es_primary && !indice.es_unico;
+
+/** Barras horizontales sencillas (serie principal en oliva, un solo eje) */
+function Barras({ datos, unidad }: { datos: { etiqueta: string; valor: number; texto: string }[]; unidad: string }) {
+  const maximo = Math.max(...datos.map((d) => d.valor), 1);
   return (
-    <div className="space-y-2.5">
-      {data.map((item, i) => (
-        <div key={i} className="flex items-center gap-3">
-          <span className="text-xs text-gray-600 w-32 truncate font-mono" title={item.label}>{item.label}</span>
-          <div className="flex-1 bg-gray-100 rounded-full h-5 overflow-hidden relative">
-            <div
-              className="h-full rounded-full transition-all duration-700 ease-out"
-              style={{ width: `${maxValue > 0 ? Math.max((item.value / maxValue) * 100, 1.5) : 0}%`, background: item.color }}
+    <ul className="space-y-2.5" aria-label={unidad}>
+      {datos.map((d) => (
+        <li key={d.etiqueta} className="grid grid-cols-[minmax(0,9rem)_1fr_auto] items-center gap-3">
+          <span className="truncate font-mono text-xs text-stone-600" title={d.etiqueta}>
+            {d.etiqueta}
+          </span>
+          <span className="h-2 overflow-hidden rounded-full" style={{ backgroundColor: coloresGrafica.rejilla }} aria-hidden="true">
+            <span
+              className="block h-full rounded-full"
+              style={{ width: `${Math.max((d.valor / maximo) * 100, 1)}%`, backgroundColor: coloresGrafica.principal }}
             />
-            <span className="absolute inset-0 flex items-center justify-end pr-2 text-[10px] font-semibold text-gray-600">
-              {item.value.toLocaleString()}
-            </span>
-          </div>
-        </div>
+          </span>
+          <span className="text-right text-xs tabular-nums text-stone-700">{d.texto}</span>
+        </li>
       ))}
-    </div>
+    </ul>
   );
 }
 
-function MiniStat({ icon: Icon, label, value, sub, accent }: {
-  icon: typeof Activity; label: string; value: string | number; sub?: string; accent?: string;
-}) {
-  return (
-    <div className="bg-white rounded-2xl border border-gray-100 p-4 shadow-sm hover:shadow-md transition-shadow">
-      <div className="flex items-center gap-2 mb-2">
-        <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${accent || 'bg-purple-50'}`}>
-          <Icon size={16} className={accent ? 'text-white' : 'text-purple-600'} />
-        </div>
-        <span className="text-[11px] uppercase tracking-wider text-gray-400 font-semibold">{label}</span>
-      </div>
-      <p className="text-2xl font-bold text-gray-800">{value}</p>
-      {sub && <p className="text-xs text-gray-400 mt-0.5">{sub}</p>}
-    </div>
-  );
-}
+const Cargando = ({ texto }: { texto: string }) => (
+  <p role="status" className="text-sm text-stone-500">
+    {texto}
+  </p>
+);
 
-// ══════════════════════════════════════════════
-// COLORES DE ESTADO
-// ══════════════════════════════════════════════
-const ESTADO_CONFIG: Record<string, { label: string; dot: string; bg: string; text: string }> = {
-  active: { label: 'Activa', dot: 'bg-emerald-500', bg: 'bg-emerald-50', text: 'text-emerald-700' },
-  idle: { label: 'Inactiva', dot: 'bg-gray-400', bg: 'bg-gray-50', text: 'text-gray-600' },
-  'idle in transaction': { label: 'En transacción', dot: 'bg-amber-500', bg: 'bg-amber-50', text: 'text-amber-700' },
-  'idle in transaction (aborted)': { label: 'TX abortada', dot: 'bg-red-500', bg: 'bg-red-50', text: 'text-red-700' },
-  disabled: { label: 'Deshabilitada', dot: 'bg-gray-300', bg: 'bg-gray-50', text: 'text-gray-500' }
-};
-
-const VACUUM_ESTADO: Record<string, { label: string; color: string; bg: string }> = {
-  ok: { label: 'OK', color: 'text-emerald-700', bg: 'bg-emerald-50 border-emerald-200' },
-  atencion: { label: 'Atención', color: 'text-amber-700', bg: 'bg-amber-50 border-amber-200' },
-  critico: { label: 'Crítico', color: 'text-red-700', bg: 'bg-red-50 border-red-200' }
-};
-
-// ══════════════════════════════════════════════
-// COMPONENTE PRINCIPAL
-// ══════════════════════════════════════════════
 export default function MonitoreoBD() {
-  const [toast, setToast] = useState<{ msg: string; tipo: 'exito' | 'error' } | null>(null);
-  const [seccionAbierta, setSeccionAbierta] = useState<string>('resumen');
+  const [pestana, setPestana] = usePestanaUrl(PESTANAS_VALIDAS, 'general');
+  const resumen = useConsulta('/api/monitoreo/resumen', leerResumen);
+  const consultas = useConsulta(pestana === 'conexiones' ? '/api/monitoreo/queries-activas' : null, leerConsultas);
+  const tablas = useConsulta(pestana === 'tablas' ? '/api/monitoreo/tablas' : null, leerTablas);
+  const tamanos = useConsulta(pestana === 'tablas' ? '/api/monitoreo/tamanos' : null, leerTamanos);
+  const indices = useConsulta(pestana === 'indices' ? '/api/monitoreo/indices' : null, leerIndices);
+  const vacuum = useConsulta(pestana === 'mantenimiento' ? '/api/monitoreo/vacuum-status' : null, leerVacuum);
+  const ejemplos = useConsulta(pestana === 'analizar' ? '/api/monitoreo/queries-ejemplo' : null, leerEjemplos);
 
-  const [resumen, setResumen] = useState<Resumen | null>(null);
-  const [queries, setQueries] = useState<QueryActiva[]>([]);
-  const [tablas, setTablas] = useState<EstadisticaTabla[]>([]);
-  const [indices, setIndices] = useState<Indice[]>([]);
-  const [indicesSinUsar, setIndicesSinUsar] = useState(0);
-  const [tamanos, setTamanos] = useState<TamanoTabla[]>([]);
-  const [vacuumTablas, setVacuumTablas] = useState<VacuumTabla[]>([]);
+  const [automatico, setAutomatico] = useState(false);
+  const [actualizado, setActualizado] = useState<Date | null>(null);
+  const [filtroConexion, setFiltroConexion] = useState<FiltroConexion>('todas');
+  const [orden, setOrden] = useState<OrdenTablas>('tamano');
+  const [filtroIndice, setFiltroIndice] = useState<FiltroIndice>('todos');
 
-  const [cargandoQueries, setCargandoQueries] = useState(false);
-  const [cargandoTablas, setCargandoTablas] = useState(false);
-  const [cargandoIndices, setCargandoIndices] = useState(false);
-  const [cargandoVacuum, setCargandoVacuum] = useState(false);
-  const [ejecutandoVacuum, setEjecutandoVacuum] = useState<string | null>(null);
-  const [ejecutandoAnalyze, setEjecutandoAnalyze] = useState<string | null>(null);
+  const [consulta, setConsulta] = useState('');
+  const [analizando, setAnalizando] = useState(false);
+  const [explain, setExplain] = useState<ResultadoExplain | null>(null);
+  const [errorExplain, setErrorExplain] = useState<string | null>(null);
 
-  const [queryExplain, setQueryExplain] = useState('');
-  const [ejecutandoExplain, setEjecutandoExplain] = useState(false);
-  const [explainResult, setExplainResult] = useState<ExplainResultado | null>(null);
-  const [queryEjemplos, setQueryEjemplos] = useState<QueryEjemplo[]>([]);
+  /** Tabla en mantenimiento ('*' = todas) y la operación */
+  const [mantenimiento, setMantenimiento] = useState<{ tabla: string; accion: 'vacuum' | 'analyze' } | null>(null);
+  const [toast, setToast] = useState<{ id: number; tono: TonoAviso; texto: string } | null>(null);
 
-  const [autoRefresh, setAutoRefresh] = useState(false);
-  const [ultimaActualizacion, setUltimaActualizacion] = useState<Date | null>(null);
+  const avisar = (tono: TonoAviso, texto: string) => setToast({ id: Date.now(), tono, texto });
 
-  const [filtroEstadoQuery, setFiltroEstadoQuery] = useState<string>('todos');
-  const [filtroIndice, setFiltroIndice] = useState<'todos' | 'sin_usar' | 'primary' | 'unique'>('todos');
-  const [ordenTablas, setOrdenTablas] = useState<'tamano' | 'filas' | 'operaciones'>('tamano');
+  const { datos: datosResumen, recargar: recargarResumen } = resumen;
+  const recargarConsultas = consultas.recargar;
 
-  const mostrarToast = (msg: string, tipo: 'exito' | 'error') => {
-    setToast({ msg, tipo });
-    setTimeout(() => setToast(null), 4000);
-  };
-
-  const getToken = () => localStorage.getItem('pierreposteria_token');
-  const headers = () => ({ 'Authorization': `Bearer ${getToken()}`, 'Content-Type': 'application/json' });
-
-  useEffect(() => { cargarResumen(); cargarQueryEjemplos(); }, []);
-
+  // Hora de la última lectura del resumen
   useEffect(() => {
-    if (!autoRefresh) return;
-    const interval = setInterval(() => { cargarResumen(); if (seccionAbierta === 'queries') cargarQueries(); }, 10000);
-    return () => clearInterval(interval);
-  }, [autoRefresh, seccionAbierta]);
+    if (datosResumen) setActualizado(new Date());
+  }, [datosResumen]);
 
-  const cargarResumen = async () => {
+  // Actualización automática: el resumen y, si están a la vista, las conexiones
+  useEffect(() => {
+    if (!automatico) return;
+    const intervalo = window.setInterval(() => {
+      recargarResumen();
+      if (pestana === 'conexiones') recargarConsultas();
+    }, CADA_MS);
+    return () => window.clearInterval(intervalo);
+  }, [automatico, pestana, recargarResumen, recargarConsultas]);
+
+  const copiar = (texto: string) => {
+    navigator.clipboard.writeText(texto).then(
+      () => avisar('exito', 'Copiado al portapapeles.'),
+      () => avisar('error', 'No se pudo copiar.'),
+    );
+  };
+
+  const analizar = async () => {
+    const texto = consulta.trim();
+    if (!texto) return;
+    setAnalizando(true);
+    setExplain(null);
+    setErrorExplain(null);
     try {
-      const res = await fetch(`${API_URL}/api/monitoreo/resumen`, { headers: headers() });
-      const data = await res.json();
-      if (data.success) { setResumen(data.resumen); setUltimaActualizacion(new Date()); }
-    } catch { /* silencioso */ }
+      const cuerpo = await pedirJson('/api/monitoreo/explain', { method: 'POST', body: JSON.stringify({ query: texto }) });
+      setExplain(esObjeto(cuerpo.resultado) ? (cuerpo.resultado as unknown as ResultadoExplain) : null);
+    } catch (error) {
+      setErrorExplain(mensajeDe(error));
+    } finally {
+      setAnalizando(false);
+    }
   };
 
-  const cargarQueries = useCallback(async () => {
-    setCargandoQueries(true);
-    try { const res = await fetch(`${API_URL}/api/monitoreo/queries-activas`, { headers: headers() }); const data = await res.json(); if (data.success) setQueries(data.queries); }
-    catch { mostrarToast('Error al cargar queries', 'error'); }
-    finally { setCargandoQueries(false); }
-  }, []);
-
-  const cargarTablas = async () => {
-    setCargandoTablas(true);
+  const mantener = async (accion: 'vacuum' | 'analyze', tabla?: string) => {
+    setMantenimiento({ tabla: tabla ?? '*', accion });
     try {
-      const [t, s] = await Promise.all([fetch(`${API_URL}/api/monitoreo/tablas`, { headers: headers() }), fetch(`${API_URL}/api/monitoreo/tamanos`, { headers: headers() })]);
-      const td = await t.json(); const sd = await s.json();
-      if (td.success) setTablas(td.tablas); if (sd.success) setTamanos(sd.tablas);
-    } catch { mostrarToast('Error al cargar tablas', 'error'); } finally { setCargandoTablas(false); }
+      const cuerpo = await pedirJson(`/api/monitoreo/${accion}`, { method: 'POST', body: JSON.stringify({ tabla: tabla ?? null }) });
+      avisar('exito', typeof cuerpo.message === 'string' ? cuerpo.message : 'Listo.');
+      vacuum.recargar();
+    } catch (error) {
+      avisar('error', mensajeDe(error));
+    } finally {
+      setMantenimiento(null);
+    }
   };
 
-  const cargarIndices = async () => {
-    setCargandoIndices(true);
-    try { const res = await fetch(`${API_URL}/api/monitoreo/indices`, { headers: headers() }); const data = await res.json(); if (data.success) { setIndices(data.indices); setIndicesSinUsar(data.indices_sin_usar); } }
-    catch { mostrarToast('Error al cargar índices', 'error'); } finally { setCargandoIndices(false); }
-  };
+  const enMantenimiento = (accion: 'vacuum' | 'analyze', tabla: string) =>
+    mantenimiento?.accion === accion && mantenimiento.tabla === tabla;
 
-  const cargarVacuum = async () => {
-    setCargandoVacuum(true);
-    try { const res = await fetch(`${API_URL}/api/monitoreo/vacuum-status`, { headers: headers() }); const data = await res.json(); if (data.success) setVacuumTablas(data.tablas); }
-    catch { mostrarToast('Error al cargar VACUUM', 'error'); } finally { setCargandoVacuum(false); }
-  };
+  // ── Datos derivados ──
 
-  const cargarQueryEjemplos = async () => {
-    try { const res = await fetch(`${API_URL}/api/monitoreo/queries-ejemplo`, { headers: headers() }); const data = await res.json(); if (data.success) setQueryEjemplos(data.ejemplos); } catch { /* silencioso */ }
-  };
+  const cifrasGenerales: CifraKpi[] = datosResumen
+    ? [
+        { etiqueta: 'Tamaño de la base', valor: datosResumen.tamano_bd },
+        {
+          etiqueta: 'Conexiones activas',
+          valor: `${cifra(datosResumen.conexiones.activas)} de ${cifra(datosResumen.conexiones.total)}`,
+          nota: `${cifra(datosResumen.conexiones.inactivas)} inactivas`,
+        },
+        { etiqueta: 'Tablas', valor: cifra(datosResumen.total_tablas) },
+        { etiqueta: 'Índices', valor: cifra(datosResumen.total_indices) },
+        {
+          etiqueta: 'Lecturas desde memoria',
+          valor: `${Number(datosResumen.cache_hit_ratio)} %`,
+          nota: Number(datosResumen.cache_hit_ratio) >= 90 ? 'Bien: casi todo se lee sin ir al disco' : 'Bajo: conviene revisarlo',
+        },
+      ]
+    : [];
 
-  const ejecutarExplain = async () => {
-    if (!queryExplain.trim()) { mostrarToast('Escribe una consulta SELECT', 'error'); return; }
-    setEjecutandoExplain(true); setExplainResult(null);
-    try {
-      const res = await fetch(`${API_URL}/api/monitoreo/explain`, { method: 'POST', headers: headers(), body: JSON.stringify({ query: queryExplain.trim() }) });
-      const data = await res.json();
-      if (data.success) { setExplainResult(data.resultado); mostrarToast('EXPLAIN ANALYZE ejecutado', 'exito'); }
-      else mostrarToast(data.message || 'Error', 'error');
-    } catch { mostrarToast('Error de conexión', 'error'); } finally { setEjecutandoExplain(false); }
-  };
+  const conexionesVisibles = (consultas.datos ?? []).filter((c) => filtroConexion === 'todas' || c.estado === filtroConexion);
 
-  const ejecutarVacuumTabla = async (tabla?: string) => {
-    setEjecutandoVacuum(tabla || '__todas__');
-    try {
-      const res = await fetch(`${API_URL}/api/monitoreo/vacuum`, { method: 'POST', headers: headers(), body: JSON.stringify({ tabla: tabla || null }) });
-      const data = await res.json();
-      if (data.success) { mostrarToast(data.message, 'exito'); cargarVacuum(); } else mostrarToast(data.message, 'error');
-    } catch { mostrarToast('Error al ejecutar VACUUM', 'error'); } finally { setEjecutandoVacuum(null); }
-  };
+  const tablasOrdenadas = [...(tablas.datos ?? [])].sort((a, b) => {
+    if (orden === 'tamano') return entero(b.tamano_bytes) - entero(a.tamano_bytes);
+    if (orden === 'filas') return entero(b.filas_vivas) - entero(a.filas_vivas);
+    const movimientos = (t: EstadisticaTabla) => entero(t.inserciones) + entero(t.actualizaciones) + entero(t.eliminaciones);
+    return movimientos(b) - movimientos(a);
+  });
 
-  const ejecutarAnalyzeTabla = async (tabla?: string) => {
-    setEjecutandoAnalyze(tabla || '__todas__');
-    try {
-      const res = await fetch(`${API_URL}/api/monitoreo/analyze`, { method: 'POST', headers: headers(), body: JSON.stringify({ tabla: tabla || null }) });
-      const data = await res.json();
-      if (data.success) { mostrarToast(data.message, 'exito'); cargarVacuum(); } else mostrarToast(data.message, 'error');
-    } catch { mostrarToast('Error al ejecutar ANALYZE', 'error'); } finally { setEjecutandoAnalyze(null); }
-  };
-
-  const copiarAlPortapapeles = (texto: string) => { navigator.clipboard.writeText(texto); mostrarToast('Copiado', 'exito'); };
-
-  const formatearFecha = (fecha: string | null) => {
-    if (!fecha) return 'Nunca';
-    return new Date(fecha).toLocaleString('es-MX', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
-  };
-
-  const formatearDuracion = (seg: number) => {
-    if (seg < 1) return '<1s'; if (seg < 60) return `${seg}s`;
-    if (seg < 3600) return `${Math.floor(seg / 60)}m ${seg % 60}s`;
-    return `${Math.floor(seg / 3600)}h ${Math.floor((seg % 3600) / 60)}m`;
-  };
-
-  const queriesFiltradas = queries.filter(q => filtroEstadoQuery === 'todos' || q.estado === filtroEstadoQuery);
-  const indicesFiltrados = indices.filter(idx => {
-    if (filtroIndice === 'sin_usar') return parseInt(idx.escaneos) === 0 && !idx.es_primary && !idx.es_unico;
-    if (filtroIndice === 'primary') return idx.es_primary;
-    if (filtroIndice === 'unique') return idx.es_unico;
+  const listaIndices = indices.datos?.indices ?? [];
+  const sinUsar = indices.datos?.sinUsar ?? 0;
+  const indicesVisibles = listaIndices.filter((indice) => {
+    if (filtroIndice === 'sin_usar') return indiceSinUsar(indice);
+    if (filtroIndice === 'primarios') return indice.es_primary;
+    if (filtroIndice === 'unicos') return indice.es_unico;
     return true;
   });
-  const tablasOrdenadas = [...tablas].sort((a, b) => {
-    if (ordenTablas === 'tamano') return parseInt(b.tamano_bytes) - parseInt(a.tamano_bytes);
-    if (ordenTablas === 'filas') return parseInt(b.filas_vivas) - parseInt(a.filas_vivas);
-    return (parseInt(b.inserciones) + parseInt(b.actualizaciones) + parseInt(b.eliminaciones)) - (parseInt(a.inserciones) + parseInt(a.actualizaciones) + parseInt(a.eliminaciones));
-  });
-
-  const secciones = [
-    { id: 'resumen', label: 'Dashboard', icon: Gauge },
-    { id: 'queries', label: 'Queries Activas', icon: Activity },
-    { id: 'tablas', label: 'Tablas', icon: Table2 },
-    { id: 'indices', label: 'Índices', icon: Layers },
-    { id: 'explain', label: 'EXPLAIN ANALYZE', icon: Search },
-    { id: 'vacuum', label: 'VACUUM & ANALYZE', icon: Wind },
+  const filtrosIndice: readonly OpcionSegmentado<FiltroIndice>[] = [
+    { valor: 'todos', etiqueta: `Todos (${NUMERO.format(listaIndices.length)})` },
+    { valor: 'sin_usar', etiqueta: `Sin usar (${NUMERO.format(sinUsar)})` },
+    { valor: 'primarios', etiqueta: 'Llave primaria' },
+    { valor: 'unicos', etiqueta: 'Únicos' },
   ];
 
-  const abrirSeccion = (id: string) => {
-    setSeccionAbierta(id);
-    if (id === 'queries' && queries.length === 0) cargarQueries();
-    if (id === 'tablas' && tablas.length === 0) cargarTablas();
-    if (id === 'indices' && indices.length === 0) cargarIndices();
-    if (id === 'vacuum' && vacuumTablas.length === 0) cargarVacuum();
-  };
-
-  const topTablasChart = resumen?.top_tablas.map((t, i) => ({
-    label: t.tabla.replace('tbl', ''), value: parseInt(t.filas_estimadas) || 0,
-    color: ['#7c3aed', '#a855f7', '#c084fc', '#d8b4fe', '#ede9fe'][i] || '#e2e8f0'
-  })) || [];
-
   return (
-    <div className="space-y-6 pb-8">
-      {/* ── ENCABEZADO ── */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-purple-600 to-violet-700 flex items-center justify-center shadow-lg shadow-purple-200">
-              <Gauge size={22} className="text-white" />
-            </div>
-            Monitoreo de Rendimiento
-          </h1>
-          <p className="text-gray-500 mt-1 text-sm">
-            PostgreSQL en Neon — Esquema <code className="px-1.5 py-0.5 bg-purple-50 text-purple-700 rounded text-xs font-mono">core</code>
-            {ultimaActualizacion && (
-              <span className="ml-3 text-xs text-gray-400"><Clock size={11} className="inline mr-1" />{ultimaActualizacion.toLocaleTimeString('es-MX')}</span>
-            )}
-          </p>
-        </div>
-        <div className="flex items-center gap-3">
-          <button onClick={() => setAutoRefresh(!autoRefresh)}
-            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium border transition-all ${autoRefresh ? 'bg-emerald-50 border-emerald-200 text-emerald-700 shadow-sm shadow-emerald-100' : 'bg-white border-gray-200 text-gray-500 hover:bg-gray-50'}`}>
-            <div className={`w-2 h-2 rounded-full ${autoRefresh ? 'bg-emerald-500 animate-pulse' : 'bg-gray-300'}`} />
-            Auto-refresh {autoRefresh ? 'ON' : 'OFF'}
-          </button>
-          <button onClick={cargarResumen}
-            className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-purple-600 to-violet-600 text-white rounded-xl text-sm font-medium hover:from-purple-700 hover:to-violet-700 transition-all shadow-sm shadow-purple-200">
-            <RefreshCw size={15} /> Actualizar
-          </button>
-        </div>
-      </div>
-
-      {/* ── NAV TABS ── */}
-      <div className="flex gap-1.5 overflow-x-auto pb-1">
-        {secciones.map((sec) => (
-          <button key={sec.id} onClick={() => abrirSeccion(sec.id)}
-            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium whitespace-nowrap transition-all ${seccionAbierta === sec.id ? 'bg-purple-600 text-white shadow-md shadow-purple-200' : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'}`}>
-            <sec.icon size={16} />{sec.label}
-          </button>
-        ))}
-      </div>
-
-      {/* ══════════ DASHBOARD GENERAL ══════════ */}
-      {seccionAbierta === 'resumen' && resumen && (
-        <div className="space-y-6">
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
-            <MiniStat icon={HardDrive} label="Tamaño BD" value={resumen.tamano_bd} />
-            <MiniStat icon={Activity} label="Conexiones" value={`${resumen.conexiones.activas}/${resumen.conexiones.total}`} sub={`${resumen.conexiones.inactivas} inactivas`} />
-            <MiniStat icon={Table2} label="Tablas" value={resumen.total_tablas} />
-            <MiniStat icon={Layers} label="Índices" value={resumen.total_indices} />
-            <MiniStat icon={Zap} label="Cache Hit" value={`${resumen.cache_hit_ratio}%`} sub={resumen.cache_hit_ratio >= 90 ? 'Excelente' : 'Revisar'} accent={resumen.cache_hit_ratio >= 90 ? 'bg-emerald-500' : 'bg-amber-500'} />
-            <MiniStat icon={TrendingUp} label="Top Tabla" value={resumen.top_tablas[0]?.tabla.replace('tbl', '') || '—'} sub={`${resumen.top_tablas[0]?.filas_estimadas || 0} filas`} />
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm flex flex-col items-center">
-              <h3 className="text-sm font-semibold text-gray-700 mb-4 flex items-center gap-2"><Zap size={16} className="text-purple-500" /> Eficiencia de Caché</h3>
-              <DonutChart value={resumen.cache_hit_ratio} max={100} label="Hit Rate — consultas desde memoria" color="#7c3aed" size={140} />
-            </div>
-            <div className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm flex flex-col items-center">
-              <h3 className="text-sm font-semibold text-gray-700 mb-4 flex items-center gap-2"><Server size={16} className="text-emerald-500" /> Pool de Conexiones</h3>
-              <DonutChart value={resumen.conexiones.activas} max={Math.max(resumen.conexiones.total, 1)} label="Activas / Total" color="#10b981" size={140} />
-              <div className="flex items-center gap-4 mt-2 text-xs text-gray-500">
-                <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-emerald-500" />{resumen.conexiones.activas} activas</span>
-                <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-gray-300" />{resumen.conexiones.inactivas} idle</span>
-              </div>
-            </div>
-            <div className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm">
-              <h3 className="text-sm font-semibold text-gray-700 mb-4 flex items-center gap-2"><BarChart2 size={16} className="text-violet-500" /> Top 5 Tablas por Filas</h3>
-              {topTablasChart.length > 0 ? <HorizontalBarChart data={topTablasChart} maxValue={Math.max(...topTablasChart.map(t => t.value), 1)} /> : <p className="text-sm text-gray-400 text-center py-8">Sin datos</p>}
-            </div>
-          </div>
-        </div>
-      )}
-      {seccionAbierta === 'resumen' && !resumen && (
-        <div className="flex items-center justify-center py-20 text-gray-400"><RefreshCw size={24} className="animate-spin mr-3" /> Cargando dashboard...</div>
-      )}
-
-      {/* ══════════ QUERIES ACTIVAS ══════════ */}
-      {seccionAbierta === 'queries' && (
-        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
-          <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 bg-gray-50/50">
-            <div className="flex items-center gap-3">
-              <Activity size={18} className="text-purple-600" />
-              <span className="font-semibold text-gray-700">pg_stat_activity</span>
-              <select value={filtroEstadoQuery} onChange={(e) => setFiltroEstadoQuery(e.target.value)}
-                className="text-sm border border-gray-200 rounded-lg px-3 py-1.5 text-gray-600 focus:outline-none focus:ring-2 focus:ring-purple-200 bg-white">
-                <option value="todos">Todos ({queries.length})</option>
-                <option value="active">Activas</option>
-                <option value="idle">Inactivas</option>
-                <option value="idle in transaction">En transacción</option>
-              </select>
-            </div>
-            <button onClick={cargarQueries} disabled={cargandoQueries} className="flex items-center gap-1.5 text-sm text-purple-600 hover:text-purple-800 disabled:opacity-50 font-medium">
-              <RefreshCw size={14} className={cargandoQueries ? 'animate-spin' : ''} /> Recargar
+    <div className="space-y-6">
+      <EncabezadoPagina
+        titulo="Monitoreo de la base de datos"
+        subtitulo={
+          <>
+            Rendimiento de PostgreSQL en Neon, esquema core.
+            {actualizado && <> Leído a las {HORA.format(actualizado)}</>}
+          </>
+        }
+        acciones={
+          <>
+            <button
+              type="button"
+              onClick={() => setAutomatico((activo) => !activo)}
+              aria-pressed={automatico}
+              className={`inline-flex h-9 items-center gap-2 rounded-lg border px-3 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-acento/40 ${
+                automatico ? 'border-acento/30 bg-acento/10 text-acento' : 'border-stone-300 bg-white text-stone-700 hover:bg-stone-50'
+              }`}
+            >
+              {automatico ? 'Se actualiza cada 10 s' : 'Actualizar cada 10 s'}
             </button>
-          </div>
-          <div className="p-6">
-            {cargandoQueries ? (
-              <div className="flex items-center justify-center py-16 text-gray-400"><RefreshCw size={20} className="animate-spin mr-2" /> Cargando...</div>
-            ) : queriesFiltradas.length === 0 ? (
-              <div className="text-center py-16 text-gray-400"><Activity size={44} className="mx-auto mb-3 opacity-30" /><p className="text-sm">Sin conexiones</p></div>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead><tr className="text-left text-[11px] text-gray-400 uppercase tracking-wider border-b border-gray-100">
-                    <th className="pb-3 pr-4 font-semibold">PID</th><th className="pb-3 pr-4 font-semibold">Estado</th><th className="pb-3 pr-4 font-semibold">Usuario</th>
-                    <th className="pb-3 pr-4 font-semibold">Duración</th><th className="pb-3 pr-4 font-semibold">Wait Event</th><th className="pb-3 font-semibold">Query</th>
-                  </tr></thead>
-                  <tbody className="divide-y divide-gray-50">
-                    {queriesFiltradas.map((q) => {
-                      const ec = ESTADO_CONFIG[q.estado] || ESTADO_CONFIG['disabled'];
-                      return (
-                        <tr key={q.pid} className="hover:bg-purple-50/30 transition-colors">
-                          <td className="py-3 pr-4 font-mono text-xs text-gray-500">{q.pid}</td>
-                          <td className="py-3 pr-4">
-                            <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium ${ec.bg} ${ec.text}`}>
-                              <span className={`w-1.5 h-1.5 rounded-full ${ec.dot}`} />{ec.label}
-                            </span>
-                          </td>
-                          <td className="py-3 pr-4 text-gray-700 text-sm">{q.usuario || '—'}</td>
-                          <td className="py-3 pr-4">
-                            {q.estado === 'active' && q.duracion_seg > 0 ? (
-                              <span className={`font-mono text-xs px-2 py-0.5 rounded ${q.duracion_seg > 30 ? 'bg-red-100 text-red-700 font-bold' : q.duracion_seg > 5 ? 'bg-amber-100 text-amber-700' : 'text-gray-600'}`}>{formatearDuracion(q.duracion_seg)}</span>
-                            ) : <span className="text-gray-300 text-xs">—</span>}
-                          </td>
-                          <td className="py-3 pr-4 text-xs text-gray-400">{q.wait_event_type ? `${q.wait_event_type}: ${q.wait_event}` : '—'}</td>
-                          <td className="py-3 max-w-sm">
-                            <div className="group relative">
-                              <code className="text-xs text-gray-600 block truncate max-w-[350px] bg-gray-50 px-2 py-1 rounded">{q.query || '—'}</code>
-                              {q.query && <button onClick={() => copiarAlPortapapeles(q.query)} className="absolute -top-1 -right-1 opacity-0 group-hover:opacity-100 transition-opacity p-1 bg-white border rounded-lg shadow-sm" title="Copiar"><Copy size={11} className="text-gray-400" /></button>}
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
+            <Boton variante="secundario" icono={RefreshCw} onClick={recargarResumen} cargando={resumen.cargando}>
+              Actualizar
+            </Boton>
+          </>
+        }
+      />
 
-      {/* ══════════ TABLAS ══════════ */}
-      {seccionAbierta === 'tablas' && (
-        <div className="space-y-6">
-          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
-            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 bg-gray-50/50">
-              <div className="flex items-center gap-3">
-                <Table2 size={18} className="text-purple-600" />
-                <span className="font-semibold text-gray-700">pg_stat_user_tables</span>
-                <div className="flex gap-1 ml-2">
-                  {(['tamano', 'filas', 'operaciones'] as const).map((o) => (
-                    <button key={o} onClick={() => setOrdenTablas(o)} className={`text-xs px-2.5 py-1 rounded-lg transition-colors ${ordenTablas === o ? 'bg-purple-100 text-purple-700 font-semibold' : 'text-gray-400 hover:text-gray-600'}`}>
-                      {o === 'tamano' ? 'Tamaño' : o === 'filas' ? 'Filas' : 'Ops'}
-                    </button>
-                  ))}
+      <div>
+        <Pestanas pestanas={PESTANAS} valor={pestana} alCambiar={setPestana} etiqueta="Secciones del monitoreo" idBase="monitoreo-bd" />
+        <PanelPestana idBase="monitoreo-bd" valor={pestana} className="space-y-6 pt-6">
+          {pestana === 'general' && (
+            <>
+              <ErrorConsulta titulo="No se pudo leer el resumen de rendimiento" consulta={resumen} />
+              {(datosResumen || resumen.cargando) && (
+                <FranjaKpi cifras={cifrasGenerales} cargando={!datosResumen} celdasCargando={5} etiqueta="Resumen de rendimiento" />
+              )}
+              {datosResumen && (
+                <section aria-labelledby="titulo-top" className="tarjeta-admin p-5">
+                  <h2 id="titulo-top" className="mb-4 text-[15px] font-semibold text-stone-900">
+                    Tablas con más filas
+                  </h2>
+                  {datosResumen.top_tablas.length > 0 ? (
+                    <Barras
+                      unidad="Filas estimadas por tabla"
+                      datos={datosResumen.top_tablas.map((t) => ({
+                        etiqueta: t.tabla,
+                        valor: entero(t.filas_estimadas),
+                        texto: `${cifra(t.filas_estimadas)} filas`,
+                      }))}
+                    />
+                  ) : (
+                    <p className="text-sm text-stone-500">Sin datos.</p>
+                  )}
+                </section>
+              )}
+            </>
+          )}
+
+          {pestana === 'conexiones' && (
+            <section aria-labelledby="titulo-conexiones" className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 id="titulo-conexiones" className="text-[15px] font-semibold text-stone-900">
+                  Conexiones y consultas en curso
+                </h2>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Segmentado opciones={FILTROS_CONEXION} valor={filtroConexion} alCambiar={setFiltroConexion} etiqueta="Filtrar conexiones por estado" />
+                  <Boton variante="secundario" icono={RefreshCw} onClick={recargarConsultas} cargando={consultas.cargando}>
+                    Actualizar
+                  </Boton>
                 </div>
               </div>
-              <button onClick={cargarTablas} disabled={cargandoTablas} className="flex items-center gap-1.5 text-sm text-purple-600 hover:text-purple-800 disabled:opacity-50 font-medium">
-                <RefreshCw size={14} className={cargandoTablas ? 'animate-spin' : ''} /> Recargar
-              </button>
-            </div>
-            <div className="p-6">
-              {cargandoTablas ? (
-                <div className="flex items-center justify-center py-16 text-gray-400"><RefreshCw size={20} className="animate-spin mr-2" /> Cargando...</div>
-              ) : tablasOrdenadas.length === 0 ? (
-                <div className="text-center py-16 text-gray-400"><Table2 size={44} className="mx-auto mb-3 opacity-30" /><p className="text-sm">Sin tablas</p></div>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
-                    <thead><tr className="text-left text-[11px] text-gray-400 uppercase tracking-wider border-b border-gray-100">
-                      <th className="pb-3 pr-4 font-semibold">Tabla</th><th className="pb-3 pr-4 font-semibold text-right">Tamaño</th>
-                      <th className="pb-3 pr-4 font-semibold text-right">Filas</th><th className="pb-3 pr-4 font-semibold text-right">Dead</th>
-                      <th className="pb-3 pr-4 font-semibold text-right">Seq</th><th className="pb-3 pr-4 font-semibold text-right">Idx</th>
-                      <th className="pb-3 pr-4 font-semibold text-right">% Idx</th><th className="pb-3 pr-4 font-semibold text-right">INS</th>
-                      <th className="pb-3 pr-4 font-semibold text-right">UPD</th><th className="pb-3 font-semibold text-right">DEL</th>
-                    </tr></thead>
-                    <tbody className="divide-y divide-gray-50">
-                      {tablasOrdenadas.map((t) => {
-                        const pctIdx = parseFloat(t.pct_idx_uso); const dead = parseInt(t.filas_muertas);
+              <ErrorConsulta titulo="No se pudieron leer las conexiones" consulta={consultas} />
+              {consultas.cargando && !consultas.datos && <Cargando texto="Cargando conexiones…" />}
+              {consultas.datos && conexionesVisibles.length === 0 && (
+                <div className="tarjeta-admin">
+                  <EstadoVacio titulo="No hay conexiones con ese estado" />
+                </div>
+              )}
+              {conexionesVisibles.length > 0 && (
+                <div className={clasesTabla.contenedor}>
+                  <table className={clasesTabla.tabla}>
+                    <thead className={clasesTabla.cabecera}>
+                      <tr>
+                        <th scope="col" className={clasesTabla.thNumero}>PID</th>
+                        <th scope="col" className={clasesTabla.th}>Estado</th>
+                        <th scope="col" className={clasesTabla.th}>Usuario</th>
+                        <th scope="col" className={clasesTabla.th}>Duración</th>
+                        <th scope="col" className={clasesTabla.th}>Esperando</th>
+                        <th scope="col" className={clasesTabla.th}>Consulta</th>
+                      </tr>
+                    </thead>
+                    <tbody className={clasesTabla.cuerpo}>
+                      {conexionesVisibles.map((c) => {
+                        const estado = (c.estado && ESTADOS_CONEXION[c.estado]) || { texto: c.estado ?? 'Sin estado', tono: 'neutro' as const };
+                        const lenta = c.estado === 'active' && c.duracion_seg > 30;
                         return (
-                          <tr key={t.tabla} className="hover:bg-purple-50/30 transition-colors">
-                            <td className="py-3 pr-4"><span className="font-mono text-xs font-semibold text-purple-700">{t.tabla}</span></td>
-                            <td className="py-3 pr-4 text-right font-mono text-xs text-gray-600">{t.tamano_total}</td>
-                            <td className="py-3 pr-4 text-right font-mono text-xs text-gray-700 font-semibold">{parseInt(t.filas_vivas).toLocaleString()}</td>
-                            <td className="py-3 pr-4 text-right"><span className={`font-mono text-xs ${dead > 100 ? 'text-amber-600 font-semibold' : 'text-gray-300'}`}>{dead.toLocaleString()}</span></td>
-                            <td className="py-3 pr-4 text-right font-mono text-xs text-gray-500">{parseInt(t.escaneos_seq).toLocaleString()}</td>
-                            <td className="py-3 pr-4 text-right font-mono text-xs text-gray-500">{parseInt(t.escaneos_idx).toLocaleString()}</td>
-                            <td className="py-3 pr-4 text-right">
-                              <span className={`text-xs font-mono font-semibold px-1.5 py-0.5 rounded ${pctIdx >= 80 ? 'bg-emerald-50 text-emerald-700' : pctIdx >= 50 ? 'bg-amber-50 text-amber-700' : pctIdx > 0 ? 'bg-red-50 text-red-700' : 'text-gray-300'}`}>{pctIdx > 0 ? `${pctIdx}%` : '—'}</span>
+                          <tr key={c.pid} className={clasesTabla.fila}>
+                            <td className={clasesTabla.tdNumero}>{c.pid}</td>
+                            <td className={clasesTabla.td}>
+                              <Insignia tono={estado.tono}>{estado.texto}</Insignia>
                             </td>
-                            <td className="py-3 pr-4 text-right font-mono text-xs text-gray-400">{parseInt(t.inserciones).toLocaleString()}</td>
-                            <td className="py-3 pr-4 text-right font-mono text-xs text-gray-400">{parseInt(t.actualizaciones).toLocaleString()}</td>
-                            <td className="py-3 text-right font-mono text-xs text-gray-400">{parseInt(t.eliminaciones).toLocaleString()}</td>
+                            <td className={clasesTabla.td}>{c.usuario || '—'}</td>
+                            <td className={`${clasesTabla.td} whitespace-nowrap tabular-nums ${lenta ? 'font-medium text-red-700' : ''}`}>
+                              {c.estado === 'active' ? duracion(c.duracion_seg) : '—'}
+                            </td>
+                            <td className={`${clasesTabla.td} text-xs`}>{c.wait_event_type ? `${c.wait_event_type}: ${c.wait_event}` : '—'}</td>
+                            <td className={clasesTabla.td}>
+                              {c.query ? (
+                                <div className="flex max-w-md items-center gap-2">
+                                  <code className="block min-w-0 flex-1 truncate rounded bg-stone-50 px-2 py-1 font-mono text-xs text-stone-700" title={c.query}>
+                                    {c.query}
+                                  </code>
+                                  <button
+                                    type="button"
+                                    onClick={() => copiar(c.query ?? '')}
+                                    aria-label="Copiar la consulta"
+                                    title="Copiar"
+                                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-stone-400 hover:bg-stone-100 hover:text-stone-700"
+                                  >
+                                    <Copy size={14} aria-hidden="true" />
+                                  </button>
+                                </div>
+                              ) : (
+                                '—'
+                              )}
+                            </td>
                           </tr>
                         );
                       })}
@@ -565,251 +471,163 @@ export default function MonitoreoBD() {
                   </table>
                 </div>
               )}
-            </div>
-          </div>
-          {tamanos.length > 0 && (
-            <div className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm">
-              <h3 className="text-sm font-semibold text-gray-700 mb-4 flex items-center gap-2"><HardDrive size={16} className="text-purple-500" /> Distribución de Almacenamiento</h3>
-              <HorizontalBarChart data={tamanos.slice(0, 12).map((t, i) => ({ label: t.tabla.replace('tbl', ''), value: parseInt(t.bytes_total), color: i < 3 ? '#7c3aed' : i < 6 ? '#a855f7' : '#c084fc' }))} maxValue={Math.max(parseInt(tamanos[0]?.bytes_total || '1'), 1)} />
-            </div>
+            </section>
           )}
-        </div>
-      )}
 
-      {/* ══════════ ÍNDICES ══════════ */}
-      {seccionAbierta === 'indices' && (
-        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
-          <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 bg-gray-50/50">
-            <div className="flex items-center gap-3">
-              <Layers size={18} className="text-purple-600" />
-              <span className="font-semibold text-gray-700">pg_stat_user_indexes</span>
-              <div className="flex gap-1 ml-2">
-                {(['todos', 'sin_usar', 'primary', 'unique'] as const).map((f) => (
-                  <button key={f} onClick={() => setFiltroIndice(f)} className={`text-xs px-2.5 py-1 rounded-lg transition-colors ${filtroIndice === f ? (f === 'sin_usar' ? 'bg-amber-100 text-amber-700 font-semibold' : 'bg-purple-100 text-purple-700 font-semibold') : 'text-gray-400 hover:text-gray-600'}`}>
-                    {f === 'todos' ? `Todos (${indices.length})` : f === 'sin_usar' ? `Sin usar (${indicesSinUsar})` : f === 'primary' ? 'PK' : 'Unique'}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <button onClick={cargarIndices} disabled={cargandoIndices} className="flex items-center gap-1.5 text-sm text-purple-600 hover:text-purple-800 disabled:opacity-50 font-medium">
-              <RefreshCw size={14} className={cargandoIndices ? 'animate-spin' : ''} /> Recargar
-            </button>
-          </div>
-          <div className="p-6">
-            {indicesSinUsar > 0 && filtroIndice === 'todos' && (
-              <div className="flex items-start gap-3 p-4 mb-5 bg-amber-50 border border-amber-200 rounded-xl">
-                <AlertTriangle size={18} className="text-amber-600 mt-0.5 shrink-0" />
-                <div>
-                  <p className="text-sm font-semibold text-amber-800">{indicesSinUsar} índice{indicesSinUsar > 1 ? 's' : ''} sin usar</p>
-                  <p className="text-xs text-amber-600 mt-0.5">Ocupan espacio sin beneficiar consultas.</p>
+          {pestana === 'tablas' && (
+            <>
+              <section aria-labelledby="titulo-tablas" className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <h2 id="titulo-tablas" className="text-[15px] font-semibold text-stone-900">
+                    Estadísticas por tabla
+                  </h2>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Segmentado opciones={ORDENES} valor={orden} alCambiar={setOrden} etiqueta="Ordenar tablas por" />
+                    <Boton
+                      variante="secundario"
+                      icono={RefreshCw}
+                      onClick={() => {
+                        tablas.recargar();
+                        tamanos.recargar();
+                      }}
+                      cargando={tablas.cargando}
+                    >
+                      Actualizar
+                    </Boton>
+                  </div>
                 </div>
-              </div>
-            )}
-            {cargandoIndices ? (
-              <div className="flex items-center justify-center py-16 text-gray-400"><RefreshCw size={20} className="animate-spin mr-2" /> Cargando...</div>
-            ) : indicesFiltrados.length === 0 ? (
-              <div className="text-center py-16 text-gray-400"><Layers size={44} className="mx-auto mb-3 opacity-30" /><p className="text-sm">Sin índices</p></div>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead><tr className="text-left text-[11px] text-gray-400 uppercase tracking-wider border-b border-gray-100">
-                    <th className="pb-3 pr-4 font-semibold">Índice</th><th className="pb-3 pr-4 font-semibold">Tabla</th><th className="pb-3 pr-4 font-semibold">Tipo</th>
-                    <th className="pb-3 pr-4 font-semibold text-right">Escaneos</th><th className="pb-3 pr-4 font-semibold text-right">Tuplas</th><th className="pb-3 font-semibold text-right">Tamaño</th>
-                  </tr></thead>
-                  <tbody className="divide-y divide-gray-50">
-                    {indicesFiltrados.map((idx) => {
-                      const esc = parseInt(idx.escaneos); const sinUsar = esc === 0 && !idx.es_primary && !idx.es_unico;
-                      return (
-                        <tr key={idx.indice} className={`hover:bg-purple-50/30 transition-colors ${sinUsar ? 'bg-amber-50/40' : ''}`}>
-                          <td className="py-3 pr-4">
-                            <div className="group flex items-center gap-1.5">
-                              <span className="font-mono text-xs text-gray-700">{idx.indice}</span>
-                              <button onClick={() => copiarAlPortapapeles(idx.definicion)} className="opacity-0 group-hover:opacity-100 transition-opacity" title="Copiar definición"><Copy size={11} className="text-gray-400" /></button>
-                            </div>
-                          </td>
-                          <td className="py-3 pr-4 font-mono text-xs text-purple-600">{idx.tabla}</td>
-                          <td className="py-3 pr-4">
-                            {idx.es_primary ? <span className="text-[11px] px-2 py-0.5 rounded-lg bg-blue-50 border border-blue-200 text-blue-700 font-semibold">PK</span>
-                            : idx.es_unico ? <span className="text-[11px] px-2 py-0.5 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-700 font-semibold">Unique</span>
-                            : sinUsar ? <span className="text-[11px] px-2 py-0.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-700 font-semibold">Sin usar</span>
-                            : <span className="text-[11px] px-2 py-0.5 rounded-lg bg-gray-50 border border-gray-200 text-gray-500">Regular</span>}
-                          </td>
-                          <td className="py-3 pr-4 text-right"><span className={`font-mono text-xs ${esc === 0 ? 'text-amber-600 font-semibold' : 'text-gray-600'}`}>{esc.toLocaleString()}</span></td>
-                          <td className="py-3 pr-4 text-right font-mono text-xs text-gray-500">{parseInt(idx.tuplas_leidas).toLocaleString()}</td>
-                          <td className="py-3 text-right font-mono text-xs text-gray-500">{idx.tamano}</td>
+                <ErrorConsulta titulo="No se pudieron leer las tablas" consulta={tablas} />
+                {tablas.cargando && !tablas.datos && <Cargando texto="Cargando tablas…" />}
+                {tablas.datos && tablas.datos.length === 0 && (
+                  <div className="tarjeta-admin">
+                    <EstadoVacio titulo="Sin tablas" />
+                  </div>
+                )}
+                {tablasOrdenadas.length > 0 && (
+                  <div className={clasesTabla.contenedor}>
+                    <table className={clasesTabla.tabla}>
+                      <thead className={clasesTabla.cabecera}>
+                        <tr>
+                          <th scope="col" className={clasesTabla.th}>Tabla</th>
+                          <th scope="col" className={clasesTabla.thNumero}>Tamaño</th>
+                          <th scope="col" className={clasesTabla.thNumero}>Filas</th>
+                          <th scope="col" className={clasesTabla.thNumero}>Filas muertas</th>
+                          <th scope="col" className={clasesTabla.thNumero}>Lecturas completas</th>
+                          <th scope="col" className={clasesTabla.thNumero}>Lecturas por índice</th>
+                          <th scope="col" className={clasesTabla.thNumero}>% por índice</th>
+                          <th scope="col" className={clasesTabla.thNumero}>Altas</th>
+                          <th scope="col" className={clasesTabla.thNumero}>Cambios</th>
+                          <th scope="col" className={clasesTabla.thNumero}>Bajas</th>
                         </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
+                      </thead>
+                      <tbody className={clasesTabla.cuerpo}>
+                        {tablasOrdenadas.map((t) => {
+                          const porIndice = Number.parseFloat(t.pct_idx_uso) || 0;
+                          return (
+                            <tr key={t.tabla} className={clasesTabla.fila}>
+                              <td className={`${clasesTabla.tdPrincipal} font-mono text-xs`}>{t.tabla}</td>
+                              <td className={clasesTabla.tdNumero}>{t.tamano_total}</td>
+                              <td className={clasesTabla.tdNumero}>{cifra(t.filas_vivas)}</td>
+                              <td className={`${clasesTabla.tdNumero} ${entero(t.filas_muertas) > 100 ? 'font-medium text-amber-800' : ''}`}>
+                                {cifra(t.filas_muertas)}
+                              </td>
+                              <td className={clasesTabla.tdNumero}>{cifra(t.escaneos_seq)}</td>
+                              <td className={clasesTabla.tdNumero}>{cifra(t.escaneos_idx)}</td>
+                              <td className={clasesTabla.tdNumero}>{porIndice > 0 ? `${porIndice} %` : '—'}</td>
+                              <td className={clasesTabla.tdNumero}>{cifra(t.inserciones)}</td>
+                              <td className={clasesTabla.tdNumero}>{cifra(t.actualizaciones)}</td>
+                              <td className={clasesTabla.tdNumero}>{cifra(t.eliminaciones)}</td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </section>
 
-      {/* ══════════ EXPLAIN ANALYZE ══════════ */}
-      {seccionAbierta === 'explain' && (
-        <div className="space-y-5">
-          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
-            <div className="flex items-center gap-2 mb-4">
-              <Search size={18} className="text-purple-600" />
-              <h3 className="font-semibold text-gray-700">EXPLAIN ANALYZE</h3>
-              <span className="text-xs text-gray-400 ml-2">Analiza planes de ejecución de consultas SELECT</span>
-            </div>
-            {queryEjemplos.length > 0 && (
-              <div className="mb-4">
-                <p className="text-xs text-gray-400 font-medium mb-2">Queries de ejemplo:</p>
-                <div className="flex flex-wrap gap-1.5">
-                  {queryEjemplos.map((ej, i) => (
-                    <button key={i} onClick={() => { setQueryExplain(ej.query); setExplainResult(null); }}
-                      className="text-xs px-3 py-1.5 bg-gray-50 border border-gray-200 text-gray-600 rounded-lg hover:bg-purple-50 hover:border-purple-200 hover:text-purple-700 transition-all" title={ej.descripcion}>{ej.nombre}</button>
-                  ))}
-                </div>
-              </div>
-            )}
-            <div className="relative">
-              <textarea value={queryExplain} onChange={(e) => setQueryExplain(e.target.value)}
-                placeholder="SELECT p.nombre, p.precio_chico FROM core.tblproductos p WHERE p.activo = true..."
-                className="w-full h-28 p-4 pr-12 font-mono text-sm bg-[#1e1b2e] text-emerald-400 rounded-xl border border-gray-700 focus:outline-none focus:ring-2 focus:ring-purple-500 resize-none placeholder:text-gray-600" spellCheck={false} />
-              {queryExplain && <button onClick={() => { setQueryExplain(''); setExplainResult(null); }} className="absolute top-3 right-3 p-1 text-gray-500 hover:text-gray-300"><X size={16} /></button>}
-            </div>
-            <div className="flex items-center justify-between mt-3">
-              <p className="text-xs text-gray-400">Solo <code className="font-mono bg-gray-100 px-1 rounded">SELECT</code> — escrituras bloqueadas</p>
-              <button onClick={ejecutarExplain} disabled={ejecutandoExplain || !queryExplain.trim()}
-                className="flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-purple-600 to-violet-600 text-white rounded-xl text-sm font-medium hover:from-purple-700 hover:to-violet-700 transition-all disabled:opacity-40 shadow-sm">
-                {ejecutandoExplain ? <><RefreshCw size={15} className="animate-spin" /> Analizando...</> : <><PlayCircle size={15} /> Ejecutar EXPLAIN</>}
-              </button>
-            </div>
-          </div>
-          {explainResult && (
-            <div className="space-y-4">
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4 lista-escalonada">
-                <div className="bg-emerald-50 border border-emerald-100 rounded-2xl p-4">
-                  <p className="text-[11px] uppercase tracking-wider text-emerald-600 font-semibold mb-1">Planificación</p>
-                  <p className="text-xl font-bold text-emerald-800">{explainResult.tiempo_planificacion.toFixed(3)} <span className="text-sm font-normal">ms</span></p>
-                </div>
-                <div className="bg-blue-50 border border-blue-100 rounded-2xl p-4">
-                  <p className="text-[11px] uppercase tracking-wider text-blue-600 font-semibold mb-1">Ejecución</p>
-                  <p className="text-xl font-bold text-blue-800">{explainResult.tiempo_ejecucion.toFixed(3)} <span className="text-sm font-normal">ms</span></p>
-                </div>
-                {explainResult.nodo_raiz && (<>
-                  <div className="bg-purple-50 border border-purple-100 rounded-2xl p-4">
-                    <p className="text-[11px] uppercase tracking-wider text-purple-600 font-semibold mb-1">Tipo Nodo</p>
-                    <p className="text-base font-bold text-purple-800">{explainResult.nodo_raiz.tipo}</p>
-                  </div>
-                  <div className="bg-amber-50 border border-amber-100 rounded-2xl p-4">
-                    <p className="text-[11px] uppercase tracking-wider text-amber-600 font-semibold mb-1">Filas Reales</p>
-                    <p className="text-xl font-bold text-amber-800">{explainResult.nodo_raiz.filas_reales.toLocaleString()}
-                      {explainResult.nodo_raiz.filas_estimadas !== explainResult.nodo_raiz.filas_reales && <span className="text-xs font-normal text-amber-500 ml-1">(est. {explainResult.nodo_raiz.filas_estimadas})</span>}
-                    </p>
-                  </div>
-                </>)}
-              </div>
-              <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
-                <div className="flex items-center justify-between mb-3">
-                  <p className="text-sm font-semibold text-gray-700">Plan de Ejecución</p>
-                  <button onClick={() => copiarAlPortapapeles(explainResult.plan_texto.join('\n'))} className="flex items-center gap-1 text-xs text-gray-400 hover:text-gray-600 font-medium"><Copy size={12} /> Copiar</button>
-                </div>
-                <div className="bg-[#1e1b2e] rounded-xl p-4 overflow-x-auto">
-                  <pre className="text-xs text-emerald-400 font-mono whitespace-pre leading-relaxed">{explainResult.plan_texto.join('\n')}</pre>
-                </div>
-              </div>
-            </div>
+              <ErrorConsulta titulo="No se pudo leer el espacio por tabla" consulta={tamanos} />
+              {tamanos.datos && tamanos.datos.length > 0 && (
+                <section aria-labelledby="titulo-espacio" className="tarjeta-admin p-5">
+                  <h2 id="titulo-espacio" className="mb-4 text-[15px] font-semibold text-stone-900">
+                    Espacio por tabla
+                  </h2>
+                  <Barras
+                    unidad="Espacio ocupado por tabla"
+                    datos={tamanos.datos.slice(0, 12).map((t) => ({ etiqueta: t.tabla, valor: entero(t.bytes_total), texto: t.tamano_total }))}
+                  />
+                </section>
+              )}
+            </>
           )}
-        </div>
-      )}
 
-      {/* ══════════ VACUUM & ANALYZE ══════════ */}
-      {seccionAbierta === 'vacuum' && (
-        <div className="space-y-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="bg-gradient-to-br from-purple-50 to-violet-50 border border-purple-100 rounded-2xl p-5">
-              <div className="flex items-center gap-2 mb-2">
-                <div className="w-8 h-8 rounded-lg bg-purple-600 flex items-center justify-center"><Trash2 size={16} className="text-white" /></div>
-                <h3 className="font-bold text-purple-900">VACUUM</h3>
+          {pestana === 'indices' && (
+            <section aria-labelledby="titulo-indices" className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 id="titulo-indices" className="text-[15px] font-semibold text-stone-900">
+                  Índices
+                </h2>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Segmentado opciones={filtrosIndice} valor={filtroIndice} alCambiar={setFiltroIndice} etiqueta="Filtrar índices" />
+                  <Boton variante="secundario" icono={RefreshCw} onClick={indices.recargar} cargando={indices.cargando}>
+                    Actualizar
+                  </Boton>
+                </div>
               </div>
-              <p className="text-sm text-purple-700 leading-relaxed">Libera espacio de filas eliminadas o actualizadas que PostgreSQL no reutiliza automáticamente. Mejora el rendimiento y evita el <em>transaction ID wraparound</em>.</p>
-            </div>
-            <div className="bg-gradient-to-br from-emerald-50 to-teal-50 border border-emerald-100 rounded-2xl p-5">
-              <div className="flex items-center gap-2 mb-2">
-                <div className="w-8 h-8 rounded-lg bg-emerald-600 flex items-center justify-center"><BarChart3 size={16} className="text-white" /></div>
-                <h3 className="font-bold text-emerald-900">ANALYZE</h3>
-              </div>
-              <p className="text-sm text-emerald-700 leading-relaxed">Actualiza las estadísticas internas del planificador de consultas. Con estadísticas actualizadas, PostgreSQL elige rutas de ejecución más eficientes.</p>
-            </div>
-          </div>
-
-          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
-            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 bg-gray-50/50">
-              <div className="flex items-center gap-3">
-                <Wind size={18} className="text-purple-600" />
-                <span className="font-semibold text-gray-700">Estado de Tablas</span>
-                <span className="text-xs text-gray-400">{vacuumTablas.length} tablas</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <button onClick={() => ejecutarVacuumTabla()} disabled={ejecutandoVacuum === '__todas__'}
-                  className="flex items-center gap-1.5 text-xs px-3 py-1.5 bg-purple-50 border border-purple-200 text-purple-700 rounded-lg hover:bg-purple-100 transition-colors disabled:opacity-50 font-medium">
-                  {ejecutandoVacuum === '__todas__' ? <RefreshCw size={12} className="animate-spin" /> : <Trash2 size={12} />} VACUUM todas
-                </button>
-                <button onClick={() => ejecutarAnalyzeTabla()} disabled={ejecutandoAnalyze === '__todas__'}
-                  className="flex items-center gap-1.5 text-xs px-3 py-1.5 bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-lg hover:bg-emerald-100 transition-colors disabled:opacity-50 font-medium">
-                  {ejecutandoAnalyze === '__todas__' ? <RefreshCw size={12} className="animate-spin" /> : <BarChart3 size={12} />} ANALYZE todas
-                </button>
-                <button onClick={cargarVacuum} disabled={cargandoVacuum} className="text-purple-600 hover:text-purple-800 disabled:opacity-50 ml-2">
-                  <RefreshCw size={14} className={cargandoVacuum ? 'animate-spin' : ''} />
-                </button>
-              </div>
-            </div>
-            <div className="p-6">
-              {cargandoVacuum ? (
-                <div className="flex items-center justify-center py-16 text-gray-400"><RefreshCw size={20} className="animate-spin mr-2" /> Cargando...</div>
-              ) : vacuumTablas.length === 0 ? (
-                <div className="text-center py-16 text-gray-400"><Wind size={44} className="mx-auto mb-3 opacity-30" /><p className="text-sm">Sin datos</p></div>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
-                    <thead><tr className="text-left text-[11px] text-gray-400 uppercase tracking-wider border-b border-gray-100">
-                      <th className="pb-3 pr-4 font-semibold">Tabla</th>
-                      <th className="pb-3 pr-4 font-semibold text-right">Filas vivas</th>
-                      <th className="pb-3 pr-4 font-semibold text-right">Filas muertas</th>
-                      <th className="pb-3 pr-4 font-semibold">Estado</th>
-                      <th className="pb-3 pr-4 font-semibold">Último VACUUM</th>
-                      <th className="pb-3 pr-4 font-semibold">Último ANALYZE</th>
-                      <th className="pb-3 pr-4 font-semibold text-right">Seq / Idx</th>
-                      <th className="pb-3 font-semibold text-center">Acciones</th>
-                    </tr></thead>
-                    <tbody className="divide-y divide-gray-50">
-                      {vacuumTablas.map((t) => {
-                        const vc = VACUUM_ESTADO[t.estado];
-                        const dead = parseInt(t.filas_muertas);
-                        const seq = parseInt(t.escaneos_seq); const idx = parseInt(t.escaneos_idx);
-                        const seqAlto = seq > 0 && idx === 0 && parseInt(t.filas_vivas) > 50;
+              <ErrorConsulta titulo="No se pudieron leer los índices" consulta={indices} />
+              {sinUsar > 0 && filtroIndice === 'todos' && (
+                <Aviso tono="aviso" titulo={sinUsar === 1 ? '1 índice sin usar' : `${NUMERO.format(sinUsar)} índices sin usar`}>
+                  Ocupan espacio y hacen más lentas las escrituras sin acelerar ninguna consulta.
+                </Aviso>
+              )}
+              {indices.cargando && !indices.datos && <Cargando texto="Cargando índices…" />}
+              {indices.datos && indicesVisibles.length === 0 && (
+                <div className="tarjeta-admin">
+                  <EstadoVacio titulo="No hay índices con ese filtro" />
+                </div>
+              )}
+              {indicesVisibles.length > 0 && (
+                <div className={clasesTabla.contenedor}>
+                  <table className={clasesTabla.tabla}>
+                    <thead className={clasesTabla.cabecera}>
+                      <tr>
+                        <th scope="col" className={clasesTabla.th}>Índice</th>
+                        <th scope="col" className={clasesTabla.th}>Tabla</th>
+                        <th scope="col" className={clasesTabla.th}>Tipo</th>
+                        <th scope="col" className={clasesTabla.thNumero}>Usos</th>
+                        <th scope="col" className={clasesTabla.thNumero}>Filas leídas</th>
+                        <th scope="col" className={clasesTabla.thNumero}>Tamaño</th>
+                      </tr>
+                    </thead>
+                    <tbody className={clasesTabla.cuerpo}>
+                      {indicesVisibles.map((indice) => {
+                        let tipo: { texto: string; tono: TonoInsignia } = { texto: 'Normal', tono: 'neutro' };
+                        if (indice.es_primary) tipo = { texto: 'Llave primaria', tono: 'neutro' };
+                        else if (indice.es_unico) tipo = { texto: 'Único', tono: 'neutro' };
+                        else if (indiceSinUsar(indice)) tipo = { texto: 'Sin usar', tono: 'aviso' };
                         return (
-                          <tr key={t.tabla} className={`hover:bg-purple-50/30 transition-colors ${t.estado === 'critico' ? 'bg-red-50/30' : t.estado === 'atencion' ? 'bg-amber-50/30' : ''}`}>
-                            <td className="py-3 pr-4"><span className="font-mono text-xs font-semibold text-purple-700">{t.tabla}</span></td>
-                            <td className="py-3 pr-4 text-right font-mono text-xs text-gray-600">{parseInt(t.filas_vivas).toLocaleString()}</td>
-                            <td className="py-3 pr-4 text-right">
-                              <span className={`font-mono text-xs font-semibold ${dead > 100 ? 'text-red-600' : dead > 0 ? 'text-amber-600' : 'text-gray-300'}`}>{dead.toLocaleString()}</span>
-                            </td>
-                            <td className="py-3 pr-4"><span className={`text-[11px] px-2 py-0.5 rounded-lg border font-semibold ${vc.bg} ${vc.color}`}>{vc.label}</span></td>
-                            <td className="py-3 pr-4 text-xs text-gray-500">{formatearFecha(t.last_vacuum || t.last_autovacuum)}</td>
-                            <td className="py-3 pr-4 text-xs text-gray-500">{formatearFecha(t.last_analyze || t.last_autoanalyze)}</td>
-                            <td className="py-3 pr-4 text-right">
-                              <span className={`font-mono text-xs ${seqAlto ? 'text-red-600 font-semibold' : 'text-gray-500'}`}>{seq.toLocaleString()} / {idx.toLocaleString()}</span>
-                            </td>
-                            <td className="py-3 text-center">
-                              <div className="flex items-center justify-center gap-1">
-                                <button onClick={() => ejecutarVacuumTabla(t.tabla)} disabled={ejecutandoVacuum === t.tabla}
-                                  className="text-[10px] px-2 py-1 bg-purple-50 text-purple-700 rounded-md hover:bg-purple-100 transition-colors disabled:opacity-50 font-semibold" title="VACUUM">
-                                  {ejecutandoVacuum === t.tabla ? <RefreshCw size={10} className="animate-spin" /> : 'V'}
-                                </button>
-                                <button onClick={() => ejecutarAnalyzeTabla(t.tabla)} disabled={ejecutandoAnalyze === t.tabla}
-                                  className="text-[10px] px-2 py-1 bg-emerald-50 text-emerald-700 rounded-md hover:bg-emerald-100 transition-colors disabled:opacity-50 font-semibold" title="ANALYZE">
-                                  {ejecutandoAnalyze === t.tabla ? <RefreshCw size={10} className="animate-spin" /> : 'A'}
+                          <tr key={indice.indice} className={clasesTabla.fila}>
+                            <td className={clasesTabla.td}>
+                              <div className="flex items-center gap-1.5">
+                                <span className="font-mono text-xs text-stone-800">{indice.indice}</span>
+                                <button
+                                  type="button"
+                                  onClick={() => copiar(indice.definicion)}
+                                  aria-label={`Copiar la definición de ${indice.indice}`}
+                                  title="Copiar la definición"
+                                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-stone-400 hover:bg-stone-100 hover:text-stone-700"
+                                >
+                                  <Copy size={14} aria-hidden="true" />
                                 </button>
                               </div>
                             </td>
+                            <td className={`${clasesTabla.td} font-mono text-xs`}>{indice.tabla}</td>
+                            <td className={clasesTabla.td}>
+                              <Insignia tono={tipo.tono}>{tipo.texto}</Insignia>
+                            </td>
+                            <td className={clasesTabla.tdNumero}>{cifra(indice.escaneos)}</td>
+                            <td className={clasesTabla.tdNumero}>{cifra(indice.tuplas_leidas)}</td>
+                            <td className={clasesTabla.tdNumero}>{indice.tamano}</td>
                           </tr>
                         );
                       })}
@@ -817,20 +635,233 @@ export default function MonitoreoBD() {
                   </table>
                 </div>
               )}
-            </div>
-          </div>
-        </div>
-      )}
+            </section>
+          )}
 
-      {/* ── TOAST ── */}
+          {pestana === 'analizar' && (
+            <>
+              <section aria-labelledby="titulo-analizar" className="tarjeta-admin space-y-4 p-5">
+                <div>
+                  <h2 id="titulo-analizar" className="text-[15px] font-semibold text-stone-900">
+                    Analizar una consulta (EXPLAIN ANALYZE)
+                  </h2>
+                  <p className="mt-1 text-sm text-stone-500">
+                    Muestra cómo PostgreSQL resuelve una consulta y cuánto tarda. Solo se aceptan consultas SELECT: el servidor
+                    rechaza cualquier escritura. La consulta se ejecuta de verdad para medir su tiempo.
+                  </p>
+                </div>
+
+                <ErrorConsulta titulo="No se pudieron cargar los ejemplos" consulta={ejemplos} />
+                {ejemplos.datos && ejemplos.datos.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm text-stone-500">Ejemplos:</span>
+                    {ejemplos.datos.map((ejemplo) => (
+                      <Boton
+                        key={ejemplo.nombre}
+                        variante="secundario"
+                        title={ejemplo.descripcion}
+                        onClick={() => {
+                          setConsulta(ejemplo.query);
+                          setExplain(null);
+                          setErrorExplain(null);
+                        }}
+                      >
+                        {ejemplo.nombre}
+                      </Boton>
+                    ))}
+                  </div>
+                )}
+
+                <label className="block">
+                  <span className="mb-1.5 block text-sm font-medium text-stone-700">Consulta SELECT</span>
+                  <textarea
+                    value={consulta}
+                    onChange={(e) => setConsulta(e.target.value)}
+                    rows={5}
+                    spellCheck={false}
+                    placeholder="SELECT nombre, precio_chico FROM core.tblproductos WHERE activo = true"
+                    className="w-full resize-y rounded-lg border border-stone-300 bg-white px-3 py-2 font-mono text-sm text-stone-800 placeholder:text-stone-400 focus:border-acento focus:outline-none focus:ring-2 focus:ring-acento/20"
+                  />
+                </label>
+
+                <div className="flex flex-wrap justify-end gap-2">
+                  {consulta && (
+                    <Boton
+                      variante="secundario"
+                      onClick={() => {
+                        setConsulta('');
+                        setExplain(null);
+                        setErrorExplain(null);
+                      }}
+                    >
+                      Limpiar
+                    </Boton>
+                  )}
+                  <Boton icono={Play} onClick={() => void analizar()} cargando={analizando} disabled={!consulta.trim()}>
+                    Analizar
+                  </Boton>
+                </div>
+
+                {errorExplain && (
+                  <Aviso tono="error" titulo="No se pudo analizar la consulta">
+                    {errorExplain}
+                  </Aviso>
+                )}
+              </section>
+
+              {explain && (
+                <>
+                  <FranjaKpi
+                    etiqueta="Resultado del análisis"
+                    cifras={[
+                      { etiqueta: 'Planificación', valor: `${MS.format(explain.tiempo_planificacion)} ms` },
+                      { etiqueta: 'Ejecución', valor: `${MS.format(explain.tiempo_ejecucion)} ms` },
+                      ...(explain.nodo_raiz
+                        ? [
+                            { etiqueta: 'Primer paso del plan', valor: explain.nodo_raiz.tipo },
+                            {
+                              etiqueta: 'Filas devueltas',
+                              valor: NUMERO.format(explain.nodo_raiz.filas_reales),
+                              nota: `Estimadas: ${NUMERO.format(explain.nodo_raiz.filas_estimadas)}`,
+                            },
+                          ]
+                        : []),
+                    ]}
+                  />
+                  <section aria-labelledby="titulo-plan" className="tarjeta-admin p-5">
+                    <div className="mb-3 flex items-center justify-between gap-3">
+                      <h2 id="titulo-plan" className="text-[15px] font-semibold text-stone-900">
+                        Plan de ejecución
+                      </h2>
+                      <Boton variante="secundario" icono={Copy} onClick={() => copiar(explain.plan_texto.join('\n'))}>
+                        Copiar
+                      </Boton>
+                    </div>
+                    <pre className="overflow-x-auto rounded-lg border border-stone-200 bg-stone-50 p-4 font-mono text-xs leading-relaxed text-stone-800">
+                      {explain.plan_texto.join('\n')}
+                    </pre>
+                  </section>
+                </>
+              )}
+            </>
+          )}
+
+          {pestana === 'mantenimiento' && (
+            <>
+              <section aria-labelledby="titulo-que-es" className="tarjeta-admin grid gap-5 p-5 md:grid-cols-2">
+                <h2 id="titulo-que-es" className="sr-only">
+                  Qué hacen VACUUM y ANALYZE
+                </h2>
+                <div>
+                  <h3 className="text-sm font-semibold text-stone-900">VACUUM</h3>
+                  <p className="mt-1 text-sm text-stone-700">
+                    Recupera el espacio de las filas borradas o cambiadas, que PostgreSQL no reutiliza solo. Mantiene la base ágil y evita
+                    el agotamiento de identificadores de transacción.
+                  </p>
+                </div>
+                <div>
+                  <h3 className="text-sm font-semibold text-stone-900">ANALYZE</h3>
+                  <p className="mt-1 text-sm text-stone-700">
+                    Actualiza las estadísticas con las que PostgreSQL decide cómo resolver cada consulta. Con estadísticas al día elige
+                    caminos más rápidos.
+                  </p>
+                </div>
+              </section>
+
+              <section aria-labelledby="titulo-estado-tablas" className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <h2 id="titulo-estado-tablas" className="text-[15px] font-semibold text-stone-900">
+                    Estado de las tablas
+                  </h2>
+                  <div className="flex flex-wrap gap-2">
+                    <Boton variante="secundario" onClick={() => void mantener('vacuum')} cargando={enMantenimiento('vacuum', '*')} disabled={mantenimiento !== null}>
+                      VACUUM a todas
+                    </Boton>
+                    <Boton variante="secundario" onClick={() => void mantener('analyze')} cargando={enMantenimiento('analyze', '*')} disabled={mantenimiento !== null}>
+                      ANALYZE a todas
+                    </Boton>
+                    <Boton variante="secundario" icono={RefreshCw} onClick={vacuum.recargar} cargando={vacuum.cargando} aria-label="Actualizar" title="Actualizar" />
+                  </div>
+                </div>
+                <ErrorConsulta titulo="No se pudo leer el estado de las tablas" consulta={vacuum} />
+                {vacuum.cargando && !vacuum.datos && <Cargando texto="Cargando el estado de las tablas…" />}
+                {vacuum.datos && vacuum.datos.length === 0 && (
+                  <div className="tarjeta-admin">
+                    <EstadoVacio titulo="Sin datos de mantenimiento" />
+                  </div>
+                )}
+                {vacuum.datos && vacuum.datos.length > 0 && (
+                  <div className={clasesTabla.contenedor}>
+                    <table className={clasesTabla.tabla}>
+                      <thead className={clasesTabla.cabecera}>
+                        <tr>
+                          <th scope="col" className={clasesTabla.th}>Tabla</th>
+                          <th scope="col" className={clasesTabla.thNumero}>Filas</th>
+                          <th scope="col" className={clasesTabla.thNumero}>Filas muertas</th>
+                          <th scope="col" className={clasesTabla.th}>Estado</th>
+                          <th scope="col" className={clasesTabla.th}>Último VACUUM</th>
+                          <th scope="col" className={clasesTabla.th}>Último ANALYZE</th>
+                          <th scope="col" className={clasesTabla.thNumero}>Completas / por índice</th>
+                          <th scope="col" className={clasesTabla.thNumero}>
+                            <span className="sr-only">Acciones</span>
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody className={clasesTabla.cuerpo}>
+                        {vacuum.datos.map((t) => {
+                          const estado = ESTADOS_VACUUM[t.estado] ?? ESTADOS_VACUUM.ok;
+                          return (
+                            <tr key={t.tabla} className={clasesTabla.fila}>
+                              <td className={`${clasesTabla.tdPrincipal} font-mono text-xs`}>{t.tabla}</td>
+                              <td className={clasesTabla.tdNumero}>{cifra(t.filas_vivas)}</td>
+                              <td className={clasesTabla.tdNumero}>{cifra(t.filas_muertas)}</td>
+                              <td className={clasesTabla.td}>
+                                <Insignia tono={estado.tono}>{estado.texto}</Insignia>
+                              </td>
+                              <td className={`${clasesTabla.td} whitespace-nowrap`}>{fecha(t.last_vacuum || t.last_autovacuum)}</td>
+                              <td className={`${clasesTabla.td} whitespace-nowrap`}>{fecha(t.last_analyze || t.last_autoanalyze)}</td>
+                              <td className={clasesTabla.tdNumero}>
+                                {cifra(t.escaneos_seq)} / {cifra(t.escaneos_idx)}
+                              </td>
+                              <td className="px-4 py-2">
+                                <div className="flex justify-end gap-2">
+                                  <Boton
+                                    variante="secundario"
+                                    onClick={() => void mantener('vacuum', t.tabla)}
+                                    cargando={enMantenimiento('vacuum', t.tabla)}
+                                    disabled={mantenimiento !== null}
+                                    aria-label={`VACUUM a ${t.tabla}`}
+                                  >
+                                    VACUUM
+                                  </Boton>
+                                  <Boton
+                                    variante="secundario"
+                                    onClick={() => void mantener('analyze', t.tabla)}
+                                    cargando={enMantenimiento('analyze', t.tabla)}
+                                    disabled={mantenimiento !== null}
+                                    aria-label={`ANALYZE a ${t.tabla}`}
+                                  >
+                                    ANALYZE
+                                  </Boton>
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </section>
+            </>
+          )}
+        </PanelPestana>
+      </div>
+
       {toast && (
-        <div className="fixed bottom-6 right-6 z-50 animate-fade-in-up animate-[fadeInUp_0.3s_ease-out]">
-          <div className={`flex items-center gap-3 px-5 py-3 rounded-2xl shadow-lg border backdrop-blur-sm ${toast.tipo === 'exito' ? 'bg-emerald-50/95 border-emerald-200 text-emerald-800' : 'bg-red-50/95 border-red-200 text-red-800'}`}>
-            {toast.tipo === 'exito' ? <Check size={18} className="text-emerald-600" /> : <AlertCircle size={18} className="text-red-600" />}
-            <p className="text-sm font-medium">{toast.msg}</p>
-            <button onClick={() => setToast(null)} className="ml-2 text-gray-400 hover:text-gray-600"><X size={14} /></button>
-          </div>
-        </div>
+        <Aviso key={toast.id} tono={toast.tono} flotante autoCerrarMs={5000} alCerrar={() => setToast(null)}>
+          {toast.texto}
+        </Aviso>
       )}
     </div>
   );

@@ -1,4 +1,5 @@
 import { EyeOff, Film, Heart, Images, MessageCircle, MessagesSquare, Pencil, Trash2 } from 'lucide-react';
+import Insignia from '../../../components/admin/Insignia';
 import { urlConAncho } from '../../../cliente/feed/api';
 import type { PublicacionAdmin } from '../../../cliente/feed/tipos';
 import { BOTON_ACCION, BOTON_ACCION_PELIGRO } from './estilos';
@@ -20,11 +21,11 @@ const Portada = ({ publicacion }: { publicacion: PublicacionAdmin }) => {
   const imagen = primero.tipo === 'imagen' ? urlConAncho(primero.url, 480) : primero.poster_url;
   const extra = publicacion.medios.length - 1;
   return (
-    <div className="relative aspect-video w-full flex-shrink-0 overflow-hidden rounded-xl bg-pier-arena sm:aspect-square sm:w-32">
+    <div className="relative aspect-video w-full flex-shrink-0 overflow-hidden rounded-lg bg-stone-100 sm:aspect-square sm:w-32">
       {imagen ? (
         <img src={imagen} alt="" loading="lazy" className="h-full w-full object-cover" />
       ) : (
-        <div className="flex h-full w-full items-center justify-center text-pier-verde-oscuro/50">
+        <div className="flex h-full w-full items-center justify-center text-stone-400">
           <Film size={28} aria-hidden="true" />
         </div>
       )}
@@ -34,7 +35,7 @@ const Portada = ({ publicacion }: { publicacion: PublicacionAdmin }) => {
         </span>
       )}
       {extra > 0 && (
-        <span className="absolute bottom-2 right-2 rounded-full bg-black/60 px-2 py-0.5 text-xs font-bold text-white">+{extra}</span>
+        <span className="absolute bottom-2 right-2 rounded-md bg-black/60 px-2 py-0.5 text-xs font-semibold text-white">+{extra}</span>
       )}
     </div>
   );
@@ -51,20 +52,16 @@ const TarjetaPublicacionAdmin = ({ publicacion, enEdicion, onModerar, onEditar, 
   return (
     <article
       aria-label={`Publicación del ${cuando}`}
-      className={`tarjeta-admin flex flex-col gap-4 p-4 sm:flex-row ${enEdicion ? 'ring-2 ring-amber-300' : ''} ${publicada ? '' : 'bg-gray-50/60'}`}
+      className={`flex flex-col gap-4 rounded-xl border border-stone-200 p-4 sm:flex-row ${publicada ? 'bg-white' : 'bg-stone-50'} ${
+        enEdicion ? 'ring-2 ring-amber-300' : ''
+      }`}
     >
       <Portada publicacion={publicacion} />
 
       <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gray-500">
-          {!publicada && (
-            <span className="rounded-full bg-red-50 px-2 py-0.5 font-semibold text-red-700 ring-1 ring-inset ring-red-200">Eliminada</span>
-          )}
-          {enEdicion && (
-            <span className="rounded-full bg-amber-50 px-2 py-0.5 font-semibold text-amber-800 ring-1 ring-inset ring-amber-200">
-              En edición
-            </span>
-          )}
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-stone-500">
+          {!publicada && <Insignia tono="peligro">Eliminada</Insignia>}
+          {enEdicion && <Insignia tono="aviso">En edición</Insignia>}
           <time dateTime={publicacion.created_at} title={cuando}>
             {cuando}
           </time>
@@ -85,28 +82,27 @@ const TarjetaPublicacionAdmin = ({ publicacion, enEdicion, onModerar, onEditar, 
         </div>
 
         {publicacion.texto ? (
-          <p className="mt-1.5 line-clamp-3 whitespace-pre-line break-words text-sm text-gray-700">{publicacion.texto}</p>
+          <p className="mt-1.5 line-clamp-3 whitespace-pre-line break-words text-sm text-stone-700">{publicacion.texto}</p>
         ) : (
-          <p className="mt-1.5 text-sm italic text-gray-400">Sin texto: solo fotos o videos</p>
+          <p className="mt-1.5 text-sm text-stone-500">Sin texto: solo fotos o videos</p>
         )}
 
-        <ul aria-label="Métricas" className="mt-3 flex flex-wrap gap-1.5 text-xs">
-          <li className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2.5 py-1 font-semibold text-rose-700">
-            <Heart size={12} className="fill-current" aria-hidden="true" /> {plural(publicacion.corazones, 'corazón', 'corazones')}
+        {/* Métricas en neutro; el color solo marca un estado (comentarios ocultos) */}
+        <ul aria-label="Métricas" className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-stone-600">
+          <li className="inline-flex items-center gap-1.5">
+            <Heart size={14} className="text-stone-400" aria-hidden="true" /> {plural(publicacion.corazones, 'corazón', 'corazones')}
           </li>
-          <li className="inline-flex items-center gap-1 rounded-full bg-sky-50 px-2.5 py-1 font-semibold text-sky-700">
-            <MessageCircle size={12} aria-hidden="true" /> {plural(publicacion.comentarios, 'comentario', 'comentarios')}
+          <li className="inline-flex items-center gap-1.5">
+            <MessageCircle size={14} className="text-stone-400" aria-hidden="true" />{' '}
+            {plural(publicacion.comentarios, 'comentario', 'comentarios')}
           </li>
-          <li
-            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-semibold ${
-              publicacion.comentarios_ocultos > 0 ? 'bg-amber-50 text-amber-800' : 'bg-gray-100 text-gray-500'
-            }`}
-          >
-            <EyeOff size={12} aria-hidden="true" /> {plural(publicacion.comentarios_ocultos, 'oculto', 'ocultos')}
+          <li className={`inline-flex items-center gap-1.5 ${publicacion.comentarios_ocultos > 0 ? 'font-medium text-amber-800' : ''}`}>
+            <EyeOff size={14} className={publicacion.comentarios_ocultos > 0 ? '' : 'text-stone-400'} aria-hidden="true" />{' '}
+            {plural(publicacion.comentarios_ocultos, 'oculto', 'ocultos')}
           </li>
           {publicacion.medios.length > 0 && (
-            <li className="inline-flex items-center gap-1 rounded-full bg-gray-100 px-2.5 py-1 font-medium text-gray-600">
-              <Images size={12} aria-hidden="true" />
+            <li className="inline-flex items-center gap-1.5">
+              <Images size={14} className="text-stone-400" aria-hidden="true" />
               {[fotos > 0 ? plural(fotos, 'foto', 'fotos') : null, videos > 0 ? plural(videos, 'video', 'videos') : null]
                 .filter(Boolean)
                 .join(' · ')}

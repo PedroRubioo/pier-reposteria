@@ -24,6 +24,26 @@
   --pier-footer: color-mix(in srgb, rgb(var(--pier-verde-oscuro)) 78%, #000);
 }
 
+/* ── Paneles internos (contrato Diseno_Panel_Direccion.md §1) ──
+   Cada Layout pone document.documentElement.dataset.panel; las piezas
+   compartidas (comandas, publicaciones, pedidos…) usan el color Tailwind
+   `acento` y el menú lateral su fondo sólido, así toman el color del panel
+   que las muestra. Valores fijos: no cambian con el tema de temporada.
+   Sin panel (o dirección): morado. */
+:root {
+  --acento-panel: 45 27 78;       /* morado-800 */
+  --fondo-menu-panel: 33 19 58;   /* morado-900 */
+}
+:root[data-panel="gerencia"],
+:root[data-panel="repartidor"] {
+  --acento-panel: 26 39 68;       /* azul marino */
+  --fondo-menu-panel: 26 39 68;
+}
+:root[data-panel="empleado"] {
+  --acento-panel: 85 99 50;       /* oliva-700 */
+  --fondo-menu-panel: 64 75 38;   /* oliva-800 */
+}
+
 /* Transición suave al cambiar de tema: se activa por ~1s desde TemaProvider */
 html.tema-cambiando,
 html.tema-cambiando *,
@@ -75,6 +95,22 @@ html.tema-cambiando *::after {
     outline: 2px solid rgb(var(--pier-verde) / 0.7);
     outline-offset: 2px;
     border-radius: 4px;
+  }
+
+  /* En los paneles, enfoque, selección y scrollbar siguen al panel y no al
+     tema de temporada (pier-* es solo del sitio público y el cliente) */
+  :root[data-panel] :focus-visible {
+    outline-color: rgb(var(--acento-panel) / 0.6);
+  }
+  :root[data-panel] ::selection {
+    background-color: rgb(var(--acento-panel) / 0.15);
+    color: rgb(28 25 23);
+  }
+  :root[data-panel] * {
+    scrollbar-color: rgb(120 113 108 / 0.35) transparent;
+  }
+  :root[data-panel] *::-webkit-scrollbar-thumb {
+    background-color: rgb(120 113 108 / 0.35);
   }
 }
 
@@ -272,18 +308,17 @@ html.tema-cambiando *::after {
   border-radius: 0.75rem;
 }
 
-/* Tarjetas de administración: base y elevación al pasar el cursor */
+/* Tarjetas de administración (contrato §1): blanco, borde stone-200,
+   rounded-xl y sin sombra. Al pasar el cursor solo se marca el borde: una
+   tarjeta que no es botón no se "levanta". */
 .tarjeta-admin {
   background-color: #ffffff;
-  border-radius: 1rem;
-  border: 1px solid rgb(243 244 246);
-  box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
-  transition: box-shadow 0.25s ease, transform 0.25s ease, border-color 0.25s ease;
+  border-radius: 0.75rem;
+  border: 1px solid rgb(231 229 228);
+  transition: border-color 0.2s ease;
 }
 .tarjeta-admin-hover:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 10px 24px -8px rgb(0 0 0 / 0.12);
-  border-color: rgb(var(--pier-verde) / 0.25);
+  border-color: rgb(214 211 209);
 }
 
 /* Sensación táctil en cualquier control presionable */

@@ -1,21 +1,14 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
-import {
-  Plus,
-  Search,
-  Edit3,
-  Trash2,
-  X,
-  Eye,
-  EyeOff,
-  GripVertical,
-  AlertTriangle,
-  Check,
-  Image as ImageIcon,
-  Tags,
-  Package,
-  Filter
-} from 'lucide-react';
+import { Plus, Search, Pencil, Trash2, X, Eye, EyeOff, Image as ImageIcon, Tags } from 'lucide-react';
 import { useAutoRefresh } from '../../hooks/useAutoRefresh';
+import EncabezadoPagina from '../../components/admin/EncabezadoPagina';
+import Boton from '../../components/admin/Boton';
+import Insignia from '../../components/admin/Insignia';
+import EstadoVacio from '../../components/admin/EstadoVacio';
+import Aviso from '../../components/admin/Aviso';
+import Dialogo from '../../components/admin/Dialogo';
+import Segmentado, { type OpcionSegmentado } from '../../components/admin/Segmentado';
+import { clasesTabla } from '../../components/admin/clasesTabla';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
@@ -43,6 +36,7 @@ interface FormCategoria {
   activo: boolean;
 }
 
+type FiltroEstado = 'todos' | 'activo' | 'inactivo';
 
 // ============================================
 // FORMULARIO VACÍO POR DEFECTO
@@ -55,12 +49,50 @@ const formVacio: FormCategoria = {
   activo: true,
 };
 
+const OPCIONES_ESTADO: readonly OpcionSegmentado<FiltroEstado>[] = [
+  { valor: 'todos', etiqueta: 'Todas' },
+  { valor: 'activo', etiqueta: 'Visibles' },
+  { valor: 'inactivo', etiqueta: 'Ocultas' },
+];
+
+// Campos del formulario con el sistema de diseño del panel (contrato §1)
+const BASE_CAMPO =
+  'rounded-lg border bg-white px-3 text-sm text-stone-900 placeholder:text-stone-400 focus:outline-none focus:ring-1';
+const campo = (error?: string) =>
+  `${BASE_CAMPO} ${error ? 'border-red-300 focus:border-red-600 focus:ring-red-600' : 'border-stone-300 focus:border-acento focus:ring-acento'}`;
+const ETIQUETA = 'mb-1.5 block text-sm font-medium text-stone-700';
+const BOTON_ICONO =
+  'inline-flex h-8 w-8 items-center justify-center rounded-lg text-stone-500 transition-colors hover:bg-stone-100 hover:text-stone-900';
+
+/** Foto pequeña de la categoría; sin foto (o si no carga) queda un recuadro gris */
+const Miniatura = ({ url }: { url: string }) => (
+  <div className="relative h-10 w-10 flex-shrink-0 overflow-hidden rounded-lg bg-stone-100">
+    <ImageIcon size={16} className="absolute inset-0 m-auto text-stone-400" aria-hidden="true" />
+    {url && (
+      <img
+        src={url}
+        alt=""
+        loading="lazy"
+        className="relative h-full w-full object-cover"
+        onError={(e) => { e.currentTarget.style.display = 'none'; }}
+      />
+    )}
+  </div>
+);
+
+interface GestionCategoriasProps {
+  /** Dentro de las pestañas de Dirección › Productos: sin h1 propio y con
+   *  "Nueva categoría" en la barra de filtros */
+  incrustada?: boolean;
+}
+
 // ============================================
 // COMPONENTE PRINCIPAL
 // ============================================
-const GestionCategorias = () => {
+const GestionCategorias = ({ incrustada = false }: GestionCategoriasProps) => {
   // Estado principal
   const [categorias, setCategorias] = useState<Categoria[]>([]);
+  const [cargando, setCargando] = useState(true);
 
   const getToken = () => localStorage.getItem('pierreposteria_token');
   const authHeaders = () => ({ 'Authorization': `Bearer ${getToken()}`, 'Content-Type': 'application/json' });
@@ -106,6 +138,7 @@ const GestionCategorias = () => {
         })));
       }
     } catch { console.error('Error cargando categorías'); }
+    finally { setCargando(false); }
   };
 
   useEffect(() => { cargarCategorias(); }, []);
@@ -114,7 +147,7 @@ const GestionCategorias = () => {
   useAutoRefresh(cargarCategorias, 60000);
 
   const [busqueda, setBusqueda] = useState('');
-  const [filtroEstado, setFiltroEstado] = useState<'todos' | 'activo' | 'inactivo'>('todos');
+  const [filtroEstado, setFiltroEstado] = useState<FiltroEstado>('todos');
 
   // Estado del modal
   const [modalAbierto, setModalAbierto] = useState(false);
@@ -233,6 +266,10 @@ const GestionCategorias = () => {
     setModalEliminar(true);
   };
 
+  const cerrarEliminar = () => { setModalEliminar(false); setCategoriaEliminar(null); };
+
+  // DELETE no borra la fila: desactiva la categoría (activo = false). Se
+  // conserva su historial y se puede volver a activar desde la tabla.
   const eliminarCategoria = async () => {
     if (!categoriaEliminar) return;
     if (categoriaEliminar.totalProductos > 0) {
@@ -242,7 +279,10 @@ const GestionCategorias = () => {
     try {
       const res = await fetch(`${API_URL}/api/categorias/${categoriaEliminar.id}`, { method: 'DELETE', headers: authHeaders() });
       const data = await res.json();
-      if (data.success) { setCategorias(prev => prev.filter(c => c.id !== categoriaEliminar.id)); mostrarToast('Categoría eliminada', 'exito'); }
+      if (data.success) {
+        setCategorias(prev => prev.map(c => c.id === categoriaEliminar.id ? { ...c, activo: false, updated_at: new Date().toISOString() } : c));
+        mostrarToast(`"${categoriaEliminar.nombre}" se eliminó de la tienda y quedó como oculta`, 'exito');
+      }
       else mostrarToast(data.message || 'Error', 'error');
     } catch { mostrarToast('Error de conexión', 'error'); }
     setModalEliminar(false); setCategoriaEliminar(null);
@@ -272,572 +312,300 @@ const GestionCategorias = () => {
     });
   };
 
-  // ============================================
-  // ESTADÍSTICAS
-  // ============================================
-  const stats = useMemo(() => ({
-    total: categorias.length,
-    activas: categorias.filter(c => c.activo).length,
-    inactivas: categorias.filter(c => !c.activo).length,
-    totalProductos: categorias.reduce((sum, c) => sum + c.totalProductos, 0),
-  }), [categorias]);
+  const visibles = useMemo(() => categorias.filter(c => c.activo).length, [categorias]);
+
+  const botonNueva = <Boton icono={Plus} onClick={abrirCrear}>Nueva categoría</Boton>;
 
   // ============================================
   // RENDER
   // ============================================
   return (
     <div className="space-y-6">
-      {/* ============================================ */}
-      {/* HEADER CON ESTADÍSTICAS                     */}
-      {/* ============================================ */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h2 className="text-2xl font-bold text-gray-800">Categorías</h2>
-          <p className="text-sm text-gray-500 mt-1">
-            Administra las categorías del catálogo de productos
-          </p>
-        </div>
-        <button
-          onClick={abrirCrear}
-          className="flex items-center gap-2 bg-pier-verde text-white px-5 py-2.5 rounded-xl font-medium hover:bg-pier-verde-oscuro transition-colors shadow-lg shadow-pier-verde/20"
-        >
-          <Plus size={18} />
-          Nueva Categoría
-        </button>
-      </div>
+      {!incrustada && (
+        <EncabezadoPagina
+          titulo="Categorías"
+          subtitulo="Agrupan los productos del catálogo en la tienda."
+          acciones={botonNueva}
+        />
+      )}
 
-      {/* Tarjetas de estadísticas */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 lista-escalonada">
-        <div className="bg-white rounded-xl p-4 border border-gray-100 shadow-sm">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-pier-verde/10 rounded-lg flex items-center justify-center">
-              <Tags size={20} className="text-pier-verde" />
-            </div>
-            <div>
-              <p className="text-2xl font-bold text-gray-800">{stats.total}</p>
-              <p className="text-xs text-gray-500">Total</p>
-            </div>
-          </div>
-        </div>
-        <div className="bg-white rounded-xl p-4 border border-gray-100 shadow-sm">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-green-50 rounded-lg flex items-center justify-center">
-              <Eye size={20} className="text-green-600" />
-            </div>
-            <div>
-              <p className="text-2xl font-bold text-gray-800">{stats.activas}</p>
-              <p className="text-xs text-gray-500">Activas</p>
-            </div>
-          </div>
-        </div>
-        <div className="bg-white rounded-xl p-4 border border-gray-100 shadow-sm">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center">
-              <EyeOff size={20} className="text-gray-500" />
-            </div>
-            <div>
-              <p className="text-2xl font-bold text-gray-800">{stats.inactivas}</p>
-              <p className="text-xs text-gray-500">Inactivas</p>
-            </div>
-          </div>
-        </div>
-        <div className="bg-white rounded-xl p-4 border border-gray-100 shadow-sm">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-pier-dorado/10 rounded-lg flex items-center justify-center">
-              <Package size={20} className="text-pier-dorado" />
-            </div>
-            <div>
-              <p className="text-2xl font-bold text-gray-800">{stats.totalProductos}</p>
-              <p className="text-xs text-gray-500">Productos</p>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* ============================================ */}
-      {/* BARRA DE BÚSQUEDA Y FILTROS                 */}
-      {/* ============================================ */}
-      <div className="bg-white rounded-xl p-4 border border-gray-100 shadow-sm">
-        <div className="flex flex-col sm:flex-row gap-3">
-          {/* Búsqueda */}
-          <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
-            <input
-              type="text"
-              placeholder="Buscar categorías por nombre o descripción..."
-              value={busqueda}
-              onChange={(e) => setBusqueda(e.target.value)}
-              className="w-full pl-9 pr-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-pier-verde focus:ring-1 focus:ring-pier-verde transition-all"
-            />
-            {busqueda && (
-              <button
-                onClick={() => setBusqueda('')}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
-              >
-                <X size={14} />
-              </button>
-            )}
-          </div>
-
-          {/* Filtro estado */}
-          <div className="flex items-center gap-2">
-            <Filter size={16} className="text-gray-400" />
-            <select
-              value={filtroEstado}
-              onChange={(e) => setFiltroEstado(e.target.value as typeof filtroEstado)}
-              className="px-4 py-2.5 border border-gray-200 rounded-xl text-sm bg-white focus:outline-none focus:border-pier-verde cursor-pointer"
+      {/* Búsqueda y filtros */}
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+        <div className="relative min-w-0 flex-1 lg:max-w-sm">
+          <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" aria-hidden="true" />
+          <input
+            type="text"
+            placeholder="Buscar por nombre o descripción"
+            aria-label="Buscar categorías"
+            value={busqueda}
+            onChange={(e) => setBusqueda(e.target.value)}
+            className={`${campo()} h-9 w-full pl-9 pr-9`}
+          />
+          {busqueda && (
+            <button
+              type="button"
+              onClick={() => setBusqueda('')}
+              aria-label="Limpiar búsqueda"
+              className="absolute right-1 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-stone-400 hover:text-stone-700"
             >
-              <option value="todos">Todos los estados</option>
-              <option value="activo">Activas</option>
-              <option value="inactivo">Inactivas</option>
-            </select>
-          </div>
+              <X size={14} aria-hidden="true" />
+            </button>
+          )}
         </div>
-
-        {/* Contador de resultados */}
-        <p className="text-xs text-gray-400 mt-3">
-          Mostrando {categoriasFiltradas.length} de {categorias.length} categorías
+        <Segmentado opciones={OPCIONES_ESTADO} valor={filtroEstado} alCambiar={setFiltroEstado} etiqueta="Filtrar por estado" />
+        <p className="text-sm text-stone-500 lg:ml-2">
+          {categorias.length} {categorias.length === 1 ? 'categoría' : 'categorías'}, {visibles} {visibles === 1 ? 'visible' : 'visibles'}
         </p>
+        {incrustada && <div className="lg:ml-auto">{botonNueva}</div>}
       </div>
 
-      {/* ============================================ */}
-      {/* TABLA DE CATEGORÍAS                         */}
-      {/* ============================================ */}
-      <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
-        {categoriasFiltradas.length === 0 ? (
-          <div className="py-16 text-center">
-            <Tags size={48} className="mx-auto text-gray-300 mb-4" />
-            <h3 className="text-lg font-semibold text-gray-500 mb-1">No se encontraron categorías</h3>
-            <p className="text-sm text-gray-400">
-              {busqueda ? 'Intenta con otro término de búsqueda' : 'Crea tu primera categoría'}
-            </p>
-          </div>
+      {/* Tabla de categorías */}
+      <div className={clasesTabla.contenedor}>
+        {cargando ? (
+          <p className="px-4 py-12 text-center text-sm text-stone-500">Cargando categorías…</p>
+        ) : categoriasFiltradas.length === 0 ? (
+          <EstadoVacio
+            icono={Tags}
+            titulo="No se encontraron categorías"
+            descripcion={busqueda ? 'Prueba con otro término de búsqueda.' : 'Crea la primera categoría del catálogo.'}
+          />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead>
-                <tr className="bg-gray-50 border-b border-gray-100">
-                  <th className="text-left px-6 py-3.5 text-xs font-semibold text-gray-500 uppercase tracking-wider">
-                    Orden
-                  </th>
-                  <th className="text-left px-6 py-3.5 text-xs font-semibold text-gray-500 uppercase tracking-wider">
-                    Categoría
-                  </th>
-                  <th className="text-left px-6 py-3.5 text-xs font-semibold text-gray-500 uppercase tracking-wider hidden md:table-cell">
-                    Descripción
-                  </th>
-                  <th className="text-center px-6 py-3.5 text-xs font-semibold text-gray-500 uppercase tracking-wider">
-                    Productos
-                  </th>
-                  <th className="text-center px-6 py-3.5 text-xs font-semibold text-gray-500 uppercase tracking-wider">
-                    Estado
-                  </th>
-                  <th className="text-left px-6 py-3.5 text-xs font-semibold text-gray-500 uppercase tracking-wider hidden lg:table-cell">
-                    Actualizado
-                  </th>
-                  <th className="text-right px-6 py-3.5 text-xs font-semibold text-gray-500 uppercase tracking-wider">
-                    Acciones
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-50">
-                {categoriasFiltradas.map((categoria) => (
-                  <tr
-                    key={categoria.id}
-                    className="hover:bg-pier-arena/20 transition-colors"
-                  >
-                    {/* Orden */}
-                    <td className="px-6 py-4">
-                      <div className="flex items-center gap-2 text-gray-400">
-                        <GripVertical size={16} className="cursor-grab" />
-                        <span className="text-sm font-medium">{categoria.orden}</span>
-                      </div>
-                    </td>
-
-                    {/* Categoría (imagen + nombre) */}
-                    <td className="px-6 py-4">
-                      <div className="flex items-center gap-3">
-                        <div className="w-12 h-12 rounded-xl overflow-hidden bg-gray-100 flex-shrink-0">
-                          <img
-                            src={categoria.imagen_url || "https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=100"}
-                            alt={categoria.nombre}
-                            className="w-full h-full object-cover"
-                            onError={(e) => {
-                              (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=100';
-                            }}
-                          />
-                        </div>
-                        <div>
-                          <p className="font-semibold text-gray-800">{categoria.nombre}</p>
-                          <p className="text-xs text-gray-400">ID: {categoria.id}</p>
-                        </div>
-                      </div>
-                    </td>
-
-                    {/* Descripción */}
-                    <td className="px-6 py-4 hidden md:table-cell">
-                      <p className="text-sm text-gray-600 line-clamp-2 max-w-xs">
-                        {categoria.descripcion}
-                      </p>
-                    </td>
-
-                    {/* Productos */}
-                    <td className="px-6 py-4 text-center">
-                      <span className="inline-flex items-center gap-1 text-sm font-medium text-gray-700 bg-gray-100 px-2.5 py-1 rounded-lg">
-                        <Package size={14} />
-                        {categoria.totalProductos}
-                      </span>
-                    </td>
-
-                    {/* Estado */}
-                    <td className="px-6 py-4 text-center">
+          <table className={clasesTabla.tabla}>
+            <thead className={clasesTabla.cabecera}>
+              <tr>
+                <th scope="col" className={`${clasesTabla.th} hidden w-16 sm:table-cell`}>Orden</th>
+                <th scope="col" className={clasesTabla.th}>Categoría</th>
+                <th scope="col" className={`${clasesTabla.th} hidden md:table-cell`}>Descripción</th>
+                <th scope="col" className={clasesTabla.thNumero}>Productos</th>
+                <th scope="col" className={clasesTabla.th}>Estado</th>
+                <th scope="col" className={`${clasesTabla.th} hidden lg:table-cell`}>Actualizada</th>
+                {/* relative: el texto oculto (absoluto) queda dentro del scroll de la tabla y no ensancha la página */}
+                <th scope="col" className={`${clasesTabla.th} relative`}><span className="sr-only">Acciones</span></th>
+              </tr>
+            </thead>
+            <tbody className={clasesTabla.cuerpo}>
+              {categoriasFiltradas.map((categoria) => (
+                <tr key={categoria.id} className={clasesTabla.fila}>
+                  <td className={`${clasesTabla.td} hidden tabular-nums sm:table-cell`}>{categoria.orden}</td>
+                  <td className={clasesTabla.tdPrincipal}>
+                    <div className="flex items-center gap-3">
+                      <Miniatura url={categoria.imagen_url} />
+                      <span>{categoria.nombre}</span>
+                    </div>
+                  </td>
+                  <td className={`${clasesTabla.td} hidden md:table-cell`}>
+                    <p className="line-clamp-2 max-w-xs">{categoria.descripcion}</p>
+                  </td>
+                  <td className={clasesTabla.tdNumero}>{categoria.totalProductos}</td>
+                  <td className={clasesTabla.td}>
+                    <Insignia tono={categoria.activo ? 'positivo' : 'neutro'}>{categoria.activo ? 'Visible' : 'Oculta'}</Insignia>
+                  </td>
+                  <td className={`${clasesTabla.td} hidden whitespace-nowrap lg:table-cell`}>{formatearFecha(categoria.updated_at)}</td>
+                  <td className="px-4 py-3">
+                    <div className="flex items-center justify-end gap-1">
                       <button
+                        type="button"
                         onClick={() => toggleEstado(categoria.id)}
-                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-all ${
-                          categoria.activo
-                            ? 'bg-green-50 text-green-700 hover:bg-green-100'
-                            : 'bg-gray-100 text-gray-500 hover:bg-gray-200'
-                        }`}
+                        className={BOTON_ICONO}
+                        aria-label={categoria.activo ? `Ocultar ${categoria.nombre}` : `Mostrar ${categoria.nombre}`}
+                        title={categoria.activo ? 'Ocultar en la tienda' : 'Mostrar en la tienda'}
                       >
-                        {categoria.activo ? (
-                          <>
-                            <span className="w-1.5 h-1.5 bg-green-500 rounded-full" />
-                            Activa
-                          </>
-                        ) : (
-                          <>
-                            <span className="w-1.5 h-1.5 bg-gray-400 rounded-full" />
-                            Inactiva
-                          </>
-                        )}
+                        {categoria.activo ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
                       </button>
-                    </td>
-
-                    {/* Fecha actualizado */}
-                    <td className="px-6 py-4 hidden lg:table-cell">
-                      <p className="text-sm text-gray-500">{formatearFecha(categoria.updated_at)}</p>
-                    </td>
-
-                    {/* Acciones */}
-                    <td className="px-6 py-4 text-right">
-                      <div className="flex items-center justify-end gap-1">
+                      <button
+                        type="button"
+                        onClick={() => abrirEditar(categoria)}
+                        className={BOTON_ICONO}
+                        aria-label={`Editar ${categoria.nombre}`}
+                        title="Editar"
+                      >
+                        <Pencil size={16} aria-hidden="true" />
+                      </button>
+                      {categoria.activo && (
                         <button
-                          onClick={() => abrirEditar(categoria)}
-                          className="p-2 text-gray-400 hover:text-pier-verde hover:bg-pier-verde/10 rounded-lg transition-all"
-                          title="Editar"
-                        >
-                          <Edit3 size={16} />
-                        </button>
-                        <button
+                          type="button"
                           onClick={() => confirmarEliminar(categoria)}
-                          className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all"
+                          className={`${BOTON_ICONO} hover:bg-red-50 hover:text-red-700`}
+                          aria-label={`Eliminar ${categoria.nombre}`}
                           title="Eliminar"
                         >
-                          <Trash2 size={16} />
+                          <Trash2 size={16} aria-hidden="true" />
                         </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         )}
       </div>
 
       {/* ============================================ */}
-      {/* MODAL CREAR / EDITAR                        */}
+      {/* DIÁLOGO CREAR / EDITAR                      */}
       {/* ============================================ */}
-      {modalAbierto && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          {/* Overlay */}
-          <div
-            className="absolute inset-0 bg-black/50 backdrop-blur-sm anim-velo"
-            onClick={() => setModalAbierto(false)}
-          />
+      <Dialogo
+        abierto={modalAbierto}
+        alCerrar={() => setModalAbierto(false)}
+        titulo={modoEdicion ? 'Editar categoría' : 'Nueva categoría'}
+        descripcion={modoEdicion ? 'Modifica los datos de la categoría.' : 'Completa los datos de la nueva categoría.'}
+        pie={
+          <>
+            <Boton variante="secundario" onClick={() => setModalAbierto(false)}>Cancelar</Boton>
+            <Boton onClick={guardarCategoria}>{modoEdicion ? 'Guardar cambios' : 'Crear categoría'}</Boton>
+          </>
+        }
+      >
+        <div className="space-y-5">
+          {/* Nombre */}
+          <div>
+            <label htmlFor="categoria-nombre" className={ETIQUETA}>Nombre de la categoría</label>
+            <input
+              id="categoria-nombre"
+              type="text"
+              value={form.nombre}
+              onChange={(e) => {
+                setForm(prev => ({ ...prev, nombre: e.target.value }));
+                if (erroresForm.nombre) setErroresForm(prev => ({ ...prev, nombre: undefined }));
+              }}
+              placeholder="Ej.: Pasteles, Cheesecakes, Cafetería"
+              aria-invalid={erroresForm.nombre ? true : undefined}
+              className={`${campo(erroresForm.nombre)} h-9 w-full`}
+            />
+            {erroresForm.nombre && <p className="mt-1 text-xs text-red-700">{erroresForm.nombre}</p>}
+          </div>
 
-          {/* Modal */}
-          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto anim-pop">
-            {/* Header del modal */}
-            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
-              <div>
-                <h3 className="text-lg font-bold text-gray-800">
-                  {modoEdicion ? 'Editar Categoría' : 'Nueva Categoría'}
-                </h3>
-                <p className="text-xs text-gray-500 mt-0.5">
-                  {modoEdicion ? 'Modifica los datos de la categoría' : 'Completa los datos para crear una nueva categoría'}
-                </p>
-              </div>
-              <button
-                onClick={() => setModalAbierto(false)}
-                className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-all"
-              >
-                <X size={18} />
-              </button>
+          {/* Descripción */}
+          <div>
+            <label htmlFor="categoria-descripcion" className={ETIQUETA}>Descripción</label>
+            <textarea
+              id="categoria-descripcion"
+              value={form.descripcion}
+              onChange={(e) => {
+                setForm(prev => ({ ...prev, descripcion: e.target.value }));
+                if (erroresForm.descripcion) setErroresForm(prev => ({ ...prev, descripcion: undefined }));
+              }}
+              placeholder="Describe brevemente esta categoría de productos"
+              rows={3}
+              aria-invalid={erroresForm.descripcion ? true : undefined}
+              className={`${campo(erroresForm.descripcion)} w-full resize-none py-2`}
+            />
+            <div className="mt-1 flex justify-between gap-3 text-xs">
+              {erroresForm.descripcion ? <p className="text-red-700">{erroresForm.descripcion}</p> : <span />}
+              <p className="tabular-nums text-stone-500">{form.descripcion.length} caracteres</p>
             </div>
+          </div>
 
-            {/* Formulario */}
-            <div className="px-6 py-5 space-y-5">
-              {/* Nombre */}
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1.5">
-                  Nombre de la categoría <span className="text-red-500">*</span>
-                </label>
-                <input
-                  type="text"
-                  value={form.nombre}
-                  onChange={(e) => {
-                    setForm(prev => ({ ...prev, nombre: e.target.value }));
-                    if (erroresForm.nombre) setErroresForm(prev => ({ ...prev, nombre: undefined }));
-                  }}
-                  placeholder="Ej: Pasteles, Cheesecakes, Cafetería..."
-                  className={`w-full px-4 py-2.5 border rounded-xl text-sm focus:outline-none transition-all ${
-                    erroresForm.nombre
-                      ? 'border-red-300 focus:border-red-500 focus:ring-1 focus:ring-red-500'
-                      : 'border-gray-200 focus:border-pier-verde focus:ring-1 focus:ring-pier-verde'
-                  }`}
-                />
-                {erroresForm.nombre && (
-                  <p className="text-xs text-red-500 mt-1 flex items-center gap-1">
-                    <AlertTriangle size={12} />
-                    {erroresForm.nombre}
-                  </p>
+          {/* Imagen */}
+          <div>
+            <p className={ETIQUETA}>Imagen de la categoría</p>
+            <div className="flex items-center gap-4">
+              <div className="flex h-20 w-20 flex-shrink-0 items-center justify-center overflow-hidden rounded-lg border border-stone-200 bg-stone-50">
+                {form.imagen_url ? (
+                  <img
+                    src={form.imagen_url || undefined}
+                    alt="Vista previa de la imagen"
+                    className="h-full w-full object-cover"
+                    onError={(e) => {
+                      (e.target as HTMLImageElement).src = '';
+                      (e.target as HTMLImageElement).style.display = 'none';
+                    }}
+                  />
+                ) : (
+                  <ImageIcon size={24} className="text-stone-400" aria-hidden="true" />
                 )}
               </div>
-
-              {/* Descripción */}
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1.5">
-                  Descripción <span className="text-red-500">*</span>
+              <div className="min-w-0 flex-1">
+                <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-stone-300 bg-white px-4 text-sm font-medium text-stone-700 transition-colors hover:bg-stone-50 focus-within:ring-2 focus-within:ring-acento">
+                  <ImageIcon size={16} aria-hidden="true" />
+                  {subiendoImagen ? 'Subiendo…' : form.imagen_url ? 'Cambiar imagen' : 'Seleccionar imagen'}
+                  <input type="file" accept="image/*" className="sr-only" disabled={subiendoImagen}
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      const url = await subirImagen(file);
+                      if (url) setForm(prev => ({ ...prev, imagen_url: url }));
+                      else mostrarToast('Error al subir imagen', 'error');
+                    }} />
                 </label>
-                <textarea
-                  value={form.descripcion}
-                  onChange={(e) => {
-                    setForm(prev => ({ ...prev, descripcion: e.target.value }));
-                    if (erroresForm.descripcion) setErroresForm(prev => ({ ...prev, descripcion: undefined }));
-                  }}
-                  placeholder="Describe brevemente esta categoría de productos..."
-                  rows={3}
-                  className={`w-full px-4 py-2.5 border rounded-xl text-sm focus:outline-none transition-all resize-none ${
-                    erroresForm.descripcion
-                      ? 'border-red-300 focus:border-red-500 focus:ring-1 focus:ring-red-500'
-                      : 'border-gray-200 focus:border-pier-verde focus:ring-1 focus:ring-pier-verde'
-                  }`}
-                />
-                <div className="flex justify-between mt-1">
-                  {erroresForm.descripcion ? (
-                    <p className="text-xs text-red-500 flex items-center gap-1">
-                      <AlertTriangle size={12} />
-                      {erroresForm.descripcion}
-                    </p>
-                  ) : (
-                    <span />
-                  )}
-                  <p className="text-xs text-gray-400">{form.descripcion.length} caracteres</p>
-                </div>
-              </div>
-
-              {/* Imagen */}
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1.5">
-                  Imagen de la categoría
-                </label>
-                <div className="flex items-center gap-4">
-                  {/* Preview */}
-                  <div className="w-20 h-20 rounded-xl overflow-hidden bg-gray-100 flex-shrink-0 border-2 border-dashed border-gray-200">
-                    {form.imagen_url ? (
-                      <img
-                        src={form.imagen_url || undefined}
-                        alt="Preview"
-                        className="w-full h-full object-cover"
-                        onError={(e) => {
-                          (e.target as HTMLImageElement).src = '';
-                          (e.target as HTMLImageElement).style.display = 'none';
-                        }}
-                      />
-                    ) : (
-                      <div className="w-full h-full flex flex-col items-center justify-center text-gray-400">
-                        <ImageIcon size={24} />
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Upload imagen */}
-                  <div className="flex-1">
-                    <label className="flex items-center gap-2 px-4 py-2.5 border border-gray-200 rounded-xl text-sm cursor-pointer hover:bg-gray-50 transition-colors">
-                      <ImageIcon size={16} className="text-gray-400" />
-                      <span className="text-gray-500">{subiendoImagen ? 'Subiendo...' : form.imagen_url ? 'Cambiar imagen' : 'Seleccionar imagen'}</span>
-                      <input type="file" accept="image/*" className="hidden" disabled={subiendoImagen}
-                        onChange={async (e) => {
-                          const file = e.target.files?.[0];
-                          if (!file) return;
-                          const url = await subirImagen(file);
-                          if (url) setForm(prev => ({ ...prev, imagen_url: url }));
-                          else mostrarToast('Error al subir imagen', 'error');
-                        }} />
-                    </label>
-                    {form.imagen_url && <p className="text-[11px] text-green-600 mt-1 flex items-center gap-1"><Check size={10} /> Imagen cargada</p>}
-                    <p className="text-[11px] text-gray-400 mt-1">Formatos: JPG, PNG, WebP</p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Orden y Estado en fila */}
-              <div className="grid grid-cols-2 gap-4">
-                {/* Orden */}
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-1.5">
-                    Orden de visualización
-                  </label>
-                  <input
-                    type="number"
-                    value={form.orden}
-                    onChange={(e) => setForm(prev => ({ ...prev, orden: parseInt(e.target.value) || 0 }))}
-                    min={1}
-                    className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-pier-verde focus:ring-1 focus:ring-pier-verde transition-all"
-                  />
-                  {erroresForm.orden && (
-                    <p className="text-xs text-red-500 mt-1">{erroresForm.orden}</p>
-                  )}
-                </div>
-
-                {/* Estado */}
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-1.5">
-                    Estado
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => setForm(prev => ({ ...prev, activo: !prev.activo }))}
-                    className={`w-full px-4 py-2.5 rounded-xl text-sm font-medium border transition-all flex items-center justify-center gap-2 ${
-                      form.activo
-                        ? 'bg-green-50 border-green-200 text-green-700 hover:bg-green-100'
-                        : 'bg-gray-50 border-gray-200 text-gray-500 hover:bg-gray-100'
-                    }`}
-                  >
-                    {form.activo ? (
-                      <>
-                        <Eye size={16} />
-                        Activa (visible)
-                      </>
-                    ) : (
-                      <>
-                        <EyeOff size={16} />
-                        Inactiva (oculta)
-                      </>
-                    )}
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            {/* Footer del modal */}
-            <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-gray-100 bg-gray-50/50">
-              <button
-                onClick={() => setModalAbierto(false)}
-                className="px-5 py-2.5 text-sm font-medium text-gray-700 bg-white border border-gray-200 rounded-xl hover:bg-gray-50 transition-all"
-              >
-                Cancelar
-              </button>
-              <button
-                onClick={guardarCategoria}
-                className="flex items-center gap-2 px-5 py-2.5 text-sm font-medium text-white bg-pier-verde rounded-xl hover:bg-pier-verde-oscuro transition-all shadow-lg shadow-pier-verde/20"
-              >
-                <Check size={16} />
-                {modoEdicion ? 'Guardar Cambios' : 'Crear Categoría'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ============================================ */}
-      {/* MODAL CONFIRMAR ELIMINAR                    */}
-      {/* ============================================ */}
-      {modalEliminar && categoriaEliminar && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div
-            className="absolute inset-0 bg-black/50 backdrop-blur-sm anim-velo"
-            onClick={() => { setModalEliminar(false); setCategoriaEliminar(null); }}
-          />
-
-          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 text-center anim-pop">
-            <div className="w-14 h-14 bg-red-50 rounded-full flex items-center justify-center mx-auto mb-4">
-              <Trash2 size={24} className="text-red-500" />
-            </div>
-
-            <h3 className="text-lg font-bold text-gray-800 mb-2">
-              Eliminar categoría
-            </h3>
-
-            <p className="text-sm text-gray-500 mb-1">
-              ¿Estás seguro de eliminar la categoría
-            </p>
-            <p className="text-sm font-bold text-gray-800 mb-1">
-              "{categoriaEliminar.nombre}"?
-            </p>
-
-            {categoriaEliminar.totalProductos > 0 && (
-              <div className="mt-3 p-3 bg-amber-50 rounded-xl border border-amber-100">
-                <p className="text-xs text-amber-700 flex items-center justify-center gap-1.5">
-                  <AlertTriangle size={14} />
-                  Esta categoría tiene {categoriaEliminar.totalProductos} productos asociados.
-                  No se puede eliminar.
+                <p className="mt-1.5 text-xs text-stone-500">
+                  {form.imagen_url ? 'Imagen cargada. ' : ''}Formatos: JPG, PNG o WebP.
                 </p>
               </div>
-            )}
+            </div>
+          </div>
 
-            <p className="text-xs text-gray-400 mt-3">
-              Esta acción no se puede deshacer.
-            </p>
-
-            <div className="flex gap-3 mt-6">
-              <button
-                onClick={() => { setModalEliminar(false); setCategoriaEliminar(null); }}
-                className="flex-1 px-4 py-2.5 text-sm font-medium text-gray-700 bg-gray-100 rounded-xl hover:bg-gray-200 transition-all"
-              >
-                Cancelar
-              </button>
-              <button
-                onClick={eliminarCategoria}
-                disabled={categoriaEliminar.totalProductos > 0}
-                className={`flex-1 px-4 py-2.5 text-sm font-medium rounded-xl transition-all ${
-                  categoriaEliminar.totalProductos > 0
-                    ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
-                    : 'bg-red-500 text-white hover:bg-red-600'
-                }`}
-              >
-                Eliminar
-              </button>
+          {/* Orden y estado */}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="categoria-orden" className={ETIQUETA}>Orden en la tienda</label>
+              <input
+                id="categoria-orden"
+                type="number"
+                value={form.orden}
+                onChange={(e) => setForm(prev => ({ ...prev, orden: parseInt(e.target.value) || 0 }))}
+                min={1}
+                aria-invalid={erroresForm.orden ? true : undefined}
+                className={`${campo(erroresForm.orden)} h-9 w-full tabular-nums`}
+              />
+              {erroresForm.orden && <p className="mt-1 text-xs text-red-700">{erroresForm.orden}</p>}
+            </div>
+            <div>
+              <p className={ETIQUETA}>Estado</p>
+              <label className="flex h-9 cursor-pointer items-center gap-2 text-sm text-stone-700">
+                <input
+                  type="checkbox"
+                  checked={form.activo}
+                  onChange={() => setForm(prev => ({ ...prev, activo: !prev.activo }))}
+                  className="h-4 w-4 rounded border-stone-300 accent-acento"
+                />
+                Visible en la tienda
+              </label>
             </div>
           </div>
         </div>
-      )}
+      </Dialogo>
 
       {/* ============================================ */}
-      {/* TOAST DE FEEDBACK                           */}
+      {/* DIÁLOGO CONFIRMAR ELIMINAR                  */}
       {/* ============================================ */}
-      {toast && (
-        <div className="fixed bottom-6 right-6 z-50 animate-fade-in-up animate-in slide-in-from-bottom-5">
-          <div className={`flex items-center gap-3 px-5 py-3 rounded-xl shadow-lg border ${
-            toast.tipo === 'exito'
-              ? 'bg-green-50 border-green-200 text-green-800'
-              : 'bg-red-50 border-red-200 text-red-800'
-          }`}>
-            {toast.tipo === 'exito' ? (
-              <Check size={18} className="text-green-600" />
-            ) : (
-              <AlertTriangle size={18} className="text-red-600" />
-            )}
-            <p className="text-sm font-medium">{toast.mensaje}</p>
-            <button
-              onClick={() => setToast(null)}
-              className="ml-2 text-gray-400 hover:text-gray-600"
+      <Dialogo
+        abierto={modalEliminar && categoriaEliminar !== null}
+        alCerrar={cerrarEliminar}
+        titulo="Eliminar categoría"
+        tamano="sm"
+        pie={
+          <>
+            <Boton variante="secundario" onClick={cerrarEliminar}>Cancelar</Boton>
+            <Boton
+              variante="peligro"
+              onClick={eliminarCategoria}
+              disabled={(categoriaEliminar?.totalProductos ?? 0) > 0}
             >
-              <X size={14} />
-            </button>
-          </div>
-        </div>
+              Eliminar
+            </Boton>
+          </>
+        }
+      >
+        {categoriaEliminar && (
+          categoriaEliminar.totalProductos > 0 ? (
+            <Aviso tono="aviso" titulo="No se puede eliminar">
+              "{categoriaEliminar.nombre}" tiene {categoriaEliminar.totalProductos}{' '}
+              {categoriaEliminar.totalProductos === 1 ? 'producto' : 'productos'} en la tienda. Muévelos a otra categoría antes de eliminarla.
+            </Aviso>
+          ) : (
+            <p>
+              <span className="font-medium text-stone-900">"{categoriaEliminar.nombre}"</span> deja de mostrarse en la
+              tienda. Se conserva su historial y puedes volver a mostrarla cuando quieras.
+            </p>
+          )
+        )}
+      </Dialogo>
+
+      {toast && (
+        <Aviso flotante tono={toast.tipo === 'exito' ? 'exito' : 'error'} alCerrar={() => setToast(null)}>
+          {toast.mensaje}
+        </Aviso>
       )}
     </div>
   );

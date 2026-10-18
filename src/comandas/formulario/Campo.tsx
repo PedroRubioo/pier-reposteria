@@ -18,14 +18,14 @@ export default function Campo({ id, etiqueta, error, ayuda, opcional, contador, 
   return (
     <div className={className}>
       <div className="mb-1.5 flex items-end justify-between gap-2">
-        <label htmlFor={id} className="text-sm font-semibold text-gray-700">
+        <label htmlFor={id} className="text-sm font-semibold text-stone-700">
           {etiqueta}
-          {opcional && <span className="ml-1 text-xs font-normal text-gray-400">(opcional)</span>}
+          {opcional && <span className="ml-1 text-xs font-normal text-stone-400">(opcional)</span>}
         </label>
         {contador && (
           <span
             aria-hidden="true"
-            className={`text-[11px] tabular-nums ${contador.actual > contador.maximo ? 'font-semibold text-red-600' : 'text-gray-400'}`}
+            className={`text-xs tabular-nums ${contador.actual > contador.maximo ? 'font-semibold text-red-700' : 'text-stone-500'}`}
           >
             {contador.actual.toLocaleString('es-MX')}/{contador.maximo.toLocaleString('es-MX')}
           </span>
@@ -38,7 +38,7 @@ export default function Campo({ id, etiqueta, error, ayuda, opcional, contador, 
           <span>{error}</span>
         </p>
       ) : ayuda ? (
-        <p id={`${id}-ayuda`} className="mt-1.5 text-xs text-gray-500">
+        <p id={`${id}-ayuda`} className="mt-1.5 text-xs text-stone-500">
           {ayuda}
         </p>
       ) : null}

@@ -11,7 +11,7 @@ const ControlVistas = ({ vista, onCambiar }: ControlVistasProps) => (
   <div
     role="group"
     aria-label="Qué comandas ver"
-    className="grid grid-cols-2 gap-1 rounded-xl border border-gray-200 bg-white p-1 shadow-sm sm:grid-cols-4"
+    className="grid grid-cols-2 gap-1 rounded-xl border border-stone-200 bg-white p-1 sm:grid-cols-4"
   >
     {VISTAS.map(({ clave, etiqueta }) => {
       const activa = clave === vista;
@@ -22,7 +22,7 @@ const ControlVistas = ({ vista, onCambiar }: ControlVistasProps) => (
           aria-pressed={activa}
           onClick={() => onCambiar(clave)}
           className={`min-h-[44px] rounded-lg px-3 py-2 text-sm font-medium leading-tight transition-colors presionable ${
-            activa ? 'bg-pier-verde-oscuro text-white shadow-sm' : 'text-gray-600 hover:bg-gray-100'
+            activa ? 'bg-acento text-white' : 'text-stone-600 hover:bg-stone-100'
           }`}
         >
           {etiqueta}

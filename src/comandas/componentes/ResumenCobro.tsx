@@ -2,7 +2,7 @@ import type { DetalleConMontos } from '../tipos';
 import { aNumero, moneda } from '../utilidades';
 
 const Fila = ({ etiqueta, valor, fuerte = false }: { etiqueta: string; valor: string; fuerte?: boolean }) => (
-  <div className={`flex items-baseline justify-between gap-3 ${fuerte ? 'border-t border-gray-100 pt-2 text-base font-bold text-gray-800' : 'text-gray-600'}`}>
+  <div className={`flex items-baseline justify-between gap-3 ${fuerte ? 'border-t border-stone-100 pt-2 text-base font-bold text-stone-800' : 'text-stone-600'}`}>
     <dt>{etiqueta}</dt>
     <dd className="tabular-nums">{valor}</dd>
   </div>
@@ -23,7 +23,7 @@ const ResumenCobro = ({ comanda: c }: { comanda: DetalleConMontos }) => {
       </dl>
       <div
         className={`mt-4 rounded-xl p-4 ring-1 ring-inset ${
-          saldo > 0 ? 'bg-amber-50 text-amber-900 ring-amber-200' : 'bg-green-50 text-green-800 ring-green-200'
+          saldo > 0 ? 'bg-amber-50 text-amber-900 ring-amber-200' : 'bg-oliva-50 text-oliva-800 ring-oliva-200'
         }`}
       >
         <p className="text-xs font-semibold uppercase tracking-wider">
@@ -33,8 +33,8 @@ const ResumenCobro = ({ comanda: c }: { comanda: DetalleConMontos }) => {
         {saldo === 0 && <p className="text-xs">Quedó pagada por completo con el anticipo.</p>}
       </div>
       {c.estado === 'entregada' && c.saldo_cobrado !== null && (
-        <p className="mt-3 text-sm text-gray-600">
-          Al entregar se cobraron <span className="font-semibold tabular-nums text-gray-800">{moneda(c.saldo_cobrado)}</span>.
+        <p className="mt-3 text-sm text-stone-600">
+          Al entregar se cobraron <span className="font-semibold tabular-nums text-stone-800">{moneda(c.saldo_cobrado)}</span>.
         </p>
       )}
     </div>

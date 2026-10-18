@@ -14,14 +14,12 @@ interface SeccionDetalleProps {
 const SeccionDetalle = ({ titulo, icono: Icono, extra, children }: SeccionDetalleProps) => {
   const id = useId();
   return (
-    <section aria-labelledby={id} className="tarjeta-admin p-4 anim-aparicion sm:p-5">
+    <section aria-labelledby={id} className="tarjeta-admin p-4 sm:p-5">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <h3 id={id} className="flex items-center gap-2.5 font-bold text-gray-800">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gray-100 text-gray-500">
-            <Icono size={17} aria-hidden="true" />
-          </span>
+        <h2 id={id} className="flex items-center gap-2 text-[15px] font-semibold text-stone-900">
+          <Icono size={17} className="shrink-0 text-stone-400" aria-hidden="true" />
           {titulo}
-        </h3>
+        </h2>
         {extra}
       </div>
       {children}

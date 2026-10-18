@@ -13,7 +13,7 @@ export default function Miniatura({ url, tamano = 'md' }: MiniaturaProps) {
 
   if (!url || fallo) {
     return (
-      <span className={`${medida} flex flex-shrink-0 items-center justify-center rounded-lg bg-pier-arena text-pier-verde-oscuro/60`}>
+      <span className={`${medida} flex flex-shrink-0 items-center justify-center rounded-lg bg-stone-100 text-stone-400`}>
         <Package size={tamano === 'sm' ? 16 : 20} aria-hidden="true" />
       </span>
     );
@@ -24,7 +24,7 @@ export default function Miniatura({ url, tamano = 'md' }: MiniaturaProps) {
       alt=""
       loading="lazy"
       onError={() => setFallo(true)}
-      className={`${medida} flex-shrink-0 rounded-lg bg-pier-arena object-cover`}
+      className={`${medida} flex-shrink-0 rounded-lg bg-stone-100 object-cover`}
     />
   );
 }

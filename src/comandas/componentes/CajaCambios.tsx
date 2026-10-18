@@ -2,21 +2,21 @@ import { useId } from 'react';
 import { ArrowRight, RotateCw, X } from 'lucide-react';
 import type { CambioCampo } from '../tipos';
 
-/** Lista "campo: antes → después". Lo agregado va en verde y lo quitado tachado */
+/** Lista "campo: antes → después". Lo agregado va en oliva (positivo) y lo quitado tachado */
 export function CambiosLista({ cambios }: { cambios: CambioCampo[] }) {
   if (cambios.length === 0) {
-    return <p className="text-sm text-gray-500">No hay detalle de los cambios.</p>;
+    return <p className="text-sm text-stone-500">No hay detalle de los cambios.</p>;
   }
   return (
-    <ul className="divide-y divide-gray-100">
+    <ul className="divide-y divide-stone-100">
       {cambios.map((cambio, i) => (
         <li key={`${cambio.campo}-${i}`} className="py-2.5 first:pt-0 last:pb-0">
-          <p className="text-xs font-semibold text-gray-500">{cambio.campo}</p>
+          <p className="text-xs font-semibold text-stone-500">{cambio.campo}</p>
           <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
             {cambio.antes !== null && (
               <span
                 className={`whitespace-pre-wrap rounded-md px-1.5 py-0.5 line-through [overflow-wrap:anywhere] ${
-                  cambio.despues === null ? 'bg-red-50 text-red-700' : 'bg-gray-100 text-gray-500'
+                  cambio.despues === null ? 'bg-red-50 text-red-700' : 'bg-stone-100 text-stone-500'
                 }`}
               >
                 <span className="sr-only">{cambio.despues === null ? 'Se quitó: ' : 'Antes: '}</span>
@@ -24,15 +24,15 @@ export function CambiosLista({ cambios }: { cambios: CambioCampo[] }) {
               </span>
             )}
             {cambio.antes !== null && cambio.despues !== null && (
-              <ArrowRight size={14} className="shrink-0 text-gray-400" aria-hidden="true" />
+              <ArrowRight size={14} className="shrink-0 text-stone-400" aria-hidden="true" />
             )}
             {cambio.despues !== null && (
-              <span className="whitespace-pre-wrap rounded-md bg-green-50 px-1.5 py-0.5 font-semibold text-green-800 [overflow-wrap:anywhere]">
+              <span className="whitespace-pre-wrap rounded-md bg-oliva-50 px-1.5 py-0.5 font-semibold text-oliva-800 [overflow-wrap:anywhere]">
                 <span className="sr-only">Ahora: </span>
                 {cambio.despues}
               </span>
             )}
-            {cambio.antes === null && cambio.despues === null && <span className="text-gray-400">(sin valor)</span>}
+            {cambio.antes === null && cambio.despues === null && <span className="text-stone-400">(sin valor)</span>}
           </div>
         </li>
       ))}
@@ -52,15 +52,13 @@ interface CajaCambiosProps {
 const CajaCambios = ({ titulo, texto, cambios, onCerrar }: CajaCambiosProps) => {
   const idTitulo = useId();
   return (
-    <section aria-labelledby={idTitulo} className="rounded-2xl border-2 border-amber-300 bg-amber-50 p-4 anim-pop sm:p-5">
+    <section aria-labelledby={idTitulo} className="rounded-xl border-2 border-amber-300 bg-amber-50 p-4 sm:p-5">
       <div className="flex items-start gap-3">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
-          <RotateCw size={20} aria-hidden="true" />
-        </div>
+        <RotateCw size={20} className="mt-0.5 shrink-0 text-amber-700" aria-hidden="true" />
         <div className="min-w-0 flex-1">
-          <h3 id={idTitulo} className="font-bold text-amber-900">
+          <h2 id={idTitulo} className="font-bold text-amber-900">
             {titulo}
-          </h3>
+          </h2>
           <p className="mt-0.5 text-sm text-amber-800">{texto}</p>
         </div>
         {onCerrar && (

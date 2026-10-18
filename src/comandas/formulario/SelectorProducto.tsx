@@ -63,7 +63,7 @@ export default function SelectorProducto({ productos, conteo, puedeAgregar, onEl
         <label htmlFor="buscar-producto" className="sr-only">
           Buscar producto por nombre o categoría
         </label>
-        <Search size={16} aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
+        <Search size={16} aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400" />
         <input
           id="buscar-producto"
           type="search"
@@ -83,18 +83,18 @@ export default function SelectorProducto({ productos, conteo, puedeAgregar, onEl
       )}
 
       {productos.length === 0 ? (
-        <p className="py-10 text-center text-sm text-gray-500">No hay productos activos en el catálogo.</p>
+        <p className="py-10 text-center text-sm text-stone-500">No hay productos activos en el catálogo.</p>
       ) : grupos.length === 0 ? (
         <div className="py-10 text-center">
-          <PackageSearch size={36} className="mx-auto mb-2 text-gray-300" aria-hidden="true" />
-          <p className="text-sm font-medium text-gray-600">No encontramos «{busqueda.trim()}»</p>
-          <p className="mt-1 text-xs text-gray-400">Prueba con otra palabra del nombre o de la categoría.</p>
+          <PackageSearch size={36} className="mx-auto mb-2 text-stone-300" aria-hidden="true" />
+          <p className="text-sm font-medium text-stone-600">No encontramos «{busqueda.trim()}»</p>
+          <p className="mt-1 text-xs text-stone-400">Prueba con otra palabra del nombre o de la categoría.</p>
         </div>
       ) : (
         <div className="space-y-5">
           {grupos.map((g) => (
             <section key={g.categoria} aria-label={g.categoria}>
-              <h3 className="mb-2 text-[11px] font-bold uppercase tracking-wide text-gray-400">{g.categoria}</h3>
+              <h3 className="mb-2 text-xs font-bold uppercase tracking-wide text-stone-500">{g.categoria}</h3>
               <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {g.productos.map((p) => {
                   const veces = conteo.get(p.id) ?? 0;
@@ -106,21 +106,21 @@ export default function SelectorProducto({ productos, conteo, puedeAgregar, onEl
                         disabled={!puedeAgregar}
                         className={`flex w-full items-center gap-3 rounded-xl border p-2.5 text-left transition-colors presionable disabled:cursor-not-allowed disabled:opacity-50 ${
                           veces > 0
-                            ? 'border-pier-verde/40 bg-pier-verde/5'
-                            : 'border-gray-200 hover:border-pier-verde/40 hover:bg-pier-arena/50'
+                            ? 'border-acento/40 bg-acento/5'
+                            : 'border-stone-200 hover:border-acento/40 hover:bg-stone-50'
                         }`}
                       >
                         <Miniatura url={p.imagen_url} />
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate text-sm font-semibold text-gray-800">{p.nombre}</span>
-                          <span className="block truncate text-xs tabular-nums text-gray-500">{precioTexto(p)}</span>
+                          <span className="block truncate text-sm font-semibold text-stone-800">{p.nombre}</span>
+                          <span className="block truncate text-xs tabular-nums text-stone-500">{precioTexto(p)}</span>
                         </span>
                         {veces > 0 ? (
-                          <span className="flex-shrink-0 rounded-full bg-pier-verde px-2 py-0.5 text-[11px] font-bold text-white">
+                          <span className="flex-shrink-0 rounded-full bg-acento px-2 py-0.5 text-xs font-bold text-white">
                             {veces} en la comanda
                           </span>
                         ) : (
-                          <Plus size={18} className="flex-shrink-0 text-gray-400" aria-hidden="true" />
+                          <Plus size={18} className="flex-shrink-0 text-stone-400" aria-hidden="true" />
                         )}
                       </button>
                     </li>

@@ -1,7 +1,8 @@
-import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { aplicarTema, temaPorFecha, temaPorId, TEMA_NORMAL, type Tema } from './catalogo';
 import { useAutoRefresh } from '../hooks/useAutoRefresh';
+import { ES_VISTA_PREVIA, leerMensajeAlIframe } from '../sitio/vistaPrevia';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
@@ -15,9 +16,17 @@ const Contexto = createContext<TemaContexto>({ tema: TEMA_NORMAL, modoAuto: fals
 // Lee la personalización pública y viste el sitio completo vía variables CSS.
 // Modo automático: el tema se resuelve por calendario (temaPorFecha) y el
 // negocio no tiene que tocar nada; manual: usa el tema elegido por Dirección.
+//
+// Solo dentro de la vista previa del editor del sitio (ES_VISTA_PREVIA), el
+// editor puede pedir otro tema con 'pier-editor:tema' para que Dirección lo
+// vea antes de aplicarlo; con null se vuelve al publicado. Fuera del editor
+// ese mensaje no se escucha.
 export const TemaProvider = ({ children }: { children: ReactNode }) => {
-  const [tema, setTema] = useState<Tema>(TEMA_NORMAL);
+  const [temaSitio, setTemaSitio] = useState<Tema>(TEMA_NORMAL);
   const [modoAuto, setModoAuto] = useState(false);
+  const [temaPrueba, setTemaPrueba] = useState<Tema | null>(null);
+  // Las variables CSS arrancan con la paleta de Pier Clásico (index.css)
+  const aplicado = useRef(TEMA_NORMAL.id);
 
   const resolverTema = useCallback(async () => {
     let nuevo = TEMA_NORMAL;
@@ -38,10 +47,7 @@ export const TemaProvider = ({ children }: { children: ReactNode }) => {
       return;
     }
     setModoAuto(auto);
-    setTema(prev => {
-      if (prev.id !== nuevo.id) aplicarTema(nuevo);
-      return nuevo;
-    });
+    setTemaSitio(nuevo);
   }, []);
 
   useEffect(() => { resolverTema(); }, [resolverTema]);
@@ -50,7 +56,29 @@ export const TemaProvider = ({ children }: { children: ReactNode }) => {
   // el sitio entero transiciona solo en <1 min
   useAutoRefresh(resolverTema, 60000);
 
-  return <Contexto.Provider value={{ tema, modoAuto }}>{children}</Contexto.Provider>;
+  // Vista previa del editor: el tema que Dirección está probando
+  useEffect(() => {
+    if (!ES_VISTA_PREVIA) return;
+    const alMensaje = (evento: MessageEvent) => {
+      const mensaje = leerMensajeAlIframe(evento);
+      if (!mensaje || mensaje.tipo !== 'pier-editor:tema') return;
+      setTemaPrueba(mensaje.tema === null ? null : temaPorId(mensaje.tema) ?? null);
+    };
+    window.addEventListener('message', alMensaje);
+    return () => window.removeEventListener('message', alMensaje);
+  }, []);
+
+  const tema = temaPrueba ?? temaSitio;
+
+  useEffect(() => {
+    if (aplicado.current === tema.id) return;
+    aplicado.current = tema.id;
+    aplicarTema(tema);
+  }, [tema]);
+
+  const valor = useMemo(() => ({ tema, modoAuto }), [tema, modoAuto]);
+
+  return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;
 };
 
 // El hook convive con el Provider a propósito: son una unidad de tema

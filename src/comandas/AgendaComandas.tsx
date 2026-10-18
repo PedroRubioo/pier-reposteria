@@ -2,14 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import type { LucideIcon } from 'lucide-react';
-import { Ban, CalendarX2, CircleAlert, ClipboardList, Inbox, PackageCheck, Plus, RefreshCw, SearchX, SlidersHorizontal } from 'lucide-react';
+import { Ban, CalendarX2, CircleAlert, Inbox, PackageCheck, Plus, RefreshCw, SearchX, SlidersHorizontal } from 'lucide-react';
 import EncabezadoPagina from '../components/admin/EncabezadoPagina';
 import { useAuth } from '../context/AuthContext';
 import { useAutoRefresh } from '../hooks/useAutoRefresh';
 import { pedir } from './api';
 import type { RespuestaAgenda, ResumenComanda, VistaAgenda } from './tipos';
 import {
-  ESTILO_AREA,
   ESTILO_SEMAFORO,
   ETIQUETA_AREA,
   areaDeRol,
@@ -329,28 +328,28 @@ const AgendaComandas = () => {
     contenido = (
       <div className={`space-y-8 transition-opacity ${buscando ? 'opacity-60' : ''}`} aria-busy={buscando}>
         {datos.busqueda && (
-          <p className="text-sm text-gray-500">
-            Resultados de «<span className="font-semibold text-gray-700">{datos.busqueda}</span>»:{' '}
+          <p className="text-sm text-stone-500">
+            Resultados de «<span className="font-semibold text-stone-700">{datos.busqueda}</span>»:{' '}
             {contar(datos.respuesta.comandas.length, datos.vista)}
           </p>
         )}
         {grupos.map((grupo) => (
           <section key={grupo.clave} aria-labelledby={`dia-${grupo.clave}`} className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-gray-200/70 pb-2">
-              <h3
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-stone-200/70 pb-2">
+              <h2
                 id={`dia-${grupo.clave}`}
-                className="flex flex-wrap items-center gap-x-2 gap-y-1 text-base font-bold text-gray-800"
+                className="flex flex-wrap items-center gap-x-2 gap-y-1 text-base font-bold text-stone-800"
               >
                 {grupo.titulo}
                 {!historica && grupo.dias < 0 && (
-                  <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${ESTILO_SEMAFORO.vencida.chip}`}>
+                  <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${ESTILO_SEMAFORO.vencida.chip}`}>
                     Ya pasó la fecha
                   </span>
                 )}
-              </h3>
-              <span className="text-xs font-medium text-gray-500">{contar(grupo.comandas.length, datos.vista)}</span>
+              </h2>
+              <span className="text-xs font-medium text-stone-500">{contar(grupo.comandas.length, datos.vista)}</span>
             </div>
-            <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 lista-escalonada">
+            <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {grupo.comandas.map((comanda) => (
                 <li key={comanda.id} className="min-w-0">
                   <TarjetaComanda
@@ -378,8 +377,6 @@ const AgendaComandas = () => {
             ? `Lo que ${ETIQUETA_AREA[area]} tiene que preparar, por fecha de entrega`
             : 'Pedidos tomados en la sucursal, ordenados por fecha de entrega'
         }
-        icono={ClipboardList}
-        acento={area ? ESTILO_AREA[area].chip : undefined}
         acciones={
           captura || supervision ? (
             <>

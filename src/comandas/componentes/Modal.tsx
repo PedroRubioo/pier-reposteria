@@ -7,9 +7,8 @@ import { useDialogo } from './useDialogo';
 
 interface ModalProps {
   titulo: string;
+  /** Ícono junto al título, en gris (sin cuadrito de color: contrato §1) */
   icono: LucideIcon;
-  /** Fondo y color del círculo del icono */
-  acentoIcono: string;
   /** Texto que explica la acción (lo lee el lector de pantalla al abrir) */
   descripcion?: ReactNode;
   /** Campos del formulario, avisos, errores */
@@ -27,10 +26,11 @@ interface ModalProps {
 // tableta y escritorio, centrado. Se monta en <body> para que ningún
 // contenedor con transformación o recorte lo desacomode. Si el contenido es
 // largo, solo el cuerpo se desplaza: los botones quedan siempre a la vista.
+// Estilo del Dialogo del panel (contrato §1): rounded-2xl shadow-xl sobre un
+// velo plano bg-stone-900/40, sin blur ni animación de entrada.
 const Modal = ({
   titulo,
   icono: Icono,
-  acentoIcono,
   descripcion,
   children,
   pie,
@@ -49,7 +49,7 @@ const Modal = ({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 anim-velo sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-stone-900/40 sm:items-center sm:p-4"
       onPointerDown={(evento) => {
         pulsoEnFondo.current = evento.target === evento.currentTarget;
       }}
@@ -67,14 +67,12 @@ const Modal = ({
         aria-describedby={descripcion ? idDescripcion : undefined}
         aria-busy={bloqueado}
         tabIndex={-1}
-        className="anim-pop flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl focus:outline-none sm:max-w-md sm:rounded-2xl"
+        className="flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-2xl bg-white shadow-xl focus:outline-none sm:max-w-md sm:rounded-2xl"
       >
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-5 sm:p-6">
           <div className="flex items-start gap-3">
-            <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${acentoIcono}`}>
-              <Icono size={22} aria-hidden="true" />
-            </div>
-            <h2 id={idTitulo} className="min-w-0 flex-1 pt-2 text-lg font-bold leading-snug text-gray-800">
+            <Icono size={20} className="mt-3 shrink-0 text-stone-500" aria-hidden="true" />
+            <h2 id={idTitulo} className="min-w-0 flex-1 pt-2 text-lg font-semibold leading-snug text-stone-900">
               {titulo}
             </h2>
             <button
@@ -82,19 +80,19 @@ const Modal = ({
               onClick={onCerrar}
               disabled={bloqueado}
               aria-label="Cerrar"
-              className="-mr-2 -mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-700 disabled:opacity-40"
+              className="-mr-2 -mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-stone-400 transition-colors hover:bg-stone-100 hover:text-stone-700 disabled:opacity-40"
             >
               <X size={20} aria-hidden="true" />
             </button>
           </div>
           {descripcion && (
-            <div id={idDescripcion} className="mt-4 space-y-2 text-sm leading-relaxed text-gray-600">
+            <div id={idDescripcion} className="mt-4 space-y-2 text-sm leading-relaxed text-stone-600">
               {descripcion}
             </div>
           )}
           {children && <div className="mt-4">{children}</div>}
         </div>
-        <div className="flex flex-col-reverse gap-2 border-t border-gray-100 px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 sm:flex-row sm:justify-end sm:px-6 sm:pb-5">
+        <div className="flex flex-col-reverse gap-2 border-t border-stone-100 px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 sm:flex-row sm:justify-end sm:px-6 sm:pb-5">
           {pie}
         </div>
       </div>

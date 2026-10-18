@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { CircleAlert, CircleCheck, Info, LogOut, Trash2, X } from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import Aviso from '../../components/admin/Aviso';
+import Boton from '../../components/admin/Boton';
+import Dialogo from '../../components/admin/Dialogo';
 import { ErrorContenido, esCancelacion, mensajeErrorContenido, obtenerContenido, publicarContenido } from '../../sitio/api';
 import {
   BLOQUES, esIdBloque, esIdPagina, esIdSeccion, normalizarBloque, paginaDeRuta, PAGINAS_EDITOR, SECCIONES, seccionDeBloque,
@@ -16,7 +17,8 @@ import type { MarcaPagina } from '../componentes/editorSitio/BarraEditor';
 import VistaPrevia from '../componentes/editorSitio/VistaPrevia';
 import type { Dispositivo } from '../componentes/editorSitio/VistaPrevia';
 import PanelEditor from '../componentes/editorSitio/PanelEditor';
-import DialogoEditor from '../componentes/editorSitio/DialogoEditor';
+import PanelTema from '../componentes/editorSitio/PanelTema';
+import { temaQueSeVe, useTemaSitio } from '../componentes/editorSitio/temaSitio';
 import { useAvisoSalida } from '../componentes/editorSitio/useAvisoSalida';
 import {
   agruparErrores, aplicarEnRuta, bloquesCambiados, claveBorrador, guardarBorrador, leerBorradorGuardado, quitarErrores,
@@ -32,11 +34,18 @@ import type { Borrador, ErroresBloques, Segmento } from '../componentes/editorSi
 // borrador, que se manda completo al iframe (se ve al instante) y se guarda
 // en localStorage (sobrevive a recargar). "Publicar cambios" manda en UN
 // solo PUT /api/contenido todos los bloques que de verdad cambiaron.
+//
+// "Tema de temporada" abre otro panel en el mismo lugar: lo elegido se ve en
+// la vista previa ('pier-editor:tema') y se guarda aparte, con "Aplicar al
+// sitio y a la app" (personalizacion.tema_activo y modo_auto).
 
-interface Aviso {
+interface AvisoEditor {
   tono: 'exito' | 'error' | 'info';
   texto: string;
 }
+
+/** Panel a la derecha: el índice o formulario de secciones, el tema de temporada o ninguno */
+type Lateral = 'secciones' | 'tema' | null;
 
 interface Vista {
   /** Ruta pública cargada en el iframe */
@@ -48,15 +57,15 @@ interface Vista {
 // Desde este ancho el panel va junto a la vista previa; abajo, encima de ella
 const PANEL_AL_LADO = '(min-width: 1280px)';
 
+// Los dos paneles laterales ocupan el mismo lugar
+const CLASE_LATERAL =
+  'absolute inset-y-0 right-0 z-20 w-full max-w-[26rem] shadow-xl xl:static xl:z-auto xl:w-[26rem] xl:shrink-0 xl:shadow-none';
+
+const lateralPorDefecto = (): Lateral => (window.matchMedia(PANEL_AL_LADO).matches ? 'secciones' : null);
+
 const rutaDePagina = (pagina: IdPagina): string => PAGINAS_EDITOR.find((p) => p.id === pagina)?.ruta ?? '/';
 
 const contarCambios = (n: number): string => (n === 1 ? '1 cambio' : `${n} cambios`);
-
-const ESTILO_AVISO: Record<Aviso['tono'], { clase: string; Icono: LucideIcon }> = {
-  exito: { clase: 'border-green-200 bg-green-50 text-green-800', Icono: CircleCheck },
-  error: { clase: 'border-red-200 bg-red-50 text-red-800', Icono: CircleAlert },
-  info: { clase: 'border-blue-200 bg-blue-50 text-blue-900', Icono: Info },
-};
 
 const EditorSitio = () => {
   const { user } = useAuth();
@@ -79,10 +88,11 @@ const EditorSitio = () => {
   const [pagina, setPagina] = useState<IdPagina | null>(paginaInicial);
   const [seccion, setSeccion] = useState<IdSeccion | null>(null);
   const [dispositivo, setDispositivo] = useState<Dispositivo>('computadora');
-  const [panelVisible, setPanelVisible] = useState(() => window.matchMedia(PANEL_AL_LADO).matches);
+  const [lateral, setLateral] = useState<Lateral>(lateralPorDefecto);
   const [publicando, setPublicando] = useState(false);
-  const [aviso, setAviso] = useState<Aviso | null>(null);
+  const [aviso, setAviso] = useState<AvisoEditor | null>(null);
   const [confirmarDescarte, setConfirmarDescarte] = useState(false);
+  const temaSitio = useTemaSitio();
 
   const iframe = useRef<HTMLIFrameElement>(null);
   // Sección a la que hay que llevar la vista previa cuando la página nueva avise que está lista
@@ -143,9 +153,17 @@ const EditorSitio = () => {
   // ---------------------------------------------------------------------
 
   const vistaBorrador = useMemo<Record<string, unknown>>(() => ({ ...publicados, ...borrador }), [publicados, borrador]);
-  const ultimo = useRef({ vistaBorrador, seccion });
+
+  // Tema en la vista previa: con el panel abierto, lo elegido; si se aplicó
+  // en esta visita, lo aplicado (el sitio lo pide cada minuto); si no, null
+  // y la página usa el publicado
+  let temaVista: string | null = null;
+  if (lateral === 'tema' && temaSitio.actual) temaVista = temaQueSeVe(temaSitio.actual);
+  else if (temaSitio.aplicadoAqui && temaSitio.guardado) temaVista = temaQueSeVe(temaSitio.guardado);
+
+  const ultimo = useRef({ vistaBorrador, seccion, temaVista });
   useEffect(() => {
-    ultimo.current = { vistaBorrador, seccion };
+    ultimo.current = { vistaBorrador, seccion, temaVista };
   });
 
   // El borrador se manda COMPLETO en cada cambio (reemplaza al anterior)
@@ -158,6 +176,10 @@ const EditorSitio = () => {
   }, [seccion]);
 
   useEffect(() => {
+    enviarAlIframe(iframe.current?.contentWindow, { tipo: 'pier-editor:tema', tema: temaVista });
+  }, [temaVista]);
+
+  useEffect(() => {
     const alMensaje = (evento: MessageEvent) => {
       const destino = iframe.current?.contentWindow;
       const mensaje = leerMensajeAlPadre(evento, destino);
@@ -166,6 +188,7 @@ const EditorSitio = () => {
         // Llega en cada montaje de la página: se le repite todo lo que debe saber
         enviarAlIframe(destino, { tipo: 'pier-editor:borrador', bloques: ultimo.current.vistaBorrador });
         enviarAlIframe(destino, { tipo: 'pier-editor:resaltar', seccion: ultimo.current.seccion });
+        enviarAlIframe(destino, { tipo: 'pier-editor:tema', tema: ultimo.current.temaVista });
         if (irAPendiente.current) {
           enviarAlIframe(destino, { tipo: 'pier-editor:ir-a', seccion: irAPendiente.current });
           irAPendiente.current = null;
@@ -174,7 +197,7 @@ const EditorSitio = () => {
       } else if (mensaje.tipo === 'pier-editor:editar') {
         if (esIdSeccion(mensaje.seccion)) {
           setSeccion(mensaje.seccion);
-          setPanelVisible(true);
+          setLateral('secciones');
         }
       } else {
         // Se navegó dentro de la vista previa: solo se toma nota (sin recargar)
@@ -207,7 +230,7 @@ const EditorSitio = () => {
   const abrirSeccion = useCallback(
     (id: IdSeccion) => {
       setSeccion(id);
-      setPanelVisible(true);
+      setLateral('secciones');
       const definicion: Seccion = SECCIONES[id];
       if (seccionVisibleEn(definicion, pagina)) {
         enviarAlIframe(iframe.current?.contentWindow, { tipo: 'pier-editor:ir-a', seccion: id });
@@ -329,11 +352,17 @@ const EditorSitio = () => {
   else if (hayCambios) estado = `${contarCambios(cambiados.length)} sin publicar`;
 
   const nombrePagina = PAGINAS_EDITOR.find((p) => p.id === pagina)?.etiqueta;
-  const estiloAviso = aviso ? ESTILO_AVISO[aviso.tono] : null;
+
+  const aplicarTemaSitio = async () => {
+    setAviso(null);
+    if (await temaSitio.aplicar()) {
+      setAviso({ tono: 'exito', texto: 'Tema aplicado al sitio y a la app. El sitio público cambia en menos de un minuto.' });
+    }
+  };
 
   return (
     <div className="flex h-[calc(100dvh-7rem)] min-h-[32rem] flex-col gap-3">
-      <h2 className="sr-only">Editor del sitio</h2>
+      <h1 className="sr-only">Editor del sitio</h1>
       <BarraEditor
         pagina={pagina}
         marcas={marcas}
@@ -346,8 +375,11 @@ const EditorSitio = () => {
         puedePublicar={contenido !== null && hayCambios}
         alDescartar={() => setConfirmarDescarte(true)}
         alPublicar={() => void publicar()}
-        panelVisible={panelVisible}
-        alAlternarPanel={() => setPanelVisible((visible) => !visible)}
+        panelVisible={lateral === 'secciones'}
+        alAlternarPanel={() => setLateral((actual) => (actual === 'secciones' ? null : 'secciones'))}
+        temaAbierto={lateral === 'tema'}
+        temaPendiente={temaSitio.hayCambios}
+        alAlternarTema={() => setLateral((actual) => (actual === 'tema' ? lateralPorDefecto() : 'tema'))}
       />
 
       <div className="relative flex min-h-0 flex-1 gap-3">
@@ -361,29 +393,36 @@ const EditorSitio = () => {
             titulo={`Vista previa: ${nombrePagina ?? 'página del sitio'}`}
             alCargar={() => setVistaLista(true)}
           />
-          {/* Centrado con márgenes, no con translate: la animación de entrada usa transform */}
-          {aviso && estiloAviso && (
-            <div
-              role={aviso.tono === 'error' ? 'alert' : 'status'}
-              className={`absolute inset-x-4 bottom-4 z-30 mx-auto flex max-w-[34rem] items-start gap-3 rounded-xl border px-4 py-3 shadow-lg anim-aparicion ${estiloAviso.clase}`}
-            >
-              <estiloAviso.Icono size={18} aria-hidden="true" className="mt-0.5 shrink-0" />
-              <p className="min-w-0 flex-1 text-sm font-medium">{aviso.texto}</p>
-              <button
-                type="button"
-                onClick={() => setAviso(null)}
-                aria-label="Cerrar aviso"
-                className="-mr-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg opacity-70 hover:bg-black/5 hover:opacity-100"
-              >
-                <X size={16} aria-hidden="true" />
-              </button>
+          {aviso && (
+            <div className="absolute inset-x-4 bottom-4 z-30 mx-auto max-w-[34rem]">
+              <Aviso tono={aviso.tono} alCerrar={() => setAviso(null)} className="shadow-lg">
+                {aviso.texto}
+              </Aviso>
             </div>
           )}
         </div>
 
-        {panelVisible && (
+        {lateral === 'tema' && (
+          <PanelTema
+            className={CLASE_LATERAL}
+            guardado={temaSitio.guardado}
+            actual={temaSitio.actual}
+            hayCambios={temaSitio.hayCambios}
+            cargando={temaSitio.cargando}
+            errorCarga={temaSitio.errorCarga}
+            aplicando={temaSitio.aplicando}
+            errorAplicar={temaSitio.errorAplicar}
+            alReintentar={temaSitio.recargar}
+            alElegir={temaSitio.elegir}
+            alDeshacer={temaSitio.deshacer}
+            alAplicar={() => void aplicarTemaSitio()}
+            alCerrar={() => setLateral(lateralPorDefecto())}
+          />
+        )}
+
+        {lateral === 'secciones' && (
           <PanelEditor
-            className="absolute inset-y-0 right-0 z-20 w-full max-w-[26rem] shadow-2xl xl:static xl:z-auto xl:w-[26rem] xl:shrink-0 xl:shadow-sm"
+            className={CLASE_LATERAL}
             pagina={pagina}
             seccion={seccion}
             contenido={contenido}
@@ -395,35 +434,45 @@ const EditorSitio = () => {
             alAbrirSeccion={abrirSeccion}
             alVolver={() => setSeccion(null)}
             alVerEnPagina={abrirSeccion}
-            alOcultar={() => setPanelVisible(false)}
+            alOcultar={() => setLateral(null)}
             alActualizar={actualizar}
             alDeshacerSeccion={deshacerSeccion}
           />
         )}
       </div>
 
-      {confirmarDescarte && (
-        <DialogoEditor
-          icono={Trash2}
-          peligro
-          titulo={`¿Descartar ${contarCambios(cambiados.length)}?`}
-          descripcion="Se borran los cambios sin publicar de todas las páginas. Lo que ya está publicado no cambia."
-          textoConfirmar="Descartar cambios"
-          alConfirmar={descartar}
-          alCancelar={() => setConfirmarDescarte(false)}
-        />
-      )}
-      {salida.destino && (
-        <DialogoEditor
-          icono={LogOut}
-          titulo={`Tienes ${contarCambios(cambiados.length)} sin publicar`}
-          descripcion="Se quedan guardados en este equipo como borrador, pero el sitio no los mostrará hasta que los publiques."
-          textoConfirmar="Salir sin publicar"
-          textoCancelar="Seguir editando"
-          alConfirmar={salida.confirmar}
-          alCancelar={salida.cancelar}
-        />
-      )}
+      <Dialogo
+        abierto={confirmarDescarte}
+        alCerrar={() => setConfirmarDescarte(false)}
+        titulo={`¿Descartar ${contarCambios(cambiados.length)}?`}
+        descripcion="Se borran los cambios sin publicar de todas las páginas. Lo que ya está publicado no cambia."
+        tamano="sm"
+        pie={
+          <>
+            <Boton variante="secundario" onClick={() => setConfirmarDescarte(false)}>
+              Cancelar
+            </Boton>
+            <Boton variante="peligro" onClick={descartar}>
+              Descartar cambios
+            </Boton>
+          </>
+        }
+      />
+      <Dialogo
+        abierto={salida.destino !== null}
+        alCerrar={salida.cancelar}
+        titulo={`Tienes ${contarCambios(cambiados.length)} sin publicar`}
+        descripcion="Se quedan guardados en este equipo como borrador, pero el sitio no los mostrará hasta que los publiques."
+        tamano="sm"
+        pie={
+          <>
+            <Boton variante="secundario" onClick={salida.cancelar}>
+              Seguir editando
+            </Boton>
+            <Boton onClick={salida.confirmar}>Salir sin publicar</Boton>
+          </>
+        }
+      />
     </div>
   );
 };

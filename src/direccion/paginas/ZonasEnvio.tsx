@@ -1,8 +1,12 @@
 import { useState, useEffect, useCallback } from 'react';
-import {
-  Truck, Plus, Pencil, Trash2, Check, AlertTriangle, Loader2, X, MapPin
-} from 'lucide-react';
+import { Truck, Plus, X } from 'lucide-react';
 import { useAutoRefresh } from '../../hooks/useAutoRefresh';
+import EncabezadoPagina from '../../components/admin/EncabezadoPagina';
+import Boton from '../../components/admin/Boton';
+import Insignia from '../../components/admin/Insignia';
+import EstadoVacio from '../../components/admin/EstadoVacio';
+import Aviso from '../../components/admin/Aviso';
+import Dialogo from '../../components/admin/Dialogo';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
@@ -27,6 +31,21 @@ interface Toast {
 
 const FORM_INICIAL = { nombre: '', tarifa: '', colonias: [] as string[] };
 
+const CAMPO =
+  'h-9 w-full rounded-lg border border-stone-300 bg-white px-3 text-sm text-stone-900 placeholder:text-stone-400 focus:border-acento focus:outline-none focus:ring-1 focus:ring-acento';
+const ETIQUETA = 'mb-1.5 block text-sm font-medium text-stone-700';
+
+// El cotizador del checkout compara colonias sin distinguir mayúsculas
+const normalizar = (texto: string) => texto.trim().toLocaleLowerCase('es-MX');
+
+const formatearTarifa = (tarifa: string) => `$${parseFloat(tarifa).toLocaleString('es-MX')}`;
+
+const textoSinCobertura = (total: number) => {
+  if (total === 0) return 'La zona no tiene colonias ni comunidades.';
+  if (total === 1) return 'Su colonia o comunidad quedará sin cobertura de envío.';
+  return `Sus ${total} colonias y comunidades quedarán sin cobertura de envío.`;
+};
+
 const ZonasEnvio = () => {
   const [zonas, setZonas] = useState<Zona[]>([]);
   const [cargando, setCargando] = useState(true);
@@ -36,6 +55,10 @@ const ZonasEnvio = () => {
   const [confirmarBorrar, setConfirmarBorrar] = useState<Zona | null>(null);
   const [form, setForm] = useState(FORM_INICIAL);
   const [coloniaInput, setColoniaInput] = useState('');
+  const [errorColonia, setErrorColonia] = useState('');
+  const [errorForm, setErrorForm] = useState('');
+
+  const zonaEditando = modalZona && modalZona !== 'nueva' ? modalZona : null;
 
   const mostrarToast = useCallback((msg: string, tipo: 'exito' | 'error') => {
     setToast({ msg, tipo });
@@ -60,29 +83,57 @@ const ZonasEnvio = () => {
   const abrirModal = (zona: Zona | 'nueva') => {
     setModalZona(zona);
     setColoniaInput('');
+    setErrorColonia('');
+    setErrorForm('');
     setForm(zona === 'nueva' ? FORM_INICIAL : { nombre: zona.nombre, tarifa: zona.tarifa, colonias: [...zona.colonias] });
+  };
+
+  const cerrarModal = () => setModalZona(null);
+
+  /** Otra zona (no la que se edita) que ya tiene esa colonia o comunidad */
+  const zonaConColonia = (colonia: string): Zona | undefined => {
+    const buscada = normalizar(colonia);
+    return zonas.find(z => z.id !== zonaEditando?.id && z.colonias.some(c => normalizar(c) === buscada));
+  };
+
+  // Con el nombre tal como está guardado en la otra zona
+  const mensajeRepetida = (colonia: string, zona: Zona) => {
+    const guardada = zona.colonias.find(c => normalizar(c) === normalizar(colonia)) ?? colonia;
+    return `"${guardada}" ya está en la zona "${zona.nombre}".`;
   };
 
   const agregarColonia = () => {
     const colonia = coloniaInput.trim();
     if (!colonia) return;
-    if (form.colonias.some(c => c.toLowerCase() === colonia.toLowerCase())) {
-      mostrarToast('Esa colonia ya está en la lista', 'error');
+    if (form.colonias.some(c => normalizar(c) === normalizar(colonia))) {
+      setErrorColonia('Esa colonia ya está en la lista.');
+      return;
+    }
+    const otraZona = zonaConColonia(colonia);
+    if (otraZona) {
+      setErrorColonia(mensajeRepetida(colonia, otraZona));
       return;
     }
     setForm(p => ({ ...p, colonias: [...p.colonias, colonia] }));
     setColoniaInput('');
+    setErrorColonia('');
   };
 
   const guardarZona = async () => {
     if (!form.nombre.trim() || form.tarifa === '' || isNaN(parseFloat(form.tarifa)) || parseFloat(form.tarifa) < 0) {
-      mostrarToast('Nombre y tarifa válida son requeridos', 'error');
+      setErrorForm('Escribe el nombre y una tarifa válida.');
       return;
     }
+    // Si alguna colonia ya es de otra zona, se dice cuál antes de enviar
+    for (const colonia of form.colonias) {
+      const otraZona = zonaConColonia(colonia);
+      if (otraZona) { setErrorForm(`${mensajeRepetida(colonia, otraZona)} Quítala de esta lista para guardar.`); return; }
+    }
     setGuardando(true);
+    setErrorForm('');
     const esNueva = modalZona === 'nueva';
     try {
-      const res = await fetch(esNueva ? `${API_URL}/api/zonas-envio` : `${API_URL}/api/zonas-envio/${(modalZona as Zona).id}`, {
+      const res = await fetch(esNueva ? `${API_URL}/api/zonas-envio` : `${API_URL}/api/zonas-envio/${zonaEditando?.id}`, {
         method: esNueva ? 'POST' : 'PUT',
         headers: getHeaders(),
         body: JSON.stringify({ nombre: form.nombre.trim(), tarifa: parseFloat(form.tarifa), colonias: form.colonias }),
@@ -91,12 +142,11 @@ const ZonasEnvio = () => {
       if (data.success) {
         mostrarToast(data.message, 'exito');
         setModalZona(null);
-        setCargando(true);
         await cargarZonas();
       } else {
-        mostrarToast(data.message || 'Error al guardar zona', 'error');
+        setErrorForm(data.message || 'Error al guardar zona');
       }
-    } catch { mostrarToast('Error de conexión', 'error'); }
+    } catch { setErrorForm('Error de conexión. Intenta de nuevo.'); }
     finally { setGuardando(false); }
   };
 
@@ -130,161 +180,155 @@ const ZonasEnvio = () => {
     finally { setGuardando(false); setConfirmarBorrar(null); }
   };
 
-  if (cargando) {
-    return (
-      <div className="space-y-6">
-        <div className="h-16 esqueleto" />
-        <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4">
-          <div className="h-52 esqueleto" /><div className="h-52 esqueleto" /><div className="h-52 esqueleto" />
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h2 className="text-2xl font-bold text-gray-800">Zonas y Tarifas de Envío</h2>
-          <p className="text-sm text-gray-500 mt-1">Colonias de Huejutla y comunidades cercanas; la tarifa aplica a toda la zona</p>
-        </div>
-        <button onClick={() => abrirModal('nueva')}
-          className="flex items-center gap-2 px-4 py-2.5 bg-[#2d1b4e] text-white rounded-xl text-sm font-medium hover:bg-[#3a2260] transition-colors">
-          <Plus size={16} /> Nueva zona
-        </button>
-      </div>
+      <EncabezadoPagina
+        titulo="Zonas de envío"
+        subtitulo="Colonias de Huejutla y comunidades cercanas; la tarifa aplica a toda la zona."
+        acciones={!cargando && <Boton icono={Plus} onClick={() => abrirModal('nueva')}>Nueva zona</Boton>}
+      />
 
-      {zonas.length === 0 ? (
-        <div className="bg-white rounded-xl py-16 text-center border border-gray-100">
-          <Truck size={48} className="mx-auto text-gray-300 mb-4" />
-          <h3 className="text-lg font-semibold text-gray-500">Sin zonas de envío</h3>
-          <p className="text-sm text-gray-400 mt-1">Crea la primera zona para habilitar el envío a domicilio.</p>
+      {cargando ? (
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3" aria-busy="true">
+          {[0, 1, 2].map(i => (
+            <div key={i} className="tarjeta-admin h-52 p-5" aria-hidden="true">
+              <div className="h-4 w-32 rounded bg-stone-100" />
+              <div className="mt-3 h-7 w-20 rounded bg-stone-100" />
+              <div className="mt-6 h-3 w-40 rounded bg-stone-100" />
+            </div>
+          ))}
+        </div>
+      ) : zonas.length === 0 ? (
+        <div className="tarjeta-admin">
+          <EstadoVacio
+            icono={Truck}
+            titulo="Sin zonas de envío"
+            descripcion="Crea la primera zona para habilitar el envío a domicilio."
+            accion={<Boton icono={Plus} onClick={() => abrirModal('nueva')}>Nueva zona</Boton>}
+          />
         </div>
       ) : (
-        <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4 lista-escalonada">
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {zonas.map(zona => (
-            <div key={zona.id} className={`bg-white rounded-xl border shadow-sm p-5 ${zona.activa ? 'border-gray-100' : 'border-gray-200 opacity-70'}`}>
-              <div className="flex items-start justify-between mb-3">
-                <div>
-                  <h3 className="font-bold text-gray-800">{zona.nombre}</h3>
-                  <p className="text-2xl font-bold text-[#2d1b4e] mt-1">${parseFloat(zona.tarifa).toLocaleString('es-MX')}</p>
+            <article key={zona.id} className="tarjeta-admin flex flex-col p-5">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h2 className="text-[15px] font-semibold text-stone-900">{zona.nombre}</h2>
+                  <p className="mt-2 text-xs text-stone-500">Tarifa de envío</p>
+                  <p className="text-2xl font-semibold tabular-nums text-stone-900">{formatearTarifa(zona.tarifa)}</p>
                 </div>
-                <button onClick={() => toggleActiva(zona)}
-                  className={`relative w-11 h-6 rounded-full transition-colors ${zona.activa ? 'bg-purple-500' : 'bg-gray-300'}`}
-                  title={zona.activa ? 'Desactivar zona' : 'Activar zona'}>
-                  <span className="absolute top-0.5 w-5 h-5 bg-white rounded-full shadow transition-all" style={{ left: zona.activa ? '22px' : '2px' }} />
-                </button>
+                <Insignia tono={zona.activa ? 'positivo' : 'neutro'}>{zona.activa ? 'Activa' : 'Inactiva'}</Insignia>
               </div>
-              <div className="mb-4">
-                <p className="text-[11px] font-bold text-gray-400 mb-1.5 flex items-center gap-1"><MapPin size={11} /> COLONIAS / COMUNIDADES ({zona.colonias.length})</p>
-                <div className="flex flex-wrap gap-1.5">
-                  {zona.colonias.length === 0 && <span className="text-xs text-gray-400">Sin colonias ni comunidades — la zona no cotiza envíos</span>}
-                  {zona.colonias.map(c => (
-                    <span key={c} className="text-[11px] bg-purple-50 text-purple-700 px-2 py-0.5 rounded-full font-medium">{c}</span>
-                  ))}
-                </div>
+              <div className="mt-4 flex-1">
+                <p className="mb-1.5 text-xs font-medium text-stone-500">Colonias y comunidades ({zona.colonias.length})</p>
+                {zona.colonias.length === 0 ? (
+                  <p className="text-sm text-stone-500">Sin colonias ni comunidades: la zona no cotiza envíos.</p>
+                ) : (
+                  <ul className="flex flex-wrap gap-1.5">
+                    {zona.colonias.map(c => (
+                      <li key={c} className="rounded-md bg-stone-100 px-2 py-0.5 text-xs text-stone-700">{c}</li>
+                    ))}
+                  </ul>
+                )}
               </div>
-              <div className="flex items-center gap-2 pt-3 border-t border-gray-100">
-                <button onClick={() => abrirModal(zona)}
-                  className="flex items-center gap-1.5 text-xs font-medium text-purple-600 hover:bg-purple-50 px-3 py-2 rounded-lg transition-colors">
-                  <Pencil size={13} /> Editar
-                </button>
-                <button onClick={() => setConfirmarBorrar(zona)}
-                  className="flex items-center gap-1.5 text-xs font-medium text-red-600 hover:bg-red-50 px-3 py-2 rounded-lg transition-colors">
-                  <Trash2 size={13} /> Eliminar
-                </button>
+              <div className="mt-4 flex flex-wrap gap-2 border-t border-stone-100 pt-4">
+                <Boton variante="secundario" onClick={() => abrirModal(zona)}>Editar</Boton>
+                <Boton variante="secundario" onClick={() => toggleActiva(zona)}>{zona.activa ? 'Desactivar' : 'Activar'}</Boton>
+                <Boton variante="secundario" onClick={() => setConfirmarBorrar(zona)}>Eliminar</Boton>
               </div>
-            </div>
+            </article>
           ))}
         </div>
       )}
 
-      {/* Modal crear/editar zona */}
-      {modalZona && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm anim-velo" onClick={() => { if (!guardando) setModalZona(null); }} />
-          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 anim-pop">
-            <h3 className="text-lg font-bold text-gray-800 mb-4">{modalZona === 'nueva' ? 'Nueva zona de envío' : `Editar ${(modalZona as Zona).nombre}`}</h3>
-            <div className="space-y-4 mb-6">
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1.5">Nombre *</label>
-                <input type="text" value={form.nombre} onChange={e => setForm(p => ({ ...p, nombre: e.target.value }))}
-                  className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500"
-                  placeholder="Zona 1 - Centro" maxLength={100} />
-              </div>
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1.5">Tarifa (MXN) *</label>
-                <input type="number" min="0" step="1" value={form.tarifa} onChange={e => setForm(p => ({ ...p, tarifa: e.target.value }))}
-                  className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500"
-                  placeholder="25" />
-              </div>
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1.5">Colonias o comunidades</label>
-                <div className="flex gap-2">
-                  <input type="text" value={coloniaInput} onChange={e => setColoniaInput(e.target.value)}
-                    onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); agregarColonia(); } }}
-                    className="flex-1 px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500"
-                    placeholder="Colonia o comunidad y presiona Enter" maxLength={120} />
-                  <button onClick={agregarColonia} className="px-3 py-2 bg-purple-50 text-purple-600 rounded-xl hover:bg-purple-100 transition-colors"><Plus size={16} /></button>
-                </div>
-                {form.colonias.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5 mt-2">
-                    {form.colonias.map(c => (
-                      <span key={c} className="flex items-center gap-1 text-[11px] bg-purple-50 text-purple-700 px-2 py-1 rounded-full font-medium">
-                        {c}
-                        <button onClick={() => setForm(p => ({ ...p, colonias: p.colonias.filter(x => x !== c) }))} className="hover:text-purple-900"><X size={11} /></button>
-                      </span>
-                    ))}
-                  </div>
-                )}
-                <p className="text-[11px] text-gray-400 mt-1.5">Cada colonia o comunidad solo puede pertenecer a una zona; todas comparten la tarifa de su zona.</p>
-              </div>
-            </div>
-            <div className="flex gap-3">
-              <button onClick={() => setModalZona(null)} disabled={guardando}
-                className="flex-1 px-4 py-2.5 text-sm font-medium text-gray-700 bg-gray-100 rounded-xl hover:bg-gray-200 disabled:opacity-50">Cancelar</button>
-              <button onClick={guardarZona} disabled={guardando}
-                className="flex-1 px-4 py-2.5 text-sm font-medium text-white bg-[#2d1b4e] rounded-xl hover:bg-[#3a2260] disabled:opacity-50 flex items-center justify-center gap-2">
-                {guardando ? <><Loader2 size={14} className="animate-spin" /> Guardando...</> : 'Guardar'}
-              </button>
+      {/* Crear o editar zona */}
+      <Dialogo
+        abierto={modalZona !== null}
+        alCerrar={cerrarModal}
+        bloqueado={guardando}
+        titulo={zonaEditando ? `Editar ${zonaEditando.nombre}` : 'Nueva zona de envío'}
+        pie={
+          <>
+            <Boton variante="secundario" onClick={cerrarModal} disabled={guardando}>Cancelar</Boton>
+            <Boton onClick={guardarZona} cargando={guardando}>{guardando ? 'Guardando…' : 'Guardar'}</Boton>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          {errorForm && <Aviso tono="error">{errorForm}</Aviso>}
+          <div>
+            <label htmlFor="zona-nombre" className={ETIQUETA}>Nombre</label>
+            <input id="zona-nombre" type="text" value={form.nombre} onChange={e => setForm(p => ({ ...p, nombre: e.target.value }))}
+              className={CAMPO} placeholder="Zona 1 - Centro" maxLength={100} />
+          </div>
+          <div>
+            <label htmlFor="zona-tarifa" className={ETIQUETA}>Tarifa (MXN)</label>
+            <div className="relative">
+              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-stone-400" aria-hidden="true">$</span>
+              <input id="zona-tarifa" type="number" min="0" step="1" value={form.tarifa} onChange={e => setForm(p => ({ ...p, tarifa: e.target.value }))}
+                className={`${CAMPO} pl-7 tabular-nums`} placeholder="25" />
             </div>
           </div>
-        </div>
-      )}
-
-      {/* Modal confirmar borrado */}
-      {confirmarBorrar && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm anim-velo" onClick={() => { if (!guardando) setConfirmarBorrar(null); }} />
-          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 text-center anim-pop">
-            <div className="w-12 h-12 mx-auto rounded-xl bg-red-50 flex items-center justify-center mb-4">
-              <Trash2 size={24} className="text-red-500" />
+          <div>
+            <label htmlFor="zona-colonia" className={ETIQUETA}>Colonias o comunidades</label>
+            <div className="flex gap-2">
+              <input id="zona-colonia" type="text" value={coloniaInput}
+                onChange={e => { setColoniaInput(e.target.value); if (errorColonia) setErrorColonia(''); }}
+                onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); agregarColonia(); } }}
+                aria-invalid={errorColonia ? true : undefined}
+                aria-describedby="zona-colonia-ayuda"
+                className={`${CAMPO} min-w-0 flex-1 ${errorColonia ? 'border-red-300 focus:border-red-600 focus:ring-red-600' : ''}`}
+                placeholder="Escribe una y presiona Enter" maxLength={120} />
+              <Boton variante="secundario" icono={Plus} onClick={agregarColonia} disabled={!coloniaInput.trim()}>Agregar</Boton>
             </div>
-            <h3 className="text-lg font-bold text-gray-800 mb-2">Eliminar zona</h3>
-            <p className="text-sm text-gray-500 mb-1">
-              ¿Eliminar "{confirmarBorrar.nombre}"? Sus {confirmarBorrar.colonias.length} colonias/comunidades quedarán sin cobertura de envío.
+            {errorColonia && <p role="alert" className="mt-1 text-xs text-red-700">{errorColonia}</p>}
+            {form.colonias.length > 0 && (
+              <ul className="mt-2 flex flex-wrap gap-1.5">
+                {form.colonias.map(c => (
+                  <li key={c} className="inline-flex items-center gap-1 rounded-md border border-stone-200 bg-stone-50 py-0.5 pl-2 pr-0.5 text-sm text-stone-700">
+                    {c}
+                    <button type="button" onClick={() => setForm(p => ({ ...p, colonias: p.colonias.filter(x => x !== c) }))}
+                      aria-label={`Quitar ${c}`}
+                      className="inline-flex h-6 w-6 items-center justify-center rounded text-stone-400 hover:bg-stone-200 hover:text-stone-700">
+                      <X size={14} aria-hidden="true" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p id="zona-colonia-ayuda" className="mt-1.5 text-xs text-stone-500">
+              Cada colonia o comunidad solo puede pertenecer a una zona; todas comparten la tarifa de su zona.
             </p>
-            <div className="flex gap-3 mt-6">
-              <button onClick={() => setConfirmarBorrar(null)} disabled={guardando}
-                className="flex-1 px-4 py-2.5 text-sm font-medium text-gray-700 bg-gray-100 rounded-xl hover:bg-gray-200 disabled:opacity-50">Cancelar</button>
-              <button onClick={borrarZona} disabled={guardando}
-                className="flex-1 px-4 py-2.5 text-sm font-medium text-white bg-red-500 rounded-xl hover:bg-red-600 disabled:opacity-50 flex items-center justify-center gap-2">
-                {guardando ? <><Loader2 size={14} className="animate-spin" /> Eliminando...</> : 'Eliminar'}
-              </button>
-            </div>
           </div>
         </div>
-      )}
+      </Dialogo>
+
+      {/* Confirmar borrado */}
+      <Dialogo
+        abierto={confirmarBorrar !== null}
+        alCerrar={() => setConfirmarBorrar(null)}
+        bloqueado={guardando}
+        titulo="Eliminar zona"
+        tamano="sm"
+        pie={
+          <>
+            <Boton variante="secundario" onClick={() => setConfirmarBorrar(null)} disabled={guardando}>Cancelar</Boton>
+            <Boton variante="peligro" onClick={borrarZona} cargando={guardando}>{guardando ? 'Eliminando…' : 'Eliminar'}</Boton>
+          </>
+        }
+      >
+        {confirmarBorrar && (
+          <p>
+            ¿Eliminar <span className="font-medium text-stone-900">"{confirmarBorrar.nombre}"</span>?{' '}
+            {textoSinCobertura(confirmarBorrar.colonias.length)}
+          </p>
+        )}
+      </Dialogo>
 
       {toast && (
-        <div className="fixed bottom-6 right-6 z-50 animate-fade-in-up">
-          <div className={`flex items-center gap-3 px-5 py-3 rounded-xl shadow-lg border ${toast.tipo === 'exito' ? 'bg-green-50 border-green-200 text-green-800' : 'bg-red-50 border-red-200 text-red-800'}`}>
-            {toast.tipo === 'exito'
-              ? <Check size={18} className="text-green-600" />
-              : <AlertTriangle size={18} className="text-red-600" />}
-            <p className="text-sm font-medium">{toast.msg}</p>
-          </div>
-        </div>
+        <Aviso flotante tono={toast.tipo === 'exito' ? 'exito' : 'error'} alCerrar={() => setToast(null)}>
+          {toast.msg}
+        </Aviso>
       )}
     </div>
   );

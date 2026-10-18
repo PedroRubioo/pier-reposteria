@@ -1,6 +1,17 @@
-import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { Search, Check, AlertTriangle, ClipboardList, Clock, User, CreditCard, ChevronDown, ChevronUp, XCircle, AlertCircle, Bike, Store, MapPin, Loader2 } from 'lucide-react';
+import { useState, useEffect, useMemo, useCallback, useRef, useId } from 'react';
+import { Search, Check, ClipboardList, Clock, ChevronDown, Bike, Store, LoaderCircle } from 'lucide-react';
 import { useAutoRefresh } from '../../hooks/useAutoRefresh';
+import EncabezadoPagina from '../../components/admin/EncabezadoPagina';
+import FranjaKpi from '../../components/admin/FranjaKpi';
+import Insignia, { type TonoInsignia } from '../../components/admin/Insignia';
+import Boton from '../../components/admin/Boton';
+import Aviso, { type TonoAviso } from '../../components/admin/Aviso';
+import Dialogo from '../../components/admin/Dialogo';
+import EstadoVacio from '../../components/admin/EstadoVacio';
+import { clasesTabla } from '../../components/admin/clasesTabla';
+
+// Pedidos en línea (compartida por dirección, gerencia y empleado). Toma el
+// acento del panel que la muestra (contrato Diseno_Panel_Direccion.md §1).
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
@@ -35,22 +46,24 @@ interface Repartidor {
 // Riesgo de cancelación calculado por el backend con datos reales del pedido
 interface RiesgoPedido { probabilidad: number; nivel: 'bajo' | 'medio' | 'alto'; factores: string[]; }
 
-const ESTILO_RIESGO: Record<RiesgoPedido['nivel'], { chip: string; dot: string; caja: string }> = {
-  bajo: { chip: 'bg-pier-verde/10 text-pier-verde-oscuro', dot: 'bg-pier-verde', caja: 'bg-pier-verde/10 text-pier-verde-oscuro' },
-  medio: { chip: 'bg-pier-dorado/15 text-pier-dorado-oscuro', dot: 'bg-pier-dorado', caja: 'bg-pier-dorado-claro/30 text-pier-dorado-oscuro' },
-  alto: { chip: 'bg-red-50 text-red-600', dot: 'bg-red-500', caja: 'bg-red-50 text-red-700' },
+const TONO_RIESGO: Record<RiesgoPedido['nivel'], { insignia: TonoInsignia; aviso: TonoAviso }> = {
+  bajo: { insignia: 'positivo', aviso: 'info' },
+  medio: { insignia: 'aviso', aviso: 'aviso' },
+  alto: { insignia: 'peligro', aviso: 'error' },
 };
 
-const ESTADOS = [
-  { value: 'pendiente', label: 'Pendiente', color: 'bg-yellow-50 text-yellow-700', dot: 'bg-yellow-500' },
-  { value: 'en_preparacion', label: 'En preparación', color: 'bg-blue-50 text-blue-700', dot: 'bg-blue-500' },
-  { value: 'listo', label: 'Listo', color: 'bg-green-50 text-green-700', dot: 'bg-green-500' },
-  { value: 'asignado', label: 'Asignado a repartidor', color: 'bg-indigo-50 text-indigo-700', dot: 'bg-indigo-500' },
-  { value: 'en_camino', label: 'En camino', color: 'bg-amber-50 text-amber-700', dot: 'bg-amber-500' },
-  { value: 'entregado', label: 'Entregado', color: 'bg-emerald-50 text-emerald-700', dot: 'bg-emerald-500' },
-  { value: 'entrega_fallida', label: 'Entrega fallida', color: 'bg-orange-50 text-orange-700', dot: 'bg-orange-500' },
-  { value: 'completado', label: 'Completado', color: 'bg-gray-100 text-gray-600', dot: 'bg-gray-500' },
-  { value: 'cancelado', label: 'Cancelado', color: 'bg-red-50 text-red-600', dot: 'bg-red-500' },
+// Color solo para el estado (contrato §1): ámbar lo que espera, oliva lo
+// listo, rojo lo cancelado o fallido; lo demás en neutro
+const ESTADOS: { value: EstadoPedido; label: string; tono: TonoInsignia }[] = [
+  { value: 'pendiente', label: 'Pendiente', tono: 'aviso' },
+  { value: 'en_preparacion', label: 'En preparación', tono: 'neutro' },
+  { value: 'listo', label: 'Listo', tono: 'positivo' },
+  { value: 'asignado', label: 'Asignado a repartidor', tono: 'neutro' },
+  { value: 'en_camino', label: 'En camino', tono: 'neutro' },
+  { value: 'entregado', label: 'Entregado', tono: 'neutro' },
+  { value: 'entrega_fallida', label: 'Entrega fallida', tono: 'peligro' },
+  { value: 'completado', label: 'Completado', tono: 'neutro' },
+  { value: 'cancelado', label: 'Cancelado', tono: 'peligro' },
 ];
 
 // Los productos ya están hechos (repostería lista), así que no existe
@@ -73,6 +86,16 @@ const NOTAS_RAPIDAS_CANCELACION = [
   'Algunos ingredientes necesarios no están disponibles temporalmente.',
 ];
 
+const PESOS = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' });
+const pesos = (n: number) => PESOS.format(Number.isFinite(n) ? n : 0);
+
+const SUBTITULO = 'Pedidos en línea para recoger y a domicilio.';
+const CAMPO = 'h-9 w-full min-w-0 rounded-lg border border-stone-300 bg-white px-3 text-sm text-stone-900 placeholder:text-stone-400 focus:border-acento focus:outline-none focus:ring-1 focus:ring-acento';
+const AREA = 'w-full resize-none rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 placeholder:text-stone-400 focus:border-acento focus:outline-none focus:ring-1 focus:ring-acento';
+const ETIQUETA = 'mb-1.5 block text-sm font-medium text-stone-700';
+const DT = 'text-xs text-stone-500';
+const DD = 'mt-0.5 text-stone-900';
+
 const GestionPedidos = () => {
   const [pedidos, setPedidos] = useState<Pedido[]>([]);
   const [riesgos, setRiesgos] = useState<Record<number, RiesgoPedido>>({});
@@ -91,6 +114,8 @@ const GestionPedidos = () => {
   const [repartidorId, setRepartidorId] = useState<number | null>(null);
   const [cargandoRepartidores, setCargandoRepartidores] = useState(false);
   const [asignando, setAsignando] = useState(false);
+  const idNotaCancelacion = useId();
+  const idMotivoRechazo = useId();
 
   const mostrarToast = useCallback((mensaje: string, tipo: 'exito' | 'error') => {
     setToast({ mensaje, tipo });
@@ -249,6 +274,9 @@ const GestionPedidos = () => {
     setNotaCancelacion('');
   };
 
+  const cerrarCancelar = () => { setModalCancelar(null); setNotaCancelacion(''); };
+  const cerrarRechazar = () => { setModalRechazar(null); setMotivoRechazo(''); };
+
   const pedidosFiltrados = useMemo(() => {
     return pedidos.filter(p => {
       const nombre = `${p.cliente_nombre} ${p.cliente_apellido || ''}`;
@@ -280,334 +308,414 @@ const GestionPedidos = () => {
 
   const puedeCancelarse = (estado: string) => !['completado', 'cancelado', 'entregado', 'en_camino'].includes(estado);
 
+  const estadoDe = (valor: string) => ESTADOS.find(e => e.value === valor);
+
   if (cargando) {
     return (
       <div className="space-y-6">
-        <div className="h-10 esqueleto w-64" />
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-4 lista-escalonada">
-          <div className="h-20 esqueleto" /><div className="h-20 esqueleto" /><div className="h-20 esqueleto" /><div className="h-20 esqueleto" /><div className="h-20 esqueleto" />
-        </div>
-        <div className="h-16 esqueleto" />
-        <div className="space-y-3">
-          <div className="h-20 esqueleto" /><div className="h-20 esqueleto" /><div className="h-20 esqueleto" />
+        <EncabezadoPagina titulo="Pedidos" subtitulo={SUBTITULO} />
+        <FranjaKpi cifras={[]} cargando celdasCargando={5} etiqueta="Pedidos por estado" />
+        <div className="tarjeta-admin divide-y divide-stone-100" aria-hidden="true">
+          {[0, 1, 2, 3].map(i => (
+            <div key={i} className="flex items-center justify-between gap-4 px-5 py-4">
+              <div className="space-y-2">
+                <div className="h-4 w-28 rounded bg-stone-100" />
+                <div className="h-3 w-40 rounded bg-stone-100" />
+              </div>
+              <div className="h-5 w-20 rounded bg-stone-100" />
+            </div>
+          ))}
         </div>
       </div>
     );
   }
 
+  const estadoFiltrado = filtroEstado !== 'todos' ? estadoDe(filtroEstado)?.label : undefined;
+
   return (
     <div className="space-y-6">
-      <h2 className="text-2xl font-bold text-gray-800">Gestión de Pedidos</h2>
+      <EncabezadoPagina titulo="Pedidos" subtitulo={SUBTITULO} />
 
-      {/* Stats */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-4 lista-escalonada">
-        {[
-          { val: stats.pendientes, label: 'Pendientes', color: 'bg-yellow-50 text-yellow-600', icon: Clock },
-          { val: stats.por_confirmar, label: 'Por confirmar', color: 'bg-purple-50 text-purple-600', icon: AlertCircle },
-          { val: stats.listos, label: 'Listos', color: 'bg-green-50 text-green-600', icon: Check },
-          { val: stats.en_reparto, label: 'En reparto', color: 'bg-amber-50 text-amber-600', icon: Bike },
-          { val: stats.completados, label: 'Completados', color: 'bg-gray-100 text-gray-600', icon: ClipboardList },
-        ].map((s, i) => (
-          <div key={i} className="bg-white rounded-xl p-4 border border-gray-100 shadow-sm">
-            <div className="flex items-center gap-3">
-              <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${s.color.split(' ')[0]}`}><s.icon size={20} className={s.color.split(' ')[1]} /></div>
-              <div><p className="text-2xl font-bold text-gray-800">{s.val}</p><p className="text-xs text-gray-500">{s.label}</p></div>
-            </div>
-          </div>
-        ))}
-      </div>
+      <FranjaKpi
+        etiqueta="Pedidos por estado"
+        cifras={[
+          { etiqueta: 'Pendientes', valor: String(stats.pendientes) },
+          { etiqueta: 'Por confirmar', valor: String(stats.por_confirmar) },
+          { etiqueta: 'Listos', valor: String(stats.listos) },
+          { etiqueta: 'En reparto', valor: String(stats.en_reparto) },
+          { etiqueta: 'Completados', valor: String(stats.completados) },
+        ]}
+      />
 
       {/* Búsqueda y filtros */}
-      <div className="bg-white rounded-xl p-4 border border-gray-100 shadow-sm flex flex-col sm:flex-row gap-3">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
-          <input type="text" placeholder="Buscar por número o cliente..." value={busqueda} onChange={(e) => setBusqueda(e.target.value)}
-            className="w-full pl-9 pr-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-pier-verde focus:ring-1 focus:ring-pier-verde" />
+      <div className="flex flex-col gap-3 sm:flex-row">
+        <div className="relative min-w-0 flex-1">
+          <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" aria-hidden="true" />
+          <input
+            type="search"
+            aria-label="Buscar por número o cliente"
+            placeholder="Buscar por número o cliente"
+            value={busqueda}
+            onChange={(e) => setBusqueda(e.target.value)}
+            className={`${CAMPO} pl-9`}
+          />
         </div>
-        <select value={filtroEstado} onChange={(e) => setFiltroEstado(e.target.value)}
-          className="px-4 py-2.5 border border-gray-200 rounded-xl text-sm bg-white focus:outline-none focus:border-pier-verde cursor-pointer">
+        <select
+          aria-label="Filtrar por estado"
+          value={filtroEstado}
+          onChange={(e) => setFiltroEstado(e.target.value)}
+          className={`${CAMPO} cursor-pointer sm:w-56`}
+        >
           <option value="todos">Todos los estados</option>
           {ESTADOS.map(e => <option key={e.value} value={e.value}>{e.label}</option>)}
         </select>
       </div>
 
       {/* Lista de pedidos */}
-      <div className="space-y-3 lista-escalonada">
+      <div className="tarjeta-admin overflow-hidden">
         {pedidosFiltrados.length === 0 ? (
-          <div className="bg-white rounded-xl p-12 text-center border border-gray-100"><ClipboardList size={48} className="mx-auto text-gray-300 mb-3" /><p className="text-gray-500">No hay pedidos{filtroEstado !== 'todos' ? ` con estado "${ESTADOS.find(e => e.value === filtroEstado)?.label}"` : ''}</p></div>
-        ) : pedidosFiltrados.map((pedido) => {
-          const estadoConfig = ESTADOS.find(e => e.value === pedido.estado);
-          const expandido = pedidoExpandido === pedido.id;
-          const esDomicilio = pedido.tipo_entrega === 'domicilio';
-          const siguiente = esDomicilio ? SIGUIENTE_ESTADO_DOMICILIO[pedido.estado] : SIGUIENTE_ESTADO[pedido.estado];
-          const items = pedido.items || [];
-          const totalNum = parseFloat(pedido.total);
+          <EstadoVacio
+            icono={ClipboardList}
+            titulo={`No hay pedidos${estadoFiltrado ? ` con estado «${estadoFiltrado}»` : ''}`}
+            descripcion={busqueda ? 'Revisa el número o el nombre que buscaste.' : undefined}
+          />
+        ) : (
+          <ul className="divide-y divide-stone-100">
+            {pedidosFiltrados.map((pedido) => {
+              const estadoConfig = estadoDe(pedido.estado);
+              const expandido = pedidoExpandido === pedido.id;
+              const esDomicilio = pedido.tipo_entrega === 'domicilio';
+              const siguiente = esDomicilio ? SIGUIENTE_ESTADO_DOMICILIO[pedido.estado] : SIGUIENTE_ESTADO[pedido.estado];
+              const items = pedido.items || [];
+              const totalNum = parseFloat(pedido.total);
+              const riesgo = riesgos[pedido.id];
+              const horario = esDomicilio ? pedido.horario_entrega : pedido.horario_recogida;
+              const hr = horario ? formatearHoraRecogida(horario) : null;
+              const idDetalle = `pedido-detalle-${pedido.id}`;
 
-          return (
-            <div key={pedido.id} className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
-              {/* Header */}
-              <div className="p-4 cursor-pointer hover:bg-gray-50 transition-colors" onClick={() => setPedidoExpandido(expandido ? null : pedido.id)}>
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <div className={`w-3 h-3 rounded-full ${estadoConfig?.dot}`}></div>
-                    <div>
-                      <p className="font-bold text-gray-800">{pedido.numero}</p>
-                      <p className="text-xs text-gray-500">{pedido.cliente_nombre} {pedido.cliente_apellido || ''}</p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <span className={`text-xs px-2 py-1 rounded-full font-semibold flex items-center gap-1 ${esDomicilio ? 'bg-amber-50 text-amber-700' : 'bg-gray-100 text-gray-600'}`}>
-                      {esDomicilio ? <><Bike size={12} /> Domicilio</> : <><Store size={12} /> Sucursal</>}
+              return (
+                <li key={pedido.id}>
+                  {/* Encabezado: abre y cierra el detalle */}
+                  <button
+                    type="button"
+                    onClick={() => setPedidoExpandido(expandido ? null : pedido.id)}
+                    aria-expanded={expandido}
+                    aria-controls={idDetalle}
+                    className="flex w-full flex-col gap-2.5 px-4 py-3 text-left transition-colors hover:bg-stone-50 sm:flex-row sm:items-center sm:gap-4 sm:px-5"
+                  >
+                    <span className="block min-w-0 sm:w-44 sm:flex-shrink-0">
+                      <span className="block text-sm font-semibold text-stone-900">{pedido.numero}</span>
+                      <span className="block truncate text-xs text-stone-500">{pedido.cliente_nombre} {pedido.cliente_apellido || ''}</span>
                     </span>
-                    {(pedido.horario_recogida || pedido.horario_entrega) && (() => {
-                      const hr = formatearHoraRecogida((esDomicilio ? pedido.horario_entrega : pedido.horario_recogida) as string);
-                      return <span className={`text-xs px-2 py-1 rounded-full ${hr.urgente ? 'bg-red-50 text-red-600 font-semibold' : 'bg-gray-100 text-gray-600'}`}><Clock size={12} className="inline mr-1" />{hr.texto}</span>;
-                    })()}
-                    {pedido.por_confirmar && (
-                      <span className="px-3 py-1 rounded-full text-xs font-bold bg-purple-100 text-purple-700 border border-purple-200">Por confirmar</span>
-                    )}
-                    {riesgos[pedido.id] && (
-                      <span title={`Riesgo de cancelación: ${riesgos[pedido.id].probabilidad}%`}
-                        className={`text-xs px-2 py-1 rounded-full font-semibold flex items-center gap-1.5 ${ESTILO_RIESGO[riesgos[pedido.id].nivel].chip}`}>
-                        <span className={`w-2 h-2 rounded-full ${ESTILO_RIESGO[riesgos[pedido.id].nivel].dot}`}></span>
-                        {riesgos[pedido.id].probabilidad}%
-                      </span>
-                    )}
-                    <span className={`px-3 py-1 rounded-full text-xs font-semibold ${estadoConfig?.color}`}>{estadoConfig?.label}</span>
-                    <span className="font-bold text-pier-verde">${totalNum.toLocaleString('es-MX')}</span>
-                    {expandido ? <ChevronUp size={18} className="text-gray-400" /> : <ChevronDown size={18} className="text-gray-400" />}
-                  </div>
-                </div>
-              </div>
-
-              {/* Detalle expandido */}
-              <div className={`overflow-hidden transition-all duration-300 ${expandido ? 'max-h-[600px]' : 'max-h-0'}`}>
-                <div className="px-4 pb-4 border-t border-gray-100 pt-3 space-y-3">
-                  <div className="flex items-center gap-2 text-sm text-gray-600"><User size={14} /> {pedido.cliente_nombre} {pedido.cliente_apellido || ''} · {pedido.cliente_email}</div>
-                  <div className="flex items-center gap-2 text-sm text-gray-600"><CreditCard size={14} /> {pedido.metodo_pago || 'Sin definir'} · Pago: {pedido.estado_pago || 'pendiente'}</div>
-                  <div className="text-xs text-gray-400">Creado: {formatearFecha(pedido.created_at)}</div>
-
-                  {riesgos[pedido.id] && (
-                    <div className={`rounded-lg p-3 text-sm ${ESTILO_RIESGO[riesgos[pedido.id].nivel].caja}`}>
-                      <strong>Riesgo de cancelación: {riesgos[pedido.id].probabilidad}%</strong>
-                      {riesgos[pedido.id].factores.length > 0 && (
-                        <span className="block text-xs mt-1">{riesgos[pedido.id].factores.join(' · ')}</span>
+                    <span className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+                      <Insignia tono={estadoConfig?.tono}>{estadoConfig?.label ?? pedido.estado}</Insignia>
+                      <Insignia>
+                        {esDomicilio
+                          ? <><Bike size={12} aria-hidden="true" /> Domicilio</>
+                          : <><Store size={12} aria-hidden="true" /> Recoger</>}
+                      </Insignia>
+                      {hr && (
+                        <Insignia tono={hr.urgente ? 'aviso' : 'neutro'}>
+                          <Clock size={12} aria-hidden="true" /> {hr.texto}
+                        </Insignia>
                       )}
-                      {riesgos[pedido.id].nivel === 'alto' && (
-                        <span className="block text-xs mt-1 font-semibold">Sugerencia: confirmar por teléfono antes de preparar.</span>
+                      {pedido.por_confirmar && <Insignia tono="aviso">Por confirmar</Insignia>}
+                      {riesgo && (
+                        <Insignia tono={TONO_RIESGO[riesgo.nivel].insignia}>Riesgo {riesgo.probabilidad}%</Insignia>
                       )}
-                    </div>
-                  )}
+                    </span>
+                    <span className="flex items-center justify-between gap-3 sm:justify-end">
+                      <span className="text-sm font-semibold tabular-nums text-stone-900">{pesos(totalNum)}</span>
+                      <ChevronDown size={18} className={`text-stone-400 ${expandido ? 'rotate-180' : ''}`} aria-hidden="true" />
+                    </span>
+                  </button>
 
-                  {esDomicilio && pedido.direccion_entrega && (
-                    <div className="bg-blue-50 rounded-lg p-3 text-sm text-blue-800">
-                      <MapPin size={14} className="inline mr-1" /> <strong>Entrega a domicilio:</strong> {pedido.direccion_entrega.calle_numero}, {pedido.direccion_entrega.colonia} ({pedido.direccion_entrega.zona})
-                      {pedido.direccion_entrega.referencias && <span className="block text-xs mt-1 ml-5">{pedido.direccion_entrega.referencias}</span>}
-                      <span className="block text-xs mt-1 ml-5">Envío cobrado: ${parseFloat(pedido.costo_envio).toLocaleString('es-MX')}</span>
-                    </div>
-                  )}
-                  {esDomicilio && pedido.estado === 'listo' && (() => {
-                    const min = minutosEsperando(pedido);
-                    const tardado = min >= 10;
-                    return (
-                      <div className={`rounded-lg p-3 text-sm ${tardado ? 'bg-red-50 text-red-700' : 'bg-amber-50 text-amber-800'}`}>
-                        <Bike size={14} className="inline mr-1" />
-                        <strong>Esperando repartidor</strong> · hace {min} min{tardado ? ' — ningún repartidor lo ha aceptado' : ' (los repartidores lo ven en su panel)'}
+                  {/* Detalle */}
+                  {expandido && (
+                    <div id={idDetalle} className="space-y-4 border-t border-stone-100 bg-stone-50/60 px-4 py-4 sm:px-5">
+                      <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
+                        <div className="min-w-0">
+                          <dt className={DT}>Cliente</dt>
+                          <dd className={`${DD} break-words`}>{pedido.cliente_nombre} {pedido.cliente_apellido || ''} · {pedido.cliente_email}</dd>
+                        </div>
+                        <div className="min-w-0">
+                          <dt className={DT}>Pago</dt>
+                          <dd className={DD}>{pedido.metodo_pago || 'Sin definir'} · {pedido.estado_pago || 'pendiente'}</dd>
+                        </div>
+                        <div className="min-w-0">
+                          <dt className={DT}>Creado</dt>
+                          <dd className={DD}>{formatearFecha(pedido.created_at)}</dd>
+                        </div>
+                        {esDomicilio && pedido.direccion_entrega && (
+                          <div className="min-w-0 sm:col-span-2">
+                            <dt className={DT}>Entrega a domicilio</dt>
+                            <dd className={DD}>
+                              {pedido.direccion_entrega.calle_numero}, {pedido.direccion_entrega.colonia} ({pedido.direccion_entrega.zona})
+                              {pedido.direccion_entrega.referencias && (
+                                <span className="block text-stone-600">{pedido.direccion_entrega.referencias}</span>
+                              )}
+                              <span className="block text-stone-600">Envío cobrado: {pesos(parseFloat(pedido.costo_envio))}</span>
+                            </dd>
+                          </div>
+                        )}
+                        {esDomicilio && pedido.repartidor_nombre && (pedido.estado === 'asignado' || pedido.estado === 'en_camino') && (
+                          <div className="min-w-0">
+                            <dt className={DT}>Repartidor</dt>
+                            <dd className={DD}>{pedido.repartidor_nombre} {pedido.repartidor_apellido || ''}</dd>
+                          </div>
+                        )}
+                      </dl>
+
+                      {riesgo && (
+                        <Aviso tono={TONO_RIESGO[riesgo.nivel].aviso} titulo={`Riesgo de cancelación: ${riesgo.probabilidad}%`}>
+                          {riesgo.factores.length > 0 && <span className="block">{riesgo.factores.join(' · ')}</span>}
+                          {riesgo.nivel === 'alto' && (
+                            <span className="block font-medium">Sugerencia: confirmar por teléfono antes de preparar.</span>
+                          )}
+                        </Aviso>
+                      )}
+                      {esDomicilio && pedido.estado === 'listo' && (() => {
+                        const min = minutosEsperando(pedido);
+                        const tardado = min >= 10;
+                        return (
+                          <Aviso tono={tardado ? 'error' : 'aviso'} titulo="Esperando repartidor">
+                            Hace {min} min{tardado ? ': ningún repartidor lo ha aceptado.' : ' (los repartidores lo ven en su panel).'}
+                          </Aviso>
+                        );
+                      })()}
+                      {pedido.por_confirmar && (
+                        <Aviso tono="aviso" titulo="Pedido programado por confirmar">
+                          Incluye productos sin stock hoy
+                          {pedido.horario_recogida ? `, para recoger el ${formatearHoraRecogida(pedido.horario_recogida).texto}` : ''}.
+                          Aprueba si podrán producirse para esa fecha, o rechaza para cancelarlo con reembolso automático.
+                        </Aviso>
+                      )}
+                      {pedido.notas && <Aviso tono="aviso" titulo="Notas">{pedido.notas}</Aviso>}
+                      {pedido.nota_cancelacion && <Aviso tono="error" titulo="Motivo de cancelación">{pedido.nota_cancelacion}</Aviso>}
+
+                      {/* Productos */}
+                      <div className={clasesTabla.contenedor}>
+                        <table className={clasesTabla.tabla}>
+                          <thead className={clasesTabla.cabecera}>
+                            <tr>
+                              <th scope="col" className={clasesTabla.th}>Producto</th>
+                              <th scope="col" className={clasesTabla.thNumero}>Cantidad</th>
+                              <th scope="col" className={clasesTabla.thNumero}>Subtotal</th>
+                            </tr>
+                          </thead>
+                          <tbody className={clasesTabla.cuerpo}>
+                            {items.map((item, idx) => (
+                              <tr key={idx}>
+                                <td className={clasesTabla.td}>
+                                  {item.nombre} <span className="text-stone-500">({item.tamano})</span>
+                                </td>
+                                <td className={clasesTabla.tdNumero}>{item.cantidad}</td>
+                                <td className={clasesTabla.tdNumero}>{pesos(item.subtotal)}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                          <tfoot className="border-t border-stone-200">
+                            <tr>
+                              <th scope="row" colSpan={2} className="px-4 py-2.5 text-left text-sm font-semibold text-stone-900">Total</th>
+                              <td className="whitespace-nowrap px-4 py-2.5 text-right text-sm font-semibold tabular-nums text-stone-900">{pesos(totalNum)}</td>
+                            </tr>
+                          </tfoot>
+                        </table>
                       </div>
-                    );
-                  })()}
-                  {esDomicilio && pedido.repartidor_nombre && (pedido.estado === 'asignado' || pedido.estado === 'en_camino') && (
-                    <div className="bg-indigo-50 rounded-lg p-3 text-sm text-indigo-800">
-                      <Bike size={14} className="inline mr-1" /> <strong>Repartidor:</strong> {pedido.repartidor_nombre} {pedido.repartidor_apellido || ''}
-                    </div>
-                  )}
-                  {pedido.por_confirmar && (
-                    <div className="bg-purple-50 border border-purple-200 rounded-lg p-3 text-sm text-purple-800">
-                      <AlertCircle size={14} className="inline mr-1" /> <strong>Pedido programado por confirmar:</strong> incluye productos sin stock hoy
-                      {pedido.horario_recogida ? `, para recoger el ${formatearHoraRecogida(pedido.horario_recogida).texto}` : ''}.
-                      Aprueba si podrán producirse para esa fecha, o rechaza para cancelarlo con reembolso automático.
-                    </div>
-                  )}
-                  {pedido.notas && <div className="bg-amber-50 rounded-lg p-3 text-sm text-amber-800"><AlertTriangle size={14} className="inline mr-1" /> <strong>Notas:</strong> {pedido.notas}</div>}
-                  {pedido.nota_cancelacion && <div className="bg-red-50 rounded-lg p-3 text-sm text-red-700"><XCircle size={14} className="inline mr-1" /> <strong>Cancelación:</strong> {pedido.nota_cancelacion}</div>}
 
-                  {/* Items */}
-                  <div className="bg-gray-50 rounded-lg p-3">
-                    <p className="text-xs font-bold text-gray-500 mb-2">Productos:</p>
-                    {items.map((item, idx) => (
-                      <div key={idx} className="flex justify-between text-sm py-1 border-b border-gray-100 last:border-0">
-                        <span className="text-gray-700">{item.nombre} ({item.tamano}) × {item.cantidad}</span>
-                        <span className="font-semibold">${item.subtotal.toLocaleString('es-MX')}</span>
+                      {/* Acciones */}
+                      <div className="flex flex-wrap gap-2">
+                        {pedido.por_confirmar && (
+                          <>
+                            <Boton icono={Check} onClick={() => aprobarPedido(pedido)}>Aprobar disponibilidad</Boton>
+                            <Boton variante="secundario" onClick={() => setModalRechazar(pedido)}>Rechazar (con reembolso)</Boton>
+                          </>
+                        )}
+                        {siguiente && !pedido.por_confirmar && (
+                          <Boton onClick={() => setModalCambioEstado({ pedido, nuevoEstado: siguiente })}>
+                            {pedido.estado === 'entrega_fallida' ? 'Reintentar entrega (volver a Listo)' : `Pasar a: ${estadoDe(siguiente)?.label}`}
+                          </Boton>
+                        )}
+                        {esDomicilio && pedido.estado === 'listo' && (
+                          <>
+                            <Boton icono={Bike} onClick={() => abrirModalAsignar(pedido)}>Asignar repartidor</Boton>
+                            <Boton variante="secundario" onClick={() => avisarDemora(pedido)}>Avisar demora al cliente</Boton>
+                          </>
+                        )}
+                        {puedeCancelarse(pedido.estado) && (
+                          <Boton variante="secundario" onClick={() => setModalCancelar(pedido)}>Cancelar pedido</Boton>
+                        )}
                       </div>
-                    ))}
-                    <div className="flex justify-between text-sm font-bold mt-2 pt-2 border-t border-gray-200">
-                      <span>Total</span><span className="text-pier-verde">${totalNum.toLocaleString('es-MX')}</span>
                     </div>
-                  </div>
-
-                  {/* Acciones */}
-                  <div className="flex flex-wrap gap-2 pt-2">
-                    {pedido.por_confirmar && (
-                      <>
-                        <button onClick={() => aprobarPedido(pedido)}
-                          className="bg-purple-600 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-purple-700 transition-colors flex items-center gap-1.5">
-                          <Check size={14} /> Aprobar disponibilidad
-                        </button>
-                        <button onClick={() => setModalRechazar(pedido)}
-                          className="border border-purple-300 text-purple-700 px-4 py-2 rounded-lg text-sm font-semibold hover:bg-purple-50 transition-colors">
-                          Rechazar (con reembolso)
-                        </button>
-                      </>
-                    )}
-                    {siguiente && !pedido.por_confirmar && (
-                      <button onClick={() => setModalCambioEstado({ pedido, nuevoEstado: siguiente })}
-                        className="bg-pier-verde text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-pier-verde-oscuro transition-colors">
-                        {pedido.estado === 'entrega_fallida' ? 'Reintentar entrega (volver a Listo)' : `Pasar a: ${ESTADOS.find(e => e.value === siguiente)?.label}`}
-                      </button>
-                    )}
-                    {esDomicilio && pedido.estado === 'listo' && (
-                      <>
-                        <button onClick={() => abrirModalAsignar(pedido)}
-                          className="bg-[#1a2744] text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-[#24355c] transition-colors flex items-center gap-1.5">
-                          <Bike size={14} /> Asignar repartidor
-                        </button>
-                        <button onClick={() => avisarDemora(pedido)}
-                          className="border border-amber-300 text-amber-700 px-4 py-2 rounded-lg text-sm font-semibold hover:bg-amber-50 transition-colors">
-                          Avisar demora al cliente
-                        </button>
-                      </>
-                    )}
-                    {puedeCancelarse(pedido.estado) && (
-                      <button onClick={() => setModalCancelar(pedido)}
-                        className="border border-red-200 text-red-600 px-4 py-2 rounded-lg text-sm font-semibold hover:bg-red-50 transition-colors">
-                        Cancelar pedido
-                      </button>
-                    )}
-                  </div>
-                </div>
-              </div>
-            </div>
-          );
-        })}
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </div>
 
-      {/* Modal cambiar estado */}
-      {modalCambioEstado && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 anim-velo" onClick={() => setModalCambioEstado(null)}>
-          <div className="bg-white rounded-2xl p-6 w-full max-w-md shadow-2xl anim-pop" onClick={e => e.stopPropagation()}>
-            <h3 className="text-lg font-bold text-gray-800 mb-4">Cambiar estado del pedido</h3>
-            <p className="text-gray-600 mb-2">Pedido <strong>{modalCambioEstado.pedido.numero}</strong></p>
-            <p className="text-gray-600 mb-6">
-              <span className={`px-2 py-1 rounded-full text-xs font-semibold ${ESTADOS.find(e => e.value === modalCambioEstado.pedido.estado)?.color}`}>{ESTADOS.find(e => e.value === modalCambioEstado.pedido.estado)?.label}</span>
-              <span className="mx-2">→</span>
-              <span className={`px-2 py-1 rounded-full text-xs font-semibold ${ESTADOS.find(e => e.value === modalCambioEstado.nuevoEstado)?.color}`}>{ESTADOS.find(e => e.value === modalCambioEstado.nuevoEstado)?.label}</span>
-            </p>
-            <div className="flex gap-3">
-              <button onClick={() => setModalCambioEstado(null)} className="flex-1 py-2.5 border border-gray-200 rounded-xl font-semibold text-gray-600 hover:bg-gray-50">Cancelar</button>
-              <button onClick={cambiarEstado} className="flex-1 py-2.5 bg-pier-verde text-white rounded-xl font-semibold hover:bg-pier-verde-oscuro">Confirmar</button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Cambiar estado */}
+      <Dialogo
+        abierto={modalCambioEstado !== null}
+        alCerrar={() => setModalCambioEstado(null)}
+        titulo="Cambiar estado del pedido"
+        descripcion={modalCambioEstado ? `Pedido ${modalCambioEstado.pedido.numero}` : undefined}
+        tamano="sm"
+        pie={
+          <>
+            <Boton variante="secundario" onClick={() => setModalCambioEstado(null)}>Cancelar</Boton>
+            <Boton onClick={cambiarEstado}>Confirmar</Boton>
+          </>
+        }
+      >
+        {modalCambioEstado && (
+          <p className="flex flex-wrap items-center gap-2">
+            <Insignia tono={estadoDe(modalCambioEstado.pedido.estado)?.tono}>{estadoDe(modalCambioEstado.pedido.estado)?.label}</Insignia>
+            <span aria-hidden="true">→</span>
+            <span className="sr-only">pasa a</span>
+            <Insignia tono={estadoDe(modalCambioEstado.nuevoEstado)?.tono}>{estadoDe(modalCambioEstado.nuevoEstado)?.label}</Insignia>
+          </p>
+        )}
+      </Dialogo>
 
-      {/* Modal cancelar */}
-      {modalCancelar && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 anim-velo" onClick={() => { setModalCancelar(null); setNotaCancelacion(''); }}>
-          <div className="bg-white rounded-2xl p-6 w-full max-w-lg shadow-2xl anim-pop" onClick={e => e.stopPropagation()}>
-            <h3 className="text-lg font-bold text-red-600 mb-4 flex items-center gap-2"><XCircle size={20} /> Cancelar pedido {modalCancelar.numero}</h3>
-            <div className="mb-4">
-              <label className="block text-sm font-semibold text-gray-700 mb-2">Motivo de cancelación *</label>
-              <textarea value={notaCancelacion} onChange={e => setNotaCancelacion(e.target.value)} rows={3} placeholder="Explica el motivo de la cancelación..."
-                className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl text-sm focus:outline-none focus:border-red-400 resize-none" />
-            </div>
-            <div className="mb-4">
-              <p className="text-xs font-semibold text-gray-500 mb-2">Notas rápidas:</p>
-              <div className="flex flex-wrap gap-1">
-                {NOTAS_RAPIDAS_CANCELACION.map((nota, i) => (
-                  <button key={i} onClick={() => setNotaCancelacion(nota)} className="text-xs bg-gray-100 hover:bg-gray-200 text-gray-600 px-2 py-1 rounded-full transition-colors">{nota.substring(0, 40)}...</button>
-                ))}
-              </div>
-            </div>
-            <div className="flex gap-3">
-              <button onClick={() => { setModalCancelar(null); setNotaCancelacion(''); }} className="flex-1 py-2.5 border border-gray-200 rounded-xl font-semibold text-gray-600 hover:bg-gray-50">Volver</button>
-              <button onClick={cancelarPedido} className="flex-1 py-2.5 bg-red-600 text-white rounded-xl font-semibold hover:bg-red-700">Cancelar pedido</button>
-            </div>
-          </div>
+      {/* Cancelar */}
+      <Dialogo
+        abierto={modalCancelar !== null}
+        alCerrar={cerrarCancelar}
+        titulo={`Cancelar pedido ${modalCancelar?.numero ?? ''}`}
+        pie={
+          <>
+            <Boton variante="secundario" onClick={cerrarCancelar}>Volver</Boton>
+            <Boton variante="peligro" onClick={cancelarPedido}>Cancelar pedido</Boton>
+          </>
+        }
+      >
+        <label htmlFor={idNotaCancelacion} className={ETIQUETA}>Motivo de cancelación</label>
+        <textarea
+          id={idNotaCancelacion}
+          value={notaCancelacion}
+          onChange={e => setNotaCancelacion(e.target.value)}
+          rows={3}
+          placeholder="Explica el motivo de la cancelación…"
+          className={AREA}
+        />
+        <p className="mt-1 text-xs text-stone-500">Mínimo 5 caracteres.</p>
+        <p className="mt-4 text-sm font-medium text-stone-700">Notas rápidas</p>
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {NOTAS_RAPIDAS_CANCELACION.map((nota, i) => (
+            <button
+              key={i}
+              type="button"
+              onClick={() => setNotaCancelacion(nota)}
+              title={nota}
+              className="rounded-md border border-stone-200 bg-white px-2 py-1 text-left text-xs text-stone-600 transition-colors hover:bg-stone-50 hover:text-stone-900"
+            >
+              {nota.substring(0, 40)}…
+            </button>
+          ))}
         </div>
-      )}
+      </Dialogo>
 
-      {/* Modal rechazar pedido por confirmar */}
-      {modalRechazar && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 anim-velo" onClick={() => { setModalRechazar(null); setMotivoRechazo(''); }}>
-          <div className="bg-white rounded-2xl p-6 w-full max-w-lg shadow-2xl anim-pop" onClick={e => e.stopPropagation()}>
-            <h3 className="text-lg font-bold text-purple-700 mb-1 flex items-center gap-2"><AlertCircle size={20} /> Rechazar pedido {modalRechazar.numero}</h3>
-            <p className="text-sm text-gray-500 mb-4">El pedido se cancelará y se generará automáticamente la solicitud de reembolso por ${parseFloat(modalRechazar.total).toLocaleString('es-MX')}. El cliente recibirá notificación y correo.</p>
-            <div className="mb-4">
-              <label className="block text-sm font-semibold text-gray-700 mb-2">Motivo del rechazo *</label>
-              <textarea value={motivoRechazo} onChange={e => setMotivoRechazo(e.target.value)} rows={3}
-                placeholder="Ej. No tendremos ese producto disponible para la fecha solicitada..."
-                className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl text-sm focus:outline-none focus:border-purple-400 resize-none" />
-            </div>
-            <div className="flex gap-3">
-              <button onClick={() => { setModalRechazar(null); setMotivoRechazo(''); }} className="flex-1 py-2.5 border border-gray-200 rounded-xl font-semibold text-gray-600 hover:bg-gray-50">Volver</button>
-              <button onClick={rechazarPedido} className="flex-1 py-2.5 bg-purple-600 text-white rounded-xl font-semibold hover:bg-purple-700">Rechazar y reembolsar</button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Rechazar pedido por confirmar */}
+      <Dialogo
+        abierto={modalRechazar !== null}
+        alCerrar={cerrarRechazar}
+        titulo={`Rechazar pedido ${modalRechazar?.numero ?? ''}`}
+        descripcion={modalRechazar
+          ? `El pedido se cancelará y se generará automáticamente la solicitud de reembolso por ${pesos(parseFloat(modalRechazar.total))}. El cliente recibirá notificación y correo.`
+          : undefined}
+        pie={
+          <>
+            <Boton variante="secundario" onClick={cerrarRechazar}>Volver</Boton>
+            <Boton variante="peligro" onClick={rechazarPedido}>Rechazar y reembolsar</Boton>
+          </>
+        }
+      >
+        <label htmlFor={idMotivoRechazo} className={ETIQUETA}>Motivo del rechazo</label>
+        <textarea
+          id={idMotivoRechazo}
+          value={motivoRechazo}
+          onChange={e => setMotivoRechazo(e.target.value)}
+          rows={3}
+          placeholder="Ej. No tendremos ese producto disponible para la fecha solicitada…"
+          className={AREA}
+        />
+        <p className="mt-1 text-xs text-stone-500">Mínimo 5 caracteres.</p>
+      </Dialogo>
 
-      {/* Modal asignar repartidor */}
-      {modalAsignar && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 anim-velo" onClick={() => { if (!asignando) setModalAsignar(null); }}>
-          <div className="bg-white rounded-2xl p-6 w-full max-w-md shadow-2xl anim-pop" onClick={e => e.stopPropagation()}>
-            <h3 className="text-lg font-bold text-gray-800 mb-1 flex items-center gap-2"><Bike size={20} className="text-[#1a2744]" /> Asignar repartidor</h3>
-            <p className="text-sm text-gray-500 mb-4">Pedido <strong>{modalAsignar.numero}</strong> · {modalAsignar.direccion_entrega?.colonia}</p>
-            {cargandoRepartidores ? (
-              <div className="flex items-center justify-center py-10"><Loader2 size={24} className="animate-spin text-[#1a2744]" /></div>
-            ) : repartidores.length === 0 ? (
-              <div className="py-8 text-center text-sm text-gray-400">
-                No hay repartidores registrados.<br />Dirección General puede asignar el rol desde Usuarios y Roles.
-              </div>
-            ) : (
-              <div className="space-y-2 mb-5 max-h-64 overflow-y-auto">
-                {repartidores.map(r => {
-                  const activas = parseInt(r.entregas_activas);
-                  const seleccionado = repartidorId === r.id;
-                  return (
-                    <button key={r.id} onClick={() => { if (r.disponible) setRepartidorId(r.id); }} disabled={!r.disponible}
-                      className={`w-full flex items-center justify-between p-3 rounded-xl border-2 text-left transition-all ${seleccionado ? 'border-[#1a2744] bg-[#1a2744]/5' : r.disponible ? 'border-gray-200 hover:border-gray-300' : 'border-gray-100 bg-gray-50 opacity-60 cursor-not-allowed'}`}>
-                      <div>
-                        <p className="text-sm font-bold text-gray-800">{r.nombre} {r.apellido}</p>
-                        <p className="text-[11px] text-gray-500">{activas} entrega{activas !== 1 ? 's' : ''} activa{activas !== 1 ? 's' : ''}{r.telefono ? ` · ${r.telefono}` : ''}</p>
-                      </div>
-                      {r.disponible
-                        ? (seleccionado ? <Check size={16} className="text-[#1a2744]" /> : <span className="text-[10px] bg-green-50 text-green-700 px-2 py-0.5 rounded-full font-semibold">Disponible</span>)
-                        : <span className="text-[10px] bg-gray-100 text-gray-500 px-2 py-0.5 rounded-full font-semibold">No disponible</span>}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-            <div className="flex gap-3">
-              <button onClick={() => setModalAsignar(null)} disabled={asignando}
-                className="flex-1 py-2.5 border border-gray-200 rounded-xl font-semibold text-gray-600 hover:bg-gray-50 disabled:opacity-50">Cancelar</button>
-              <button onClick={asignarRepartidor} disabled={asignando || !repartidorId}
-                className="flex-1 py-2.5 bg-[#1a2744] text-white rounded-xl font-semibold hover:bg-[#24355c] disabled:opacity-50 flex items-center justify-center gap-2">
-                {asignando ? <><Loader2 size={14} className="animate-spin" /> Asignando...</> : 'Asignar'}
-              </button>
-            </div>
+      {/* Asignar repartidor */}
+      <Dialogo
+        abierto={modalAsignar !== null}
+        alCerrar={() => setModalAsignar(null)}
+        bloqueado={asignando}
+        titulo="Asignar repartidor"
+        descripcion={modalAsignar
+          ? `Pedido ${modalAsignar.numero}${modalAsignar.direccion_entrega?.colonia ? ` · ${modalAsignar.direccion_entrega.colonia}` : ''}`
+          : undefined}
+        pie={
+          <>
+            <Boton variante="secundario" onClick={() => setModalAsignar(null)} disabled={asignando}>Cancelar</Boton>
+            <Boton onClick={asignarRepartidor} disabled={!repartidorId} cargando={asignando}>
+              {asignando ? 'Asignando…' : 'Asignar'}
+            </Boton>
+          </>
+        }
+      >
+        {cargandoRepartidores ? (
+          <div className="flex justify-center py-10" role="status">
+            <LoaderCircle size={24} className="animate-spin text-stone-400" aria-hidden="true" />
+            <span className="sr-only">Cargando repartidores…</span>
           </div>
-        </div>
-      )}
+        ) : repartidores.length === 0 ? (
+          <EstadoVacio
+            titulo="No hay repartidores registrados"
+            descripcion="Dirección General puede asignar el rol desde Usuarios y roles."
+          />
+        ) : (
+          <ul className="space-y-2">
+            {repartidores.map(r => {
+              const activas = parseInt(r.entregas_activas);
+              const seleccionado = repartidorId === r.id;
+              return (
+                <li key={r.id}>
+                  <button
+                    type="button"
+                    onClick={() => { if (r.disponible) setRepartidorId(r.id); }}
+                    disabled={!r.disponible}
+                    aria-pressed={seleccionado}
+                    className={`flex w-full items-center justify-between gap-3 rounded-lg border px-3 py-2.5 text-left transition-colors ${
+                      seleccionado
+                        ? 'border-acento bg-acento/5'
+                        : r.disponible
+                          ? 'border-stone-200 hover:bg-stone-50'
+                          : 'cursor-not-allowed border-stone-200 bg-stone-50 opacity-60'
+                    }`}
+                  >
+                    <span className="min-w-0">
+                      <span className="block text-sm font-medium text-stone-900">{r.nombre} {r.apellido}</span>
+                      <span className="block text-xs text-stone-500">
+                        {activas} entrega{activas !== 1 ? 's' : ''} activa{activas !== 1 ? 's' : ''}{r.telefono ? ` · ${r.telefono}` : ''}
+                      </span>
+                    </span>
+                    {r.disponible
+                      ? (seleccionado
+                        ? <Check size={16} className="flex-shrink-0 text-acento" aria-hidden="true" />
+                        : <Insignia tono="positivo">Disponible</Insignia>)
+                      : <Insignia>No disponible</Insignia>}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </Dialogo>
 
       {/* Toast */}
       {toast && (
-        <div className="fixed bottom-6 right-6 z-50 animate-fade-in-up">
-          <div className={`flex items-center gap-3 px-5 py-3 rounded-xl shadow-lg border ${toast.tipo === 'exito' ? 'bg-green-50 border-green-200 text-green-800' : 'bg-red-50 border-red-200 text-red-800'}`}>
-            {toast.tipo === 'exito' ? <Check size={18} /> : <AlertCircle size={18} />}
-            <p className="text-sm font-medium">{toast.mensaje}</p>
-          </div>
-        </div>
+        <Aviso flotante tono={toast.tipo === 'exito' ? 'exito' : 'error'} alCerrar={() => setToast(null)}>
+          {toast.mensaje}
+        </Aviso>
       )}
     </div>
   );

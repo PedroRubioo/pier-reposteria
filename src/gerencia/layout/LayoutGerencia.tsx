@@ -1,10 +1,19 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useLayoutEffect } from 'react';
 import SidebarGerencia from './SidebarGerencia';
 import EncabezadoGerencia from './EncabezadoGerencia';
 import TransicionPagina from '../../components/TransicionPagina';
 
 const LayoutGerencia: React.FC = () => {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+
+  // Acento azul marino del panel para las piezas compartidas (index.css)
+  useLayoutEffect(() => {
+    const raiz = document.documentElement;
+    raiz.dataset.panel = 'gerencia';
+    return () => {
+      delete raiz.dataset.panel;
+    };
+  }, []);
 
   useEffect(() => {
     const sidebar = document.querySelector('aside');
@@ -19,8 +28,8 @@ const LayoutGerencia: React.FC = () => {
   return (
     <div className="min-h-screen bg-gray-50">
       <SidebarGerencia />
-      {/* En teléfono el menú desplegado se encima: el contenido no se encoge */}
-      <div className={`transition-all duration-300 ${sidebarCollapsed ? 'ml-[72px]' : 'ml-[72px] md:ml-64'}`}>
+      {/* En teléfono y tableta el menú es un cajón: el contenido usa todo el ancho */}
+      <div className={`transition-all duration-300 ${sidebarCollapsed ? 'lg:ml-[72px]' : 'lg:ml-64'}`}>
         <EncabezadoGerencia />
         <main className="p-6 min-h-[calc(100vh-4rem)]">
           <TransicionPagina />

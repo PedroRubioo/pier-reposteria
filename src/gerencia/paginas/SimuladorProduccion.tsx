@@ -52,10 +52,10 @@ const SimuladorProduccion = () => {
     <div className="space-y-6">
       {/* Header */}
       <div>
-        <h2 className="text-2xl font-bold text-gray-800 flex items-center gap-2">
+        <h1 className="text-2xl font-bold text-gray-800 flex items-center gap-2">
           <ChefHat size={24} className="text-purple-500" />
           Analisis de Ventas y Prediccion
-        </h2>
+        </h1>
         <p className="text-sm text-gray-500 mt-1">
           Metricas operativas por periodo + modelo predictivo de demanda por producto
         </p>

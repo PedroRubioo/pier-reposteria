@@ -184,8 +184,8 @@ function CampoInterruptor({ campo, valor, ruta, edicion }: PropsCampo<CampoBoole
 
   return (
     <div>
-      <div className="flex items-center justify-between gap-3 rounded-xl border border-gray-200 bg-gray-50/70 px-3 py-2.5">
-        <span id={`${id}-etiqueta`} className="text-sm font-medium text-gray-700">
+      <div className="flex items-center justify-between gap-3 rounded-xl border border-stone-200 bg-stone-50/70 px-3 py-2.5">
+        <span id={`${id}-etiqueta`} className="text-sm font-medium text-stone-700">
           {campo.etiqueta}
         </span>
         <button
@@ -195,8 +195,8 @@ function CampoInterruptor({ campo, valor, ruta, edicion }: PropsCampo<CampoBoole
           aria-labelledby={`${id}-etiqueta`}
           aria-describedby={describir(id, { ayuda: campo.ayuda, error })}
           onClick={() => edicion.actualizar(ruta, (actual) => actual !== true)}
-          className={`relative h-6 w-11 shrink-0 rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 focus-visible:ring-offset-2 ${
-            activo ? 'bg-purple-600' : 'bg-gray-300'
+          className={`relative h-6 w-11 shrink-0 rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-acento/40 focus-visible:ring-offset-2 ${
+            activo ? 'bg-acento' : 'bg-stone-300'
           }`}
         >
           <span
@@ -206,7 +206,7 @@ function CampoInterruptor({ campo, valor, ruta, edicion }: PropsCampo<CampoBoole
         </button>
       </div>
       {campo.ayuda && (
-        <p id={`${id}-ayuda`} className="mt-1 text-xs text-gray-500">
+        <p id={`${id}-ayuda`} className="mt-1 text-xs text-stone-500">
           {campo.ayuda}
         </p>
       )}
@@ -316,9 +316,9 @@ function SelectorIcono({ campo, valor, ruta, edicion }: PropsCampo<CampoIcono>) 
 
   return (
     <fieldset>
-      <legend className="mb-1.5 text-sm font-medium text-gray-700">
+      <legend className="mb-1.5 text-sm font-medium text-stone-700">
         {campo.etiqueta}
-        {nombre && <span className="font-normal text-gray-500"> · {nombre}</span>}
+        {nombre && <span className="font-normal text-stone-500"> · {nombre}</span>}
       </legend>
       <div className="grid grid-cols-5 gap-1.5">
         {campo.opciones.map(({ valor: opcion, nombre: nombreOpcion, Icono }) => (
@@ -331,14 +331,14 @@ function SelectorIcono({ campo, valor, ruta, edicion }: PropsCampo<CampoIcono>) 
               onChange={() => edicion.actualizar(ruta, () => opcion)}
               className="peer sr-only"
             />
-            <span className="flex h-11 cursor-pointer items-center justify-center rounded-xl border border-gray-200 bg-white text-gray-500 transition-colors hover:bg-gray-50 peer-checked:border-purple-500 peer-checked:bg-purple-50 peer-checked:text-purple-700 peer-focus-visible:ring-2 peer-focus-visible:ring-purple-400">
+            <span className="flex h-11 cursor-pointer items-center justify-center rounded-xl border border-stone-200 bg-white text-stone-500 transition-colors hover:bg-stone-50 peer-checked:border-acento peer-checked:bg-acento/10 peer-checked:text-acento peer-focus-visible:ring-2 peer-focus-visible:ring-acento/40">
               <Icono size={20} aria-hidden="true" />
               <span className="sr-only">{nombreOpcion}</span>
             </span>
           </label>
         ))}
       </div>
-      {campo.ayuda && <p className="mt-1 text-xs text-gray-500">{campo.ayuda}</p>}
+      {campo.ayuda && <p className="mt-1 text-xs text-stone-500">{campo.ayuda}</p>}
       {error && <MensajeError texto={error} />}
     </fieldset>
   );
@@ -352,7 +352,7 @@ function SelectorEstilo({ campo, valor, ruta, edicion }: PropsCampo<CampoEstilo>
 
   return (
     <fieldset>
-      <legend className="mb-1.5 text-sm font-medium text-gray-700">{campo.etiqueta}</legend>
+      <legend className="mb-1.5 text-sm font-medium text-stone-700">{campo.etiqueta}</legend>
       <div className="grid grid-cols-3 gap-2">
         {campo.opciones.map((opcion) => (
           <label key={opcion.valor} className="relative">
@@ -364,7 +364,7 @@ function SelectorEstilo({ campo, valor, ruta, edicion }: PropsCampo<CampoEstilo>
               onChange={() => edicion.actualizar(ruta, () => opcion.valor)}
               className="peer sr-only"
             />
-            <span className="block cursor-pointer rounded-xl border-2 border-transparent bg-white p-1 ring-1 ring-gray-200 transition-colors hover:ring-gray-300 peer-checked:border-purple-500 peer-checked:ring-purple-200 peer-focus-visible:ring-2 peer-focus-visible:ring-purple-400">
+            <span className="block cursor-pointer rounded-xl border-2 border-transparent bg-white p-1 ring-1 ring-stone-200 transition-colors hover:ring-stone-300 peer-checked:border-acento peer-checked:ring-acento/30 peer-focus-visible:ring-2 peer-focus-visible:ring-acento/40">
               <span
                 aria-hidden="true"
                 className="flex h-10 items-center justify-between rounded-lg px-2"
@@ -375,12 +375,12 @@ function SelectorEstilo({ campo, valor, ruta, edicion }: PropsCampo<CampoEstilo>
                 </span>
                 <span className="h-3 w-3 rounded-full" style={{ backgroundColor: opcion.acento }} />
               </span>
-              <span className="mt-1 block text-center text-xs font-medium text-gray-700">{opcion.nombre}</span>
+              <span className="mt-1 block text-center text-xs font-medium text-stone-700">{opcion.nombre}</span>
             </span>
           </label>
         ))}
       </div>
-      {campo.ayuda && <p className="mt-1 text-xs text-gray-500">{campo.ayuda}</p>}
+      {campo.ayuda && <p className="mt-1 text-xs text-stone-500">{campo.ayuda}</p>}
       {error && <MensajeError texto={error} />}
     </fieldset>
   );
@@ -391,7 +391,7 @@ function CampoGrupoEditor({ campo, valor, ruta, edicion, sinMarco }: PropsCampo<
   const error = edicion.errores[rutaATexto(ruta)];
   const avisos = (
     <>
-      {campo.ayuda && <p className="text-xs text-gray-500">{campo.ayuda}</p>}
+      {campo.ayuda && <p className="text-xs text-stone-500">{campo.ayuda}</p>}
       {error && <MensajeError texto={error} />}
     </>
   );
@@ -408,8 +408,8 @@ function CampoGrupoEditor({ campo, valor, ruta, edicion, sinMarco }: PropsCampo<
     );
   }
   return (
-    <fieldset className="space-y-3 rounded-xl border border-gray-200 bg-gray-50/50 p-3">
-      <legend className="px-1 text-sm font-semibold text-gray-700">{campo.etiqueta}</legend>
+    <fieldset className="space-y-3 rounded-xl border border-stone-200 bg-stone-50/50 p-3">
+      <legend className="px-1 text-sm font-semibold text-stone-700">{campo.etiqueta}</legend>
       {avisos}
       {campos}
     </fieldset>

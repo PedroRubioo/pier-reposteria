@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef } from 'react';
 import type { RefObject } from 'react';
-import { AlertTriangle, Clapperboard, ImagePlus, Loader2, PencilLine, Send, X } from 'lucide-react';
+import { Clapperboard, ImagePlus, Loader2, Send, X } from 'lucide-react';
+import Aviso from '../../../components/admin/Aviso';
 import AvatarMarca from '../../../cliente/feed/AvatarMarca';
 import { ACEPTA_IMAGENES, ACEPTA_VIDEOS, MAX_MEDIOS, MAX_TEXTO, MAX_VIDEOS } from './archivos';
 import { BOTON_PRIMARIO, BOTON_SECUNDARIO, claseEntrada } from './estilos';
@@ -125,21 +126,15 @@ const Compositor = ({ compositor, guardando, onPublicar, onCancelarEdicion, area
   const motivo = impedimento && (texto.length > 0 || medios.length > 0 || editando) ? impedimento : null;
 
   return (
-    <section aria-labelledby={idTitulo} className="tarjeta-admin p-4 sm:p-5">
+    <section aria-labelledby={idTitulo} className={`tarjeta-admin p-4 sm:p-5 ${editando ? 'ring-2 ring-amber-300' : ''}`}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
-          {editando ? (
-            <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-700">
-              <PencilLine size={18} aria-hidden="true" />
-            </div>
-          ) : (
-            <AvatarMarca />
-          )}
+          <AvatarMarca />
           <div className="min-w-0">
-            <h3 id={idTitulo} ref={tituloRef} tabIndex={-1} className="font-bold text-gray-800 focus:outline-none">
+            <h2 id={idTitulo} ref={tituloRef} tabIndex={-1} className="text-[15px] font-semibold text-stone-900 focus:outline-none">
               {editando ? 'Editar publicación' : 'Nueva publicación'}
-            </h3>
-            <p className="text-xs text-gray-500">
+            </h2>
+            <p className="text-sm text-stone-500">
               {editando
                 ? `Publicada el ${fechaHora(editando.created_at)}. Al guardar, tus clientes verán que fue editada.`
                 : 'Sale hasta arriba del inicio de tus clientes, a nombre de Pier Repostería.'}
@@ -171,7 +166,7 @@ const Compositor = ({ compositor, guardando, onPublicar, onCancelarEdicion, area
       <div className="mt-1.5 flex justify-end">
         <span
           id={idContador}
-          className={`text-xs tabular-nums ${excedido ? 'font-semibold text-red-600' : cercaDelLimite ? 'text-amber-600' : 'text-gray-400'}`}
+          className={`text-xs tabular-nums ${excedido ? 'font-medium text-red-700' : cercaDelLimite ? 'text-amber-800' : 'text-stone-500'}`}
         >
           {caracteres.toLocaleString('es-MX')} / {MAX_TEXTO.toLocaleString('es-MX')} caracteres
         </span>
@@ -205,38 +200,31 @@ const Compositor = ({ compositor, guardando, onPublicar, onCancelarEdicion, area
       )}
 
       {fallidos.length > 0 && (
-        <ul role="alert" className="mt-3 space-y-1 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-800">
-          {fallidos.map((medio) => (
-            <li key={medio.id} className="break-words">
-              <b>
-                {medio.tipo === 'imagen' ? 'Foto' : 'Video'} {medios.indexOf(medio) + 1}
-              </b>{' '}
-              ({medio.nombre}): {medio.mensaje}
-            </li>
-          ))}
-        </ul>
+        <Aviso tono="error" className="mt-3">
+          <ul className="space-y-1">
+            {fallidos.map((medio) => (
+              <li key={medio.id} className="break-words">
+                <b>
+                  {medio.tipo === 'imagen' ? 'Foto' : 'Video'} {medios.indexOf(medio) + 1}
+                </b>{' '}
+                ({medio.nombre}): {medio.mensaje}
+              </li>
+            ))}
+          </ul>
+        </Aviso>
       )}
 
       {rechazos.length > 0 && (
-        <div role="alert" className="mt-3 flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-sm text-amber-900">
-          <AlertTriangle size={17} className="mt-0.5 flex-shrink-0 text-amber-600" aria-hidden="true" />
-          <ul className="min-w-0 flex-1 space-y-1 break-words">
+        <Aviso tono="aviso" alCerrar={descartarRechazos} className="mt-3">
+          <ul className="space-y-1 break-words">
             {rechazos.map((rechazo, i) => (
               <li key={i}>{rechazo}</li>
             ))}
           </ul>
-          <button
-            type="button"
-            onClick={descartarRechazos}
-            aria-label="Cerrar aviso de archivos"
-            className="-my-1.5 -mr-2 flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-black/5"
-          >
-            <X size={15} aria-hidden="true" />
-          </button>
-        </div>
+        </Aviso>
       )}
 
-      <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-gray-100 pt-4">
+      <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-stone-200 pt-4">
         <button
           ref={botonFotos}
           type="button"
@@ -244,7 +232,7 @@ const Compositor = ({ compositor, guardando, onPublicar, onCancelarEdicion, area
           disabled={guardando || sinCupo}
           className={BOTON_SECUNDARIO}
         >
-          <ImagePlus size={17} className="text-pier-verde" aria-hidden="true" /> Fotos
+          <ImagePlus size={16} aria-hidden="true" /> Fotos
         </button>
         <button
           type="button"
@@ -252,7 +240,7 @@ const Compositor = ({ compositor, guardando, onPublicar, onCancelarEdicion, area
           disabled={guardando || sinCupoVideo}
           className={BOTON_SECUNDARIO}
         >
-          <Clapperboard size={17} className="text-pier-dorado-oscuro" aria-hidden="true" /> Video
+          <Clapperboard size={16} aria-hidden="true" /> Video
         </button>
         {/* Ocultos: los abren los botones de arriba (un <label> no se alcanza con el teclado) */}
         <input
@@ -271,7 +259,7 @@ const Compositor = ({ compositor, guardando, onPublicar, onCancelarEdicion, area
           className="hidden"
           onChange={(evento) => alElegir(evento.currentTarget)}
         />
-        <p className="text-xs text-gray-500">
+        <p className="text-xs text-stone-500">
           {medios.length} de {MAX_MEDIOS} archivos · {videos} de {MAX_VIDEOS} videos
         </p>
 
@@ -282,12 +270,12 @@ const Compositor = ({ compositor, guardando, onPublicar, onCancelarEdicion, area
           aria-describedby={motivo ? idImpedimento : undefined}
           className={`${BOTON_PRIMARIO} w-full sm:ml-auto sm:w-auto`}
         >
-          {guardando ? <Loader2 size={17} className="animate-spin" aria-hidden="true" /> : <Send size={17} aria-hidden="true" />}
+          {guardando ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <Send size={16} aria-hidden="true" />}
           {guardando ? (editando ? 'Guardando…' : 'Publicando…') : editando ? 'Guardar cambios' : 'Publicar'}
         </button>
       </div>
       {motivo && (
-        <p id={idImpedimento} className="mt-2 text-xs text-gray-500 sm:text-right">
+        <p id={idImpedimento} className="mt-2 text-xs text-stone-500 sm:text-right">
           {motivo}
         </p>
       )}

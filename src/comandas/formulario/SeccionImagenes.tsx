@@ -24,9 +24,9 @@ function VistaLocal({ url, nombre }: { url: string; nombre: string }) {
   const [fallo, setFallo] = useState(false);
   if (fallo) {
     return (
-      <span className="flex h-full w-full flex-col items-center justify-center gap-1 bg-gray-100 p-2 text-center text-gray-400">
+      <span className="flex h-full w-full flex-col items-center justify-center gap-1 bg-stone-100 p-2 text-center text-stone-400">
         <ImageOff size={22} aria-hidden="true" />
-        <span className="line-clamp-2 break-all text-[11px]">{nombre}</span>
+        <span className="line-clamp-2 break-all text-xs">{nombre}</span>
       </span>
     );
   }
@@ -64,11 +64,11 @@ export default function SeccionImagenes({
         setArrastrando(false);
         if (!lleno) onArchivos(Array.from(e.dataTransfer.files));
       }}
-      className={`rounded-2xl transition-colors ${arrastrando ? 'bg-pier-verde/5 ring-2 ring-pier-verde/40' : ''}`}
+      className={`rounded-2xl transition-colors ${arrastrando ? 'bg-acento/5 ring-2 ring-acento/40' : ''}`}
     >
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
         {imagenes.map((img, i) => (
-          <li key={img.url} className="relative aspect-square overflow-hidden rounded-xl border border-gray-200 bg-pier-arena">
+          <li key={img.url} className="relative aspect-square overflow-hidden rounded-xl border border-stone-200 bg-stone-100">
             <a href={img.url} target="_blank" rel="noreferrer" className="block h-full w-full" aria-label={`Ver la imagen ${i + 1} en grande`}>
               <img src={img.url} alt={`Imagen de referencia ${i + 1}`} loading="lazy" className="h-full w-full object-cover" />
             </a>
@@ -86,7 +86,7 @@ export default function SeccionImagenes({
         ))}
 
         {pendientes.map((p) => (
-          <li key={p.id} className="relative aspect-square overflow-hidden rounded-xl border border-gray-200 bg-gray-100">
+          <li key={p.id} className="relative aspect-square overflow-hidden rounded-xl border border-stone-200 bg-stone-100">
             <VistaLocal url={p.vista} nombre={p.nombre} />
             {p.estado === 'error' ? (
               <div className="absolute inset-0 flex flex-col justify-end gap-2 bg-red-950/75 p-2.5 text-white">
@@ -98,7 +98,7 @@ export default function SeccionImagenes({
                   <button
                     type="button"
                     onClick={() => onReintentar(p.id)}
-                    className="flex items-center justify-center gap-1 rounded-lg bg-white px-2 py-1.5 text-xs font-semibold text-gray-800 presionable"
+                    className="flex items-center justify-center gap-1 rounded-lg bg-white px-2 py-1.5 text-xs font-semibold text-stone-800 presionable"
                   >
                     <RotateCcw size={13} aria-hidden="true" /> Reintentar
                   </button>
@@ -122,12 +122,12 @@ export default function SeccionImagenes({
 
         <li>
           <label
-            className={`flex aspect-square flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed p-3 text-center transition-colors focus-within:ring-2 focus-within:ring-pier-verde/40 ${
+            className={`flex aspect-square flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed p-3 text-center transition-colors focus-within:ring-2 focus-within:ring-acento/40 ${
               lleno
-                ? 'cursor-not-allowed border-gray-200 bg-gray-50 text-gray-400'
+                ? 'cursor-not-allowed border-stone-200 bg-stone-50 text-stone-400'
                 : error
                   ? 'cursor-pointer border-red-300 bg-red-50/40 text-red-700 hover:bg-red-50'
-                  : 'cursor-pointer border-pier-verde/30 bg-pier-verde/5 text-pier-verde-oscuro hover:bg-pier-verde/10'
+                  : 'cursor-pointer border-acento/30 bg-acento/5 text-acento hover:bg-acento/10'
             }`}
           >
             <input
@@ -147,7 +147,7 @@ export default function SeccionImagenes({
             />
             <ImagePlus size={26} aria-hidden="true" />
             <span className="text-sm font-semibold">{lleno ? 'Llegaste al máximo' : 'Agregar imágenes'}</span>
-            <span className="text-[11px] opacity-80">{ocupadas} de {LIMITES.imagenes}</span>
+            <span className="text-xs opacity-80">{ocupadas} de {LIMITES.imagenes}</span>
           </label>
         </li>
       </ul>
@@ -158,7 +158,7 @@ export default function SeccionImagenes({
           {error}
         </p>
       ) : (
-        <p id="campo-imagenes-ayuda" className="mt-3 text-xs text-gray-500">
+        <p id="campo-imagenes-ayuda" className="mt-3 text-xs text-stone-500">
           JPG, PNG, WEBP, GIF o HEIC de hasta 10 MB cada una. Puedes elegir varias a la vez o arrastrarlas aquí.
         </p>
       )}

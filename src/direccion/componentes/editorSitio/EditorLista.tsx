@@ -61,9 +61,9 @@ function BotonIcono({
       disabled={disabled}
       aria-label={etiqueta}
       title={etiqueta}
-      className={`flex h-8 w-8 items-center justify-center rounded-lg text-gray-400 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 disabled:cursor-not-allowed disabled:opacity-30 ${
-        peligro ? 'hover:bg-red-50 hover:text-red-600' : 'hover:bg-gray-100 hover:text-gray-700'
-      } disabled:hover:bg-transparent disabled:hover:text-gray-400`}
+      className={`flex h-8 w-8 items-center justify-center rounded-lg text-stone-400 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-acento/40 disabled:cursor-not-allowed disabled:opacity-30 ${
+        peligro ? 'hover:bg-red-50 hover:text-red-600' : 'hover:bg-stone-100 hover:text-stone-700'
+      } disabled:hover:bg-transparent disabled:hover:text-stone-400`}
     >
       {children}
     </button>
@@ -143,18 +143,18 @@ export default function EditorLista({ campo, valor, ruta, edicion, renderElement
   return (
     <div className="space-y-2">
       <div className="flex items-baseline justify-between gap-2">
-        <h4 ref={titulo} tabIndex={-1} className="text-sm font-semibold text-gray-800 focus:outline-none">
+        <h4 ref={titulo} tabIndex={-1} className="text-sm font-semibold text-stone-800 focus:outline-none">
           {campo.etiqueta}
         </h4>
-        <span className="text-xs tabular-nums text-gray-400">
+        <span className="text-xs tabular-nums text-stone-400">
           {fijo ? elementos.length : `${elementos.length} de ${campo.max}`}
         </span>
       </div>
-      {campo.ayuda && <p className="text-xs text-gray-500">{campo.ayuda}</p>}
+      {campo.ayuda && <p className="text-xs text-stone-500">{campo.ayuda}</p>}
       {errorLista && <MensajeError texto={errorLista} />}
 
       {elementos.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-gray-200 px-3 py-4 text-center text-sm text-gray-500">
+        <p className="rounded-xl border border-dashed border-stone-200 px-3 py-4 text-center text-sm text-stone-500">
           La lista está vacía.
         </p>
       ) : (
@@ -201,7 +201,7 @@ export default function EditorLista({ campo, valor, ruta, edicion, renderElement
                   type="button"
                   autoFocus
                   onClick={() => setPorQuitar(null)}
-                  className="rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50"
+                  className="rounded-lg border border-stone-200 bg-white px-3 py-1.5 text-xs font-semibold text-stone-700 hover:bg-stone-50"
                 >
                   Cancelar
                 </button>
@@ -231,7 +231,7 @@ export default function EditorLista({ campo, valor, ruta, edicion, renderElement
               <li
                 key={clave}
                 id={`${id}-${clave}`}
-                className={`overflow-hidden rounded-xl border bg-white ${conError ? 'border-red-300' : 'border-gray-200'}`}
+                className={`overflow-hidden rounded-xl border bg-white ${conError ? 'border-red-300' : 'border-stone-200'}`}
               >
                 <div className="flex items-center gap-1 pl-1 pr-1">
                   <button
@@ -239,25 +239,25 @@ export default function EditorLista({ campo, valor, ruta, edicion, renderElement
                     onClick={() => alternar(clave)}
                     aria-expanded={abierto}
                     aria-controls={`${id}-${clave}-campos`}
-                    className="flex min-w-0 flex-1 items-center gap-2 rounded-lg px-1.5 py-2 text-left hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-400"
+                    className="flex min-w-0 flex-1 items-center gap-2 rounded-lg px-1.5 py-2 text-left hover:bg-stone-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-acento/40"
                   >
                     <ChevronRight
                       size={16}
                       aria-hidden="true"
-                      className={`shrink-0 text-gray-400 transition-transform ${abierto ? 'rotate-90' : ''}`}
+                      className={`shrink-0 text-stone-400 transition-transform ${abierto ? 'rotate-90' : ''}`}
                     />
-                    <span className="flex h-5 min-w-[1.25rem] shrink-0 items-center justify-center rounded bg-gray-100 px-1 text-[11px] font-semibold tabular-nums text-gray-500">
+                    <span className="flex h-5 min-w-[1.25rem] shrink-0 items-center justify-center rounded bg-stone-100 px-1 text-xs font-semibold tabular-nums text-stone-500">
                       {indice + 1}
                     </span>
                     {foto !== null &&
                       (foto ? (
                         <img src={foto} alt="" className="h-7 w-9 shrink-0 rounded object-cover" />
                       ) : (
-                        <span aria-hidden="true" className="h-7 w-9 shrink-0 rounded bg-gray-100" />
+                        <span aria-hidden="true" className="h-7 w-9 shrink-0 rounded bg-stone-100" />
                       ))}
-                    <span className="min-w-0 flex-1 truncate text-sm font-medium text-gray-800">{nombreElemento}</span>
+                    <span className="min-w-0 flex-1 truncate text-sm font-medium text-stone-800">{nombreElemento}</span>
                     {conError && (
-                      <span className="shrink-0 rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-600">
+                      <span className="shrink-0 rounded-full bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-600">
                         Revisar
                       </span>
                     )}
@@ -266,7 +266,7 @@ export default function EditorLista({ campo, valor, ruta, edicion, renderElement
                 </div>
                 {confirmacion}
                 {abierto && (
-                  <div id={`${id}-${clave}-campos`} className="space-y-4 border-t border-gray-100 px-3 py-3">
+                  <div id={`${id}-${clave}-campos`} className="space-y-4 border-t border-stone-100 px-3 py-3">
                     {renderElemento(elemento, rutaElemento, nombreElemento)}
                   </div>
                 )}
@@ -281,7 +281,7 @@ export default function EditorLista({ campo, valor, ruta, edicion, renderElement
           type="button"
           onClick={agregar}
           disabled={lleno}
-          className="presionable flex w-full items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-gray-200 px-3 py-2 text-sm font-semibold text-purple-700 transition-colors hover:border-purple-300 hover:bg-purple-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 disabled:cursor-not-allowed disabled:text-gray-400 disabled:hover:border-gray-200 disabled:hover:bg-transparent"
+          className="presionable flex w-full items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-stone-200 px-3 py-2 text-sm font-medium text-acento transition-colors hover:border-acento/40 hover:bg-acento/5 focus:outline-none focus-visible:ring-2 focus-visible:ring-acento/40 disabled:cursor-not-allowed disabled:text-stone-400 disabled:hover:border-stone-200 disabled:hover:bg-transparent"
         >
           <Plus size={16} aria-hidden="true" />
           {lleno ? `Máximo ${campo.max}` : `Agregar ${nombre}`}

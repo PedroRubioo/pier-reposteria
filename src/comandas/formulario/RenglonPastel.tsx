@@ -80,19 +80,17 @@ export default function RenglonPastel({
     <article
       id={`renglon-${renglon.clave}`}
       aria-labelledby={`${renglon.clave}-titulo`}
-      className="scroll-mt-6 overflow-hidden rounded-2xl border border-l-4 border-gray-200 border-l-pier-dorado bg-white anim-aparicion"
+      className="scroll-mt-6 overflow-hidden rounded-xl border border-l-4 border-stone-200 border-l-acento bg-white"
     >
       {/* En pantallas angostas los botones bajan a otra línea y el resumen queda legible */}
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 bg-pier-arena/40 px-3 py-2.5 sm:px-4">
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-100 bg-stone-50 px-3 py-2.5 sm:px-4">
         <div className="flex min-w-[11rem] flex-1 items-center gap-2.5">
-          <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-pier-dorado/15 text-pier-dorado-oscuro">
-            <Cake size={18} aria-hidden="true" />
-          </span>
+          <Cake size={18} className="flex-shrink-0 text-stone-500" aria-hidden="true" />
           <div className="min-w-0">
-            <h4 id={`${renglon.clave}-titulo`} className="font-bold text-gray-800">
+            <h3 id={`${renglon.clave}-titulo`} className="font-bold text-stone-800">
               {titulo}
-            </h4>
-            <p className="truncate text-xs text-gray-500">{resumen || 'Pastel personalizado'}</p>
+            </h3>
+            <p className="truncate text-xs text-stone-500">{resumen || 'Pastel personalizado'}</p>
           </div>
         </div>
         <ControlesRenglon
@@ -232,9 +230,9 @@ export default function RenglonPastel({
         </Campo>
       </div>
 
-      <footer className="flex items-center justify-end gap-2 border-t border-gray-100 px-3 py-2.5 text-sm sm:px-4">
-        <span className="text-gray-500">Subtotal</span>
-        <span className="font-bold tabular-nums text-gray-800">{subtotal !== null ? moneda(subtotal / 100) : '—'}</span>
+      <footer className="flex items-center justify-end gap-2 border-t border-stone-100 px-3 py-2.5 text-sm sm:px-4">
+        <span className="text-stone-500">Subtotal</span>
+        <span className="font-bold tabular-nums text-stone-800">{subtotal !== null ? moneda(subtotal / 100) : '—'}</span>
       </footer>
     </article>
   );

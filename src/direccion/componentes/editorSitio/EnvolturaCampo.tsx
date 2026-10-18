@@ -42,7 +42,7 @@ export default function EnvolturaCampo({
   const textoContador = contador && (
     <span
       id={`${id}-contador`}
-      className={`shrink-0 text-xs tabular-nums ${excedido ? 'font-semibold text-red-600' : 'text-gray-400'}`}
+      className={`shrink-0 text-xs tabular-nums ${excedido ? 'font-semibold text-red-600' : 'text-stone-400'}`}
     >
       {contador.actual}/{contador.max}
       <span className="sr-only"> caracteres</span>
@@ -57,9 +57,9 @@ export default function EnvolturaCampo({
         </label>
       ) : (
         <div className="mb-1 flex items-baseline justify-between gap-2">
-          <label htmlFor={id} className="text-sm font-medium text-gray-700">
+          <label htmlFor={id} className="text-sm font-medium text-stone-700">
             {etiqueta}
-            {opcional && <span className="ml-1 text-xs font-normal text-gray-400">(opcional)</span>}
+            {opcional && <span className="ml-1 text-xs font-normal text-stone-400">(opcional)</span>}
           </label>
           {textoContador}
         </div>
@@ -67,7 +67,7 @@ export default function EnvolturaCampo({
       {children}
       {etiquetaOculta && textoContador && <div className="mt-0.5 flex justify-end">{textoContador}</div>}
       {ayuda && (
-        <p id={`${id}-ayuda`} className="mt-1 text-xs text-gray-500">
+        <p id={`${id}-ayuda`} className="mt-1 text-xs text-stone-500">
           {ayuda}
         </p>
       )}

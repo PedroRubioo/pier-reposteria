@@ -198,7 +198,8 @@ const EncabezadoProduccion = () => {
             />
           </Link>
           <div className="min-w-0">
-            <h1 className="truncate text-base font-bold leading-tight text-gray-800 sm:text-lg">Comandas</h1>
+            {/* Sin h1: el único h1 es el de la página (la agenda o el folio del detalle) */}
+            <p className="truncate text-base font-bold leading-tight text-gray-800 sm:text-lg">Comandas</p>
             {area && IconoArea && (
               <p
                 className={`mt-0.5 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold leading-none ${ESTILO_AREA[area].chip}`}

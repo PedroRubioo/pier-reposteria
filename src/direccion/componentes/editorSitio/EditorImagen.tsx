@@ -96,21 +96,21 @@ export default function EditorImagen({ campo, valor, ruta, edicion }: PropsEdito
 
   return (
     <div role="group" aria-labelledby={`${id}-etiqueta`}>
-      <p id={`${id}-etiqueta`} className="mb-1 text-sm font-medium text-gray-700">
+      <p id={`${id}-etiqueta`} className="mb-1 text-sm font-medium text-stone-700">
         {campo.etiqueta}
-        {campo.opcional && <span className="ml-1 text-xs font-normal text-gray-400">(opcional)</span>}
+        {campo.opcional && <span className="ml-1 text-xs font-normal text-stone-400">(opcional)</span>}
       </p>
       <div className="flex items-start gap-3">
         <div
-          className="relative w-28 shrink-0 overflow-hidden rounded-xl border border-gray-200 bg-gray-50"
+          className="relative w-28 shrink-0 overflow-hidden rounded-xl border border-stone-200 bg-stone-50"
           style={{ aspectRatio: `${ancho} / ${alto}` }}
         >
           {vista ? (
             <img src={vista} alt={`Foto actual: ${campo.etiqueta}`} className="h-full w-full object-cover" />
           ) : (
-            <div className="flex h-full w-full flex-col items-center justify-center gap-0.5 text-gray-400">
+            <div className="flex h-full w-full flex-col items-center justify-center gap-0.5 text-stone-400">
               <ImageOff size={18} aria-hidden="true" />
-              <span className="text-[11px]">Sin foto</span>
+              <span className="text-xs">Sin foto</span>
             </div>
           )}
           {progreso !== null && (
@@ -127,7 +127,7 @@ export default function EditorImagen({ campo, valor, ruta, edicion }: PropsEdito
               onClick={() => entrada.current?.click()}
               disabled={subiendo}
               aria-describedby={`${id}-recomendado`}
-              className="presionable inline-flex items-center gap-1.5 rounded-lg border border-purple-200 bg-purple-50 px-2.5 py-1.5 text-xs font-semibold text-purple-700 hover:bg-purple-100 disabled:cursor-not-allowed disabled:opacity-50"
+              className="presionable inline-flex items-center gap-1.5 rounded-lg border border-acento/30 bg-acento/10 px-2.5 py-1.5 text-xs font-semibold text-acento hover:bg-acento/15 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Upload size={14} aria-hidden="true" /> Subir foto
             </button>
@@ -135,7 +135,7 @@ export default function EditorImagen({ campo, valor, ruta, edicion }: PropsEdito
               <button
                 type="button"
                 onClick={() => control.current?.abort()}
-                className="presionable inline-flex items-center gap-1 rounded-lg border border-gray-200 px-2.5 py-1.5 text-xs font-semibold text-gray-600 hover:bg-gray-50"
+                className="presionable inline-flex items-center gap-1 rounded-lg border border-stone-200 px-2.5 py-1.5 text-xs font-semibold text-stone-600 hover:bg-stone-50"
               >
                 <X size={14} aria-hidden="true" /> Cancelar
               </button>
@@ -145,14 +145,14 @@ export default function EditorImagen({ campo, valor, ruta, edicion }: PropsEdito
                 <button
                   type="button"
                   onClick={quitar}
-                  className="presionable inline-flex items-center gap-1 rounded-lg border border-gray-200 px-2.5 py-1.5 text-xs font-semibold text-gray-600 hover:border-red-200 hover:bg-red-50 hover:text-red-700"
+                  className="presionable inline-flex items-center gap-1 rounded-lg border border-stone-200 px-2.5 py-1.5 text-xs font-semibold text-stone-600 hover:border-red-200 hover:bg-red-50 hover:text-red-700"
                 >
                   <Trash2 size={14} aria-hidden="true" /> Quitar
                 </button>
               )
             )}
           </div>
-          <p id={`${id}-recomendado`} className="text-xs text-gray-500">
+          <p id={`${id}-recomendado`} className="text-xs text-stone-500">
             Recomendado: {descripcion}
           </p>
           {progreso !== null && (
@@ -163,18 +163,18 @@ export default function EditorImagen({ campo, valor, ruta, edicion }: PropsEdito
                 aria-valuemin={0}
                 aria-valuemax={100}
                 aria-valuenow={progreso}
-                className="h-1.5 overflow-hidden rounded-full bg-gray-100"
+                className="h-1.5 overflow-hidden rounded-full bg-stone-100"
               >
-                <div className="h-full rounded-full bg-purple-500 transition-[width]" style={{ width: `${progreso}%` }} />
+                <div className="h-full rounded-full bg-acento transition-[width]" style={{ width: `${progreso}%` }} />
               </div>
-              <p className="mt-1 text-xs text-gray-500" aria-live="polite">
+              <p className="mt-1 text-xs text-stone-500" aria-live="polite">
                 {progreso < 100 ? 'Subiendo la foto…' : 'Preparando la foto…'}
               </p>
             </div>
           )}
         </div>
       </div>
-      {campo.ayuda && <p className="mt-1.5 text-xs text-gray-500">{campo.ayuda}</p>}
+      {campo.ayuda && <p className="mt-1.5 text-xs text-stone-500">{campo.ayuda}</p>}
       {aviso && !error && (
         <p className="mt-1.5 flex items-start gap-1 text-xs font-medium text-amber-700">
           <TriangleAlert size={14} aria-hidden="true" className="mt-px shrink-0" />

@@ -21,7 +21,6 @@ import {
   Ruler,
   Save,
   Shapes,
-  SlidersHorizontal,
   Undo2,
   X,
 } from 'lucide-react';
@@ -161,28 +160,26 @@ function TarjetaOpciones({ meta, opciones, ocupado, onAgregar, onRenombrar, onMo
 
   return (
     <section aria-labelledby={`${idBase}-titulo`} className="tarjeta-admin flex flex-col p-4 sm:p-5">
-      <div className="mb-4 flex items-start gap-3">
-        <span className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-pier-dorado/15 text-pier-dorado-oscuro">
-          <Icono size={20} aria-hidden="true" />
-        </span>
+      <div className="mb-4 flex items-start gap-2.5">
+        <Icono size={18} className="mt-0.5 flex-shrink-0 text-stone-400" aria-hidden="true" />
         <div className="min-w-0 flex-1">
-          <h3 id={`${idBase}-titulo`} className="font-bold text-gray-800">
+          <h2 id={`${idBase}-titulo`} className="text-[15px] font-semibold text-stone-900">
             {meta.titulo}
-          </h3>
-          <p className="text-xs text-gray-500">
+          </h2>
+          <p className="text-xs text-stone-500">
             {meta.descripcion} · {activas.length === 1 ? '1 activa' : `${activas.length} activas`}
           </p>
         </div>
         {ocupado && (
           <span role="status" className="mt-1 flex-shrink-0">
-            <Loader2 size={18} className="animate-spin text-gray-400" aria-hidden="true" />
+            <Loader2 size={18} className="animate-spin text-stone-400" aria-hidden="true" />
             <span className="sr-only">Guardando {meta.titulo.toLowerCase()}…</span>
           </span>
         )}
       </div>
 
       {activas.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-gray-200 px-3 py-6 text-center text-sm text-gray-400">
+        <p className="rounded-xl border border-dashed border-stone-200 px-3 py-6 text-center text-sm text-stone-400">
           Sin opciones activas. Agrega la primera abajo.
         </p>
       ) : (
@@ -193,9 +190,9 @@ function TarjetaOpciones({ meta, opciones, ocupado, onAgregar, onRenombrar, onMo
             return (
               <li
                 key={opcion.id}
-                className="flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-xl border border-gray-100 bg-white py-1.5 pl-3 pr-1.5"
+                className="flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-xl border border-stone-100 bg-white py-1.5 pl-3 pr-1.5"
               >
-                <span className="w-5 flex-shrink-0 text-center text-xs font-bold tabular-nums text-gray-400">{i + 1}</span>
+                <span className="w-5 flex-shrink-0 text-center text-xs font-bold tabular-nums text-stone-400">{i + 1}</span>
                 {editando ? (
                   <form onSubmit={(e) => void renombrar(e, opcion)} className="flex min-w-0 flex-1 items-start gap-1.5">
                     <div className="min-w-0 flex-1">
@@ -232,7 +229,7 @@ function TarjetaOpciones({ meta, opciones, ocupado, onAgregar, onRenombrar, onMo
                 ) : (
                   <>
                     {/* En pantallas angostas los botones bajan a otra línea en lugar de desbordarse */}
-                    <span className="min-w-[7rem] flex-1 truncate text-sm font-medium text-gray-800" title={opcion.nombre}>
+                    <span className="min-w-[7rem] flex-1 truncate text-sm font-medium text-stone-800" title={opcion.nombre}>
                       {opcion.nombre}
                     </span>
                     <div className="ml-auto flex flex-shrink-0 items-center gap-1">
@@ -319,13 +316,13 @@ function TarjetaOpciones({ meta, opciones, ocupado, onAgregar, onRenombrar, onMo
       </form>
 
       {inactivas.length > 0 && (
-        <div className="mt-4 border-t border-gray-100 pt-3">
+        <div className="mt-4 border-t border-stone-100 pt-3">
           <button
             type="button"
             onClick={() => setVerInactivas((v) => !v)}
             aria-expanded={verInactivas}
             aria-controls={`${idBase}-inactivas`}
-            className="flex w-full items-center justify-between rounded-lg py-1 text-xs font-semibold text-gray-500 transition-colors hover:text-gray-800"
+            className="flex w-full items-center justify-between rounded-lg py-1 text-xs font-semibold text-stone-500 transition-colors hover:text-stone-800"
           >
             <span>Desactivadas ({inactivas.length})</span>
             <ChevronDown size={16} aria-hidden="true" className={`transition-transform ${verInactivas ? 'rotate-180' : ''}`} />
@@ -333,8 +330,8 @@ function TarjetaOpciones({ meta, opciones, ocupado, onAgregar, onRenombrar, onMo
           {verInactivas && (
             <ul id={`${idBase}-inactivas`} className="mt-2 space-y-1.5">
               {inactivas.map((opcion) => (
-                <li key={opcion.id} className="flex items-center justify-between gap-2 rounded-xl bg-gray-50 py-1.5 pl-3 pr-1.5">
-                  <span className="min-w-0 truncate text-sm text-gray-500" title={opcion.nombre}>
+                <li key={opcion.id} className="flex items-center justify-between gap-2 rounded-xl bg-stone-50 py-1.5 pl-3 pr-1.5">
+                  <span className="min-w-0 truncate text-sm text-stone-500" title={opcion.nombre}>
                     {opcion.nombre}
                   </span>
                   <button
@@ -430,7 +427,7 @@ function rango(desde: number, hasta: number): string {
 function VistaPreviaSemaforo({ ajustes }: { ajustes: Ajustes | null }) {
   if (!ajustes) {
     return (
-      <div className="flex items-start gap-2 rounded-2xl border border-dashed border-gray-200 p-4 text-sm text-gray-500">
+      <div className="flex items-start gap-2 rounded-2xl border border-dashed border-stone-200 p-4 text-sm text-stone-500">
         <AlertTriangle size={16} className="mt-0.5 flex-shrink-0 text-amber-500" aria-hidden="true" />
         Corrige los valores marcados para ver cómo se pintará la agenda.
       </div>
@@ -446,9 +443,9 @@ function VistaPreviaSemaforo({ ajustes }: { ajustes: Ajustes | null }) {
   ];
 
   return (
-    <div className="rounded-2xl border border-gray-100 bg-gray-50/70 p-4">
-      <p className="text-sm font-semibold text-gray-700">Vista previa</p>
-      <p className="mb-3 text-xs text-gray-500">Así se pintan las comandas activas en la agenda según los días que faltan.</p>
+    <div className="rounded-2xl border border-stone-100 bg-stone-50/70 p-4">
+      <p className="text-sm font-semibold text-stone-700">Vista previa</p>
+      <p className="mb-3 text-xs text-stone-500">Así se pintan las comandas activas en la agenda según los días que faltan.</p>
       <div className="flex h-3 w-full gap-0.5 overflow-hidden rounded-full" aria-hidden="true">
         {niveles.map((nivel) => (
           <div
@@ -464,7 +461,7 @@ function VistaPreviaSemaforo({ ajustes }: { ajustes: Ajustes | null }) {
             <span className={`flex-shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${ESTILO_SEMAFORO[nivel.semaforo].chip}`}>
               {ETIQUETA_SEMAFORO[nivel.semaforo]}
             </span>
-            <span className="text-right text-sm text-gray-600">{nivel.texto}</span>
+            <span className="text-right text-sm text-stone-600">{nivel.texto}</span>
           </li>
         ))}
       </ul>
@@ -486,7 +483,7 @@ interface CampoNumeroProps {
 function CampoNumero({ id, etiqueta, valor, sufijo, error, ayuda, punto, onCambio }: CampoNumeroProps) {
   return (
     <div>
-      <label htmlFor={id} className="mb-1.5 flex items-center gap-2 text-sm font-semibold text-gray-700">
+      <label htmlFor={id} className="mb-1.5 flex items-center gap-2 text-sm font-semibold text-stone-700">
         {punto && <span className={`h-2.5 w-2.5 flex-shrink-0 rounded-full ${punto}`} aria-hidden="true" />}
         {etiqueta}
       </label>
@@ -506,14 +503,14 @@ function CampoNumero({ id, etiqueta, valor, sufijo, error, ayuda, punto, onCambi
             className={`${claseEntrada(Boolean(error), 'px-3')} text-center font-semibold tabular-nums`}
           />
         </div>
-        <span className="text-sm text-gray-500">{sufijo}</span>
+        <span className="text-sm text-stone-500">{sufijo}</span>
       </div>
       {error ? (
         <p id={`${id}-error`} className="mt-1.5 text-xs font-medium text-red-600">
           {error}
         </p>
       ) : ayuda ? (
-        <p id={`${id}-ayuda`} className="mt-1.5 text-xs text-gray-500">
+        <p id={`${id}-ayuda`} className="mt-1.5 text-xs text-stone-500">
           {ayuda}
         </p>
       ) : null}
@@ -557,16 +554,14 @@ function TarjetaAjustes({ ajustes, onGuardar }: TarjetaAjustesProps) {
   };
 
   return (
-    <section aria-labelledby="ajustes-titulo" className="tarjeta-admin p-4 anim-aparicion sm:p-6">
-      <div className="mb-5 flex items-start gap-3">
-        <span className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-pier-verde/10 text-pier-verde-oscuro">
-          <Gauge size={20} aria-hidden="true" />
-        </span>
+    <section aria-labelledby="ajustes-titulo" className="tarjeta-admin p-4 sm:p-6">
+      <div className="mb-5 flex items-start gap-2.5">
+        <Gauge size={18} className="mt-0.5 flex-shrink-0 text-stone-400" aria-hidden="true" />
         <div>
-          <h3 id="ajustes-titulo" className="font-bold text-gray-800">
+          <h2 id="ajustes-titulo" className="text-[15px] font-semibold text-stone-900">
             Ajustes
-          </h3>
-          <p className="text-xs text-gray-500">Anticipo mínimo, días de anticipación y colores del semáforo de la agenda</p>
+          </h2>
+          <p className="text-xs text-stone-500">Anticipo mínimo, días de anticipación y colores del semáforo de la agenda</p>
         </div>
       </div>
 
@@ -595,8 +590,8 @@ function TarjetaAjustes({ ajustes, onGuardar }: TarjetaAjustesProps) {
             </div>
 
             <fieldset>
-              <legend className="mb-1 text-sm font-bold text-gray-800">Semáforo de la agenda</legend>
-              <p className="mb-3 text-xs text-gray-500">
+              <legend className="mb-1 text-sm font-bold text-stone-800">Semáforo de la agenda</legend>
+              <p className="mb-3 text-xs text-stone-500">
                 Hasta cuántos días antes de la entrega se pinta cada color. Cada número debe ser mayor que el anterior (máximo 90).
               </p>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -619,7 +614,7 @@ function TarjetaAjustes({ ajustes, onGuardar }: TarjetaAjustesProps) {
           <VistaPreviaSemaforo ajustes={validos} />
         </div>
 
-        <div className="mt-6 flex flex-col-reverse gap-2 border-t border-gray-100 pt-4 sm:flex-row sm:items-center sm:justify-end">
+        <div className="mt-6 flex flex-col-reverse gap-2 border-t border-stone-100 pt-4 sm:flex-row sm:items-center sm:justify-end">
           {sucio && (
             <button type="button" onClick={() => setValores(aTexto(ajustes))} disabled={guardando} className={BOTON_SECUNDARIO}>
               <Undo2 size={16} aria-hidden="true" /> Deshacer cambios
@@ -825,11 +820,11 @@ export default function OpcionesComandas() {
   if (errorCarga) {
     return (
       <div className="space-y-6">
-        <EncabezadoPagina titulo="Opciones de comandas" icono={SlidersHorizontal} acento="bg-pier-dorado/15 text-pier-dorado-oscuro" acciones={volver} />
-        <div className="tarjeta-admin mx-auto max-w-lg p-8 text-center anim-aparicion" role="alert">
+        <EncabezadoPagina titulo="Opciones de comandas" acciones={volver} />
+        <div className="tarjeta-admin mx-auto max-w-lg p-8 text-center" role="alert">
           <AlertTriangle size={40} className="mx-auto mb-3 text-amber-500" aria-hidden="true" />
-          <h3 className="text-lg font-bold text-gray-800">No se pudieron cargar las opciones</h3>
-          <p className="mt-1 text-sm text-gray-500">{errorCarga}</p>
+          <h2 className="text-lg font-bold text-stone-800">No se pudieron cargar las opciones</h2>
+          <p className="mt-1 text-sm text-stone-500">{errorCarga}</p>
           <button type="button" onClick={() => void cargar()} className={`${BOTON_PRIMARIO} mt-5`}>
             <RefreshCw size={16} aria-hidden="true" /> Reintentar
           </button>
@@ -843,20 +838,18 @@ export default function OpcionesComandas() {
       <EncabezadoPagina
         titulo="Opciones de comandas"
         subtitulo="Lo que se elige al capturar un pastel y las reglas de anticipo y del semáforo"
-        icono={SlidersHorizontal}
-        acento="bg-pier-dorado/15 text-pier-dorado-oscuro"
         acciones={volver}
       />
 
-      <div className="flex items-start gap-3 rounded-xl border border-blue-100 bg-blue-50/70 px-4 py-3 text-sm text-blue-900 anim-aparicion">
-        <Info size={18} className="mt-0.5 flex-shrink-0 text-blue-600" aria-hidden="true" />
+      <div className="flex items-start gap-3 rounded-xl border border-stone-200 bg-white px-4 py-3 text-sm text-stone-700">
+        <Info size={18} className="mt-0.5 flex-shrink-0 text-stone-500" aria-hidden="true" />
         <p>
           Renombrar o desactivar una opción no cambia las comandas ya capturadas: conservan el texto con el que se tomaron. El
           orden de cada lista es el que se ve al capturar.
         </p>
       </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lista-escalonada">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         {TIPOS.map((meta) => (
           <TarjetaOpciones
             key={meta.tipo}
