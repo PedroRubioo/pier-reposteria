@@ -3,68 +3,42 @@ import { Shield, ScrollText, Mail, Phone, MapPin, ChevronLeft, Loader2, RotateCc
 import { useSearchParams } from 'react-router-dom';
 import { m, AnimatePresence, LazyMotion, domAnimation } from 'framer-motion';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+import { useBloque, useContenidoSitio, useUltimaActualizacion } from '../../sitio/ContenidoSitioProvider';
+import SeccionEditable from '../../sitio/SeccionEditable';
+import type { IdSeccion } from '../../sitio/catalogo';
+import { FECHA_TEXTOS_LEGALES } from '../../sitio/bloques/legales';
 
-interface LegalesContent {
-  privacidad: string;
-  terminos: string;
-  reembolsos: string;
+// Los tres textos salen del editor del sitio (legales.*) y el pie, de los
+// datos de contacto. "Última actualización" es la publicación más reciente
+// de los tres textos (Diseno_Editor_Sitio.md §3.2).
+
+type Pestana = 'privacy' | 'terms' | 'refunds';
+
+const PESTANAS: readonly Pestana[] = ['privacy', 'terms', 'refunds'];
+
+/** Sección del editor que corresponde a cada pestaña */
+const SECCION_DE_PESTANA: Record<Pestana, IdSeccion> = {
+  privacy: 'legales-privacidad',
+  terms: 'legales-terminos',
+  refunds: 'legales-reembolsos',
+};
+
+const BLOQUES_CON_FECHA = ['legales.privacidad', 'legales.terminos', 'legales.reembolsos'] as const;
+
+const FORMATO_FECHA: Intl.DateTimeFormatOptions = {
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'America/Mexico_City',
+};
+
+function formatPhone(phone: string): string {
+  const digits = phone.replace(/\D/g, '');
+  if (digits.length === 10) {
+    return `${digits.slice(0, 3)} ${digits.slice(3, 6)} ${digits.slice(6)}`;
+  }
+  return phone;
 }
-
-interface LegalesAPIResponse {
-  success: boolean;
-  config: LegalesContent;
-}
-
-const DEFAULT_PRIVACIDAD = `En cumplimiento con la Ley Federal de Protección de Datos Personales en Posesión de los Particulares (LFPDPPP), Pastelería Pier hace de su conocimiento los términos bajo los cuales se tratarán sus datos personales.
-
-1. Responsable del Tratamiento
-Pastelería Pier, con domicilio en Calle Allende, Colonia Tahuizan, Huejutla de Reyes, Hidalgo, C.P. 43000.
-Contacto: pierreposteria@gmail.com
-
-2. Datos que Recopilamos
-- Identificación y contacto: Nombre completo, teléfono, correo electrónico, domicilio.
-- Acceso digital: Usuario, contraseñas, datos de registro vía redes sociales (Google/Facebook).
-- Transaccionales: Historial de pedidos y confirmaciones de pago.
-Importante: Pastelería Pier no recopila ni almacena datos financieros sensibles (números de tarjeta, CVV). Todas las transacciones se realizan mediante pasarelas de pago externas y seguras.
-
-3. Finalidades del Tratamiento
-Primarias: Gestión de pedidos y entregas, atención a clientes (quejas/sugerencias), notificaciones sobre el servicio.
-Secundarias: Envío de publicidad y promociones, estadísticas internas de uso.
-
-4. Derechos ARCO
-Usted tiene derecho a Acceder, Rectificar, Cancelar u Oponerse al tratamiento de sus datos. Para ejercer estos derechos, envíe una solicitud a nuestro correo electrónico.
-- Tiempo de respuesta: Máximo 20 días hábiles.
-- Requisitos: Identificación oficial vigente y descripción clara de la solicitud.
-
-5. Seguridad y Conservación
-Implementamos medidas de seguridad administrativas, técnicas y físicas (cifrado, servidores seguros) para proteger sus datos. La información se conservará por un periodo máximo de 5 años tras su última interacción.`;
-
-const DEFAULT_TERMINOS = `Al utilizar nuestros servicios digitales, usted acepta los siguientes términos, regidos por la Ley Federal de Protección al Consumidor (LFPC) y la Ley de Comercio Electrónico.
-
-1. Proceso de Compra y Pagos
-Todos los precios mostrados incluyen impuestos. Aceptamos pagos en efectivo y tarjetas de crédito/débito (principalmente Santander). La transacción se considera confirmada una vez procesado el pago.
-
-Política de Envíos y Entregas
-Actualmente, Pastelería Pier NO ofrece servicio de envíos a domicilio. Todos los pedidos realizados a través de la web o app deben ser recolectados directamente en la sucursal seleccionada dentro del horario operativo.
-
-2. Devoluciones y Garantías
-Condiciones de Devolución: Aplica únicamente el mismo día de la compra. Debe presentarse al menos el 50% del producto. No aplica en productos personalizados o manipulados incorrectamente.
-Reembolsos: Se gestionan en un máximo de 3 horas hábiles. Garantía de frescura y calidad válida el día de entrega.
-
-3. Cancelaciones
-El cliente puede cancelar su pedido únicamente antes de que inicie su elaboración. Pastelería Pier se reserva el derecho de cancelar pedidos por falta de insumos o errores técnicos en precios (sin cargo para el cliente).
-
-4. Marco Legal y Controversias
-Para la interpretación y cumplimiento de estos términos, las partes se someten a las leyes vigentes en México y a los tribunales competentes de Huejutla de Reyes, Hidalgo. Los consumidores pueden acudir a PROFECO si consideran vulnerados sus derechos.`;
-
-const DEFAULT_REEMBOLSOS = `Política de Reembolsos de Pastelería Pier
-
-Las devoluciones aplican únicamente el mismo día de la compra. Es requisito indispensable presentar al menos la mitad (50%) del producto en buenas condiciones para validar la incidencia.
-
-Si tu devolución es aprobada, el reembolso se gestionará en un máximo de 3 horas hábiles posteriores a la validación de la compra. El costo es absorbido por nosotros si se cumplen las condiciones.
-
-Garantizamos la frescura y calidad el día de la compra. Sin embargo, la garantía NO cubre daños ocasionados por mal manejo, almacenamiento inadecuado (falta de refrigeración) o transporte realizado por el cliente.`;
 
 /** Renderiza texto plano con saltos de línea en párrafos */
 function renderTextContent(text: string) {
@@ -75,36 +49,23 @@ function renderTextContent(text: string) {
 
 const Legales: React.FC = () => {
   const [searchParams] = useSearchParams();
-  const tabParam = searchParams.get('tab') as 'privacy' | 'terms' | 'refunds' | null;
-  const [activeTab, setActiveTab] = useState<'privacy' | 'terms' | 'refunds'>(tabParam || 'privacy');
-  const [loading, setLoading] = useState(true);
-  const [content, setContent] = useState<LegalesContent>({
-    privacidad: DEFAULT_PRIVACIDAD,
-    terminos: DEFAULT_TERMINOS,
-    reembolsos: DEFAULT_REEMBOLSOS,
-  });
+  const tabParam = searchParams.get('tab') as Pestana | null;
+  const [activeTab, setActiveTab] = useState<Pestana>(tabParam || 'privacy');
+  const { cargando, resaltada } = useContenidoSitio();
+  const privacidad = useBloque('legales.privacidad');
+  const terminos = useBloque('legales.terminos');
+  const reembolsos = useBloque('legales.reembolsos');
+  const telefono = useBloque('contacto.telefono');
+  const email = useBloque('contacto.email');
+  const direccion = useBloque('contacto.direccion');
+  // Ya cargado y sin ninguno de los tres guardado: la fecha de los textos por defecto
+  const ultimaActualizacion = useUltimaActualizacion(BLOQUES_CON_FECHA) ?? new Date(FECHA_TEXTOS_LEGALES);
 
+  // Vista previa: si el editor abre el formulario de otra pestaña, se muestra esa
   useEffect(() => {
-    const fetchLegales = async () => {
-      try {
-        const res = await fetch(`${API_URL}/api/configuracion/legales`);
-        if (!res.ok) throw new Error('Error al obtener legales');
-        const data: LegalesAPIResponse = await res.json();
-        if (data.success) {
-          setContent({
-            privacidad: data.config.privacidad || DEFAULT_PRIVACIDAD,
-            terminos: data.config.terminos || DEFAULT_TERMINOS,
-            reembolsos: data.config.reembolsos || DEFAULT_REEMBOLSOS,
-          });
-        }
-      } catch {
-        // Fallback: keep defaults
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchLegales();
-  }, []);
+    const pestana = PESTANAS.find((p) => SECCION_DE_PESTANA[p] === resaltada);
+    if (pestana) setActiveTab(pestana);
+  }, [resaltada]);
 
   // Variantes de animación para el contenido
   const contentVariants = {
@@ -133,8 +94,9 @@ const Legales: React.FC = () => {
             <p className="text-pier-arena text-lg max-w-2xl mx-auto">
               Transparencia y seguridad para nuestros clientes en Huejutla de Reyes.
             </p>
+            {/* Mientras llegan los datos no hay fecha que mostrar: el renglón queda vacío del mismo alto */}
             <p className="text-sm text-gray-400 mt-4">
-              Última actualización: 25 de septiembre de 2025
+              {cargando ? ' ' : `Última actualización: ${ultimaActualizacion.toLocaleDateString('es-MX', FORMATO_FECHA)}`}
             </p>
           </div>
         </div>
@@ -181,101 +143,104 @@ const Legales: React.FC = () => {
 
           {/* Área de Contenido */}
           <div className="bg-white rounded-3xl shadow-lg p-8 md:p-12 min-h-[600px] border border-gray-100">
-            {loading ? (
-              <div className="flex flex-col items-center justify-center py-20">
-                <Loader2 className="w-10 h-10 text-pier-verde animate-spin mb-4" />
-                <p className="text-gray-500 font-medium">Cargando información legal...</p>
-              </div>
-            ) : (
-              <AnimatePresence mode='wait'>
+            {/* La pestaña activa es la sección que se edita */}
+            <SeccionEditable seccion={SECCION_DE_PESTANA[activeTab] ?? 'legales-privacidad'}>
+              {cargando ? (
+                <div className="flex flex-col items-center justify-center py-20">
+                  <Loader2 className="w-10 h-10 text-pier-verde animate-spin mb-4" />
+                  <p className="text-gray-500 font-medium">Cargando información legal...</p>
+                </div>
+              ) : (
+                <AnimatePresence mode='wait'>
 
-                {/* === SECCIÓN AVISO DE PRIVACIDAD === */}
-                {activeTab === 'privacy' && (
-                  <m.div
-                    key="privacy"
-                    variants={contentVariants}
-                    initial="hidden"
-                    animate="visible"
-                    exit="exit"
-                    className="space-y-4 text-gray-600 leading-relaxed"
-                  >
-                    <div className="border-b border-gray-100 pb-6">
-                      <h2 className="text-2xl font-heading font-bold text-pier-verde-oscuro mb-4 flex items-center gap-2">
-                        <Shield className="text-pier-verde" />
-                        Aviso de Privacidad Integral
-                      </h2>
-                    </div>
-                    <div className="prose prose-gray max-w-none">
-                      {renderTextContent(content.privacidad)}
-                    </div>
-                  </m.div>
-                )}
+                  {/* === SECCIÓN AVISO DE PRIVACIDAD === */}
+                  {activeTab === 'privacy' && (
+                    <m.div
+                      key="privacy"
+                      variants={contentVariants}
+                      initial="hidden"
+                      animate="visible"
+                      exit="exit"
+                      className="space-y-4 text-gray-600 leading-relaxed"
+                    >
+                      <div className="border-b border-gray-100 pb-6">
+                        <h2 className="text-2xl font-heading font-bold text-pier-verde-oscuro mb-4 flex items-center gap-2">
+                          <Shield className="text-pier-verde" />
+                          Aviso de Privacidad Integral
+                        </h2>
+                      </div>
+                      <div className="prose prose-gray max-w-none">
+                        {renderTextContent(privacidad)}
+                      </div>
+                    </m.div>
+                  )}
 
-                {/* === SECCIÓN TÉRMINOS Y CONDICIONES === */}
-                {activeTab === 'terms' && (
-                  <m.div
-                    key="terms"
-                    variants={contentVariants}
-                    initial="hidden"
-                    animate="visible"
-                    exit="exit"
-                    className="space-y-4 text-gray-600 leading-relaxed"
-                  >
-                    <div className="border-b border-gray-100 pb-6">
-                      <h2 className="text-2xl font-heading font-bold text-pier-verde-oscuro mb-4 flex items-center gap-2">
-                        <ScrollText className="text-pier-dorado" />
-                        Términos y Condiciones de Uso
-                      </h2>
-                    </div>
-                    <div className="prose prose-gray max-w-none">
-                      {renderTextContent(content.terminos)}
-                    </div>
-                  </m.div>
-                )}
+                  {/* === SECCIÓN TÉRMINOS Y CONDICIONES === */}
+                  {activeTab === 'terms' && (
+                    <m.div
+                      key="terms"
+                      variants={contentVariants}
+                      initial="hidden"
+                      animate="visible"
+                      exit="exit"
+                      className="space-y-4 text-gray-600 leading-relaxed"
+                    >
+                      <div className="border-b border-gray-100 pb-6">
+                        <h2 className="text-2xl font-heading font-bold text-pier-verde-oscuro mb-4 flex items-center gap-2">
+                          <ScrollText className="text-pier-dorado" />
+                          Términos y Condiciones de Uso
+                        </h2>
+                      </div>
+                      <div className="prose prose-gray max-w-none">
+                        {renderTextContent(terminos)}
+                      </div>
+                    </m.div>
+                  )}
 
-                {/* === SECCIÓN REEMBOLSOS === */}
-                {activeTab === 'refunds' && (
-                  <m.div
-                    key="refunds"
-                    variants={contentVariants}
-                    initial="hidden"
-                    animate="visible"
-                    exit="exit"
-                    className="space-y-4 text-gray-600 leading-relaxed"
-                  >
-                    <div className="border-b border-gray-100 pb-6">
-                      <h2 className="text-2xl font-heading font-bold text-pier-verde-oscuro mb-4 flex items-center gap-2">
-                        <RotateCcw className="text-red-500" />
-                        Política de Reembolsos
-                      </h2>
-                    </div>
-                    <div className="prose prose-gray max-w-none">
-                      {renderTextContent(content.reembolsos)}
-                    </div>
-                  </m.div>
-                )}
+                  {/* === SECCIÓN REEMBOLSOS === */}
+                  {activeTab === 'refunds' && (
+                    <m.div
+                      key="refunds"
+                      variants={contentVariants}
+                      initial="hidden"
+                      animate="visible"
+                      exit="exit"
+                      className="space-y-4 text-gray-600 leading-relaxed"
+                    >
+                      <div className="border-b border-gray-100 pb-6">
+                        <h2 className="text-2xl font-heading font-bold text-pier-verde-oscuro mb-4 flex items-center gap-2">
+                          <RotateCcw className="text-red-500" />
+                          Política de Reembolsos
+                        </h2>
+                      </div>
+                      <div className="prose prose-gray max-w-none">
+                        {renderTextContent(reembolsos)}
+                      </div>
+                    </m.div>
+                  )}
 
-              </AnimatePresence>
-            )}
+                </AnimatePresence>
+              )}
+            </SeccionEditable>
 
-            {/* Pie de página de legales */}
-            <div className="mt-12 pt-8 border-t border-gray-100 text-center text-sm text-gray-500">
+            {/* Pie de página de legales: los datos de contacto */}
+            <SeccionEditable seccion="contacto-datos" className="mt-12 pt-8 border-t border-gray-100 text-center text-sm text-gray-500">
               <h4 className="font-bold text-gray-700 mb-4">¿Tienes dudas sobre nuestros términos?</h4>
               <div className="flex flex-col md:flex-row justify-center items-center gap-6">
                 <span className="flex items-center gap-2">
                   <MapPin size={16} className="text-pier-verde" />
-                  Calle Allende, Col. Tahuizan, Huejutla, Hgo.
+                  {direccion.calle}, {direccion.ciudad}
                 </span>
                 <span className="flex items-center gap-2">
                   <Phone size={16} className="text-pier-verde" />
-                  789 896 5413
+                  {formatPhone(telefono)}
                 </span>
-                <a href="mailto:pierreposteria@gmail.com" className="flex items-center gap-2 hover:text-pier-verde transition-colors">
+                <a href={`mailto:${email}`} className="flex items-center gap-2 hover:text-pier-verde transition-colors">
                   <Mail size={16} className="text-pier-verde" />
-                  pierreposteria@gmail.com
+                  {email}
                 </a>
               </div>
-            </div>
+            </SeccionEditable>
 
           </div>
         </div>

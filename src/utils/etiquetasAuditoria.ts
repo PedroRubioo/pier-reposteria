@@ -1,7 +1,7 @@
 import {
-  Activity, Bell, CalendarHeart, ClipboardList, ClipboardPen, Database, Gift, History, ListTree,
-  Megaphone, MessageCircle, MessageSquareWarning, Newspaper, Package, RotateCcw, Settings, Shield,
-  SlidersHorizontal, Star, Tags, Truck, Users,
+  Activity, Bell, CalendarHeart, ClipboardList, ClipboardPen, Database, Gift, History, LayoutTemplate,
+  ListTree, Megaphone, MessageCircle, MessageSquareWarning, Newspaper, Package, RotateCcw, Settings,
+  Shield, SlidersHorizontal, Star, Tags, Truck, Users,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { UserRole } from '../types/user';
@@ -40,6 +40,7 @@ export type EntidadAuditoria =
   | 'comanda_opcion'
   | 'publicacion'
   | 'comentario'
+  | 'contenido'
   | 'seguridad'
   | 'monitoreo';
 
@@ -64,6 +65,8 @@ const ENTIDADES: Record<EntidadAuditoria, EstiloEntidad> = {
   comanda_opcion: { etiqueta: 'Opción de comanda', icono: SlidersHorizontal, chip: 'bg-cyan-50 text-cyan-800' },
   publicacion: { etiqueta: 'Publicación', icono: Newspaper, chip: 'bg-indigo-50 text-indigo-700' },
   comentario: { etiqueta: 'Comentario', icono: MessageCircle, chip: 'bg-indigo-50 text-indigo-700' },
+  // Editor del sitio: una fila por bloque publicado que cambió ('<Página> · <Etiqueta>')
+  contenido: { etiqueta: 'Contenido del sitio', icono: LayoutTemplate, chip: 'bg-pink-50 text-pink-700' },
   // Técnicas: solo las ve dirección
   seguridad: { etiqueta: 'Seguridad', icono: Shield, chip: 'bg-slate-100 text-slate-700' },
   monitoreo: { etiqueta: 'Monitoreo', icono: Activity, chip: 'bg-slate-100 text-slate-700' },

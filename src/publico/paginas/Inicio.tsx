@@ -1,25 +1,34 @@
-﻿import { Award, Clock, Heart, Star, MapPin, Loader2 } from 'lucide-react';
-import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
+﻿import { Clock, Star, MapPin, Loader2 } from 'lucide-react';
+import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 
-import producto1 from '../assets/imgStatic/productos/producto1.webp';
-import producto2 from '../assets/imgStatic/productos/producto2.webp';
-import producto3 from '../assets/imgStatic/productos/producto3.webp';
-import producto4 from '../assets/imgStatic/productos/producto4.webp';
-import producto5 from '../assets/imgStatic/productos/producto5.webp';
-// Versiones de 600px para las tarjetas del ScrollStack: ahi la imagen se ve
-// a ~350px, servirle la de 900px del carrusel era peso de mas.
-import producto1Tarjeta from '../assets/imgStatic/productos/producto1-tarjeta.webp';
-import producto2Tarjeta from '../assets/imgStatic/productos/producto2-tarjeta.webp';
-import producto3Tarjeta from '../assets/imgStatic/productos/producto3-tarjeta.webp';
-import producto4Tarjeta from '../assets/imgStatic/productos/producto4-tarjeta.webp';
-import producto5Tarjeta from '../assets/imgStatic/productos/producto5-tarjeta.webp';
-import producto6Tarjeta from '../assets/imgStatic/productos/producto6-tarjeta.webp';
 import CarouselExpandido from '../../components/UI/CarouselExpandido';
+import type { SlideData } from '../../components/UI/CarouselExpandido';
 import VideoScrollPromo from '../../components/UI/VideoScrollPromo';
 import SeccionProductosStack from './SeccionProductosStack';
+import type { ProductoDestacado } from './SeccionProductosStack';
+import SeccionEditable from '../../sitio/SeccionEditable';
+import { useBloque, useContenidoSitio } from '../../sitio/ContenidoSitioProvider';
+import { DEGRADADOS_POR_QUE, estiloFavorito, iconoPorQue } from '../../sitio/bloques/inicio';
+import { urlImagen } from '../../sitio/imagenesLocales';
+
+// Cada sección de la portada lee su bloque del editor del sitio (useBloque)
+// y va envuelta en SeccionEditable. Sin datos guardados, cada bloque trae lo
+// que la portada siempre mostró. Las tarjetas de sucursales salen de los
+// bloques de contacto.
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+
+// Columnas de "¿Por qué elegirnos?" según cuántas tarjetas hay (1–6): con las
+// 4 de siempre, las clases de antes; con otra cantidad, sin huecos raros
+const COLUMNAS_POR_QUE: Record<number, string> = {
+  1: 'max-w-md mx-auto',
+  2: 'sm:grid-cols-2 max-w-4xl mx-auto',
+  3: 'sm:grid-cols-2 lg:grid-cols-3',
+  4: 'sm:grid-cols-2 lg:grid-cols-4',
+  5: 'sm:grid-cols-2 lg:grid-cols-3',
+  6: 'sm:grid-cols-2 lg:grid-cols-3',
+};
 
 // ============================================
 // TIPOS
@@ -40,17 +49,6 @@ interface Testimonial {
   producto_nombre?: string;
 }
 
-interface Product {
-  image: string;
-  title: string;
-  subtitle: string;
-  description: string;
-  price: string;
-  bgColor: string;
-  textColor: string;
-  accentColor: string;
-}
-
 interface Sucursal {
   emoji: string;
   title: string;
@@ -59,22 +57,6 @@ interface Sucursal {
   hours: string;
   bgColor: string;
   textAccent: string;
-}
-
-interface HeroConfig {
-  titulo: string;
-  subtitulo: string;
-}
-
-// Slide del carrusel administrado desde Dirección → Personalización
-interface SlideConfigurado {
-  id: number;
-  titulo: string;
-  subtitulo: string;
-  cta: string;
-  imagen: string;
-  activo: boolean;
-  orden: number;
 }
 
 interface ApiResena {
@@ -287,235 +269,124 @@ const Inicio: React.FC = () => {
   const [testimonialsVisible, setTestimonialsVisible] = useState(false);
   const [sucursalesVisible, setSucursalesVisible] = useState(false);
 
-  const [heroConfig, setHeroConfig] = useState<HeroConfig | null>(null);
-  const [slidesConfig, setSlidesConfig] = useState<SlideConfigurado[] | null>(null);
+  // Reseñas reales de los testimonios; null mientras llegan
   const [apiTestimonials, setApiTestimonials] = useState<Testimonial[] | null>(null);
-  const [testimonialsLoading, setTestimonialsLoading] = useState(true);
-  const [apiSucursales, setApiSucursales] = useState<Sucursal[] | null>(null);
 
-  const testimonialsRef = useRef<HTMLDivElement>(null);
-  const sucursalesRef = useRef<HTMLDivElement>(null);
+  // Bloques del editor del sitio
+  const carrusel = useBloque('inicio.carrusel');
+  const promo = useBloque('inicio.promo');
+  const porQue = useBloque('inicio.por_que');
+  const favoritos = useBloque('inicio.favoritos');
+  const testimonios = useBloque('inicio.testimonios');
+  const llamado = useBloque('inicio.llamado');
+  const horarios = useBloque('contacto.horarios');
+  const direccion = useBloque('contacto.direccion');
+  const { cargando: cargandoContenido } = useContenidoSitio();
+  const { cantidad, min_estrellas: minEstrellas } = testimonios;
 
-  // Fetch hero config from API
+  // Reseñas destacadas: solo reales, tantas y con tantas estrellas como diga
+  // el bloque. Se piden ya con lo publicado a la mano (una sola petición) y
+  // otra vez si el editor cambia esos números en la vista previa.
   useEffect(() => {
-    fetch(`${API_URL}/api/configuracion/inicio`)
+    if (cargandoContenido) return;
+    const control = new AbortController();
+    fetch(`${API_URL}/api/resenas/destacadas?limite=${cantidad}&min_rating=${minEstrellas}`, { signal: control.signal })
       .then(res => res.json())
-      .then((data: { success: boolean; config: Record<string, string> }) => {
-        if (data.success && data.config) {
-          const heroRaw = data.config.hero;
-          if (heroRaw) {
-            try {
-              const parsed = typeof heroRaw === 'string' ? JSON.parse(heroRaw) as HeroConfig : heroRaw as unknown as HeroConfig;
-              setHeroConfig(parsed);
-            } catch {
-              // keep defaults
-            }
-          }
+      .then((data: { success: boolean; resenas?: ApiResena[] }) => {
+        if (control.signal.aborted) return;
+        if (!data.success || !Array.isArray(data.resenas)) {
+          setApiTestimonials([]);
+          return;
         }
-      })
-      .catch(() => { /* keep defaults */ });
+        const mapped: Testimonial[] = data.resenas.map(r => {
+          const fecha = new Date(r.created_at);
+          const ahora = new Date();
+          const diffMs = ahora.getTime() - fecha.getTime();
+          const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+          let dateLabel: string;
+          if (diffDays === 0) dateLabel = 'Hoy';
+          else if (diffDays === 1) dateLabel = 'Ayer';
+          else if (diffDays < 7) dateLabel = `Hace ${diffDays} días`;
+          else if (diffDays < 30) dateLabel = `Hace ${Math.floor(diffDays / 7)} semana${Math.floor(diffDays / 7) > 1 ? 's' : ''}`;
+          else dateLabel = `Hace ${Math.floor(diffDays / 30)} mes${Math.floor(diffDays / 30) > 1 ? 'es' : ''}`;
 
-    // Slides del carrusel administrados desde Dirección → Personalización
-    fetch(`${API_URL}/api/configuracion/personalizacion`)
-      .then(res => res.json())
-      .then((data: { success: boolean; config: { slides?: string } }) => {
-        if (data.success && data.config?.slides) {
-          try {
-            const parsed: SlideConfigurado[] = typeof data.config.slides === 'string'
-              ? JSON.parse(data.config.slides)
-              : data.config.slides;
-            if (Array.isArray(parsed)) {
-              const activos = parsed.filter(s => s.activo).sort((a, b) => a.orden - b.orden);
-              if (activos.length > 0) setSlidesConfig(activos);
-            }
-          } catch { /* keep defaults */ }
-        }
+          return {
+            name: `${r.autor_nombre} ${r.autor_apellido}`.trim(),
+            rating: r.rating,
+            comment: r.comentario,
+            date: dateLabel,
+            producto_id: r.producto_id,
+            producto_nombre: r.producto_nombre,
+          };
+        });
+        setApiTestimonials(mapped);
       })
-      .catch(() => { /* keep defaults */ });
-
-    // Fetch sucursales from contacto config
-    fetch(`${API_URL}/api/configuracion/contacto`)
-      .then(res => res.json())
-      .then((data: { success: boolean; config: { horarios?: Array<{ sucursal: string; horario: string; descripcion?: string }>, direccion?: { calle: string; ciudad: string } } }) => {
-        if (data.success && data.config?.horarios && data.config.horarios.length >= 2) {
-          const h = data.config.horarios;
-          const dir = data.config.direccion;
-          const mapped: Sucursal[] = h.slice(0, 2).map((s, i) => ({
-            emoji: s.sucursal.toLowerCase().includes('café') || s.sucursal.toLowerCase().includes('cafetería') ? '☕' : '🍰',
-            title: s.sucursal,
-            subtitle: s.descripcion || '',
-            address: dir ? `${dir.calle}, ${dir.ciudad}` : 'Huejutla de Reyes, Hidalgo',
-            hours: s.horario,
-            bgColor: i === 0 ? 'bg-pier-dorado-claro' : 'bg-pier-verde',
-            textAccent: i === 0 ? 'text-gray-800' : 'text-pier-arena-oscuro',
-          }));
-          setApiSucursales(mapped);
-        }
-      })
-      .catch(() => { /* keep defaults */ });
-  }, []);
-
-  // Fetch featured reviews from API
-  useEffect(() => {
-    setTestimonialsLoading(true);
-    fetch(`${API_URL}/api/resenas/destacadas?limite=3&min_rating=5`)
-      .then(res => res.json())
-      .then((data: { success: boolean; resenas: ApiResena[] }) => {
-        if (data.success && data.resenas.length > 0) {
-          const mapped: Testimonial[] = data.resenas.map(r => {
-            const fecha = new Date(r.created_at);
-            const ahora = new Date();
-            const diffMs = ahora.getTime() - fecha.getTime();
-            const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-            let dateLabel: string;
-            if (diffDays === 0) dateLabel = 'Hoy';
-            else if (diffDays === 1) dateLabel = 'Ayer';
-            else if (diffDays < 7) dateLabel = `Hace ${diffDays} días`;
-            else if (diffDays < 30) dateLabel = `Hace ${Math.floor(diffDays / 7)} semana${Math.floor(diffDays / 7) > 1 ? 's' : ''}`;
-            else dateLabel = `Hace ${Math.floor(diffDays / 30)} mes${Math.floor(diffDays / 30) > 1 ? 'es' : ''}`;
-
-            return {
-              name: `${r.autor_nombre} ${r.autor_apellido}`.trim(),
-              rating: r.rating,
-              comment: r.comentario,
-              date: dateLabel,
-              producto_id: r.producto_id,
-              producto_nombre: r.producto_nombre,
-            };
-          });
-          setApiTestimonials(mapped);
-        }
-      })
-      .catch(() => { /* keep hardcoded fallback */ })
-      .finally(() => setTestimonialsLoading(false));
-  }, []);
+      .catch(() => {
+        // Sin conexión no se inventan testimonios: la sección no se muestra
+        if (!control.signal.aborted) setApiTestimonials([]);
+      });
+    return () => control.abort();
+  }, [cargandoContenido, cantidad, minEstrellas]);
 
   // ============================================
-  // DATOS
+  // DATOS (de los bloques)
   // ============================================
-  const slides = useMemo(() => [
-    { image: producto1, title: 'Pasteles Artesanales', subtitle: 'Hechos con amor y los mejores ingredientes' },
-    { image: producto2, title: 'Rosca Cielito Lindo', subtitle: 'Con glorias de Linares, un sabor único' },
-    { image: producto3, title: 'Mostachón de maracuyá', subtitle: 'Explosión tropical en cada bocado' },
-    { image: producto4, title: 'Postres Cuchareables', subtitle: 'Deliciosos y prácticos para disfrutar' },
-    { image: producto5, title: 'Cafetería Artesanal', subtitle: 'Sodas italianas y bebidas especiales' },
-  ], []);
+  // La foto del carrusel ocupa toda la pantalla: una subida se pide a 1920 px
+  const slideData: SlideData[] = useMemo(() => carrusel.map((slide) => ({
+    title: slide.titulo,
+    subtitle: slide.subtitulo,
+    button: slide.boton_texto,
+    enlace: slide.boton_enlace,
+    src: urlImagen(slide.imagen, 1920),
+  })), [carrusel]);
 
-  const slideData = useMemo(() => {
-    // Con slides configurados desde Dirección: sus textos mandan; la imagen
-    // solo se sustituye si es una URL real (ej. Cloudinary), si no se
-    // conservan las fotos locales de alta calidad
-    if (slidesConfig && slidesConfig.length > 0) {
-      return slidesConfig.map((s, i) => ({
-        title: s.titulo,
-        button: s.cta || 'Ver Productos',
-        src: s.imagen.startsWith('http') ? s.imagen : slides[i % slides.length].image,
-        subtitle: s.subtitulo,
-      }));
-    }
-    return slides.map((slide, i) => ({
-      title: i === 0 && heroConfig?.titulo ? heroConfig.titulo : slide.title,
-      button: "Ver Productos",
-      src: slide.image,
-      subtitle: i === 0 && heroConfig?.subtitulo ? heroConfig.subtitulo : slide.subtitle
-    }));
-  }, [slides, heroConfig, slidesConfig]);
+  // El degradado del ícono va por posición: con las 4 tarjetas de siempre, el de antes
+  const features: Feature[] = useMemo(() => porQue.tarjetas.map((tarjeta, index) => {
+    const Icono = iconoPorQue(tarjeta.icono);
+    return {
+      icon: <Icono className="w-6 h-6 md:w-8 md:h-8" />,
+      title: tarjeta.titulo,
+      description: tarjeta.descripcion,
+      gradient: DEGRADADOS_POR_QUE[index % DEGRADADOS_POR_QUE.length],
+    };
+  }), [porQue]);
 
-  const features: Feature[] = useMemo(() => [
-    {
-      icon: <Award className="w-6 h-6 md:w-8 md:h-8" />,
-      title: 'Calidad Premium',
-      description: 'Ingredientes seleccionados de la más alta calidad para un sabor inigualable.',
-      gradient: 'from-pier-dorado to-pier-dorado-oscuro',
-    },
-    {
-      icon: <Clock className="w-6 h-6 md:w-8 md:h-8" />,
-      title: 'Entrega Rápida',
-      description: 'Recoge tu pedido en 24-48 horas. Frescura garantizada en cada entrega.',
-      gradient: 'from-pier-verde to-pier-verde-oscuro',
-    },
-    {
-      icon: <Heart className="w-6 h-6 md:w-8 md:h-8" />,
-      title: 'Hecho con Amor',
-      description: 'Cada producto es elaborado artesanalmente con dedicación y pasión.',
-      gradient: 'from-pink-500 to-rose-500',
-    },
-    {
-      icon: <Star className="w-6 h-6 md:w-8 md:h-8" />,
-      title: '15+ Años',
-      description: 'Experiencia y tradición en cada bocado. Confianza de generaciones.',
-      gradient: 'from-amber-400 to-orange-500',
-    },
-  ], []);
+  // Las tarjetas se ven a ~350 px: una foto subida se pide a 600 px (las
+  // locales de siempre ya son sus versiones -tarjeta de 600 px)
+  const productsShowcase: ProductoDestacado[] = useMemo(() => favoritos.tarjetas.map((tarjeta) => {
+    const estilo = estiloFavorito(tarjeta.estilo);
+    return {
+      image: urlImagen(tarjeta.imagen, 600),
+      title: tarjeta.titulo,
+      subtitle: tarjeta.eslogan,
+      description: tarjeta.descripcion,
+      price: tarjeta.precio_texto ?? '',
+      bgColor: estilo.fondo,
+      textColor: estilo.texto,
+      accentColor: estilo.acento,
+    };
+  }), [favoritos]);
 
-  const testimonials: Testimonial[] = useMemo(() => [
-    {
-      name: 'María González',
-      rating: 5,
-      comment: 'Los mejores pasteles de Huejutla! El Mostachón de Maracuyá es increíble. Siempre vuelvo por más.',
-      date: 'Hace 2 días',
-    },
-    {
-      name: 'Carlos Ramírez',
-      rating: 5,
-      comment: 'Excelente servicio y calidad. La Rosca Cielito Lindo superó mis expectativas.',
-      date: 'Hace 1 semana',
-    },
-    {
-      name: 'Ana Martínez',
-      rating: 5,
-      comment: 'Pedí un pastel personalizado y quedó hermoso. Muy recomendado para cualquier ocasión.',
-      date: 'Hace 2 semanas',
-    },
-  ], []);
+  // Las dos primeras sucursales de Contacto; sin dirección propia, la general
+  const sucursales: Sucursal[] = useMemo(() => {
+    const direccionGeneral = [direccion.calle, direccion.ciudad].filter(Boolean).join(', ');
+    return horarios.slice(0, 2).map((s, i) => {
+      const nombre = s.sucursal.toLowerCase();
+      return {
+        emoji: nombre.includes('café') || nombre.includes('cafetería') ? '☕' : '🍰',
+        title: s.sucursal,
+        subtitle: s.descripcion ?? '',
+        address: s.direccion ?? direccionGeneral,
+        hours: s.horario,
+        bgColor: i === 0 ? 'bg-pier-dorado-claro' : 'bg-pier-verde',
+        textAccent: i === 0 ? 'text-gray-800' : 'text-pier-arena-oscuro',
+      };
+    });
+  }, [horarios, direccion]);
 
-  const productsShowcase: Product[] = useMemo(() => [
-    { 
-      image: producto3Tarjeta, title: 'Pays', subtitle: 'Los favoritos de la casa',
-      description: 'Deliciosos pays de queso con diferentes toppings: piña, plátano, manzana y más.',
-      price: 'Desde $400', bgColor: '#fffbeb', textColor: '#92400e', accentColor: '#b45309',
-    },
-    { 
-      image: producto2Tarjeta, title: 'Panques y Roscas', subtitle: 'Tradición en cada bocado',
-      description: 'Nuestra famosa Rosca Cielito Lindo con glorias de Linares, única en la región.',
-      price: 'Desde $280', bgColor: '#fff1f2', textColor: '#9f1239', accentColor: '#be123c',
-    },
-    { 
-      image: producto4Tarjeta, title: 'Postres Cuchareables', subtitle: 'Prácticos y deliciosos',
-      description: 'Perfectos para cualquier ocasión: tiramisú, tres leches en vaso, y más.',
-      price: 'Desde $65', bgColor: '#f5f3ff', textColor: '#5b21b6', accentColor: '#7c3aed',
-    },
-    { 
-      image: producto5Tarjeta, title: 'Cafetería', subtitle: 'Sodas italianas y más',
-      description: 'Disfruta de nuestras bebidas artesanales: café de especialidad, frappes y sodas.',
-      price: 'Desde $30', bgColor: '#f0fdfa', textColor: '#115e59', accentColor: '#0f766e',
-    },
-    { 
-      image: producto6Tarjeta, title: 'Pasteles Especiales', subtitle: 'Para momentos únicos',
-      description: 'Tres leches, chocolate, zanahoria y más. Personalizados para tu celebración.',
-      price: 'Desde $225', bgColor: '#fef3c7', textColor: '#78350f', accentColor: '#b45309',
-    },
-    { 
-      image: producto1Tarjeta, title: 'Cheesecakes', subtitle: 'Cremosidad perfecta',
-      description: 'Oreo, Ferrero, Snickers, Zarzamora y más sabores irresistibles.',
-      price: 'Desde $430', bgColor: '#fefce8', textColor: '#713f12', accentColor: '#a16207',
-    },
-  ], []);
-
-  const sucursales: Sucursal[] = useMemo(() => [
-    {
-      emoji: '🍰', title: 'Sucursal Repostería', subtitle: 'Especializada en pasteles',
-      address: 'Calle Allende, Col. Tahuizán, Huejutla de Reyes',
-      hours: 'Lun - Dom: 9:00 AM - 8:00 PM',
-      bgColor: 'bg-pier-dorado-claro', textAccent: 'text-gray-800',
-    },
-    {
-      emoji: '☕', title: 'Sucursal Cafetería', subtitle: 'Café y sodas italianas',
-      address: 'Huejutla de Reyes, Hidalgo',
-      hours: 'Lun - Dom: 10:00 AM - 9:00 PM',
-      bgColor: 'bg-pier-verde', textAccent: 'text-pier-arena-oscuro',
-    },
-  ], []);
+  // Sin reseñas que cumplan (o sin conexión) la sección no se muestra;
+  // mientras llegan, el spinner de siempre
+  const mostrarTestimonios = apiTestimonials === null || apiTestimonials.length > 0;
 
   // ============================================
   // INTERSECTION OBSERVER
@@ -525,16 +396,19 @@ const Inicio: React.FC = () => {
   const handleIntersection = useCallback((entries: IntersectionObserverEntry[]) => {
     entries.forEach((entry) => {
       const target = entry.target;
-      
+      // Solo las tarjetas de "¿Por qué elegirnos?" llevan índice. Sin este
+      // filtro, Number(null) = 0 y al salir de pantalla los testimonios, el
+      // llamado o las sucursales ocultaban la primera tarjeta.
+      const indiceAtributo = target.getAttribute('data-feature-index');
+      const featureIndex = indiceAtributo === null ? null : Number(indiceAtributo);
+
       if (entry.isIntersecting) {
-        const featureIndex = Number(target.getAttribute('data-feature-index'));
-        if (!isNaN(featureIndex)) setVisibleFeatures((prev) => new Set([...prev, featureIndex]));
+        if (featureIndex !== null) setVisibleFeatures((prev) => new Set([...prev, featureIndex]));
         if (target.hasAttribute('data-testimonials-section')) setTestimonialsVisible(true);
         if (target.hasAttribute('data-sucursales-section')) setSucursalesVisible(true);
         if (target.hasAttribute('data-cta')) setVisibleCTA(true);
       } else {
-        const featureIndex = Number(target.getAttribute('data-feature-index'));
-        if (!isNaN(featureIndex)) {
+        if (featureIndex !== null) {
           setVisibleFeatures((prev) => { const s = new Set(prev); s.delete(featureIndex); return s; });
         }
         if (target.hasAttribute('data-testimonials-section')) setTestimonialsVisible(false);
@@ -544,6 +418,8 @@ const Inicio: React.FC = () => {
     });
   }, []);
 
+  // Se vuelve a observar cuando cambian los elementos: tarjetas que agrega o
+  // quita el editor, o los testimonios que aparecen o se ocultan
   useEffect(() => {
     const observer = new IntersectionObserver(handleIntersection, observerConfig);
     const elements = document.querySelectorAll(
@@ -551,7 +427,7 @@ const Inicio: React.FC = () => {
     );
     elements.forEach((el) => observer.observe(el));
     return () => observer.disconnect();
-  }, [handleIntersection, observerConfig]);
+  }, [handleIntersection, observerConfig, features.length, mostrarTestimonios]);
 
   // ============================================
   // RENDER
@@ -573,133 +449,144 @@ const Inicio: React.FC = () => {
       {/* Contenido principal */}
       <main className="relative z-10">
         {/* HERO */}
-        <section className="relative h-screen overflow-hidden">
-          <CarouselExpandido slides={slideData} autoplay={true} autoplayInterval={6000} />
-        </section>
+        <SeccionEditable seccion="inicio-carrusel">
+          <section className="relative h-screen overflow-hidden">
+            <CarouselExpandido slides={slideData} autoplay={true} autoplayInterval={6000} />
+          </section>
+        </SeccionEditable>
 
         <div className="h-1.5 bg-gradient-to-r from-pier-verde via-pier-verde-oscuro to-pier-verde" />
 
-        {/* Promo: 4 rebanadas = caja de regalo (video avanza con el scroll) */}
-        <VideoScrollPromo />
+        {/* Promo: 4 rebanadas = caja de regalo (video avanza con el scroll).
+            Si el editor la oculta, se va junto con su separador */}
+        {promo.visible && (
+          <>
+            <SeccionEditable seccion="inicio-promo">
+              <VideoScrollPromo promo={promo} />
+            </SeccionEditable>
 
-        <div className="h-1.5 bg-gradient-to-r from-pier-verde via-pier-verde-oscuro to-pier-verde" />
+            <div className="h-1.5 bg-gradient-to-r from-pier-verde via-pier-verde-oscuro to-pier-verde" />
+          </>
+        )}
 
         {/* FEATURES */}
-        <section className="py-16 md:py-24 lg:py-32">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
-            <SectionHeader
-              title="¿Por qué elegirnos?"
-              subtitle="Nos dedicamos a crear experiencias memorables con cada producto que elaboramos."
-            />
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6 lg:gap-8">
-              {features.map((feature, index) => (
-                <FeatureCard key={index} feature={feature} index={index} isVisible={visibleFeatures.has(index)} />
-              ))}
+        <SeccionEditable seccion="inicio-por-que">
+          <section className="py-16 md:py-24 lg:py-32">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
+              <SectionHeader title={porQue.titulo} subtitle={porQue.subtitulo} />
+              <div className={`grid grid-cols-1 ${COLUMNAS_POR_QUE[features.length] ?? COLUMNAS_POR_QUE[4]} gap-4 md:gap-6 lg:gap-8`}>
+                {features.map((feature, index) => (
+                  <FeatureCard key={index} feature={feature} index={index} isVisible={visibleFeatures.has(index)} />
+                ))}
+              </div>
             </div>
-          </div>
-        </section>
+          </section>
+        </SeccionEditable>
 
         {/* ============================================ */}
         {/* PRODUCTOS - SCROLL STACK                     */}
         {/* ============================================ */}
-        <section className="py-12 md:py-16">
-          <div className="text-center mb-8 px-4">
-            <h2 className="text-3xl sm:text-4xl md:text-5xl font-heading font-bold text-pier-verde-oscuro mb-3">
-              Nuestros Productos
-            </h2>
-            <p className="text-base md:text-lg text-gray-600 max-w-2xl mx-auto">
-              Descubre nuestra selección de productos artesanales, elaborados con los mejores ingredientes.
-            </p>
-          </div>
-        </section>
-
-        <SeccionProductosStack productos={productsShowcase} />
-
-        {/* TESTIMONIOS */}
-        <section className="py-16 md:py-24 lg:py-32">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
-            <SectionHeader
-              title="Lo que dicen nuestros clientes"
-              subtitle="Testimonios reales de personas que aman nuestros productos."
-            />
-            <div
-              className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6 lg:gap-8"
-              data-testimonials-section
-              ref={testimonialsRef}
-            >
-              {testimonialsLoading ? (
-                <div className="col-span-full flex justify-center py-12">
-                  <Loader2 className="w-8 h-8 text-pier-verde animate-spin" />
-                </div>
-              ) : (
-                (apiTestimonials ?? testimonials).map((testimonial, index) => (
-                  <TestimonialCard key={index} testimonial={testimonial} index={index} isVisible={testimonialsVisible} />
-                ))
-              )}
+        <SeccionEditable seccion="inicio-favoritos">
+          <section className="py-12 md:py-16">
+            <div className="text-center mb-8 px-4">
+              <h2 className="text-3xl sm:text-4xl md:text-5xl font-heading font-bold text-pier-verde-oscuro mb-3">
+                {favoritos.titulo}
+              </h2>
+              <p className="text-base md:text-lg text-gray-600 max-w-2xl mx-auto">
+                {favoritos.subtitulo}
+              </p>
             </div>
-          </div>
-        </section>
+          </section>
+
+          <SeccionProductosStack productos={productsShowcase} />
+        </SeccionEditable>
+
+        {/* TESTIMONIOS: solo reseñas reales */}
+        {mostrarTestimonios && (
+          <SeccionEditable seccion="inicio-testimonios">
+            <section className="py-16 md:py-24 lg:py-32">
+              <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
+                <SectionHeader title={testimonios.titulo} subtitle={testimonios.subtitulo} />
+                {/* Con 4 reseñas, 2 × 2 en vez de 3 + 1 */}
+                <div
+                  className={`grid grid-cols-1 ${apiTestimonials?.length === 4 ? 'md:grid-cols-2' : 'md:grid-cols-3'} gap-4 md:gap-6 lg:gap-8`}
+                  data-testimonials-section
+                >
+                  {apiTestimonials === null ? (
+                    <div className="col-span-full flex justify-center py-12">
+                      <Loader2 className="w-8 h-8 text-pier-verde animate-spin" />
+                    </div>
+                  ) : (
+                    apiTestimonials.map((testimonial, index) => (
+                      <TestimonialCard key={index} testimonial={testimonial} index={index} isVisible={testimonialsVisible} />
+                    ))
+                  )}
+                </div>
+              </div>
+            </section>
+          </SeccionEditable>
+        )}
 
         {/* CTA */}
-        <section className="py-16 md:py-24 px-4 sm:px-6 lg:px-8">
-          <div className="max-w-4xl mx-auto">
-            <div 
-              data-cta
-              className={`
-                relative bg-gradient-to-br from-pier-verde via-pier-verde-oscuro to-pier-verde 
-                rounded-3xl md:rounded-[2.5rem] p-8 md:p-12 lg:p-16 text-center overflow-hidden
-                shadow-2xl shadow-pier-verde/30
-                transition-all duration-700 ease-out
-                ${visibleCTA ? 'opacity-100 scale-100' : 'opacity-0 scale-95'}
-              `}
-            >
-              <div className="absolute inset-0 overflow-hidden">
-                <div className="absolute -top-1/2 -right-1/4 w-[60%] h-[100%] bg-white/5 rounded-full blur-3xl" />
-                <div className="absolute -bottom-1/2 -left-1/4 w-[60%] h-[100%] bg-white/5 rounded-full blur-3xl" />
-              </div>
-              
-              <div className="relative z-10">
-                <h2 className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-heading font-bold text-white mb-4 md:mb-6">
-                  ¿Listo para tu próxima celebración?
-                </h2>
-                <p className="text-base md:text-lg lg:text-xl text-pier-arena mb-6 md:mb-8 max-w-2xl mx-auto leading-relaxed">
-                  Haz tu pedido online y recógelo en sucursal. Calidad garantizada en cada bocado.
-                </p>
-                <div className="flex flex-col sm:flex-row gap-3 md:gap-4 justify-center">
-                  <Link 
-                    to="/registro" 
-                    className="bg-white text-pier-verde px-6 py-3 md:px-8 md:py-4 rounded-full font-bold text-sm md:text-base
-                               hover:scale-105 hover:shadow-xl transition-all duration-300 shadow-lg"
-                  >
-                    Hacer un Pedido Ahora
-                  </Link>
-                  <Link 
-                    to="/productos" 
-                    className="border-2 border-white text-white px-6 py-3 md:px-8 md:py-4 rounded-full font-bold text-sm md:text-base
-                               hover:bg-white/10 hover:scale-105 transition-all duration-300"
-                  >
-                    Ver Catálogo Completo
-                  </Link>
+        <SeccionEditable seccion="inicio-llamado">
+          <section className="py-16 md:py-24 px-4 sm:px-6 lg:px-8">
+            <div className="max-w-4xl mx-auto">
+              <div
+                data-cta
+                className={`
+                  relative bg-gradient-to-br from-pier-verde via-pier-verde-oscuro to-pier-verde
+                  rounded-3xl md:rounded-[2.5rem] p-8 md:p-12 lg:p-16 text-center overflow-hidden
+                  shadow-2xl shadow-pier-verde/30
+                  transition-all duration-700 ease-out
+                  ${visibleCTA ? 'opacity-100 scale-100' : 'opacity-0 scale-95'}
+                `}
+              >
+                <div className="absolute inset-0 overflow-hidden">
+                  <div className="absolute -top-1/2 -right-1/4 w-[60%] h-[100%] bg-white/5 rounded-full blur-3xl" />
+                  <div className="absolute -bottom-1/2 -left-1/4 w-[60%] h-[100%] bg-white/5 rounded-full blur-3xl" />
+                </div>
+
+                <div className="relative z-10">
+                  <h2 className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-heading font-bold text-white mb-4 md:mb-6">
+                    {llamado.titulo}
+                  </h2>
+                  <p className="text-base md:text-lg lg:text-xl text-pier-arena mb-6 md:mb-8 max-w-2xl mx-auto leading-relaxed">
+                    {llamado.texto}
+                  </p>
+                  <div className="flex flex-col sm:flex-row gap-3 md:gap-4 justify-center">
+                    <Link
+                      to={llamado.boton_1.enlace}
+                      className="bg-white text-pier-verde px-6 py-3 md:px-8 md:py-4 rounded-full font-bold text-sm md:text-base
+                                 hover:scale-105 hover:shadow-xl transition-all duration-300 shadow-lg"
+                    >
+                      {llamado.boton_1.texto}
+                    </Link>
+                    <Link
+                      to={llamado.boton_2.enlace}
+                      className="border-2 border-white text-white px-6 py-3 md:px-8 md:py-4 rounded-full font-bold text-sm md:text-base
+                                 hover:bg-white/10 hover:scale-105 transition-all duration-300"
+                    >
+                      {llamado.boton_2.texto}
+                    </Link>
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
-        </section>
+          </section>
+        </SeccionEditable>
 
-        {/* SUCURSALES */}
-        <section className="py-12 md:py-16 lg:py-20">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
-            <div 
-              className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6 lg:gap-8" 
-              data-sucursales-section 
-              ref={sucursalesRef}
-            >
-              {(apiSucursales ?? sucursales).map((sucursal, index) => (
-                <SucursalCard key={index} sucursal={sucursal} index={index} isVisible={sucursalesVisible} />
-              ))}
+        {/* SUCURSALES: salen de Contacto; su "Editar" abre Sucursales y horarios */}
+        <SeccionEditable seccion="contacto-sucursales">
+          <section className="py-12 md:py-16 lg:py-20">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6 lg:gap-8" data-sucursales-section>
+                {sucursales.map((sucursal, index) => (
+                  <SucursalCard key={index} sucursal={sucursal} index={index} isVisible={sucursalesVisible} />
+                ))}
+              </div>
             </div>
-          </div>
-        </section>
+          </section>
+        </SeccionEditable>
       </main>
     </div>
   );

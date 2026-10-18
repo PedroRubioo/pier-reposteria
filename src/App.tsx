@@ -16,6 +16,9 @@ import LimiteErrores from './pwa/LimiteErrores';
 // el arranque no cargue los paneles de los 6 roles, recharts, leaflet ni Stripe.
 import LayoutPublico from './publico/layout/LayoutPublico';
 import Inicio from './publico/paginas/Inicio';
+// Contenido editable de las páginas públicas (Dirección → Editor del sitio)
+import { ContenidoSitioProvider } from './sitio/ContenidoSitioProvider';
+import { ES_VISTA_PREVIA } from './sitio/vistaPrevia';
 
 // Layouts por rol
 const LayoutCliente = lazy(() => import('./cliente/layout/LayoutCliente'));
@@ -97,7 +100,8 @@ const SeguridadBD = lazy(() => import('./direccion/paginas/SeguridadBD'));
 const MonitoreoBD = lazy(() => import('./direccion/paginas/MonitoreoBD'));
 const MineriaDatos = lazy(() => import('./direccion/paginas/MineriaDatos'));
 const ActividadEquipo = lazy(() => import('./direccion/paginas/ActividadEquipo'));
-const GaleriaLocal = lazy(() => import('./direccion/paginas/GaleriaLocal'));
+// Textos y fotos de las páginas públicas, con vista previa real
+const EditorSitio = lazy(() => import('./direccion/paginas/EditorSitio'));
 const PrediccionDemanda = lazy(() => import('./direccion/paginas/PrediccionDemanda'));
 const DemandaNoAtendida = lazy(() => import('./direccion/paginas/DemandaNoAtendida'));
 
@@ -147,11 +151,12 @@ function ProtectedRoute({ children, allowedRoles }: { children: ReactNode; allow
 
 // La PWA instalada en la cocina abre en "/": hornos y decoración van
 // directo a sus comandas en lugar de la portada pública. Los demás roles
-// (y los visitantes) ven la portada de siempre.
+// (y los visitantes) ven la portada de siempre. Dentro de la vista previa
+// del editor del sitio ninguna sesión saca de la portada.
 function Portada() {
   const { user } = useAuth();
 
-  if (user && (user.rol === 'hornos' || user.rol === 'decoracion')) {
+  if (!ES_VISTA_PREVIA && user && (user.rol === 'hornos' || user.rol === 'decoracion')) {
     return <Navigate to={rutaInicioPorRol(user.rol)} replace />;
   }
 
@@ -165,7 +170,9 @@ function AppRoutes() {
         {/* ============================================ */}
         {/* RUTAS PÚBLICAS CON LAYOUT PÚBLICO           */}
         {/* ============================================ */}
-        <Route element={<LayoutPublico />}>
+        {/* El contenido editable se pide una vez para todas las páginas
+            públicas (y en la vista previa del editor recibe el borrador) */}
+        <Route element={<ContenidoSitioProvider><LayoutPublico /></ContenidoSitioProvider>}>
           <Route path="/" element={<Portada />} />
           <Route path="/login" element={<Login />} />
           <Route path="/registro" element={<Registro />} />
@@ -324,7 +331,7 @@ function AppRoutes() {
           <Route path="/direccion/actividad" element={<ActividadEquipo />} />
           <Route path="/direccion/demanda" element={<PrediccionDemanda />} />
           <Route path="/direccion/demanda-no-atendida" element={<DemandaNoAtendida />} />
-          <Route path="/direccion/galeria" element={<GaleriaLocal />} />
+          <Route path="/direccion/sitio" element={<EditorSitio />} />
           {/* Publicaciones del inicio del cliente: la misma página del empleado */}
           <Route path="/direccion/publicaciones" element={<GestionPublicaciones />} />
           {/* Comandas: captura, supervisión y opciones (las rutas fijas antes que /:id) */}
@@ -337,7 +344,9 @@ function AppRoutes() {
           <Route path="/direccion/sorteos" element={<SorteosRifas />} />
           <Route path="/direccion/simulador" element={<Navigate to="/gerencia/prediccion" replace />} />
           <Route path="/direccion/personalizacion" element={<Navigate to="/direccion/configuracion" replace />} />
-          <Route path="/direccion/contenido" element={<Navigate to="/direccion/configuracion" replace />} />
+          {/* Contenido y Galería del Local pasaron al Editor del sitio */}
+          <Route path="/direccion/contenido" element={<Navigate to="/direccion/sitio" replace />} />
+          <Route path="/direccion/galeria" element={<Navigate to="/direccion/sitio?pagina=conocenos" replace />} />
         </Route>
 
         {/* ============================================ */}

@@ -1,15 +1,17 @@
 import React, { useState } from 'react';
-import { Settings, Palette, FileText, type LucideIcon } from 'lucide-react';
+import { Settings, Palette, Tag, type LucideIcon } from 'lucide-react';
 import ConfiguracionSistema from './ConfiguracionSistema';
 import PersonalizacionSitio from './PersonalizacionSitio';
-import GestionContenido from './GestionContenido';
+import TemporadasPromociones from './TemporadasPromociones';
 
-type TabKey = 'sistema' | 'sitio' | 'contenido';
+// Los textos y fotos de las páginas públicas se editan en Dirección →
+// Editor del sitio (/direccion/sitio), con vista previa real.
+type TabKey = 'sistema' | 'sitio' | 'promociones';
 
 const TABS: { key: TabKey; label: string; icon: LucideIcon }[] = [
   { key: 'sistema', label: 'Sistema', icon: Settings },
   { key: 'sitio', label: 'Personalización', icon: Palette },
-  { key: 'contenido', label: 'Contenido', icon: FileText },
+  { key: 'promociones', label: 'Promociones', icon: Tag },
 ];
 
 const Configuracion: React.FC = () => {
@@ -37,7 +39,7 @@ const Configuracion: React.FC = () => {
 
       {tab === 'sistema' && <ConfiguracionSistema />}
       {tab === 'sitio' && <PersonalizacionSitio />}
-      {tab === 'contenido' && <GestionContenido />}
+      {tab === 'promociones' && <TemporadasPromociones />}
     </div>
   );
 };

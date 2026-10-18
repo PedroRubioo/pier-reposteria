@@ -39,6 +39,9 @@ const API_PUBLICA = [
   /^\/api\/filtros$/,
   /^\/api\/resenas\/destacadas$/,
   /^\/api\/configuracion\/(inicio|personalizacion|contacto|faq|legales|nosotros)$/,
+  // Contenido del sitio (textos, fotos y contacto de las páginas públicas):
+  // el editor lo pide CON token, así que siempre ve lo recién publicado
+  /^\/api\/contenido$/,
 ];
 
 // ---------------------------------------------------------------------

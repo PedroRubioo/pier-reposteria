@@ -1,10 +1,14 @@
 "use client";
 import { useState, useCallback, useEffect, useRef } from "react";
+import { Link } from "react-router-dom";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
 export interface SlideData {
   title: string;
   button: string;
+  /** Ruta interna a la que lleva el botón (p. ej. /productos) */
+  enlace: string;
+  /** URL de la foto; vacía = la diapositiva queda sin foto */
   src: string;
   subtitle?: string;
 }
@@ -123,8 +127,18 @@ export default function CarouselExpandido({
   // ============================================
   // CALCULAR POSICIÓN DE CADA SLIDE
   // ============================================
+  // Desde el editor del sitio pueden quitarse diapositivas: el índice se
+  // acota a las que hay para que el indicador activo no se pierda
+  const indiceActual = slides.length > 0 ? currentIndex % slides.length : 0;
+
   const getSlidePosition = (slideIndex: number) => {
-    const diff = slideIndex - currentIndex;
+    // Con una sola diapositiva, esa es la activa (el cálculo de abajo la
+    // dejaría como "anterior", oculta)
+    if (slides.length === 1) return 1;
+    // La posición 1 (la activa) es la diapositiva del índice actual: así al
+    // cargar se ve la Diapositiva 1 del editor y el punto N muestra la N
+    // (antes la activa era la siguiente y todo quedaba corrido por uno)
+    const diff = slideIndex - indiceActual + 1;
     const normalizedDiff = ((diff % slides.length) + slides.length) % slides.length;
     return normalizedDiff;
   };
@@ -228,11 +242,13 @@ export default function CarouselExpandido({
 
           return (
             <li
-              key={item.src} // Key estable basada en el src único
+              // Key por posición: dos diapositivas pueden compartir foto (o
+              // no tener ninguna mientras se editan), así que el src no es único
+              key={index}
               className="absolute bg-cover bg-center"
               onClick={() => isThumbnail && !isAnimating && handleNext()}
               style={{
-                backgroundImage: `url('${item.src}')`,
+                backgroundImage: item.src ? `url('${item.src}')` : undefined,
                 transition: 'all 0.75s cubic-bezier(0.25, 0.46, 0.45, 0.94)',
                 ...styles,
               }}
@@ -279,18 +295,21 @@ export default function CarouselExpandido({
                         {item.subtitle}
                       </p>
                     )}
-                    <button 
-                      className="bg-pier-verde/90 backdrop-blur-sm text-white 
-                                 border-2 border-pier-dorado rounded-xl 
+                    {/* Enlace con el aspecto del botón de siempre: w-fit
+                        conserva el ancho ajustado al texto que tenía el <button> */}
+                    <Link
+                      to={item.enlace}
+                      className="bg-pier-verde/90 backdrop-blur-sm text-white
+                                 border-2 border-pier-dorado rounded-xl
                                  px-5 py-2.5 md:px-7 md:py-3.5 text-sm md:text-base font-semibold
                                  hover:bg-pier-verde hover:scale-105 hover:shadow-xl
                                  transition-all duration-300
-                                 flex items-center gap-2 group"
+                                 flex w-fit items-center gap-2 group"
                     >
                       {item.button}
-                      <ChevronRight className="w-4 h-4 md:w-5 md:h-5 
+                      <ChevronRight className="w-4 h-4 md:w-5 md:h-5
                                                group-hover:translate-x-1 transition-transform" />
-                    </button>
+                    </Link>
                   </div>
                 </>
               )}
@@ -338,7 +357,7 @@ export default function CarouselExpandido({
           que se puede tocar sí. */}
       <div className="absolute bottom-20 md:bottom-24 left-1/2 -translate-x-1/2 z-30 flex">
         {slides.map((_, idx) => {
-          const isActive = idx === currentIndex;
+          const isActive = idx === indiceActual;
 
           return (
             <button

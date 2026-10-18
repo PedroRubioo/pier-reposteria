@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Gift } from 'lucide-react';
+import type { InicioPromo } from '../../sitio/bloques/inicio';
 
 // Promo "4 rebanadas = caja de regalo": el video avanza con el scroll.
 //
@@ -9,7 +10,15 @@ import { Gift } from 'lucide-react';
 // está codificado con todos los cuadros como keyframe para que el scrub
 // sea instantáneo, y se presenta como una escena enmarcada sobre el tema
 // del sitio, con la narrativa de la promo y una barra de progreso.
-const VideoScrollPromo = () => {
+//
+// Los textos y el botón salen del bloque inicio.promo (editor del sitio);
+// el video no se edita. Con visible = false, Inicio no monta la sección.
+
+interface PropsVideoScrollPromo {
+  promo: InicioPromo;
+}
+
+const VideoScrollPromo = ({ promo }: PropsVideoScrollPromo) => {
   const envolturaRef = useRef<HTMLElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const etapa1Ref = useRef<HTMLDivElement>(null);
@@ -131,10 +140,10 @@ const VideoScrollPromo = () => {
         {/* Encabezado de la promo */}
         <div className="relative text-center">
           <span className="inline-flex items-center gap-1.5 bg-pier-dorado/15 text-pier-dorado-oscuro text-[11px] md:text-xs font-bold tracking-widest uppercase px-4 py-1.5 rounded-full">
-            <Gift size={13} /> Promoción de temporada
+            <Gift size={13} /> {promo.etiqueta}
           </span>
           <h2 className="font-heading text-3xl md:text-5xl font-bold text-pier-verde-oscuro mt-3">
-            Arma tu caja Pier
+            {promo.titulo}
           </h2>
         </div>
 
@@ -159,18 +168,18 @@ const VideoScrollPromo = () => {
           {/* Narrativa por etapas (el espacio libre del video es su lienzo) */}
           <div ref={etapa1Ref} className="absolute top-[8%] right-[5%] max-w-[46%] text-right pointer-events-none">
             <p className="font-heading text-xl sm:text-3xl md:text-4xl font-bold text-pier-verde-oscuro drop-shadow-sm leading-tight">
-              Elige 4 rebanadas de tus favoritas…
+              {promo.texto_1}
             </p>
           </div>
           <div ref={etapa2Ref} className="absolute top-[8%] right-[5%] max-w-[46%] text-right pointer-events-none" style={{ opacity: 0 }}>
             <p className="font-heading text-xl sm:text-3xl md:text-4xl font-bold text-pier-verde-oscuro drop-shadow-sm leading-tight">
-              …y la caja va de regalo
+              {promo.texto_2}
             </p>
           </div>
           <div ref={ctaRef} className="absolute bottom-[7%] right-[5%]" style={{ opacity: 0, pointerEvents: 'none' }}>
-            <Link to="/productos"
+            <Link to={promo.boton_enlace}
               className="inline-flex items-center gap-2 bg-pier-verde text-white px-7 py-3 rounded-full font-bold hover:bg-pier-verde-oscuro transition-colors shadow-lg presionable">
-              Ver rebanadas
+              {promo.boton_texto}
             </Link>
           </div>
         </div>

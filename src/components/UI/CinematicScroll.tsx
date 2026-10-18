@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState, useCallback } from 'react';
+import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import * as THREE from 'three';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
@@ -90,6 +90,12 @@ const CinematicScroll: React.FC<CinematicScrollProps> = ({
   backgroundColor = '#000000',
 }) => {
   const bgColorHex = parseInt(backgroundColor.replace('#', ''), 16);
+  // Las fotos se comparan por contenido: un arreglo nuevo con las mismas fotos
+  // no rehace la escena. Los textos de las frases los pinta React; la escena
+  // solo depende de cuántas son (editarlos en la vista previa no la rehace).
+  const claveFotos = images.join('\n');
+  const fotos = useMemo(() => (claveFotos ? claveFotos.split('\n') : []), [claveFotos]);
+  const cantidadTextos = perspectives.length;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const textRefs = useRef<(HTMLDivElement | null)[]>([]);
@@ -122,21 +128,22 @@ const CinematicScroll: React.FC<CinematicScrollProps> = ({
   }, []);
 
   useEffect(() => {
-    if (!canvasRef.current || !containerRef.current || images.length === 0) return;
+    if (!canvasRef.current || !containerRef.current || fotos.length === 0) return;
 
     let isActive = true;
+    let quitarResize: (() => void) | undefined;
 
     // Cargar imágenes con optimización
     const loadImages = (): Promise<HTMLImageElement[]> => {
       return Promise.all(
-        images.map((src, index) => {
+        fotos.map((src, index) => {
           return new Promise<HTMLImageElement>((resolve) => {
             const img = new Image();
             img.crossOrigin = 'anonymous';
             img.decoding = 'async'; // Decodificación asíncrona
-            
+
             img.onload = () => {
-              if (isActive) setLoadProgress(((index + 1) / images.length) * 100);
+              if (isActive) setLoadProgress(((index + 1) / fotos.length) * 100);
               resolve(img);
             };
             
@@ -162,7 +169,7 @@ const CinematicScroll: React.FC<CinematicScrollProps> = ({
               const placeholderImg = new Image();
               placeholderImg.src = canvas.toDataURL('image/jpeg', 0.8);
               placeholderImg.onload = () => {
-                if (isActive) setLoadProgress(((index + 1) / images.length) * 100);
+                if (isActive) setLoadProgress(((index + 1) / fotos.length) * 100);
                 resolve(placeholderImg);
               };
             };
@@ -364,13 +371,13 @@ const CinematicScroll: React.FC<CinematicScrollProps> = ({
       };
       window.addEventListener('resize', throttledResize, { passive: true });
 
-      if (isActive) setIsLoading(false);
-
-      // Cleanup específico para resize
-      return () => {
+      // Cleanup específico para resize (lo llama la limpieza del efecto)
+      quitarResize = () => {
         window.removeEventListener('resize', throttledResize);
         clearTimeout(resizeTimeout);
       };
+
+      if (isActive) setIsLoading(false);
     };
 
     // Animaciones GSAP optimizadas
@@ -404,11 +411,11 @@ const CinematicScroll: React.FC<CinematicScrollProps> = ({
       }
 
       // Animaciones de texto
-      perspectives.forEach((_, index) => {
+      for (let index = 0; index < cantidadTextos; index += 1) {
         const textEl = textRefs.current[index];
-        if (!textEl) return;
+        if (!textEl) continue;
 
-        const sectionDuration = 100 / perspectives.length;
+        const sectionDuration = 100 / cantidadTextos;
         const start = index * sectionDuration;
         const end = (index + 1) * sectionDuration;
 
@@ -423,7 +430,7 @@ const CinematicScroll: React.FC<CinematicScrollProps> = ({
           .fromTo(textEl, { opacity: 0 }, { opacity: 1, duration: 0.2, ease: 'power2.out' })
           .to(textEl, { opacity: 1, duration: 0.6, ease: 'none' })
           .to(textEl, { opacity: 0, duration: 0.2, ease: 'power2.in' });
-      });
+      }
     };
 
     // Loop de animación optimizado
@@ -496,7 +503,8 @@ const CinematicScroll: React.FC<CinematicScrollProps> = ({
     // Cleanup
     return () => {
       isActive = false;
-      
+      quitarResize?.();
+
       if (animationIdRef.current) {
         cancelAnimationFrame(animationIdRef.current);
       }
@@ -522,7 +530,7 @@ const CinematicScroll: React.FC<CinematicScrollProps> = ({
         });
       }
     };
-  }, [images, perspectives, handleResize, bgColorHex]);
+  }, [fotos, cantidadTextos, handleResize, bgColorHex]);
 
   return (
     <>
@@ -541,9 +549,11 @@ const CinematicScroll: React.FC<CinematicScrollProps> = ({
         </div>
       )}
 
-      {/* Canvas WebGL */}
+      {/* Canvas WebGL: uno nuevo por escena. Al rehacerla (p. ej. cambian las
+          fotos en la vista previa del editor) la limpieza deja sin contexto
+          WebGL al canvas anterior y no se puede volver a usar */}
       <div className="fixed top-20 left-0 right-0 bottom-0 z-0">
-        <canvas ref={canvasRef} className="w-full h-full block" />
+        <canvas key={`${bgColorHex}|${cantidadTextos}|${claveFotos}`} ref={canvasRef} className="w-full h-full block" />
       </div>
 
       {/* Overlay de texto */}

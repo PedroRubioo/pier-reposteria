@@ -12,6 +12,7 @@ const pageTitles: Record<string, string> = {
   '/direccion/seguridad-bd': 'Seguridad de Base de Datos',
   '/direccion/monitoreo': 'Monitoreo de Base de Datos',
   '/direccion/publicaciones': 'Publicaciones del inicio',
+  '/direccion/sitio': 'Editor del sitio',
   // El detalle y la edición (/direccion/comandas/:id…) toman el de la agenda
   '/direccion/comandas': 'Comandas',
   '/direccion/comandas/nueva': 'Nueva comanda',
