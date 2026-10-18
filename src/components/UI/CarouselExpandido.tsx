@@ -43,12 +43,50 @@ const getConfig = (width: number) => {
   };
 };
 
-export default function CarouselExpandido({ 
-  slides, 
-  autoplay = true, 
-  autoplayInterval = 5000 
+// ============================================
+// TRANSICIÓN
+// ============================================
+// La diapositiva que llega crece desde su miniatura hasta cubrir a la que
+// estaba, que se queda quieta debajo y se oculta ya cubierta: nunca se ve el
+// fondo del contenedor.
+const DURACION_MS = 800;
+const CURVA = 'cubic-bezier(0.65, 0, 0.35, 1)';
+// El z-index NO se anima: si bajara poco a poco, la que se va podría quedar
+// unos instantes encima de la que llega
+const TRANSICION = ['left', 'top', 'width', 'height', 'transform', 'border-radius', 'box-shadow', 'opacity', 'visibility']
+  .map((propiedad) => `${propiedad} ${DURACION_MS}ms ${CURVA}`)
+  .join(', ');
+const SOMBRA_MINIATURA = '0 20px 40px rgba(0,0,0,0.4), 0 0 0 1px rgba(255,255,255,0.1)';
+
+// 'siguiente': la nueva crece encima de la actual. 'anterior': la nueva ya
+// está completa debajo y la actual se encoge hasta la primera miniatura.
+type Direccion = 'siguiente' | 'anterior';
+type Rol = 'activo' | 'saliente' | 'miniatura' | 'oculta';
+
+/**
+ * Lugar de cada diapositiva respecto a la activa: 1 = activa, 0 = la
+ * anterior (oculta), 2-4 = miniaturas en orden, 5 o más = ocultas
+ */
+const posicionDe = (slideIndex: number, activo: number, total: number) => {
+  // Con una sola diapositiva, esa es la activa (el cálculo de abajo la
+  // dejaría como "anterior", oculta)
+  if (total === 1) return 1;
+  // La posición 1 (la activa) es la diapositiva del índice actual: así al
+  // cargar se ve la Diapositiva 1 del editor y el punto N muestra la N
+  // (antes la activa era la siguiente y todo quedaba corrido por uno)
+  const diff = slideIndex - activo + 1;
+  return ((diff % total) + total) % total;
+};
+
+export default function CarouselExpandido({
+  slides,
+  autoplay = true,
+  autoplayInterval = 5000
 }: CarouselExpandidoProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
+  // La que estaba activa: se queda debajo mientras la nueva la cubre
+  const [saliente, setSaliente] = useState<number | null>(null);
+  const [direccion, setDireccion] = useState<Direccion>('siguiente');
   const [isAnimating, setIsAnimating] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -68,32 +106,38 @@ export default function CarouselExpandido({
   // ============================================
   // NAVEGACIÓN
   // ============================================
-  const handleNext = useCallback(() => {
-    if (isAnimating) return;
+  const irA = useCallback((destino: number, dir: Direccion) => {
+    if (isAnimating || slides.length < 2) return;
+    const actual = currentIndex % slides.length;
+    if (destino === actual) return;
+    setDireccion(dir);
+    setSaliente(actual);
+    setCurrentIndex(destino);
     setIsAnimating(true);
-    setCurrentIndex(prev => (prev + 1) % slides.length);
     setProgress(0);
-    
-    setTimeout(() => setIsAnimating(false), 750);
-  }, [isAnimating, slides.length]);
+
+    setTimeout(() => setIsAnimating(false), DURACION_MS);
+  }, [isAnimating, currentIndex, slides.length]);
+
+  const handleNext = useCallback(() => {
+    if (slides.length < 2) return;
+    irA((currentIndex % slides.length + 1) % slides.length, 'siguiente');
+  }, [irA, currentIndex, slides.length]);
 
   const handlePrev = useCallback(() => {
-    if (isAnimating) return;
-    setIsAnimating(true);
-    setCurrentIndex(prev => (prev - 1 + slides.length) % slides.length);
-    setProgress(0);
-    
-    setTimeout(() => setIsAnimating(false), 750);
-  }, [isAnimating, slides.length]);
+    if (slides.length < 2) return;
+    // Con dos diapositivas la otra siempre está oculta (no hay miniatura a
+    // la cual encogerse): también crece encima, como al avanzar
+    irA((currentIndex % slides.length - 1 + slides.length) % slides.length, slides.length === 2 ? 'siguiente' : 'anterior');
+  }, [irA, currentIndex, slides.length]);
 
   const goToSlide = useCallback((index: number) => {
-    if (isAnimating || index === currentIndex) return;
-    setIsAnimating(true);
-    setCurrentIndex(index);
-    setProgress(0);
-    
-    setTimeout(() => setIsAnimating(false), 750);
-  }, [isAnimating, currentIndex]);
+    if (slides.length < 2) return;
+    // La anterior (oculta) se revela debajo de la actual, que se encoge; las
+    // demás crecen desde donde están
+    const posicion = posicionDe(index, currentIndex % slides.length, slides.length);
+    irA(index, posicion === 0 && slides.length > 2 ? 'anterior' : 'siguiente');
+  }, [irA, currentIndex, slides.length]);
 
   // ============================================
   // AUTOPLAY
@@ -131,150 +175,141 @@ export default function CarouselExpandido({
   // acota a las que hay para que el indicador activo no se pierda
   const indiceActual = slides.length > 0 ? currentIndex % slides.length : 0;
 
-  const getSlidePosition = (slideIndex: number) => {
-    // Con una sola diapositiva, esa es la activa (el cálculo de abajo la
-    // dejaría como "anterior", oculta)
-    if (slides.length === 1) return 1;
-    // La posición 1 (la activa) es la diapositiva del índice actual: así al
-    // cargar se ve la Diapositiva 1 del editor y el punto N muestra la N
-    // (antes la activa era la siguiente y todo quedaba corrido por uno)
-    const diff = slideIndex - indiceActual + 1;
-    const normalizedDiff = ((diff % slides.length) + slides.length) % slides.length;
-    return normalizedDiff;
+  const rolDe = (index: number, posicion: number): Rol => {
+    if (posicion === 1) return 'activo';
+    // Al avanzar, la que estaba se queda completa debajo hasta que la nueva
+    // la cubre. Al retroceder no: se encoge hasta la primera miniatura
+    if (isAnimating && index === saliente && direccion === 'siguiente') return 'saliente';
+    if (posicion >= 2 && posicion <= 4) return 'miniatura';
+    return 'oculta';
+  };
+
+  const paso = config.thumbWidth + config.thumbGap;
+  const COMPLETA: React.CSSProperties = {
+    left: 0,
+    top: 0,
+    width: '100%',
+    height: '100%',
+    transform: 'translateY(0) scale(1)',
+    borderRadius: 0,
+    boxShadow: 'none',
+    opacity: 1,
+    visibility: 'visible',
+  };
+  // Miniatura k (0 = la primera). Las ocultas esperan en el lugar k = 3, a la
+  // derecha de la tercera, para entrar desde ahí
+  const enLugar = (k: number): React.CSSProperties => ({
+    left: k === 0 ? '50%' : `calc(50% + ${paso * k}px)`,
+    top: '50%',
+    width: `${config.thumbWidth}px`,
+    height: `${config.thumbHeight}px`,
+    borderRadius: '20px',
+  });
+
+  const estiloDe = (rol: Rol, posicion: number): React.CSSProperties => {
+    if (rol === 'activo') return { ...COMPLETA, zIndex: 10 };
+    if (rol === 'saliente') return { ...COMPLETA, zIndex: 5 };
+    if (rol === 'miniatura') {
+      const k = posicion - 2;
+      return {
+        ...enLugar(k),
+        transform: 'translateY(-50%) scale(1)',
+        boxShadow: SOMBRA_MINIATURA,
+        opacity: k === 2 ? 0.8 : 1,
+        visibility: 'visible',
+        zIndex: 20 - k,
+      };
+    }
+    // Oculta: no se pinta. Por encima de la activa, para que una miniatura
+    // que sale de la fila se vea desvanecer en lugar de esconderse de golpe
+    return {
+      ...enLugar(3),
+      transform: 'translateY(-50%) scale(0.9)',
+      boxShadow: 'none',
+      opacity: 0,
+      visibility: 'hidden',
+      zIndex: 15,
+    };
+  };
+
+  const transicionDe = (index: number, rol: Rol): string => {
+    // Al retroceder, la nueva aparece completa al instante debajo de la que
+    // se encoge
+    if (rol === 'activo' && isAnimating && direccion === 'anterior') return 'none';
+    // La que se va no se mueve; ya cubierta, se oculta (o vuelve a su lugar
+    // en la fila) sin animación, porque nadie la ve
+    if (rol === 'saliente' || (!isAnimating && index === saliente)) return 'none';
+    return TRANSICION;
+  };
+
+  // El velo oscuro que hace legible el texto aparece suave cuando la nueva
+  // ya casi cubre la pantalla, no de golpe al empezar a crecer
+  const transicionVeloDe = (rol: Rol): string => {
+    if (rol === 'activo' && isAnimating) return direccion === 'siguiente' ? `opacity 500ms ease ${DURACION_MS / 2}ms` : 'none';
+    return 'opacity 400ms ease';
   };
 
   // ============================================
   // RENDER
   // ============================================
   return (
-    <div 
+    <div
       ref={containerRef}
-      className="relative w-full h-full overflow-hidden bg-black"
+      className="relative w-full h-full overflow-hidden bg-pier-verde-oscuro"
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
     >
       {/* Slides */}
       <ul className="relative w-full h-full m-0 p-0 list-none">
         {slides.map((item, index) => {
-          const position = getSlidePosition(index);
-          const isActiveContent = position === 1;
-          const isThumbnail = position >= 2;
-
-          // Calcular estilos según posición
-          let styles: React.CSSProperties = {};
-          
-          if (position === 0) {
-            // Slide anterior (saliente hacia la izquierda)
-            styles = {
-              left: '-50%',
-              top: 0,
-              width: '100%',
-              height: '100%',
-              transform: 'scale(0.8)',
-              borderRadius: '30px',
-              opacity: 0,
-              zIndex: 5,
-            };
-          } else if (position === 1) {
-            // Slide activo (entrando desde la derecha)
-            styles = {
-              left: 0,
-              top: 0,
-              width: '100%',
-              height: '100%',
-              transform: 'scale(1)',
-              borderRadius: 0,
-              opacity: 1,
-              zIndex: 10,
-            };
-          } else if (position === 2) {
-            // Primer thumbnail
-            styles = {
-              left: '50%',
-              top: '50%',
-              width: `${config.thumbWidth}px`,
-              height: `${config.thumbHeight}px`,
-              transform: 'translateY(-50%) scale(1)',
-              borderRadius: '20px',
-              zIndex: 20,
-              boxShadow: '0 20px 40px rgba(0,0,0,0.4), 0 0 0 1px rgba(255,255,255,0.1)',
-              opacity: 1,
-            };
-          } else if (position === 3) {
-            // Segundo thumbnail
-            styles = {
-              left: `calc(50% + ${config.thumbWidth + config.thumbGap}px)`,
-              top: '50%',
-              width: `${config.thumbWidth}px`,
-              height: `${config.thumbHeight}px`,
-              transform: 'translateY(-50%) scale(1)',
-              borderRadius: '20px',
-              zIndex: 19,
-              boxShadow: '0 20px 40px rgba(0,0,0,0.4), 0 0 0 1px rgba(255,255,255,0.1)',
-              opacity: 1,
-            };
-          } else if (position === 4) {
-            // Tercer thumbnail
-            styles = {
-              left: `calc(50% + ${(config.thumbWidth + config.thumbGap) * 2}px)`,
-              top: '50%',
-              width: `${config.thumbWidth}px`,
-              height: `${config.thumbHeight}px`,
-              transform: 'translateY(-50%) scale(1)',
-              borderRadius: '20px',
-              zIndex: 18,
-              boxShadow: '0 20px 40px rgba(0,0,0,0.4), 0 0 0 1px rgba(255,255,255,0.1)',
-              opacity: 0.8,
-            };
-          } else {
-            // Ocultos
-            styles = {
-              left: `calc(50% + ${(config.thumbWidth + config.thumbGap) * 3}px)`,
-              top: '50%',
-              width: `${config.thumbWidth}px`,
-              height: `${config.thumbHeight}px`,
-              transform: 'translateY(-50%) scale(0.9)',
-              borderRadius: '20px',
-              zIndex: 1,
-              opacity: 0,
-            };
-          }
+          const posicion = posicionDe(index, indiceActual, slides.length);
+          const rol = rolDe(index, posicion);
+          const isThumbnail = rol === 'miniatura';
+          const conTexto = rol === 'activo' || rol === 'saliente';
 
           return (
             <li
               // Key por posición: dos diapositivas pueden compartir foto (o
               // no tener ninguna mientras se editan), así que el src no es único
               key={index}
-              className="absolute bg-cover bg-center"
+              // El color de fondo tapa lo de abajo si la diapositiva no tiene foto
+              className="absolute bg-cover bg-center bg-pier-verde-oscuro"
               onClick={() => isThumbnail && !isAnimating && handleNext()}
               style={{
                 backgroundImage: item.src ? `url('${item.src}')` : undefined,
-                transition: 'all 0.75s cubic-bezier(0.25, 0.46, 0.45, 0.94)',
-                ...styles,
+                transition: transicionDe(index, rol),
+                ...estiloDe(rol, posicion),
               }}
             >
               {/* Overlay para thumbnails */}
               {isThumbnail && (
                 <div className="absolute inset-0 bg-black/20 hover:bg-transparent transition-colors duration-300 rounded-[20px]" />
               )}
-              
+
               {/* Inner shadow para thumbnails */}
               {isThumbnail && (
-                <div 
+                <div
                   className="absolute inset-0 rounded-[20px] pointer-events-none"
                   style={{
                     boxShadow: 'inset 0 20px 30px rgba(255,255,255,0.15)',
                   }}
                 />
               )}
-              
-              {/* Contenido del slide activo */}
-              {isActiveContent && (
+
+              {/* Velo para leer el texto: solo del lado del texto y abajo, donde
+                  van los controles; el resto de la foto queda clara */}
+              <div
+                className="absolute inset-0 z-[1] pointer-events-none"
+                style={{ opacity: conTexto ? 1 : 0, transition: transicionVeloDe(rol) }}
+              >
+                <div className="absolute inset-0 bg-gradient-to-r from-black/70 via-black/30 to-transparent" />
+                <div className="absolute bottom-0 left-0 w-full h-1/3 bg-gradient-to-t from-black/50 to-transparent" />
+              </div>
+
+              {/* Contenido del slide activo (la que se va lo conserva hasta
+                  quedar cubierta) */}
+              {conTexto && (
                 <>
-                  {/* Gradientes */}
-                  <div className="absolute inset-0 bg-gradient-to-r from-black/80 via-black/40 to-transparent z-[1]" />
-                  <div className="absolute bottom-0 left-0 w-full h-1/3 bg-gradient-to-t from-black/60 to-transparent z-[1]" />
-                  
                   {/* Contenido con animación */}
                   <div
                     className="absolute top-1/2 left-4 sm:left-8 md:left-12 lg:left-16 
@@ -407,7 +442,7 @@ export default function CarouselExpandido({
           }
         }
         .animate-content-show {
-          animation: content-show 0.75s ease-in-out 0.3s forwards;
+          animation: content-show 0.7s ease-out 0.5s forwards;
           opacity: 0;
         }
       `}</style>
