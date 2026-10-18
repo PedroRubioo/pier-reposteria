@@ -1,10 +1,11 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import {
-  Plus, Search, Pencil, Trash2, X, Eye, EyeOff, Image as ImageIcon, Package,
+  Plus, Search, Pencil, X, Eye, EyeOff, Image as ImageIcon, Package,
   ChevronLeft, ChevronRight, Sparkles, LoaderCircle,
 } from 'lucide-react';
 import { useAutoRefresh } from '../../hooks/useAutoRefresh';
+import { useAreaPersonal } from '../turno/turno';
 import EncabezadoPagina from '../../components/admin/EncabezadoPagina';
 import FranjaKpi from '../../components/admin/FranjaKpi';
 import Boton from '../../components/admin/Boton';
@@ -69,9 +70,10 @@ interface FormProducto {
   sabor: string;
   tamano: string;
   tipo: string;
-  popular: boolean;
   activo: boolean;
+  /** Solo al crear: al editar no se manda (no le quita «Nuevo» a nadie) */
   marcar_nuevo: boolean;
+  /** Solo al crear: después se ajusta en la pestaña Existencias */
   stock_online: number;
 }
 
@@ -80,13 +82,6 @@ type FiltroEstado = 'todos' | 'activo' | 'inactivo';
 // ============================================
 // OPCIONES
 // ============================================
-const CATEGORIAS = [
-  { id: 1, nombre: 'Pasteles' },
-  { id: 2, nombre: 'Cheesecakes' },
-  { id: 3, nombre: 'Pays' },
-  { id: 4, nombre: 'Postres' },
-  { id: 5, nombre: 'Cafetería' },
-];
 interface OpcionCategoria {
   id: number;
   nombre: string;
@@ -144,7 +139,7 @@ const Miniatura = ({ url }: { url: string }) => (
 
 const formVacio: FormProducto = {
   nombre: '', descripcion: '', categoria_id: 0, precio_chico: 0, precio_grande: null,
-  imagen_url: '', imagenes: [], ingredientes: [], sabor: '', tamano: '', tipo: '', popular: false, activo: true, marcar_nuevo: true,
+  imagen_url: '', imagenes: [], ingredientes: [], sabor: '', tamano: '', tipo: '', activo: true, marcar_nuevo: true,
   stock_online: 0,
 };
 
@@ -165,9 +160,10 @@ const GestionProductos = ({ incrustada = false }: GestionProductosProps) => {
   const [categoriasAPI, setCategoriasAPI] = useState<{id:number;nombre:string}[]>([]);
   const [promosPorProducto, setPromosPorProducto] = useState<Record<number, PromoActiva[]>>({});
 
-  // La página se usa en empleado, gerencia y dirección: Promociones vive en el mismo panel
-  const { pathname } = useLocation();
-  const rutaPromociones = `/${pathname.split('/')[1] || 'empleado'}/promociones`;
+  // La página se usa en empleado, gerencia y dirección: Promociones vive en el
+  // mismo panel, salvo en empleado, que ya no la tiene en su menú (§3.5)
+  const area = useAreaPersonal();
+  const rutaPromociones = area === '/empleado' ? null : `${area}/promociones`;
 
   // Opciones dinámicas por categoría
   const [tiposCategoria, setTiposCategoria] = useState<OpcionCategoria[]>([]);
@@ -356,8 +352,9 @@ const GestionProductos = ({ incrustada = false }: GestionProductosProps) => {
   const [productoEditando, setProductoEditando] = useState<number | null>(null);
   const [form, setForm] = useState<FormProducto>(formVacio);
   const [erroresForm, setErroresForm] = useState<Partial<Record<keyof FormProducto, string>>>({});
-  const [modalEliminar, setModalEliminar] = useState(false);
-  const [productoEliminar, setProductoEliminar] = useState<Producto | null>(null);
+  const [guardando, setGuardando] = useState(false);
+  // Producto con «Ocultar»/«Mostrar» o «Quitar etiqueta Nuevo» en camino
+  const [accionEnCurso, setAccionEnCurso] = useState<number | null>(null);
   const [toast, setToast] = useState<{ mensaje: string; tipo: 'exito' | 'error' } | null>(null);
 
   const productosFiltrados = useMemo(() => {
@@ -429,7 +426,7 @@ const GestionProductos = ({ incrustada = false }: GestionProductosProps) => {
         if (typeof raw === 'string') { try { return JSON.parse(raw); } catch { return []; } }
         return [];
       })(),
-      sabor: p.sabor, tamano: p.tamano, tipo: p.tipo, popular: p.popular, activo: p.activo,
+      sabor: p.sabor, tamano: p.tamano, tipo: p.tipo, activo: p.activo,
       marcar_nuevo: false,
       stock_online: p.stock_online || 0,
     });
@@ -438,54 +435,68 @@ const GestionProductos = ({ incrustada = false }: GestionProductosProps) => {
   };
 
   const guardarProducto = async () => {
-    if (!validarForm()) return;
+    if (guardando || !validarForm()) return;
+    setGuardando(true);
     try {
       const tamanoAuto = form.precio_grande ? 'Chico y Grande' : 'Único';
-      const body = {
+      // precio_grande vacío viaja como null: al editar, el servidor lo borra (§4.6)
+      const comunes = {
         nombre: form.nombre.trim(), descripcion: form.descripcion.trim(), categoria_id: form.categoria_id,
         precio_chico: form.precio_chico, precio_grande: form.precio_grande, imagen_url: form.imagen_url,
         imagenes: form.imagenes.length > 0 ? form.imagenes : null,
         ingredientes: form.ingredientes.length > 0 ? form.ingredientes : null,
-        sabor: form.sabor, tamano: tamanoAuto, tipo: form.tipo, popular: form.popular, activo: form.activo,
-        es_nuevo: !modoEdicion && form.marcar_nuevo,
-        stock_online: form.stock_online,
+        sabor: form.sabor, tamano: tamanoAuto, tipo: form.tipo,
       };
+      // Al editar no se mandan stock_online, es_nuevo ni popular: pisaban las
+      // existencias y le quitaban «Nuevo» al producto (contrato §3.5). La
+      // existencia se ajusta en Existencias y «popular» lo recalcula el servidor.
+      const body = modoEdicion
+        ? { ...comunes, activo: form.activo }
+        : { ...comunes, es_nuevo: form.marcar_nuevo, stock_online: form.stock_online };
       const url = modoEdicion ? `${API_URL}/api/productos/${productoEditando}` : `${API_URL}/api/productos`;
       const method = modoEdicion ? 'PUT' : 'POST';
       const res = await fetch(url, { method, headers: authHeaders(), body: JSON.stringify(body) });
       const data = await res.json();
+      // Se cierra solo si se guardó: con un error queda abierto con lo capturado
       if (data.success) {
         mostrarToast(modoEdicion ? `Producto actualizado` : `Producto creado`, 'exito');
+        setModalAbierto(false);
         cargarProductos();
       } else { mostrarToast(data.message || 'Error', 'error'); }
     } catch { mostrarToast('Error de conexión', 'error'); }
-    setModalAbierto(false);
+    finally { setGuardando(false); }
   };
 
-  const confirmarEliminar = (p: Producto) => { setProductoEliminar(p); setModalEliminar(true); };
-  const cerrarEliminar = () => { setModalEliminar(false); setProductoEliminar(null); };
-  const eliminarProducto = async () => {
-    if (!productoEliminar) return;
+  // Una sola acción para ocultar o mostrar en la tienda (el DELETE del
+  // backend también solo lo ocultaba). Cambia la pantalla hasta que el
+  // servidor confirma.
+  const toggleEstado = async (p: Producto) => {
+    if (accionEnCurso !== null) return;
+    setAccionEnCurso(p.id);
     try {
-      const res = await fetch(`${API_URL}/api/productos/${productoEliminar.id}`, { method: 'DELETE', headers: authHeaders() });
+      const res = await fetch(`${API_URL}/api/productos/${p.id}`, { method: 'PUT', headers: authHeaders(), body: JSON.stringify({ activo: !p.activo }) });
       const data = await res.json();
-      if (data.success) { setProductos(prev => prev.filter(p => p.id !== productoEliminar.id)); mostrarToast(`Producto eliminado`, 'exito'); }
-      else mostrarToast(data.message || 'Error', 'error');
+      if (data.success) {
+        const activo = Boolean(data.producto?.activo);
+        setProductos(prev => prev.map(pr => pr.id === p.id ? { ...pr, activo } : pr));
+        mostrarToast(activo ? `"${p.nombre}" ya se muestra en la tienda` : `"${p.nombre}" quedó oculto en la tienda`, 'exito');
+      } else mostrarToast(data.message || 'No se pudo cambiar el producto', 'error');
     } catch { mostrarToast('Error de conexión', 'error'); }
-    setModalEliminar(false); setProductoEliminar(null);
+    finally { setAccionEnCurso(null); }
   };
-  const toggleEstado = async (id: number) => {
-    const p = productos.find(pr => pr.id === id);
-    if (!p) return;
+
+  const quitarNuevo = async (p: Producto) => {
+    if (accionEnCurso !== null) return;
+    setAccionEnCurso(p.id);
     try {
-      await fetch(`${API_URL}/api/productos/${id}`, { method: 'PUT', headers: authHeaders(), body: JSON.stringify({ activo: !p.activo }) });
-      setProductos(prev => prev.map(pr => pr.id === id ? { ...pr, activo: !pr.activo, updated_at: new Date().toISOString() } : pr));
-      mostrarToast(`"${p.nombre}" ${p.activo ? 'desactivado' : 'activado'}`, 'exito');
-    } catch { mostrarToast('Error', 'error'); }
-  };
-  const quitarNuevo = (id: number) => {
-    setProductos(prev => prev.map(p => p.id === id ? { ...p, es_nuevo: false, fecha_nuevo_expira: null } : p));
-    mostrarToast('Badge "Nuevo" removido', 'exito');
+      const res = await fetch(`${API_URL}/api/productos/${p.id}`, { method: 'PUT', headers: authHeaders(), body: JSON.stringify({ es_nuevo: false }) });
+      const data = await res.json();
+      if (data.success) {
+        setProductos(prev => prev.map(pr => pr.id === p.id ? { ...pr, es_nuevo: false } : pr));
+        mostrarToast(`"${p.nombre}" ya no lleva la etiqueta Nuevo`, 'exito');
+      } else mostrarToast(data.message || 'No se pudo quitar la etiqueta', 'error');
+    } catch { mostrarToast('Error de conexión', 'error'); }
+    finally { setAccionEnCurso(null); }
   };
 
   const formatearPrecio = (p: number) => `$${p.toLocaleString('es-MX')}`;
@@ -504,7 +515,8 @@ const GestionProductos = ({ incrustada = false }: GestionProductosProps) => {
     agotados: productos.filter(p => p.activo && (p.stock_online || 0) === 0).length,
   }), [productos]);
 
-  const listaCategorias = categoriasAPI.length > 0 ? categoriasAPI : CATEGORIAS;
+  // Solo las categorías reales de la base (sin lista de respaldo inventada)
+  const listaCategorias = categoriasAPI;
   const botonNuevo = <Boton icono={Plus} onClick={abrirCrear}>Nuevo producto</Boton>;
   const promosEditando = modoEdicion && productoEditando ? promosPorProducto[productoEditando] : undefined;
 
@@ -620,14 +632,16 @@ const GestionProductos = ({ incrustada = false }: GestionProductosProps) => {
                         <Insignia tono={producto.activo ? 'positivo' : 'neutro'}>{producto.activo ? 'Visible' : 'Oculto'}</Insignia>
                       </td>
                       <td className="px-4 py-3">
-                        <div className="flex items-center justify-end gap-1">
+                        <div className="flex items-center justify-end gap-1" aria-busy={accionEnCurso === producto.id || undefined}>
                           {producto.es_nuevo && (
-                            <button type="button" onClick={() => quitarNuevo(producto.id)} className={BOTON_ICONO}
+                            <button type="button" onClick={() => quitarNuevo(producto)} disabled={accionEnCurso !== null}
+                              className={`${BOTON_ICONO} disabled:pointer-events-none disabled:opacity-40`}
                               aria-label={`Quitar la etiqueta Nuevo de ${producto.nombre}`} title="Quitar la etiqueta Nuevo">
                               <Sparkles size={16} aria-hidden="true" />
                             </button>
                           )}
-                          <button type="button" onClick={() => toggleEstado(producto.id)} className={BOTON_ICONO}
+                          <button type="button" onClick={() => toggleEstado(producto)} disabled={accionEnCurso !== null}
+                            className={`${BOTON_ICONO} disabled:pointer-events-none disabled:opacity-40`}
                             aria-label={producto.activo ? `Ocultar ${producto.nombre}` : `Mostrar ${producto.nombre}`}
                             title={producto.activo ? 'Ocultar en la tienda' : 'Mostrar en la tienda'}>
                             {producto.activo ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
@@ -635,10 +649,6 @@ const GestionProductos = ({ incrustada = false }: GestionProductosProps) => {
                           <button type="button" onClick={() => abrirEditar(producto)} className={BOTON_ICONO}
                             aria-label={`Editar ${producto.nombre}`} title="Editar">
                             <Pencil size={16} aria-hidden="true" />
-                          </button>
-                          <button type="button" onClick={() => confirmarEliminar(producto)} className={`${BOTON_ICONO} hover:bg-red-50 hover:text-red-700`}
-                            aria-label={`Eliminar ${producto.nombre}`} title="Eliminar">
-                            <Trash2 size={16} aria-hidden="true" />
                           </button>
                         </div>
                       </td>
@@ -678,13 +688,14 @@ const GestionProductos = ({ incrustada = false }: GestionProductosProps) => {
       <Dialogo
         abierto={modalAbierto}
         alCerrar={() => setModalAbierto(false)}
+        bloqueado={guardando}
         titulo={modoEdicion ? 'Editar producto' : 'Nuevo producto'}
         descripcion={modoEdicion ? 'Modifica los datos del producto.' : 'Completa los datos del producto.'}
         tamano="lg"
         pie={
           <>
-            <Boton variante="secundario" onClick={() => setModalAbierto(false)}>Cancelar</Boton>
-            <Boton onClick={guardarProducto}>{modoEdicion ? 'Guardar cambios' : 'Crear producto'}</Boton>
+            <Boton variante="secundario" onClick={() => setModalAbierto(false)} disabled={guardando}>Cancelar</Boton>
+            <Boton onClick={guardarProducto} cargando={guardando}>{modoEdicion ? 'Guardar cambios' : 'Crear producto'}</Boton>
           </>
         }
       >
@@ -694,7 +705,7 @@ const GestionProductos = ({ incrustada = false }: GestionProductosProps) => {
             <div className="rounded-lg border border-stone-200 bg-stone-50 p-4">
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <p className="text-sm font-medium text-stone-900">Promociones activas</p>
-                <Link to={rutaPromociones} className={ENLACE_TEXTO}>Administrar en Promociones</Link>
+                {rutaPromociones && <Link to={rutaPromociones} className={ENLACE_TEXTO}>Administrar en Promociones</Link>}
               </div>
               <ul className="space-y-1 text-sm text-stone-700">
                 {promosEditando.map((pr, i) => (
@@ -870,14 +881,16 @@ const GestionProductos = ({ incrustada = false }: GestionProductosProps) => {
             </div>
           </div>
 
-          {/* Existencia + tamaño automático */}
+          {/* Existencia (solo al crear) + tamaño automático */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label htmlFor="producto-stock" className={ETIQUETA}>Existencia para venta en línea</label>
-              <input id="producto-stock" type="number" value={form.stock_online} onChange={(e) => setForm(p => ({ ...p, stock_online: parseInt(e.target.value) || 0 }))}
-                min={0} aria-describedby="producto-stock-ayuda" className={`${campo()} h-9 w-full tabular-nums`} />
-              <p id="producto-stock-ayuda" className="mt-1 text-xs text-stone-500">Con 0 el producto aparece agotado y no se puede pedir en línea.</p>
-            </div>
+            {!modoEdicion && (
+              <div>
+                <label htmlFor="producto-stock" className={ETIQUETA}>Existencia para venta en línea</label>
+                <input id="producto-stock" type="number" value={form.stock_online} onChange={(e) => setForm(p => ({ ...p, stock_online: Math.min(9999, Math.max(0, parseInt(e.target.value) || 0)) }))}
+                  min={0} max={9999} aria-describedby="producto-stock-ayuda" className={`${campo()} h-9 w-full tabular-nums`} />
+                <p id="producto-stock-ayuda" className="mt-1 text-xs text-stone-500">Con 0 el producto aparece agotado y no se puede pedir en línea.</p>
+              </div>
+            )}
             <div>
               <p className={ETIQUETA}>Tamaño</p>
               <p className="flex h-9 items-center text-sm text-stone-700">
@@ -885,6 +898,12 @@ const GestionProductos = ({ incrustada = false }: GestionProductosProps) => {
                 <span className="ml-1 text-stone-500">(según los precios)</span>
               </p>
             </div>
+            {modoEdicion && (
+              <div>
+                <p className={ETIQUETA}>Existencia</p>
+                <p className="flex min-h-9 items-center text-sm text-stone-500">Se ajusta en la pestaña Existencias.</p>
+              </div>
+            )}
           </div>
 
           {/* Imagen */}
@@ -955,21 +974,18 @@ const GestionProductos = ({ incrustada = false }: GestionProductosProps) => {
             </div>
           </div>
 
-          {/* Popular + estado */}
+          {/* Opciones: al crear, la etiqueta «Nuevo» (el alta siempre nace
+              visible); al editar, la visibilidad. «Popular» ya no se marca a
+              mano: el servidor lo recalcula cada hora con las ventas. */}
           <fieldset className="space-y-2">
             <legend className={ETIQUETA}>Opciones</legend>
-            <label className="flex cursor-pointer items-center gap-2 text-sm text-stone-700">
-              <input type="checkbox" checked={form.popular} onChange={() => setForm(p => ({ ...p, popular: !p.popular }))}
-                className="h-4 w-4 rounded border-stone-300 accent-acento" />
-              Producto popular
-            </label>
-            <label className="flex cursor-pointer items-center gap-2 text-sm text-stone-700">
-              <input type="checkbox" checked={form.activo} onChange={() => setForm(p => ({ ...p, activo: !p.activo }))}
-                className="h-4 w-4 rounded border-stone-300 accent-acento" />
-              Visible en la tienda
-            </label>
-            {/* Marcar como nuevo (solo al crear) */}
-            {!modoEdicion && (
+            {modoEdicion ? (
+              <label className="flex cursor-pointer items-center gap-2 text-sm text-stone-700">
+                <input type="checkbox" checked={form.activo} onChange={() => setForm(p => ({ ...p, activo: !p.activo }))}
+                  className="h-4 w-4 rounded border-stone-300 accent-acento" />
+                Visible en la tienda
+              </label>
+            ) : (
               <div>
                 <label className="flex cursor-pointer items-center gap-2 text-sm text-stone-700">
                   <input type="checkbox" checked={form.marcar_nuevo} onChange={() => setForm(p => ({ ...p, marcar_nuevo: !p.marcar_nuevo }))}
@@ -977,40 +993,20 @@ const GestionProductos = ({ incrustada = false }: GestionProductosProps) => {
                   Marcar como producto nuevo
                 </label>
                 {form.marcar_nuevo && (
-                  <p className="ml-6 mt-1 text-xs text-stone-500">Muestra la etiqueta «Nuevo» junto al producto durante 14 días y se retira sola.</p>
+                  <p className="ml-6 mt-1 text-xs text-stone-500">Muestra la etiqueta «Nuevo» junto al producto hasta que la quites desde la tabla.</p>
                 )}
               </div>
             )}
           </fieldset>
 
-          {/* Enlace a promociones (solo en edición) */}
-          {modoEdicion && (
+          {/* Enlace a promociones (solo en edición, y no en empleado) */}
+          {modoEdicion && rutaPromociones && (
             <p className="border-t border-stone-200 pt-4 text-sm text-stone-500">
               Las ofertas relámpago, de temporada y los destacados se crean en{' '}
               <Link to={rutaPromociones} className="font-medium text-acento hover:underline">Promociones</Link>.
             </p>
           )}
         </div>
-      </Dialogo>
-
-      {/* DIÁLOGO ELIMINAR */}
-      <Dialogo
-        abierto={modalEliminar && productoEliminar !== null}
-        alCerrar={cerrarEliminar}
-        titulo="Eliminar producto"
-        tamano="sm"
-        pie={
-          <>
-            <Boton variante="secundario" onClick={cerrarEliminar}>Cancelar</Boton>
-            <Boton variante="peligro" onClick={eliminarProducto}>Eliminar</Boton>
-          </>
-        }
-      >
-        {productoEliminar && (
-          <p>
-            ¿Eliminar <span className="font-medium text-stone-900">"{productoEliminar.nombre}"</span>? Esta acción no se puede deshacer.
-          </p>
-        )}
       </Dialogo>
 
       {/* DIÁLOGO AGREGAR / EDITAR OPCIÓN */}

@@ -60,33 +60,28 @@ const Reembolsos = lazy(() => import('./cliente/paginas/Reembolsos'));
 const Resenas = lazy(() => import('./cliente/paginas/Resenas'));
 const Quejas = lazy(() => import('./cliente/paginas/Quejas'));
 
-// Páginas de Empleado
-const DashboardEmpleado = lazy(() => import('./Empleado/paginas/DashboardEmpleado'));
-const GestionCategorias = lazy(() => import('./Empleado/paginas/GestionCategorias'));
-const GestionProductos = lazy(() => import('./Empleado/paginas/GestionProductos'));
+// Páginas de Empleado (menú agrupado del contrato Diseno_Panel_Personal.md
+// §2.2; los grupos viven en Empleado/layout/menuEmpleado.ts). Hoy y el Corte
+// del día son del empleado; Productos, Atención a clientes y Mi cuenta son
+// las páginas de dirección (más abajo), que deciden por el área
+const HoyEmpleado = lazy(() => import('./Empleado/paginas/HoyEmpleado'));
+const CorteDia = lazy(() => import('./Empleado/turno/CorteDia'));
 const GestionPromociones = lazy(() => import('./Empleado/paginas/GestionPromociones'));
 // Publicaciones del inicio del cliente: la misma página se monta en
 // empleado, gerencia y dirección
 const GestionPublicaciones = lazy(() => import('./Empleado/paginas/GestionPublicaciones'));
 const GestionPedidos = lazy(() => import('./Empleado/paginas/GestionPedidos'));
-const GestionPagos = lazy(() => import('./Empleado/paginas/GestionPagos'));
-const GestionReembolsos = lazy(() => import('./Empleado/paginas/GestionReembolsos'));
-const GestionQuejas = lazy(() => import('./Empleado/paginas/GestionQuejas'));
-const GestionResenas = lazy(() => import('./Empleado/paginas/GestionResenas'));
-const ReportesOperativos = lazy(() => import('./Empleado/paginas/ReportesOperativos'));
-const NotificacionesEmpleado = lazy(() => import('./Empleado/paginas/NotificacionesEmpleado'));
 
 // Páginas de Repartidor
 const MisEntregas = lazy(() => import('./repartidor/paginas/MisEntregas'));
 const PerfilRepartidor = lazy(() => import('./repartidor/paginas/PerfilRepartidor'));
 
-// Páginas de Gerencia
-const DashboardGerencia = lazy(() => import('./gerencia/paginas/DashboardGerencia'));
-const GestionUsuarios = lazy(() => import('./gerencia/paginas/GestionUsuarios'));
-const SupervisionOperaciones = lazy(() => import('./gerencia/paginas/SupervisionOperaciones'));
-const ReportesGerenciales = lazy(() => import('./gerencia/paginas/ReportesGerenciales'));
+// Páginas de Gerencia (menú agrupado del contrato Diseno_Panel_Personal.md
+// §2.3; los grupos viven en gerencia/layout/menuGerencia.ts). Sorteos es de
+// Dirección General aunque su archivo viva aquí
+const HoyGerencia = lazy(() => import('./gerencia/paginas/HoyGerencia'));
+const PlanProduccion = lazy(() => import('./gerencia/paginas/PlanProduccion'));
 const SorteosRifas = lazy(() => import('./gerencia/paginas/SorteosRifas'));
-const SimuladorProduccion = lazy(() => import('./gerencia/paginas/SimuladorProduccion'));
 
 // Páginas de Dirección General (menú agrupado del contrato
 // Diseno_Panel_Direccion.md §2; los grupos viven en direccion/layout/menuDireccion.ts)
@@ -254,23 +249,31 @@ function AppRoutes() {
             </ProtectedRoute>
           }
         >
-          <Route path="/empleado/dashboard" element={<DashboardEmpleado />} />
-          <Route path="/empleado/categorias" element={<GestionCategorias />} />
-          <Route path="/empleado/productos" element={<GestionProductos />} />
-          <Route path="/empleado/promociones" element={<GestionPromociones />} />
-          <Route path="/empleado/publicaciones" element={<GestionPublicaciones />} />
+          {/* Hoy */}
+          <Route path="/empleado/dashboard" element={<HoyEmpleado />} />
+          {/* Turno. Comandas: las rutas fijas antes que /:id */}
           <Route path="/empleado/pedidos" element={<GestionPedidos />} />
-          <Route path="/empleado/pagos" element={<GestionPagos />} />
-          <Route path="/empleado/reembolsos" element={<GestionReembolsos />} />
-          <Route path="/empleado/quejas" element={<GestionQuejas />} />
-          <Route path="/empleado/resenas" element={<GestionResenas />} />
-          <Route path="/empleado/reportes" element={<ReportesOperativos />} />
-          <Route path="/empleado/notificaciones" element={<NotificacionesEmpleado />} />
-          {/* Comandas (las rutas fijas antes que /:id) */}
           <Route path="/empleado/comandas" element={<AgendaComandas />} />
           <Route path="/empleado/comandas/nueva" element={<FormularioComanda />} />
           <Route path="/empleado/comandas/:id" element={<DetalleComanda />} />
           <Route path="/empleado/comandas/:id/editar" element={<FormularioComanda />} />
+          <Route path="/empleado/corte" element={<CorteDia />} />
+          {/* Tienda. Productos: Existencias · Productos (decide por el área) */}
+          <Route path="/empleado/productos" element={<ProductosDireccion />} />
+          <Route path="/empleado/publicaciones" element={<GestionPublicaciones />} />
+          {/* Clientes. Atención: Mensajes · Reembolsos · Quejas · Reseñas (?tab=) */}
+          <Route path="/empleado/atencion" element={<AtencionClientes />} />
+          {/* Menú del avatar */}
+          <Route path="/empleado/cuenta" element={<MiCuenta />} />
+          {/* Rutas reubicadas: se conservan como redirecciones */}
+          <Route path="/empleado/categorias" element={<Navigate to="/empleado/productos" replace />} />
+          <Route path="/empleado/promociones" element={<Navigate to="/empleado/dashboard" replace />} />
+          <Route path="/empleado/pagos" element={<Navigate to="/empleado/corte" replace />} />
+          <Route path="/empleado/reportes" element={<Navigate to="/empleado/corte" replace />} />
+          <Route path="/empleado/notificaciones" element={<Navigate to="/empleado/pedidos" replace />} />
+          <Route path="/empleado/reembolsos" element={<Navigate to="/empleado/atencion?tab=reembolsos" replace />} />
+          <Route path="/empleado/quejas" element={<Navigate to="/empleado/atencion?tab=quejas" replace />} />
+          <Route path="/empleado/resenas" element={<Navigate to="/empleado/atencion?tab=resenas" replace />} />
         </Route>
 
         {/* ============================================ */}
@@ -298,30 +301,45 @@ function AppRoutes() {
             </ProtectedRoute>
           }
         >
-          <Route path="/gerencia/dashboard" element={<DashboardGerencia />} />
-          <Route path="/gerencia/usuarios" element={<GestionUsuarios />} />
-          <Route path="/gerencia/supervision" element={<SupervisionOperaciones />} />
-          <Route path="/gerencia/reportes" element={<ReportesGerenciales />} />
-          {/* Sorteos pasó a Dirección General */}
-          <Route path="/gerencia/sorteos" element={<Navigate to="/direccion/sorteos" replace />} />
-          <Route path="/gerencia/prediccion" element={<SimuladorProduccion />} />
-          {/* Actividad del equipo: la misma página de dirección (sus enlaces siguen el área) */}
-          <Route path="/gerencia/actividad" element={<ActividadEquipo />} />
-          {/* Módulos operativos heredados del empleado (mismos componentes,
-              el backend ya autoriza al rol gerencia) */}
+          {/* Hoy */}
+          <Route path="/gerencia/dashboard" element={<HoyGerencia />} />
+          {/* Ventas. Resumen y Reportes son los de dirección (Reportes
+              directo, sin el envoltorio de /direccion/reportes); comandas:
+              captura, supervisión y opciones (las rutas fijas antes que /:id) */}
+          <Route path="/gerencia/resumen" element={<DashboardDireccion />} />
           <Route path="/gerencia/pedidos" element={<GestionPedidos />} />
-          <Route path="/gerencia/productos" element={<GestionProductos />} />
-          <Route path="/gerencia/promociones" element={<GestionPromociones />} />
-          <Route path="/gerencia/publicaciones" element={<GestionPublicaciones />} />
-          <Route path="/gerencia/reembolsos" element={<GestionReembolsos />} />
-          <Route path="/gerencia/quejas" element={<GestionQuejas />} />
-          <Route path="/gerencia/resenas" element={<GestionResenas />} />
-          {/* Comandas: captura, supervisión y opciones (las rutas fijas antes que /:id) */}
           <Route path="/gerencia/comandas" element={<AgendaComandas />} />
           <Route path="/gerencia/comandas/nueva" element={<FormularioComanda />} />
           <Route path="/gerencia/comandas/opciones" element={<OpcionesComandas />} />
           <Route path="/gerencia/comandas/:id" element={<DetalleComanda />} />
           <Route path="/gerencia/comandas/:id/editar" element={<FormularioComanda />} />
+          <Route path="/gerencia/corte" element={<CorteDia />} />
+          <Route path="/gerencia/reportes" element={<ReportesVentas />} />
+          {/* Catálogo. Productos: Productos · Existencias · Categorías */}
+          <Route path="/gerencia/productos" element={<ProductosDireccion />} />
+          <Route path="/gerencia/promociones" element={<GestionPromociones />} />
+          {/* Clientes */}
+          <Route path="/gerencia/atencion" element={<AtencionClientes />} />
+          <Route path="/gerencia/publicaciones" element={<GestionPublicaciones />} />
+          {/* Equipo: las páginas de dirección (sus enlaces siguen el área) */}
+          <Route path="/gerencia/personal" element={<GestionUsuariosRoles />} />
+          <Route path="/gerencia/actividad" element={<ActividadEquipo />} />
+          <Route path="/gerencia/bitacora" element={<Bitacora />} />
+          {/* Planeación */}
+          <Route path="/gerencia/plan" element={<PlanProduccion />} />
+          <Route path="/gerencia/demanda" element={<PrediccionDemanda />} />
+          <Route path="/gerencia/demanda-no-atendida" element={<DemandaNoAtendida />} />
+          {/* Menú del avatar */}
+          <Route path="/gerencia/cuenta" element={<MiCuenta />} />
+          {/* Rutas reubicadas: se conservan como redirecciones. Sorteos es
+              de Dirección General: ya no rebota a /direccion/sorteos */}
+          <Route path="/gerencia/usuarios" element={<Navigate to="/gerencia/personal" replace />} />
+          <Route path="/gerencia/supervision" element={<Navigate to="/gerencia/dashboard" replace />} />
+          <Route path="/gerencia/prediccion" element={<Navigate to="/gerencia/demanda" replace />} />
+          <Route path="/gerencia/sorteos" element={<Navigate to="/gerencia/dashboard" replace />} />
+          <Route path="/gerencia/reembolsos" element={<Navigate to="/gerencia/atencion?tab=reembolsos" replace />} />
+          <Route path="/gerencia/quejas" element={<Navigate to="/gerencia/atencion?tab=quejas" replace />} />
+          <Route path="/gerencia/resenas" element={<Navigate to="/gerencia/atencion?tab=resenas" replace />} />
         </Route>
 
         {/* ============================================ */}

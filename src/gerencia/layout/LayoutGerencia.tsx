@@ -1,12 +1,21 @@
-import React, { useState, useEffect, useLayoutEffect } from 'react';
+import React, { useEffect, useLayoutEffect } from 'react';
+import { Outlet, useLocation } from 'react-router-dom';
 import SidebarGerencia from './SidebarGerencia';
 import EncabezadoGerencia from './EncabezadoGerencia';
-import TransicionPagina from '../../components/TransicionPagina';
+import { useMenuLateral } from '../../components/admin/menuLateral';
 
+// Armazón del panel de gerencia (contrato Diseno_Panel_Personal.md §2.1),
+// igual que el de dirección: fondo lienzo, menú lateral fijo en escritorio
+// (cajón en teléfono y tableta) y el contenido en un contenedor de 1320 px,
+// sin transición entre páginas. Al imprimir (Corte del día y Plan de
+// producción) solo sale el contenido, pegado al margen al instante (sin
+// animar el margen del menú).
 const LayoutGerencia: React.FC = () => {
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const { pathname } = useLocation();
+  const { angosto } = useMenuLateral();
 
-  // Acento azul marino del panel para las piezas compartidas (index.css)
+  // Las piezas compartidas (comandas, publicaciones, pedidos…) toman el
+  // acento azul marino del panel desde index.css
   useLayoutEffect(() => {
     const raiz = document.documentElement;
     raiz.dataset.panel = 'gerencia';
@@ -15,24 +24,22 @@ const LayoutGerencia: React.FC = () => {
     };
   }, []);
 
+  // Cada página arranca arriba
   useEffect(() => {
-    const sidebar = document.querySelector('aside');
-    if (!sidebar) return;
-    const observer = new ResizeObserver((entries) => {
-      for (const entry of entries) setSidebarCollapsed(entry.contentRect.width < 100);
-    });
-    observer.observe(sidebar);
-    return () => observer.disconnect();
-  }, []);
+    window.scrollTo(0, 0);
+  }, [pathname]);
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <SidebarGerencia />
-      {/* En teléfono y tableta el menú es un cajón: el contenido usa todo el ancho */}
-      <div className={`transition-all duration-300 ${sidebarCollapsed ? 'lg:ml-[72px]' : 'lg:ml-64'}`}>
-        <EncabezadoGerencia />
-        <main className="p-6 min-h-[calc(100vh-4rem)]">
-          <TransicionPagina />
+    <div className="min-h-screen bg-lienzo">
+      <div className="print:hidden">
+        <SidebarGerencia />
+      </div>
+      <div className={`transition-[margin] duration-200 print:!ml-0 print:transition-none ${angosto ? 'lg:ml-[72px]' : 'lg:ml-64'}`}>
+        <div className="print:hidden">
+          <EncabezadoGerencia />
+        </div>
+        <main className="mx-auto max-w-[1320px] px-4 py-6 sm:px-6 lg:px-8 print:max-w-none print:p-0">
+          <Outlet />
         </main>
       </div>
     </div>

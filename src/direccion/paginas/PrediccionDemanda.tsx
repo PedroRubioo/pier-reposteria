@@ -13,6 +13,7 @@ import Insignia from '../../components/admin/Insignia';
 import EstadoVacio from '../../components/admin/EstadoVacio';
 import Aviso from '../../components/admin/Aviso';
 import { coloresGrafica } from '../../components/admin/coloresGrafica';
+import { useAreaPersonal } from '../../Empleado/turno/turno';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
@@ -166,7 +167,10 @@ interface Toast {
 
 const PrediccionDemanda = () => {
   const hoy = new Date();
-  const [pestana, setPestana] = usePestanaUrl(PESTANAS, 'demanda');
+  // En gerencia no hay pestaña «Fechas especiales»: su POST y su DELETE son solo de dirección
+  const enGerencia = useAreaPersonal() === '/gerencia';
+  const [pestanaUrl, setPestana] = usePestanaUrl(PESTANAS, 'demanda');
+  const pestana = enGerencia ? 'demanda' : pestanaUrl;
   const idPestanas = useId();
   const idNombre = useId();
   const idAnticipacion = useId();
@@ -668,107 +672,123 @@ const PrediccionDemanda = () => {
     </section>
   );
 
+  const contenido = (
+    <>
+      {error ? (
+        <Aviso
+          tono="error"
+          titulo="No pudimos cargar el calendario"
+          accion={<Boton variante="secundario" icono={RefreshCw} onClick={() => cargarMes()}>Reintentar</Boton>}
+        >
+          {error}
+        </Aviso>
+      ) : enDemanda && (
+        <>
+          <Aviso>
+            La estimación se calcula con el historial de ventas disponible (pedidos completados y entregados) y las
+            fechas especiales que {enGerencia ? 'marca Dirección' : 'marques'}. Tómala como una orientación para
+            producir, no como una cifra segura.
+          </Aviso>
+          {/* El modelo extrapola fuera del periodo con el que se entrenó:
+              no cambia el cálculo, pero conviene que se vea */}
+          {horizonte?.fuera && (
+            <Aviso tono="aviso">
+              Este mes queda fuera del periodo con el que se entrenó el modelo ({textoFecha(horizonte.rango.desde)} al{' '}
+              {textoFecha(horizonte.rango.hasta)}), a {numero(horizonte.dias)} días de distancia: las cifras se apoyan
+              en la tendencia proyectada y no en ventas observadas en fechas parecidas.
+            </Aviso>
+          )}
+          {(cargando || cifrasMes.length > 0) && (
+            <FranjaKpi cifras={cifrasMes} cargando={cargando} celdasCargando={4} etiqueta="Resumen del mes" />
+          )}
+        </>
+      )}
+
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-12">
+        {calendario}
+        {enDemanda ? panelDia : panelFestividad}
+      </div>
+
+      {/* Curva del mes: se ve de un vistazo cómo sube la demanda hacia las festividades */}
+      {enDemanda && !cargando && !error && serieMes.length > 0 && (
+        <section aria-labelledby="prediccion-curva-titulo" className="tarjeta-admin p-5">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h2 id="prediccion-curva-titulo" className="text-[15px] font-semibold text-stone-900">
+                Cómo se mueve la demanda en {mesMinusculas}
+              </h2>
+              <p className="mt-0.5 text-sm text-stone-500">La subida antes de una fecha especial son los encargos anticipados.</p>
+            </div>
+            {resumenMes?.pico.nombre_festivo && (
+              <p className="text-sm text-stone-500">
+                El pico cae en {resumenMes.pico.nombre_festivo}, día {Number(resumenMes.pico.fecha.slice(8, 10))}
+              </p>
+            )}
+          </div>
+          <div className="mt-4">
+            <ResponsiveContainer width="100%" height={220}>
+              <AreaChart data={serieMes} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke={coloresGrafica.rejilla} vertical={false} />
+                <XAxis dataKey="dia" tick={{ fill: coloresGrafica.texto, fontSize: 12 }} axisLine={false} tickLine={false} />
+                <YAxis tick={{ fill: coloresGrafica.texto, fontSize: 12 }} axisLine={false} tickLine={false} />
+                <Tooltip
+                  formatter={(v) => [`${Number(v ?? 0)} unidades`, 'Estimado']}
+                  labelFormatter={(d) => `${d} de ${mesMinusculas}`}
+                  contentStyle={{ borderRadius: 8, border: `1px solid ${coloresGrafica.rejilla}`, fontSize: 13 }}
+                />
+                <Area
+                  type="monotone"
+                  dataKey="unidades"
+                  stroke={coloresGrafica.principal}
+                  strokeWidth={2}
+                  fill={coloresGrafica.principalSuave}
+                  dot={false}
+                  activeDot={{ r: 4 }}
+                />
+                {picoSerie !== null && resumenMes && (
+                  <ReferenceDot x={picoSerie} y={resumenMes.pico.unidades} r={4}
+                    fill={coloresGrafica.principal} stroke="white" strokeWidth={2} />
+                )}
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+        </section>
+      )}
+    </>
+  );
+
   return (
     <div className="space-y-6">
       <EncabezadoPagina
         titulo="Predicción de demanda"
-        subtitulo="Cuánto se espera vender cada día, por producto, y las fechas especiales que lo mueven."
+        subtitulo={
+          enGerencia
+            ? 'Cuánto se espera vender cada día, por producto, y las fechas especiales que lo mueven. Las fechas especiales las marca Dirección.'
+            : 'Cuánto se espera vender cada día, por producto, y las fechas especiales que lo mueven.'
+        }
       />
 
-      <div className="space-y-6">
-        <Pestanas
-          pestanas={[
-            { valor: 'demanda', etiqueta: 'Calendario de demanda' },
-            { valor: 'fechas', etiqueta: 'Fechas especiales' },
-          ]}
-          valor={pestana}
-          alCambiar={cambiarPestana}
-          etiqueta="Secciones de la predicción de demanda"
-          idBase={idPestanas}
-        />
+      {/* Gerencia solo consulta el calendario: marcar o borrar fechas especiales es de dirección */}
+      {enGerencia ? (
+        <div className="space-y-6">{contenido}</div>
+      ) : (
+        <div className="space-y-6">
+          <Pestanas
+            pestanas={[
+              { valor: 'demanda', etiqueta: 'Calendario de demanda' },
+              { valor: 'fechas', etiqueta: 'Fechas especiales' },
+            ]}
+            valor={pestana}
+            alCambiar={cambiarPestana}
+            etiqueta="Secciones de la predicción de demanda"
+            idBase={idPestanas}
+          />
 
-        <PanelPestana idBase={idPestanas} valor={pestana} className="space-y-6">
-          {error ? (
-            <Aviso
-              tono="error"
-              titulo="No pudimos cargar el calendario"
-              accion={<Boton variante="secundario" icono={RefreshCw} onClick={() => cargarMes()}>Reintentar</Boton>}
-            >
-              {error}
-            </Aviso>
-          ) : enDemanda && (
-            <>
-              <Aviso>
-                La estimación se calcula con el historial de ventas disponible (pedidos completados y entregados) y las
-                fechas especiales que marques. Tómala como una orientación para producir, no como una cifra segura.
-              </Aviso>
-              {/* El modelo extrapola fuera del periodo con el que se entrenó:
-                  no cambia el cálculo, pero conviene que se vea */}
-              {horizonte?.fuera && (
-                <Aviso tono="aviso">
-                  Este mes queda fuera del periodo con el que se entrenó el modelo ({textoFecha(horizonte.rango.desde)} al{' '}
-                  {textoFecha(horizonte.rango.hasta)}), a {numero(horizonte.dias)} días de distancia: las cifras se apoyan
-                  en la tendencia proyectada y no en ventas observadas en fechas parecidas.
-                </Aviso>
-              )}
-              {(cargando || cifrasMes.length > 0) && (
-                <FranjaKpi cifras={cifrasMes} cargando={cargando} celdasCargando={4} etiqueta="Resumen del mes" />
-              )}
-            </>
-          )}
-
-          <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-12">
-            {calendario}
-            {enDemanda ? panelDia : panelFestividad}
-          </div>
-
-          {/* Curva del mes: se ve de un vistazo cómo sube la demanda hacia las festividades */}
-          {enDemanda && !cargando && !error && serieMes.length > 0 && (
-            <section aria-labelledby="prediccion-curva-titulo" className="tarjeta-admin p-5">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div>
-                  <h2 id="prediccion-curva-titulo" className="text-[15px] font-semibold text-stone-900">
-                    Cómo se mueve la demanda en {mesMinusculas}
-                  </h2>
-                  <p className="mt-0.5 text-sm text-stone-500">La subida antes de una fecha especial son los encargos anticipados.</p>
-                </div>
-                {resumenMes?.pico.nombre_festivo && (
-                  <p className="text-sm text-stone-500">
-                    El pico cae en {resumenMes.pico.nombre_festivo}, día {Number(resumenMes.pico.fecha.slice(8, 10))}
-                  </p>
-                )}
-              </div>
-              <div className="mt-4">
-                <ResponsiveContainer width="100%" height={220}>
-                  <AreaChart data={serieMes} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke={coloresGrafica.rejilla} vertical={false} />
-                    <XAxis dataKey="dia" tick={{ fill: coloresGrafica.texto, fontSize: 12 }} axisLine={false} tickLine={false} />
-                    <YAxis tick={{ fill: coloresGrafica.texto, fontSize: 12 }} axisLine={false} tickLine={false} />
-                    <Tooltip
-                      formatter={(v) => [`${Number(v ?? 0)} unidades`, 'Estimado']}
-                      labelFormatter={(d) => `${d} de ${mesMinusculas}`}
-                      contentStyle={{ borderRadius: 8, border: `1px solid ${coloresGrafica.rejilla}`, fontSize: 13 }}
-                    />
-                    <Area
-                      type="monotone"
-                      dataKey="unidades"
-                      stroke={coloresGrafica.principal}
-                      strokeWidth={2}
-                      fill={coloresGrafica.principalSuave}
-                      dot={false}
-                      activeDot={{ r: 4 }}
-                    />
-                    {picoSerie !== null && resumenMes && (
-                      <ReferenceDot x={picoSerie} y={resumenMes.pico.unidades} r={4}
-                        fill={coloresGrafica.principal} stroke="white" strokeWidth={2} />
-                    )}
-                  </AreaChart>
-                </ResponsiveContainer>
-              </div>
-            </section>
-          )}
-        </PanelPestana>
-      </div>
+          <PanelPestana idBase={idPestanas} valor={pestana} className="space-y-6">
+            {contenido}
+          </PanelPestana>
+        </div>
+      )}
 
       {toast && (
         <Aviso key={toast.id} tono={toast.tono} flotante autoCerrarMs={3500} alCerrar={() => setToast(null)}>

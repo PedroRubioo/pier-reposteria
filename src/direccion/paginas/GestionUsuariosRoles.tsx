@@ -1,5 +1,6 @@
 import { useState, useMemo, useCallback, useEffect, useId, type FormEvent, type ReactNode } from 'react';
-import { Check, Copy, History, RefreshCw, Search, UserPlus, Users } from 'lucide-react';
+import { Check, Copy, History, KeyRound, Mic, RefreshCw, Search, UserPlus, Users } from 'lucide-react';
+import AccesoVoz from '../../components/AccesoVoz';
 import EncabezadoPagina from '../../components/admin/EncabezadoPagina';
 import Pestanas, { PanelPestana } from '../../components/admin/Pestanas';
 import { usePestanaUrl } from '../../components/admin/usePestanaUrl';
@@ -11,6 +12,7 @@ import Dialogo from '../../components/admin/Dialogo';
 import { clasesTabla } from '../../components/admin/clasesTabla';
 import { useAutoRefresh } from '../../hooks/useAutoRefresh';
 import { useAuth } from '../../context/AuthContext';
+import { useAreaPersonal } from '../../Empleado/turno/turno';
 import type { UserRole } from '../../types/user';
 import { decodificarSanitizado, detallesLegibles, nombreActor } from '../../utils/etiquetasAuditoria';
 import { telefonoEditable, telefonoLegible } from '../../utils/telefono';
@@ -63,8 +65,9 @@ interface RespuestaLogs extends RespuestaApi {
   auditoria?: (Omit<LogAuditoria, 'detalles'> & { detalles: unknown })[];
 }
 
-// POST /api/usuarios (contrato Diseno_Panel_Direccion.md §4.4): 201 con la
-// contraseña temporal en claro, que solo existe en esta respuesta
+// POST /api/usuarios (contrato Diseno_Panel_Direccion.md §4.4) y POST
+// /api/usuarios/:id/contrasena-temporal (Diseno_Panel_Personal.md §4.8): la
+// contraseña temporal llega en claro y solo existe en esta respuesta
 interface RespuestaAlta extends RespuestaApi {
   usuario?: { email?: string };
   contrasena_temporal?: string;
@@ -87,7 +90,15 @@ const ETIQUETA_ROL: Record<UserRole, string> = {
 const ROLES_EQUIPO: readonly RolEquipo[] = ['empleado', 'repartidor', 'hornos', 'decoracion', 'gerencia', 'direccion_general'];
 const ROLES_TODOS: readonly UserRole[] = ['cliente', ...ROLES_EQUIPO];
 
+/** El personal que administra gerencia (contrato Diseno_Panel_Personal.md §3.12 y §4.8) */
+const ROLES_OPERATIVOS: readonly RolEquipo[] = ['empleado', 'repartidor', 'hornos', 'decoracion'];
+
+/** Roles que pueden iniciar sesión por voz (ROLES_VOZ de authVozRoutes.js) */
+const ROLES_VOZ: readonly RolEquipo[] = ['empleado', 'gerencia', 'direccion_general'];
+
 const esRol = (rol: string): rol is UserRole => Object.prototype.hasOwnProperty.call(ETIQUETA_ROL, rol);
+
+const incluyeRol = (roles: readonly RolEquipo[], rol: string): boolean => roles.some(r => r === rol);
 
 /** El rol llega de la API como texto: uno desconocido se muestra tal cual */
 const etiquetaDeRol = (rol: string | null): string => (rol ? (esRol(rol) ? ETIQUETA_ROL[rol] : rol) : '');
@@ -107,6 +118,8 @@ interface FormularioAlta {
 const ALTA_VACIA: FormularioAlta = { nombre: '', apellido: '', email: '', rol: 'empleado', puesto: '', telefono: '' };
 
 interface Credencial {
+  /** alta: cuenta nueva · restablecida: contraseña temporal de una cuenta existente */
+  tipo: 'alta' | 'restablecida';
   nombre: string;
   email: string;
   contrasena: string;
@@ -155,17 +168,29 @@ const Dato = ({ etiqueta, children, vacio }: { etiqueta: string; children: React
 
 // Usuarios y roles (contrato §3): pestañas Equipo y Clientes, alta de
 // personal con contraseña temporal, puesto y teléfono editables, y cambio de
-// rol o de estado (nunca sobre la propia cuenta).
+// rol o de estado (nunca sobre la propia cuenta). La ficha suma «Restablecer
+// contraseña» y «Acceso por voz» (Diseno_Panel_Personal.md §3.12).
+//
+// En /gerencia/personal es «Personal»: solo el equipo operativo (empleado,
+// repartidor, hornos y decoración), sin pestañas ni cambio de rol, y con «Mi
+// acceso por voz» para la cuenta propia, que la lista no incluye. Los
+// permisos salen del rol de la sesión: quien no es dirección siempre ve el
+// modo de gerencia.
 const GestionUsuariosRoles = () => {
   const { user } = useAuth();
+  const area = useAreaPersonal();
   const miId = user?.id ?? null;
-  const [pestana, setPestana] = usePestanaUrl(PESTANAS, 'equipo');
+  const modoGerencia = area === '/gerencia' || user?.rol !== 'direccion_general';
+  const [pestanaUrl, setPestana] = usePestanaUrl(PESTANAS, 'equipo');
+  const pestana = modoGerencia ? 'equipo' : pestanaUrl;
+  const rolesPersonal = modoGerencia ? ROLES_OPERATIVOS : ROLES_EQUIPO;
   const idPestanas = useId();
   const idPanelCambios = useId();
   const idTituloCambios = useId();
   const idFormAlta = useId();
   const idFormEdicion = useId();
   const idRadiosRol = useId();
+  const idTituloContrasena = useId();
 
   const [usuarios, setUsuarios] = useState<Usuario[]>([]);
   const [cargandoUsuarios, setCargandoUsuarios] = useState(true);
@@ -191,6 +216,8 @@ const GestionUsuariosRoles = () => {
   const [cambioRol, setCambioRol] = useState<Usuario | null>(null);
   const [nuevoRol, setNuevoRol] = useState<UserRole | null>(null);
   const [cambioEstado, setCambioEstado] = useState<Usuario | null>(null);
+  const [restablecer, setRestablecer] = useState<Usuario | null>(null);
+  const [miVozAbierta, setMiVozAbierta] = useState(false);
   const [errorAccion, setErrorAccion] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
   const [toast, setToast] = useState<Toast | null>(null);
@@ -198,6 +225,8 @@ const GestionUsuariosRoles = () => {
   const mostrarToast = useCallback((texto: string, tono: Toast['tono']) => {
     setToast({ id: Date.now(), texto, tono });
   }, []);
+
+  const avisarVoz = useCallback((texto: string) => mostrarToast(texto, 'exito'), [mostrarToast]);
 
   const fetchUsuarios = useCallback(async (silencioso = false) => {
     if (!silencioso) {
@@ -251,8 +280,12 @@ const GestionUsuariosRoles = () => {
     if (vistaCambios) fetchLogs(true);
   }, 30000);
 
-  const equipo = useMemo(() => usuarios.filter(u => u.rol !== 'cliente'), [usuarios]);
-  const clientes = useMemo(() => usuarios.filter(u => u.rol === 'cliente'), [usuarios]);
+  // Gerencia solo ve (y administra) al personal operativo
+  const equipo = useMemo(
+    () => usuarios.filter(u => (modoGerencia ? incluyeRol(ROLES_OPERATIVOS, u.rol) : u.rol !== 'cliente')),
+    [usuarios, modoGerencia],
+  );
+  const clientes = useMemo(() => (modoGerencia ? [] : usuarios.filter(u => u.rol === 'cliente')), [usuarios, modoGerencia]);
 
   const filtrados = useMemo(() => {
     const texto = busqueda.trim().toLowerCase();
@@ -317,7 +350,7 @@ const GestionUsuariosRoles = () => {
       fetchUsuarios(true);
       if (data.contrasena_temporal) {
         setEstadoCopia('nada');
-        setCredencial({ nombre: `${nombre} ${apellido}`, email: data.usuario?.email ?? email, contrasena: data.contrasena_temporal });
+        setCredencial({ tipo: 'alta', nombre: `${nombre} ${apellido}`, email: data.usuario?.email ?? email, contrasena: data.contrasena_temporal });
       } else {
         mostrarToast(`${nombre} ya está en el equipo, pero el servidor no devolvió la contraseña temporal.`, 'error');
       }
@@ -357,6 +390,46 @@ const GestionUsuariosRoles = () => {
     setFichaId(null);
     setErrorAccion(null);
     setCambioEstado(u);
+  };
+
+  const abrirRestablecer = (u: Usuario) => {
+    setFichaId(null);
+    setErrorAccion(null);
+    setRestablecer(u);
+  };
+
+  // Contraseña temporal nueva (contrato Diseno_Panel_Personal.md §4.8): la
+  // anterior deja de servir y la nueva se muestra una sola vez, en el mismo
+  // panel de credencial del alta
+  const confirmarRestablecer = async () => {
+    if (!restablecer) return;
+    setGuardando(true);
+    setErrorAccion(null);
+    try {
+      const res = await fetch(`${API_URL}/api/usuarios/${restablecer.id}/contrasena-temporal`, {
+        method: 'POST',
+        headers: getHeaders(),
+      });
+      const data = await leerJson<RespuestaAlta>(res);
+      if (!res.ok || !data?.success) throw new Error(data?.message || 'No se pudo restablecer la contraseña.');
+      setRestablecer(null);
+      if (vistaCambios) fetchLogs(true);
+      if (data.contrasena_temporal) {
+        setEstadoCopia('nada');
+        setCredencial({
+          tipo: 'restablecida',
+          nombre: nombreCompleto(restablecer),
+          email: data.usuario?.email ?? restablecer.email,
+          contrasena: data.contrasena_temporal,
+        });
+      } else {
+        mostrarToast(`Se restableció la contraseña de ${nombreCorto(restablecer)}, pero el servidor no devolvió la temporal.`, 'error');
+      }
+    } catch (err) {
+      setErrorAccion(textoError(err));
+    } finally {
+      setGuardando(false);
+    }
   };
 
   const enviarEdicion = async (e: FormEvent) => {
@@ -525,11 +598,72 @@ const GestionUsuariosRoles = () => {
 
   const fichaEsPropia = ficha !== null && ficha.id === miId;
 
+  // Restablecer contraseña: personal (no clientes) y nunca la propia;
+  // gerencia, solo del personal operativo
+  const puedeRestablecer = (u: Usuario): boolean =>
+    u.rol !== 'cliente' && u.id !== miId && (!modoGerencia || incluyeRol(ROLES_OPERATIVOS, u.rol));
+
+  // Acceso por voz: gerencia, solo de empleados (el suyo, en «Mi acceso por
+  // voz»); dirección, de empleado, gerencia y dirección, incluida la propia
+  const muestraVoz = (u: Usuario): boolean => incluyeRol(modoGerencia ? ['empleado'] : ROLES_VOZ, u.rol);
+
+  const filtrosYTabla = (
+    <>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <div className="relative sm:w-72">
+          <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" aria-hidden="true" />
+          <input
+            type="search"
+            value={busqueda}
+            onChange={(e) => setBusqueda(e.target.value)}
+            placeholder="Buscar por nombre o correo"
+            aria-label="Buscar por nombre o correo"
+            className={`${CLASE_CAMPO} pl-9`}
+          />
+        </div>
+        {pestana === 'equipo' && (
+          <select
+            value={filtroRol}
+            onChange={(e) => setFiltroRol(e.target.value)}
+            aria-label="Filtrar por rol"
+            className={`${CLASE_CAMPO} sm:w-48`}
+          >
+            <option value="todos">Todos los roles</option>
+            {rolesPersonal.map(rol => <option key={rol} value={rol}>{ETIQUETA_ROL[rol]}</option>)}
+          </select>
+        )}
+        <select
+          value={filtroEstado}
+          onChange={(e) => {
+            const valor = e.target.value;
+            setFiltroEstado(valor === 'activo' || valor === 'inactivo' ? valor : 'todos');
+          }}
+          aria-label="Filtrar por estado"
+          className={`${CLASE_CAMPO} sm:w-44`}
+        >
+          <option value="todos">Activas e inactivas</option>
+          <option value="activo">Solo activas</option>
+          <option value="inactivo">Solo inactivas</option>
+        </select>
+      </div>
+
+      {errorUsuarios ? (
+        <Aviso
+          tono="error"
+          titulo={modoGerencia ? 'No pudimos cargar al personal' : 'No pudimos cargar los usuarios'}
+          accion={<Boton variante="secundario" icono={RefreshCw} onClick={() => fetchUsuarios()}>Reintentar</Boton>}
+        >
+          {errorUsuarios}
+        </Aviso>
+      ) : tabla}
+    </>
+  );
+
   return (
     <div className="space-y-6">
       <EncabezadoPagina
-        titulo="Usuarios y roles"
-        subtitulo="Tu equipo de trabajo y las cuentas de clientes."
+        titulo={modoGerencia ? 'Personal' : 'Usuarios y roles'}
+        subtitulo={modoGerencia ? 'Tu equipo de mostrador, reparto y producción.' : 'Tu equipo de trabajo y las cuentas de clientes.'}
         acciones={
           <>
             <Boton
@@ -541,6 +675,9 @@ const GestionUsuariosRoles = () => {
             >
               Historial de cambios
             </Boton>
+            {modoGerencia && miId !== null && (
+              <Boton variante="secundario" icono={Mic} onClick={() => setMiVozAbierta(true)}>Mi acceso por voz</Boton>
+            )}
             <Boton icono={UserPlus} onClick={abrirAlta}>Agregar persona</Boton>
           </>
         }
@@ -591,68 +728,26 @@ const GestionUsuariosRoles = () => {
         </section>
       )}
 
-      <div className="space-y-4">
-        <Pestanas
-          pestanas={[
-            { valor: 'equipo', etiqueta: 'Equipo', contador: cargandoUsuarios ? undefined : equipo.length },
-            { valor: 'clientes', etiqueta: 'Clientes', contador: cargandoUsuarios ? undefined : clientes.length },
-          ]}
-          valor={pestana}
-          alCambiar={setPestana}
-          etiqueta="Tipo de cuenta"
-          idBase={idPestanas}
-        />
+      {modoGerencia ? (
+        <div className="space-y-4">{filtrosYTabla}</div>
+      ) : (
+        <div className="space-y-4">
+          <Pestanas
+            pestanas={[
+              { valor: 'equipo', etiqueta: 'Equipo', contador: cargandoUsuarios ? undefined : equipo.length },
+              { valor: 'clientes', etiqueta: 'Clientes', contador: cargandoUsuarios ? undefined : clientes.length },
+            ]}
+            valor={pestana}
+            alCambiar={setPestana}
+            etiqueta="Tipo de cuenta"
+            idBase={idPestanas}
+          />
 
-        <PanelPestana idBase={idPestanas} valor={pestana} className="space-y-4">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <div className="relative sm:w-72">
-              <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" aria-hidden="true" />
-              <input
-                type="search"
-                value={busqueda}
-                onChange={(e) => setBusqueda(e.target.value)}
-                placeholder="Buscar por nombre o correo"
-                aria-label="Buscar por nombre o correo"
-                className={`${CLASE_CAMPO} pl-9`}
-              />
-            </div>
-            {pestana === 'equipo' && (
-              <select
-                value={filtroRol}
-                onChange={(e) => setFiltroRol(e.target.value)}
-                aria-label="Filtrar por rol"
-                className={`${CLASE_CAMPO} sm:w-48`}
-              >
-                <option value="todos">Todos los roles</option>
-                {ROLES_EQUIPO.map(rol => <option key={rol} value={rol}>{ETIQUETA_ROL[rol]}</option>)}
-              </select>
-            )}
-            <select
-              value={filtroEstado}
-              onChange={(e) => {
-                const valor = e.target.value;
-                setFiltroEstado(valor === 'activo' || valor === 'inactivo' ? valor : 'todos');
-              }}
-              aria-label="Filtrar por estado"
-              className={`${CLASE_CAMPO} sm:w-44`}
-            >
-              <option value="todos">Activas e inactivas</option>
-              <option value="activo">Solo activas</option>
-              <option value="inactivo">Solo inactivas</option>
-            </select>
-          </div>
-
-          {errorUsuarios ? (
-            <Aviso
-              tono="error"
-              titulo="No pudimos cargar los usuarios"
-              accion={<Boton variante="secundario" icono={RefreshCw} onClick={() => fetchUsuarios()}>Reintentar</Boton>}
-            >
-              {errorUsuarios}
-            </Aviso>
-          ) : tabla}
-        </PanelPestana>
-      </div>
+          <PanelPestana idBase={idPestanas} valor={pestana} className="space-y-4">
+            {filtrosYTabla}
+          </PanelPestana>
+        </div>
+      )}
 
       {/* Ficha de la persona: datos y acciones */}
       <Dialogo
@@ -667,7 +762,7 @@ const GestionUsuariosRoles = () => {
                 {ficha.activo ? 'Desactivar cuenta' : 'Reactivar cuenta'}
               </Boton>
             )}
-            {!fichaEsPropia && (
+            {!fichaEsPropia && !modoGerencia && (
               <Boton variante="secundario" onClick={() => abrirCambioRol(ficha)}>Cambiar rol</Boton>
             )}
             {ficha.rol !== 'cliente' && (
@@ -677,21 +772,65 @@ const GestionUsuariosRoles = () => {
         )}
       >
         {ficha && (
-          <div className="space-y-4">
-            <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
-              <Dato etiqueta="Rol">{etiquetaDeRol(ficha.rol)}</Dato>
-              <Dato etiqueta="Estado">{ficha.activo ? 'Activa' : 'Inactiva'}</Dato>
-              {ficha.rol !== 'cliente' && (
-                <Dato etiqueta="Puesto" vacio={!ficha.puesto}>{ficha.puesto ? decodificarSanitizado(ficha.puesto) : 'Sin puesto'}</Dato>
+          <div className="space-y-5">
+            <div className="space-y-4">
+              <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
+                <Dato etiqueta="Rol">{etiquetaDeRol(ficha.rol)}</Dato>
+                <Dato etiqueta="Estado">{ficha.activo ? 'Activa' : 'Inactiva'}</Dato>
+                {ficha.rol !== 'cliente' && (
+                  <Dato etiqueta="Puesto" vacio={!ficha.puesto}>{ficha.puesto ? decodificarSanitizado(ficha.puesto) : 'Sin puesto'}</Dato>
+                )}
+                <Dato etiqueta="Teléfono" vacio={!telefonoLegible(ficha.telefono)}>{telefonoLegible(ficha.telefono) ?? 'Sin teléfono'}</Dato>
+                <Dato etiqueta="Cuenta creada">{fechaCorta(ficha.created_at)}</Dato>
+                <Dato etiqueta="Último acceso" vacio={!ficha.ultimo_acceso}>{ficha.ultimo_acceso ? fechaHora(ficha.ultimo_acceso) : 'Nunca'}</Dato>
+              </dl>
+              {fichaEsPropia && (
+                <p className="text-sm text-stone-500">Es tu cuenta: tu rol y tu estado no se cambian desde aquí.</p>
               )}
-              <Dato etiqueta="Teléfono" vacio={!telefonoLegible(ficha.telefono)}>{telefonoLegible(ficha.telefono) ?? 'Sin teléfono'}</Dato>
-              <Dato etiqueta="Cuenta creada">{fechaCorta(ficha.created_at)}</Dato>
-              <Dato etiqueta="Último acceso" vacio={!ficha.ultimo_acceso}>{ficha.ultimo_acceso ? fechaHora(ficha.ultimo_acceso) : 'Nunca'}</Dato>
-            </dl>
-            {fichaEsPropia && (
-              <p className="text-sm text-stone-500">Es tu cuenta: tu rol y tu estado no se cambian desde aquí.</p>
+            </div>
+
+            {puedeRestablecer(ficha) && (
+              <section aria-labelledby={idTituloContrasena} className="space-y-3 border-t border-stone-200 pt-4">
+                <h3 id={idTituloContrasena} className="text-sm font-semibold text-stone-900">Contraseña</h3>
+                {ficha.activo ? (
+                  <>
+                    <p className="text-sm text-stone-500">Si la olvidó, genera una temporal para que vuelva a entrar.</p>
+                    <Boton variante="secundario" icono={KeyRound} onClick={() => abrirRestablecer(ficha)}>
+                      Restablecer contraseña
+                    </Boton>
+                  </>
+                ) : (
+                  <p className="text-sm text-stone-500">Reactiva la cuenta para restablecer su contraseña.</p>
+                )}
+              </section>
+            )}
+
+            {muestraVoz(ficha) && (
+              <div className="border-t border-stone-200 pt-4">
+                {ficha.activo ? (
+                  <AccesoVoz key={ficha.id} usuarioId={ficha.id} propia={fichaEsPropia} alAvisar={avisarVoz} />
+                ) : (
+                  <section className="space-y-1">
+                    <h3 className="text-sm font-semibold text-stone-900">Acceso por voz (Alexa)</h3>
+                    <p className="text-sm text-stone-500">Reactiva la cuenta para administrar su acceso por voz.</p>
+                  </section>
+                )}
+              </div>
             )}
           </div>
+        )}
+      </Dialogo>
+
+      {/* Mi acceso por voz (gerencia): la cuenta propia no está en la lista */}
+      <Dialogo
+        abierto={miVozAbierta && miId !== null}
+        alCerrar={() => setMiVozAbierta(false)}
+        titulo="Mi acceso por voz"
+        descripcion="Tu código de empleado y tu PIN para iniciar sesión por voz en Alexa."
+        pie={<Boton variante="secundario" onClick={() => setMiVozAbierta(false)}>Cerrar</Boton>}
+      >
+        {miVozAbierta && miId !== null && (
+          <AccesoVoz usuarioId={miId} propia conTitulo={false} alAvisar={avisarVoz} />
         )}
       </Dialogo>
 
@@ -756,12 +895,12 @@ const GestionUsuariosRoles = () => {
               id={`${idFormAlta}-rol`}
               value={formAlta.rol}
               onChange={(e) => {
-                const elegido = ROLES_EQUIPO.find(r => r === e.target.value);
+                const elegido = rolesPersonal.find(r => r === e.target.value);
                 if (elegido) setFormAlta(f => ({ ...f, rol: elegido }));
               }}
               className={CLASE_CAMPO}
             >
-              {ROLES_EQUIPO.map(rol => <option key={rol} value={rol}>{ETIQUETA_ROL[rol]}</option>)}
+              {rolesPersonal.map(rol => <option key={rol} value={rol}>{ETIQUETA_ROL[rol]}</option>)}
             </select>
             {formAlta.rol === 'direccion_general' && (
               <Aviso tono="aviso" className="mt-2">Tendrá acceso completo al panel de dirección, igual que tú.</Aviso>
@@ -801,12 +940,18 @@ const GestionUsuariosRoles = () => {
         </form>
       </Dialogo>
 
-      {/* Contraseña temporal: se muestra una sola vez y solo se cierra con "Listo" */}
+      {/* Contraseña temporal (alta o restablecida): se muestra una sola vez y solo se cierra con "Listo" */}
       <Dialogo
         abierto={credencial !== null}
         alCerrar={() => setCredencial(null)}
-        titulo="Cuenta creada"
-        descripcion={credencial ? `Comparte estos datos con ${credencial.nombre}. La contraseña temporal solo se muestra esta vez.` : undefined}
+        titulo={credencial?.tipo === 'restablecida' ? 'Contraseña restablecida' : 'Cuenta creada'}
+        descripcion={
+          credencial
+            ? credencial.tipo === 'restablecida'
+              ? `Comparte la nueva contraseña con ${credencial.nombre}. Solo se muestra esta vez.`
+              : `Comparte estos datos con ${credencial.nombre}. La contraseña temporal solo se muestra esta vez.`
+            : undefined
+        }
         bloqueado
         pie={<Boton onClick={() => setCredencial(null)}>Listo, ya la guardé</Boton>}
       >
@@ -830,7 +975,9 @@ const GestionUsuariosRoles = () => {
               <Aviso tono="aviso">No se pudo copiar automáticamente: selecciónala y cópiala a mano.</Aviso>
             )}
             <p className="text-sm text-stone-500">
-              Con su correo y esta contraseña ya puede iniciar sesión. Si la pierde, puede usar «¿Olvidaste tu contraseña?» en el inicio de sesión.
+              {credencial.tipo === 'restablecida'
+                ? 'Su contraseña anterior ya no sirve. Si quiere otra, puede cambiarla con “¿Olvidaste tu contraseña?” al iniciar sesión.'
+                : 'Con su correo y esta contraseña ya puede iniciar sesión. Si la pierde, puede usar «¿Olvidaste tu contraseña?» en el inicio de sesión.'}
             </p>
           </div>
         )}
@@ -955,10 +1102,44 @@ const GestionUsuariosRoles = () => {
       >
         {cambioEstado && (
           <div className="space-y-4">
+            {cambioEstado.activo ? (
+              // Es verdad: el inicio de sesión rechaza la cuenta, pero varias
+              // pantallas solo revisan el token (Diseno_Panel_Personal.md §3.12)
+              <>
+                <p>
+                  {nombreCompleto(cambioEstado)} ya no podrá iniciar sesión. Si ahora tiene la sesión abierta, algunas
+                  pantallas le seguirán funcionando hasta que expire (máximo 7 días).
+                </p>
+                <p className="text-stone-500">Puedes reactivar su cuenta cuando quieras.</p>
+              </>
+            ) : (
+              <p>{nombreCompleto(cambioEstado)} podrá volver a iniciar sesión.</p>
+            )}
+            {errorAccion && <Aviso tono="error">{errorAccion}</Aviso>}
+          </div>
+        )}
+      </Dialogo>
+
+      {/* Restablecer contraseña (nunca la propia; gerencia, solo del personal operativo) */}
+      <Dialogo
+        abierto={restablecer !== null}
+        alCerrar={() => setRestablecer(null)}
+        titulo="Restablecer contraseña"
+        descripcion={restablecer ? nombreCompleto(restablecer) : undefined}
+        tamano="sm"
+        bloqueado={guardando}
+        pie={
+          <>
+            <Boton variante="secundario" onClick={() => setRestablecer(null)} disabled={guardando}>Cancelar</Boton>
+            <Boton onClick={confirmarRestablecer} cargando={guardando}>Restablecer</Boton>
+          </>
+        }
+      >
+        {restablecer && (
+          <div className="space-y-4">
             <p>
-              {cambioEstado.activo
-                ? `${nombreCompleto(cambioEstado)} ya no podrá iniciar sesión. Puedes reactivar su cuenta cuando quieras.`
-                : `${nombreCompleto(cambioEstado)} podrá volver a iniciar sesión.`}
+              Se generará una contraseña temporal y la anterior dejará de servir; las sesiones abiertas siguen hasta que
+              expiren.
             </p>
             {errorAccion && <Aviso tono="error">{errorAccion}</Aviso>}
           </div>

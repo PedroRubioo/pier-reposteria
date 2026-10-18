@@ -172,6 +172,8 @@ const GestionPromociones = () => {
   const [editCodigoDescuento, setEditCodigoDescuento] = useState('');
   const [expandido, setExpandido] = useState<number | null>(null);
   const [toast, setToast] = useState<{ mensaje: string; tipo: 'exito' | 'error' } | null>(null);
+  // Alta o edición en camino: evita mandarla dos veces con un doble clic
+  const [enviando, setEnviando] = useState(false);
 
   const [formTipo, setFormTipo] = useState<TipoPromocion | ''>('');
   const [formProductoId, setFormProductoId] = useState<number | ''>('');
@@ -293,6 +295,10 @@ const GestionPromociones = () => {
       body.fecha_inicio = `${formFechaInicio}T06:00:00.000Z`;
       body.fecha_fin = `${formFechaFin}T23:59:59.000Z`;
     }
+    // Solo se limpia y se cierra si el servidor la aceptó: con un rechazo
+    // (p. ej. el 409 de dos promociones activas, contrato §4.12) el formulario
+    // se queda abierto con lo capturado y el motivo en el aviso
+    setEnviando(true);
     try {
       const res = await fetch(`${API_URL}/api/promociones`, {
         method: 'POST',
@@ -300,10 +306,12 @@ const GestionPromociones = () => {
         body: JSON.stringify(body)
       });
       const data = await res.json();
-      if (data.success) { mostrarToast('Promoción creada', 'exito'); }
-      else mostrarToast(data.message || 'Error al crear', 'error');
+      if (data.success) {
+        mostrarToast('Promoción creada', 'exito');
+        resetForm(); setModalCrear(false); cargarPromociones();
+      } else mostrarToast(data.message || 'Error al crear', 'error');
     } catch { mostrarToast('Error de conexión', 'error'); }
-    resetForm(); setModalCrear(false); cargarPromociones();
+    finally { setEnviando(false); }
   };
 
   const toggleEstado = async (id: number) => {
@@ -353,6 +361,8 @@ const GestionPromociones = () => {
       body.descripcion_banner = editDescripcionBanner;
       body.codigo_descuento = editCodigoDescuento || null;
     }
+    // Como al crear: se cierra solo si el servidor aceptó el cambio
+    setEnviando(true);
     try {
       const res = await fetch(`${API_URL}/api/promociones/${editandoPromo.id}`, {
         method: 'PUT',
@@ -360,10 +370,12 @@ const GestionPromociones = () => {
         body: JSON.stringify(body)
       });
       const data = await res.json();
-      if (data.success) { mostrarToast('Promoción actualizada', 'exito'); cargarPromociones(); }
-      else mostrarToast(data.message || 'Error', 'error');
+      if (data.success) {
+        mostrarToast('Promoción actualizada', 'exito');
+        setEditandoPromo(null); cargarPromociones();
+      } else mostrarToast(data.message || 'Error', 'error');
     } catch { mostrarToast('Error de conexión', 'error'); }
-    setEditandoPromo(null);
+    finally { setEnviando(false); }
   };
 
   const eliminarPromocion = async () => {
@@ -596,11 +608,12 @@ const GestionPromociones = () => {
       <Dialogo
         abierto={modalCrear}
         alCerrar={() => setModalCrear(false)}
+        bloqueado={enviando}
         titulo="Nueva promoción"
         pie={
           <>
             <Boton variante="secundario" onClick={() => setModalCrear(false)}>Cancelar</Boton>
-            <Boton icono={Plus} onClick={crearPromocion}>Crear promoción</Boton>
+            <Boton icono={Plus} onClick={crearPromocion} cargando={enviando}>Crear promoción</Boton>
           </>
         }
       >
@@ -778,12 +791,13 @@ const GestionPromociones = () => {
       <Dialogo
         abierto={editandoPromo !== null}
         alCerrar={() => setEditandoPromo(null)}
+        bloqueado={enviando}
         titulo="Editar promoción"
         descripcion={editandoPromo ? `${editandoPromo.producto_nombre} · ${getTipoConfig(editandoPromo.tipo).label}` : undefined}
         pie={
           <>
             <Boton variante="secundario" onClick={() => setEditandoPromo(null)}>Cancelar</Boton>
-            <Boton onClick={guardarEdicion}>Guardar cambios</Boton>
+            <Boton onClick={guardarEdicion} cargando={enviando}>Guardar cambios</Boton>
           </>
         }
       >

@@ -1,38 +1,16 @@
 import React from 'react';
-import {
-  LayoutDashboard, Package, Tags, Megaphone, Newspaper, ClipboardList, ClipboardPen, CreditCard,
-  RotateCcw, MessageSquareWarning, StarHalf, BarChart3, Bell, BadgeCheck
-} from 'lucide-react';
-import SidebarAdmin, { type AdminNavItem } from '../../components/admin/SidebarAdmin';
+import SidebarAdmin from '../../components/admin/SidebarAdmin';
+import { conContadores, contadoresMenu, useResumenTurno } from '../turno/turno';
+import { gruposMenuEmpleado } from './menuEmpleado';
 
-const navItems: AdminNavItem[] = [
-  { name: 'Dashboard', path: '/empleado/dashboard', icon: LayoutDashboard },
-  { name: 'Categorías', path: '/empleado/categorias', icon: Tags },
-  { name: 'Productos', path: '/empleado/productos', icon: Package },
-  { name: 'Promociones', path: '/empleado/promociones', icon: Megaphone },
-  { name: 'Publicaciones', path: '/empleado/publicaciones', icon: Newspaper },
-  { name: 'Pedidos', path: '/empleado/pedidos', icon: ClipboardList },
-  { name: 'Comandas', path: '/empleado/comandas', icon: ClipboardPen },
-  { name: 'Pagos', path: '/empleado/pagos', icon: CreditCard },
-  { name: 'Reembolsos', path: '/empleado/reembolsos', icon: RotateCcw },
-  { name: 'Quejas', path: '/empleado/quejas', icon: MessageSquareWarning },
-  { name: 'Reseñas', path: '/empleado/resenas', icon: StarHalf },
-  { name: 'Reportes', path: '/empleado/reportes', icon: BarChart3 },
-  { name: 'Notificaciones', path: '/empleado/notificaciones', icon: Bell },
-];
-
-const SidebarEmpleado: React.FC = () => (
-  <SidebarAdmin
-    subtitle="Panel Empleado"
-    tagline="Operación de mostrador y pedidos"
-    taglineIcon={BadgeCheck}
-    accent={{
-      gradient: 'bg-gradient-to-b from-pier-verde-oscuro via-[#4a5a2a] to-pier-verde-oscuro',
-      activeBar: 'bg-pier-dorado',
-      activeIcon: 'text-pier-dorado',
-    }}
-    items={navItems}
-  />
-);
+// Menú agrupado del empleado (contrato §2.2); los grupos viven en
+// menuEmpleado.ts. Pedidos y Atención a clientes llevan el contador del
+// turno (el mismo almacén que usa Hoy, cada 30 s); con 0 no se pinta.
+const SidebarEmpleado: React.FC = () => {
+  const { resumen } = useResumenTurno();
+  return (
+    <SidebarAdmin subtitle="Empleado" grupos={conContadores(gruposMenuEmpleado, contadoresMenu(resumen, '/empleado'))} />
+  );
+};
 
 export default SidebarEmpleado;

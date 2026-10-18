@@ -3,42 +3,68 @@ import Pestanas, { PanelPestana, type OpcionPestana } from '../../components/adm
 import { usePestanaUrl } from '../../components/admin/usePestanaUrl';
 import GestionProductos from '../../Empleado/paginas/GestionProductos';
 import GestionCategorias from '../../Empleado/paginas/GestionCategorias';
+import Existencias from '../../Empleado/componentes/Existencias';
+import { useAreaPersonal } from '../../Empleado/turno/turno';
 
-// Dirección › Catálogo › Productos (contrato Diseno_Panel_Direccion.md §2):
-// el catálogo completo en una sola página, con la pestaña en ?tab= para
-// poder enlazarla (p. ej. /direccion/productos?tab=categorias). Las dos
-// pestañas son las mismas pantallas que usan empleado y gerencia, sin su
-// encabezado propio para que la página tenga un solo h1.
+// Productos de los tres paneles (contratos Diseno_Panel_Direccion.md §2 y
+// Diseno_Panel_Personal.md §3.5): el catálogo completo en una sola página,
+// con la pestaña en ?tab= para poder enlazarla (p. ej.
+// /empleado/productos?tab=existencias&filtro=agotados desde Hoy). Las
+// pestañas dependen del área de la ruta:
+//   empleado            → Existencias · Productos (por defecto Existencias)
+//   gerencia, dirección → Productos · Existencias · Categorías (por defecto Productos)
+// Cada pestaña va sin encabezado propio para que la página tenga un solo h1.
 
-type PestanaCatalogo = 'productos' | 'categorias';
+type PestanaCatalogo = 'productos' | 'existencias' | 'categorias';
 
-const PESTANAS: readonly OpcionPestana<PestanaCatalogo>[] = [
+const PESTANAS_EMPLEADO: readonly OpcionPestana<PestanaCatalogo>[] = [
+  { valor: 'existencias', etiqueta: 'Existencias' },
   { valor: 'productos', etiqueta: 'Productos' },
+];
+
+const PESTANAS_SUPERVISION: readonly OpcionPestana<PestanaCatalogo>[] = [
+  { valor: 'productos', etiqueta: 'Productos' },
+  { valor: 'existencias', etiqueta: 'Existencias' },
   { valor: 'categorias', etiqueta: 'Categorías' },
 ];
 
-const VALIDAS: readonly PestanaCatalogo[] = PESTANAS.map((pestana) => pestana.valor);
+const VALIDAS_EMPLEADO: readonly PestanaCatalogo[] = PESTANAS_EMPLEADO.map((pestana) => pestana.valor);
+const VALIDAS_SUPERVISION: readonly PestanaCatalogo[] = PESTANAS_SUPERVISION.map((pestana) => pestana.valor);
 
 const ID_PESTANAS = 'catalogo';
 
 const ProductosDireccion = () => {
-  const [pestana, setPestana] = usePestanaUrl(VALIDAS, 'productos');
+  const esEmpleado = useAreaPersonal() === '/empleado';
+  const [pestana, setPestana] = usePestanaUrl(
+    esEmpleado ? VALIDAS_EMPLEADO : VALIDAS_SUPERVISION,
+    esEmpleado ? 'existencias' : 'productos',
+  );
 
   return (
     <div className="space-y-6">
       <EncabezadoPagina
         titulo="Productos"
-        subtitulo="El catálogo de la tienda en línea: productos, precios, existencias y categorías."
+        subtitulo={
+          esEmpleado
+            ? 'Existencias y catálogo de la tienda en línea.'
+            : 'El catálogo de la tienda en línea: productos, precios, existencias y categorías.'
+        }
       />
       <Pestanas
-        pestanas={PESTANAS}
+        pestanas={esEmpleado ? PESTANAS_EMPLEADO : PESTANAS_SUPERVISION}
         valor={pestana}
         alCambiar={setPestana}
         etiqueta="Secciones del catálogo"
         idBase={ID_PESTANAS}
       />
       <PanelPestana idBase={ID_PESTANAS} valor={pestana}>
-        {pestana === 'productos' ? <GestionProductos incrustada /> : <GestionCategorias incrustada />}
+        {pestana === 'existencias' ? (
+          <Existencias />
+        ) : pestana === 'categorias' ? (
+          <GestionCategorias incrustada />
+        ) : (
+          <GestionProductos incrustada />
+        )}
       </PanelPestana>
     </div>
   );

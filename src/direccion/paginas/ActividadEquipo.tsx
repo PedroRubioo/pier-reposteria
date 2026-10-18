@@ -269,15 +269,13 @@ const ActividadEquipo = () => {
             <h2 id="actividad-movimientos-titulo" className="text-[15px] font-semibold text-stone-900">Últimos movimientos del equipo</h2>
             <p className="mt-0.5 text-sm text-stone-500">Productos, promociones, estados de pedido, aprobaciones y avisos, con quién lo hizo.</p>
           </div>
-          {/* La bitácora completa solo existe en dirección */}
-          {area === '/direccion' && (
-            <Link
-              to="/direccion/bitacora"
-              className="inline-flex items-center gap-1 rounded text-sm font-medium text-acento hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-acento/40"
-            >
-              Ver la bitácora completa <ArrowRight size={14} aria-hidden="true" />
-            </Link>
-          )}
+          {/* La bitácora existe en los dos paneles: el enlace se queda en el actual */}
+          <Link
+            to={`${area}/bitacora`}
+            className="inline-flex items-center gap-1 rounded text-sm font-medium text-acento hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-acento/40"
+          >
+            Ver la bitácora completa <ArrowRight size={14} aria-hidden="true" />
+          </Link>
         </div>
         {movimientos.length === 0 ? (
           <EstadoVacio

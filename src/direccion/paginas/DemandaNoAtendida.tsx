@@ -9,6 +9,7 @@ import Insignia from '../../components/admin/Insignia';
 import EstadoVacio from '../../components/admin/EstadoVacio';
 import Aviso from '../../components/admin/Aviso';
 import { clasesTabla } from '../../components/admin/clasesTabla';
+import { useAreaPersonal } from '../../Empleado/turno/turno';
 import { decodificarSanitizado } from '../../utils/etiquetasAuditoria';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
@@ -56,8 +57,6 @@ const PERIODOS: readonly OpcionSegmentado<Periodo>[] = [
   { valor: '365', etiqueta: '1 año' },
 ];
 
-const RUTA_PRODUCTOS = '/direccion/productos';
-
 const pesos = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' });
 const numero = (n: number) => n.toLocaleString('es-MX');
 
@@ -77,6 +76,8 @@ const textoError = (e: unknown): string =>
     : 'No se pudo conectar con el servidor. Revisa tu conexión e intenta de nuevo.';
 
 const DemandaNoAtendida = () => {
+  // La misma página en dirección y gerencia: las existencias se ajustan en el panel actual
+  const rutaProductos = `${useAreaPersonal()}/productos?tab=existencias`;
   const [periodo, setPeriodo] = useState<Periodo>('90');
   const [resumen, setResumen] = useState<Resumen | null>(null);
   const [agotados, setAgotados] = useState<ProductoAgotado[]>([]);
@@ -158,7 +159,7 @@ const DemandaNoAtendida = () => {
           {resumen.agotados_ahora > 0 ? (
             <Aviso
               tono="aviso"
-              accion={<BotonEnlace variante="secundario" to={RUTA_PRODUCTOS}>Ver productos</BotonEnlace>}
+              accion={<BotonEnlace variante="secundario" to={rutaProductos}>Ver productos</BotonEnlace>}
             >
               Ahora mismo hay {numero(resumen.agotados_ahora)} producto{resumen.agotados_ahora !== 1 ? 's' : ''} agotado{resumen.agotados_ahora !== 1 ? 's' : ''} en
               el catálogo. Cada persona que lo toca queda registrada aquí.
@@ -206,7 +207,7 @@ const DemandaNoAtendida = () => {
                           <td className={`${clasesTabla.td} text-right`}>
                             <BotonEnlace
                               variante="secundario"
-                              to={RUTA_PRODUCTOS}
+                              to={rutaProductos}
                               aria-label={`Ver producto ${decodificarSanitizado(p.nombre)}`}
                             >
                               Ver producto

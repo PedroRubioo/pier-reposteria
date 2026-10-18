@@ -1,7 +1,7 @@
-// Colores FIJOS de las gráficas del panel (contrato §1), para recharts, que
-// necesita el color como texto. No cambian con el tema de temporada (para el
-// sitio público sigue utils/paletaGraficas). Una sola serie principal en
-// oliva; el periodo anterior en gris; un solo eje; nada de donas.
+// Colores FIJOS de las gráficas de los paneles (contrato §1), para recharts,
+// que necesita el color como texto. No cambian con el tema de temporada. Una
+// sola serie principal en oliva; el periodo anterior en gris; un solo eje;
+// nada de donas.
 
 export const coloresGrafica = {
   /** Serie principal (oliva-600) */

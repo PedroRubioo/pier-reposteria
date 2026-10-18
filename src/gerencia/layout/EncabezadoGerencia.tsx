@@ -1,33 +1,24 @@
 import React from 'react';
 import EncabezadoAdmin from '../../components/admin/EncabezadoAdmin';
+import { migasGerencia, titulosGerencia } from './menuGerencia';
 
-const pageTitles: Record<string, string> = {
-  '/gerencia/dashboard': 'Dashboard Gerencial',
-  '/gerencia/usuarios': 'Gestión de Usuarios',
-  '/gerencia/supervision': 'Supervisión de Operaciones',
-  '/gerencia/actividad': 'Actividad del equipo',
-  '/gerencia/reportes': 'Reportes Gerenciales',
-  '/gerencia/sorteos': 'Sorteos y Rifas',
-  '/gerencia/prediccion': 'Análisis y Predicción',
-  '/gerencia/publicaciones': 'Publicaciones del inicio',
-  // El detalle y la edición (/gerencia/comandas/:id…) toman el de la agenda
-  '/gerencia/comandas': 'Comandas',
-  '/gerencia/comandas/nueva': 'Nueva comanda',
-  '/gerencia/comandas/opciones': 'Opciones de comandas',
-};
-
+// Migas "Grupo / Página" de todas las rutas de gerencia (el detalle y la
+// edición de una comanda, /gerencia/comandas/:id…, toman las de la agenda) y
+// el acento azul marino del panel, sin degradados
 const EncabezadoGerencia: React.FC = () => (
   <EncabezadoAdmin
-    pageTitles={pageTitles}
-    fallbackTitle="Panel Gerencia"
+    pageTitles={titulosGerencia}
+    migas={migasGerencia}
+    rutaCuenta="/gerencia/cuenta"
+    fallbackTitle="Gerencia"
     roleLabel="Gerencia"
     accent={{
-      roleText: 'text-blue-600',
-      hoverText: 'hover:text-blue-600',
-      hoverBg: 'hover:bg-blue-50',
-      headerGrad: 'bg-gradient-to-r from-blue-50 to-blue-100/50',
-      avatarGrad: 'bg-gradient-to-br from-[#1a2744] to-[#33507e]',
-      dot: 'bg-blue-500',
+      roleText: 'text-acento',
+      hoverText: 'hover:text-stone-900',
+      hoverBg: 'hover:bg-stone-100',
+      headerGrad: 'bg-stone-50 border-b border-stone-200',
+      avatarGrad: 'bg-acento',
+      dot: 'bg-acento',
     }}
   />
 );

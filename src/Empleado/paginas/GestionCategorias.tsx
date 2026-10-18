@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
-import { Plus, Search, Pencil, Trash2, X, Eye, EyeOff, Image as ImageIcon, Tags } from 'lucide-react';
+import { Plus, Search, Pencil, X, Eye, EyeOff, Image as ImageIcon, Tags } from 'lucide-react';
 import { useAutoRefresh } from '../../hooks/useAutoRefresh';
 import EncabezadoPagina from '../../components/admin/EncabezadoPagina';
 import Boton from '../../components/admin/Boton';
@@ -24,8 +24,10 @@ interface Categoria {
   activo: boolean;
   created_at: string;
   updated_at: string;
-  // Campo calculado (no está en BD, se calcula en frontend)
-  totalProductos: number;
+  // Calculado aquí con los productos de la tienda, visibles y ocultos. null
+  // en una categoría oculta: el endpoint de productos solo trae los de
+  // categorías visibles, así que no hay con qué contarlos
+  totalProductos: number | null;
 }
 
 interface FormCategoria {
@@ -122,19 +124,20 @@ const GestionCategorias = ({ incrustada = false }: GestionCategoriasProps) => {
       // Con token: el service worker no guarda en caché las peticiones
       // autenticadas, así el panel siempre muestra los datos actuales
       const lectura = { headers: { 'Authorization': `Bearer ${localStorage.getItem('pierreposteria_token')}` } };
+      // incluir_inactivos: los productos ocultos también cuentan
       const [catRes, prodRes] = await Promise.all([
         fetch(`${API_URL}/api/categorias`, lectura),
-        fetch(`${API_URL}/api/productos`, lectura)
+        fetch(`${API_URL}/api/productos?incluir_inactivos=true`, lectura)
       ]);
       const catData = await catRes.json();
       const prodData = await prodRes.json();
       if (catData.success) {
-        const conteos: Record<string, number> = {};
-        if (prodData.success) prodData.productos.forEach((p: {categoria: string}) => { conteos[p.categoria] = (conteos[p.categoria] || 0) + 1; });
+        const conteos: Record<number, number> = {};
+        if (prodData.success) prodData.productos.forEach((p: { categoria_id: number }) => { conteos[Number(p.categoria_id)] = (conteos[Number(p.categoria_id)] || 0) + 1; });
         setCategorias(catData.categorias.map((c: Record<string, string | number | boolean | null>) => ({
           id: c.id, nombre: c.nombre || '', descripcion: c.descripcion || '', imagen_url: c.imagen_url || '',
           orden: c.orden || 0, activo: c.activo !== false, created_at: String(c.created_at || ''), updated_at: String(c.updated_at || ''),
-          totalProductos: conteos[String(c.nombre)] || 0,
+          totalProductos: c.activo === false || !prodData.success ? null : conteos[Number(c.id)] || 0,
         })));
       }
     } catch { console.error('Error cargando categorías'); }
@@ -156,9 +159,8 @@ const GestionCategorias = ({ incrustada = false }: GestionCategoriasProps) => {
   const [form, setForm] = useState<FormCategoria>(formVacio);
   const [erroresForm, setErroresForm] = useState<Partial<Record<keyof FormCategoria, string>>>({});
 
-  // Estado de confirmación de eliminar
-  const [modalEliminar, setModalEliminar] = useState(false);
-  const [categoriaEliminar, setCategoriaEliminar] = useState<Categoria | null>(null);
+  // Categoría que se está ocultando o mostrando (espera la respuesta)
+  const [cambiando, setCambiando] = useState<number | null>(null);
 
   // Estado de feedback
   const [toast, setToast] = useState<{ mensaje: string; tipo: 'exito' | 'error' } | null>(null);
@@ -255,47 +257,33 @@ const GestionCategorias = ({ incrustada = false }: GestionCategoriasProps) => {
       const method = modoEdicion ? 'PUT' : 'POST';
       const res = await fetch(url, { method, headers: authHeaders(), body: JSON.stringify(body) });
       const data = await res.json();
-      if (data.success) { mostrarToast(modoEdicion ? 'Categoría actualizada' : 'Categoría creada', 'exito'); cargarCategorias(); }
-      else mostrarToast(data.message || 'Error', 'error');
+      // Se cierra solo si se guardó: con un error queda abierto con lo capturado
+      if (data.success) {
+        mostrarToast(modoEdicion ? 'Categoría actualizada' : 'Categoría creada', 'exito');
+        setModalAbierto(false);
+        cargarCategorias();
+      } else mostrarToast(data.message || 'Error', 'error');
     } catch { mostrarToast('Error de conexión', 'error'); }
-    setModalAbierto(false);
   };
 
-  const confirmarEliminar = (categoria: Categoria) => {
-    setCategoriaEliminar(categoria);
-    setModalEliminar(true);
-  };
-
-  const cerrarEliminar = () => { setModalEliminar(false); setCategoriaEliminar(null); };
-
-  // DELETE no borra la fila: desactiva la categoría (activo = false). Se
-  // conserva su historial y se puede volver a activar desde la tabla.
-  const eliminarCategoria = async () => {
-    if (!categoriaEliminar) return;
-    if (categoriaEliminar.totalProductos > 0) {
-      mostrarToast(`No se puede eliminar "${categoriaEliminar.nombre}" porque tiene ${categoriaEliminar.totalProductos} productos asociados`, 'error');
-      setModalEliminar(false); setCategoriaEliminar(null); return;
-    }
+  // Una sola acción para ocultar o mostrar (el DELETE del backend también
+  // solo la ocultaba). Espera la respuesta y luego recarga: los conteos
+  // cambian, porque una categoría oculta no muestra los suyos.
+  const toggleEstado = async (cat: Categoria) => {
+    if (cambiando !== null) return;
+    setCambiando(cat.id);
     try {
-      const res = await fetch(`${API_URL}/api/categorias/${categoriaEliminar.id}`, { method: 'DELETE', headers: authHeaders() });
+      const res = await fetch(`${API_URL}/api/categorias/${cat.id}`, { method: 'PUT', headers: authHeaders(), body: JSON.stringify({ activo: !cat.activo }) });
       const data = await res.json();
       if (data.success) {
-        setCategorias(prev => prev.map(c => c.id === categoriaEliminar.id ? { ...c, activo: false, updated_at: new Date().toISOString() } : c));
-        mostrarToast(`"${categoriaEliminar.nombre}" se eliminó de la tienda y quedó como oculta`, 'exito');
-      }
-      else mostrarToast(data.message || 'Error', 'error');
+        await cargarCategorias();
+        mostrarToast(
+          cat.activo ? `"${cat.nombre}" quedó oculta: sus productos ya no se ven en la tienda` : `"${cat.nombre}" ya se muestra en la tienda`,
+          'exito',
+        );
+      } else mostrarToast(data.message || 'No se pudo cambiar la categoría', 'error');
     } catch { mostrarToast('Error de conexión', 'error'); }
-    setModalEliminar(false); setCategoriaEliminar(null);
-  };
-
-  const toggleEstado = async (id: number) => {
-    const cat = categorias.find(c => c.id === id);
-    if (!cat) return;
-    try {
-      await fetch(`${API_URL}/api/categorias/${id}`, { method: 'PUT', headers: authHeaders(), body: JSON.stringify({ activo: !cat.activo }) });
-      setCategorias(prev => prev.map(c => c.id === id ? { ...c, activo: !c.activo, updated_at: new Date().toISOString() } : c));
-      mostrarToast(`"${cat.nombre}" ${cat.activo ? 'desactivada' : 'activada'}`, 'exito');
-    } catch { mostrarToast('Error', 'error'); }
+    finally { setCambiando(null); }
   };
 
   // ============================================
@@ -396,7 +384,13 @@ const GestionCategorias = ({ incrustada = false }: GestionCategoriasProps) => {
                   <td className={`${clasesTabla.td} hidden md:table-cell`}>
                     <p className="line-clamp-2 max-w-xs">{categoria.descripcion}</p>
                   </td>
-                  <td className={clasesTabla.tdNumero}>{categoria.totalProductos}</td>
+                  <td className={clasesTabla.tdNumero}>
+                    {categoria.totalProductos === null ? (
+                      <span className="text-stone-400" title="Con la categoría oculta no se cuentan sus productos">—</span>
+                    ) : (
+                      categoria.totalProductos
+                    )}
+                  </td>
                   <td className={clasesTabla.td}>
                     <Insignia tono={categoria.activo ? 'positivo' : 'neutro'}>{categoria.activo ? 'Visible' : 'Oculta'}</Insignia>
                   </td>
@@ -405,8 +399,10 @@ const GestionCategorias = ({ incrustada = false }: GestionCategoriasProps) => {
                     <div className="flex items-center justify-end gap-1">
                       <button
                         type="button"
-                        onClick={() => toggleEstado(categoria.id)}
-                        className={BOTON_ICONO}
+                        onClick={() => toggleEstado(categoria)}
+                        disabled={cambiando !== null}
+                        aria-busy={cambiando === categoria.id || undefined}
+                        className={`${BOTON_ICONO} disabled:pointer-events-none disabled:opacity-40`}
                         aria-label={categoria.activo ? `Ocultar ${categoria.nombre}` : `Mostrar ${categoria.nombre}`}
                         title={categoria.activo ? 'Ocultar en la tienda' : 'Mostrar en la tienda'}
                       >
@@ -421,17 +417,6 @@ const GestionCategorias = ({ incrustada = false }: GestionCategoriasProps) => {
                       >
                         <Pencil size={16} aria-hidden="true" />
                       </button>
-                      {categoria.activo && (
-                        <button
-                          type="button"
-                          onClick={() => confirmarEliminar(categoria)}
-                          className={`${BOTON_ICONO} hover:bg-red-50 hover:text-red-700`}
-                          aria-label={`Eliminar ${categoria.nombre}`}
-                          title="Eliminar"
-                        >
-                          <Trash2 size={16} aria-hidden="true" />
-                        </button>
-                      )}
                     </div>
                   </td>
                 </tr>
@@ -564,42 +549,6 @@ const GestionCategorias = ({ incrustada = false }: GestionCategoriasProps) => {
             </div>
           </div>
         </div>
-      </Dialogo>
-
-      {/* ============================================ */}
-      {/* DIÁLOGO CONFIRMAR ELIMINAR                  */}
-      {/* ============================================ */}
-      <Dialogo
-        abierto={modalEliminar && categoriaEliminar !== null}
-        alCerrar={cerrarEliminar}
-        titulo="Eliminar categoría"
-        tamano="sm"
-        pie={
-          <>
-            <Boton variante="secundario" onClick={cerrarEliminar}>Cancelar</Boton>
-            <Boton
-              variante="peligro"
-              onClick={eliminarCategoria}
-              disabled={(categoriaEliminar?.totalProductos ?? 0) > 0}
-            >
-              Eliminar
-            </Boton>
-          </>
-        }
-      >
-        {categoriaEliminar && (
-          categoriaEliminar.totalProductos > 0 ? (
-            <Aviso tono="aviso" titulo="No se puede eliminar">
-              "{categoriaEliminar.nombre}" tiene {categoriaEliminar.totalProductos}{' '}
-              {categoriaEliminar.totalProductos === 1 ? 'producto' : 'productos'} en la tienda. Muévelos a otra categoría antes de eliminarla.
-            </Aviso>
-          ) : (
-            <p>
-              <span className="font-medium text-stone-900">"{categoriaEliminar.nombre}"</span> deja de mostrarse en la
-              tienda. Se conserva su historial y puedes volver a mostrarla cuando quieras.
-            </p>
-          )
-        )}
       </Dialogo>
 
       {toast && (
