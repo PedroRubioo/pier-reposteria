@@ -10,6 +10,11 @@ import { MAPAS_ACTUALES } from '../../sitio/bloques/contacto';
 // usa su dirección y su mapa; sin ellos, la dirección general y los mapas de
 // siempre (useBloque los pone en las dos primeras mientras ninguna tenga uno
 // propio).
+//
+// El formulario manda el mensaje a POST /api/contacto: se guarda y le llega
+// al negocio por correo y como aviso en la campana del personal.
+
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
 function formatPhone(phone: string): string {
   const digits = phone.replace(/\D/g, '');
@@ -36,6 +41,9 @@ const Contacto: React.FC = () => {
   });
 
   const [formStatus, setFormStatus] = useState<'idle' | 'sending' | 'success' | 'error'>('idle');
+  const [errorEnvio, setErrorEnvio] = useState('');
+  // Trampa para bots: campo invisible que una persona nunca llena
+  const [sitioWeb, setSitioWeb] = useState('');
 
   useEffect(() => {
     const observer = new IntersectionObserver(
@@ -67,10 +75,30 @@ const Contacto: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (formStatus === 'sending') return;
     setFormStatus('sending');
+    setErrorEnvio('');
 
-    // Simulación de envío
-    setTimeout(() => {
+    try {
+      const res = await fetch(`${API_URL}/api/contacto`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          nombre: formData.nombre,
+          email: formData.email,
+          telefono: formData.telefono,
+          tipo_producto: formData.tipoProducto,
+          mensaje: formData.mensaje,
+          sitio_web: sitioWeb,
+        }),
+      });
+      const data: { success?: boolean; message?: string } = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        setErrorEnvio(data.message || 'No pudimos enviar tu mensaje. Inténtalo de nuevo.');
+        setFormStatus('error');
+        return;
+      }
+
       setFormStatus('success');
       setFormData({
         nombre: '',
@@ -79,11 +107,13 @@ const Contacto: React.FC = () => {
         tipoProducto: '',
         mensaje: ''
       });
-
-      setTimeout(() => {
-        setFormStatus('idle');
-      }, 5000);
-    }, 2000);
+      window.setTimeout(() => {
+        setFormStatus((estado) => (estado === 'success' ? 'idle' : estado));
+      }, 6000);
+    } catch {
+      setErrorEnvio('No hay conexión con el servidor. Revisa tu internet e inténtalo de nuevo.');
+      setFormStatus('error');
+    }
   };
 
   const contactInfo = [
@@ -219,6 +249,9 @@ const Contacto: React.FC = () => {
                     value={formData.nombre}
                     onChange={handleChange}
                     required
+                    minLength={2}
+                    maxLength={80}
+                    autoComplete="name"
                     className="w-full px-4 py-3 border-2 border-gray-200 rounded-lg focus:outline-none focus:border-pier-verde transition-all"
                     placeholder="Juan Pérez"
                   />
@@ -235,6 +268,8 @@ const Contacto: React.FC = () => {
                       value={formData.email}
                       onChange={handleChange}
                       required
+                      maxLength={120}
+                      autoComplete="email"
                       className="w-full px-4 py-3 border-2 border-gray-200 rounded-lg focus:outline-none focus:border-pier-verde transition-all"
                       placeholder="correo@ejemplo.com"
                     />
@@ -249,6 +284,8 @@ const Contacto: React.FC = () => {
                       name="telefono"
                       value={formData.telefono}
                       onChange={handleChange}
+                      maxLength={20}
+                      autoComplete="tel"
                       className="w-full px-4 py-3 border-2 border-gray-200 rounded-lg focus:outline-none focus:border-pier-verde transition-all"
                       placeholder="771 123 4567"
                     />
@@ -284,22 +321,54 @@ const Contacto: React.FC = () => {
                     value={formData.mensaje}
                     onChange={handleChange}
                     required
+                    minLength={10}
+                    maxLength={2000}
                     rows={5}
                     className="w-full px-4 py-3 border-2 border-gray-200 rounded-lg focus:outline-none focus:border-pier-verde transition-all resize-none"
                     placeholder="Cuéntanos qué necesitas..."
                   />
                 </div>
 
-                {formStatus === 'success' && (
-                  <div className="bg-green-50 border-2 border-green-500 rounded-lg p-4 flex items-center gap-3 animate-fadeIn">
-                    <div className="w-6 h-6 bg-green-500 rounded-full flex items-center justify-center text-white">
-                      ✓
+                {/* Trampa para bots: fuera de la vista y del teclado */}
+                <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
+                  <label>
+                    No llenes este campo
+                    <input
+                      type="text"
+                      name="sitio_web"
+                      tabIndex={-1}
+                      autoComplete="off"
+                      value={sitioWeb}
+                      onChange={(e) => setSitioWeb(e.target.value)}
+                    />
+                  </label>
+                </div>
+
+                <div aria-live="polite">
+                  {formStatus === 'success' && (
+                    <div role="status" className="bg-green-50 border-2 border-green-500 rounded-lg p-4 flex items-center gap-3 animate-fadeIn">
+                      <div className="w-6 h-6 bg-green-500 rounded-full flex items-center justify-center text-white" aria-hidden="true">
+                        ✓
+                      </div>
+                      <p className="text-green-700 font-semibold">
+                        ¡Mensaje enviado correctamente! Nos pondremos en contacto pronto.
+                      </p>
                     </div>
-                    <p className="text-green-700 font-semibold">
-                      ¡Mensaje enviado correctamente! Nos pondremos en contacto pronto.
-                    </p>
-                  </div>
-                )}
+                  )}
+                  {formStatus === 'error' && (
+                    <div role="alert" className="bg-red-50 border-2 border-red-400 rounded-lg p-4 animate-fadeIn">
+                      <p className="text-red-700 font-semibold">{errorEnvio}</p>
+                      <a
+                        href={`https://wa.me/52${whatsapp.replace(/\D/g, '')}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="mt-1 inline-block text-sm font-semibold text-red-700 underline"
+                      >
+                        También puedes escribirnos por WhatsApp
+                      </a>
+                    </div>
+                  )}
+                </div>
 
                 <button
                   type="submit"
