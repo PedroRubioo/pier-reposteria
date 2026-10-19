@@ -6,10 +6,11 @@
 // no hay memoria.
 import type { EstadoFeed } from './estado';
 import type { PosicionFeed } from './posicion';
-import type { CursorFeed, ProductoSugerido, PromocionFeed, PublicacionFeed } from './tipos';
+import type { CursorFeed, ProductoSugerido, PublicacionFeed } from './tipos';
 
 const CLAVE_MEMORIA = 'pier_feed_inicio';
-const VERSION_MEMORIA = 1;
+/** 2: el feed ya no guarda promociones (la memoria de la versión 1 se descarta sola) */
+const VERSION_MEMORIA = 2;
 const VIGENCIA_MS = 10 * 60 * 1000;
 
 export interface MemoriaFeed {
@@ -39,17 +40,15 @@ function leerCursor(valor: unknown): CursorFeed | null | undefined {
 function leerEstado(valor: unknown): EstadoFeed | null {
   if (!esObjeto(valor)) return null;
   const publicaciones = listaConId<PublicacionFeed>(valor.publicaciones);
-  const promociones = listaConId<PromocionFeed>(valor.promociones);
   const sugerencias = listaConId<ProductoSugerido>(valor.sugerencias);
   const siguiente = leerCursor(valor.siguiente);
-  if (!publicaciones || !promociones || !sugerencias || siguiente === undefined) return null;
+  if (!publicaciones || !sugerencias || siguiente === undefined) return null;
   if (typeof valor.feed_terminado !== 'boolean' || typeof valor.sugerencias_terminadas !== 'boolean') return null;
   if (!esNumero(valor.pagina_sugerencias)) return null;
   return {
     publicaciones,
     siguiente,
     feed_terminado: valor.feed_terminado,
-    promociones,
     sugerencias,
     pagina_sugerencias: valor.pagina_sugerencias,
     sugerencias_terminadas: valor.sugerencias_terminadas,

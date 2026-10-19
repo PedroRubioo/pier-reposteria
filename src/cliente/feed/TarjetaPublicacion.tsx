@@ -1,5 +1,9 @@
 import { memo, useId, useMemo, useRef, useState } from 'react';
+import { motion } from 'motion/react';
 import { Heart, MessageCircle } from 'lucide-react';
+import { NumeroAnimado } from '../movimiento/NumeroAnimado';
+import { PRESIONABLE, TARJETA } from '../movimiento/clases';
+import { RESORTE } from '../movimiento/tokens';
 import { ErrorFeed, mensajeErrorFeed, pedirFeed } from './api';
 import type { PublicacionFeed, RespuestaCorazon } from './tipos';
 import type { Avisar, CambioPublicacion } from './estado';
@@ -11,7 +15,9 @@ import { fechaCompleta, haceCuanto, recortarTexto } from './formatos';
 // Tarjeta de una publicación del feed: la marca y hace cuánto, el texto
 // (con "Ver más" si es largo), las fotos o videos, el corazón "Me encanta" y
 // los comentarios. Sin onActualizar queda de solo lectura, tal cual se ve
-// (la usa la vista previa del personal).
+// (la usa la vista previa del personal, fuera del layout del cliente: nada
+// aquí depende de él). Al tocar «Me encanta» el corazón hace «pop» con un
+// resorte y los conteos ruedan con NumeroAnimado.
 
 /** Vueltas máximas para alcanzar el último toque si la persona cambia de idea mientras se guarda */
 const MAX_SINCRONIAS = 4;
@@ -66,6 +72,8 @@ function TarjetaPublicacion({ publicacion, posicion, onActualizar, onQuitar, onA
   const servidor = useRef({ me_encanta: meEncanta, corazones });
   const deseado = useRef(meEncanta);
   const enVuelo = useRef(false);
+  // Toques de la persona: solo ellos hacen «pop» (no el corazón que ya venía lleno)
+  const [toques, setToques] = useState(0);
 
   const sincronizarCorazon = async () => {
     if (!onActualizar || enVuelo.current) return;
@@ -100,19 +108,19 @@ function TarjetaPublicacion({ publicacion, posicion, onActualizar, onQuitar, onA
     const { me_encanta: confirmado, corazones: base } = servidor.current;
     const diferencia = deseado.current === confirmado ? 0 : deseado.current ? 1 : -1;
     const optimista = { me_encanta: deseado.current, corazones: Math.max(0, base + diferencia) };
+    setToques((n) => n + 1);
     onActualizar(id, () => optimista);
     void sincronizarCorazon();
   };
 
   const interactiva = onActualizar !== undefined;
-  const textoCorazones = corazones === 1 ? 'A 1 persona le encanta' : `A ${corazones} personas les encanta`;
 
   return (
     <article
       aria-labelledby={`${idAutor} ${idCuando}`}
       aria-posinset={posicion}
       aria-setsize={posicion === undefined ? undefined : -1}
-      className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-black/5"
+      className={`overflow-hidden ${TARJETA}`}
     >
       <header className="flex items-center gap-3 px-4 pt-4">
         <AvatarMarca />
@@ -142,7 +150,9 @@ function TarjetaPublicacion({ publicacion, posicion, onActualizar, onQuitar, onA
           <span className="flex h-5 w-5 items-center justify-center rounded-full bg-rose-500" aria-hidden="true">
             <Heart size={11} className="fill-white text-white" />
           </span>
-          {textoCorazones}
+          <span>
+            A <NumeroAnimado valor={corazones} /> {corazones === 1 ? 'persona le encanta' : 'personas les encanta'}
+          </span>
         </p>
       )}
 
@@ -152,16 +162,20 @@ function TarjetaPublicacion({ publicacion, posicion, onActualizar, onQuitar, onA
           aria-pressed={meEncanta}
           disabled={!interactiva}
           onClick={alternarCorazon}
-          className={`presionable flex items-center justify-center gap-2 rounded-xl py-2 text-sm font-semibold transition-colors disabled:cursor-default ${
+          className={`flex items-center justify-center gap-2 rounded-xl py-2 text-sm font-semibold disabled:cursor-default ${PRESIONABLE} ${
             meEncanta ? 'text-rose-600 hover:bg-rose-50' : 'text-gray-600 hover:bg-gray-50'
           }`}
         >
-          <Heart
-            key={meEncanta ? 'lleno' : 'vacio'}
-            size={20}
+          <motion.span
+            key={`${meEncanta ? 'lleno' : 'vacio'}-${toques}`}
             aria-hidden="true"
-            className={meEncanta ? 'anim-latido fill-rose-500 text-rose-500' : 'text-gray-500'}
-          />
+            className="inline-flex"
+            initial={meEncanta && toques > 0 ? { scale: 0.55 } : false}
+            animate={{ scale: 1 }}
+            transition={RESORTE.rebote}
+          >
+            <Heart size={20} className={meEncanta ? 'fill-rose-500 text-rose-500' : 'text-gray-500'} />
+          </motion.span>
           Me encanta
         </button>
         <button
@@ -169,14 +183,15 @@ function TarjetaPublicacion({ publicacion, posicion, onActualizar, onQuitar, onA
           disabled={!interactiva}
           onClick={() => cajaRef.current?.focus()}
           aria-label={totalComentarios > 0 ? `Comentar (${totalComentarios} ${totalComentarios === 1 ? 'comentario' : 'comentarios'})` : 'Comentar'}
-          className="presionable flex items-center justify-center gap-2 rounded-xl py-2 text-sm font-semibold text-gray-600 transition-colors hover:bg-gray-50 disabled:cursor-default"
+          className={`flex items-center justify-center gap-2 rounded-xl py-2 text-sm font-semibold text-gray-600 hover:bg-gray-50 disabled:cursor-default ${PRESIONABLE}`}
         >
           <MessageCircle size={20} aria-hidden="true" className="text-gray-500" />
           Comentar
           {totalComentarios > 0 && (
-            <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-semibold tabular-nums text-gray-600">
-              {totalComentarios}
-            </span>
+            <NumeroAnimado
+              valor={totalComentarios}
+              className="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-semibold text-gray-600"
+            />
           )}
         </button>
       </div>

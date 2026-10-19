@@ -1,169 +1,191 @@
-import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
-import { Star, ChevronDown, ChevronUp, ThumbsUp, Check, Filter, Award, Clock, RefreshCw } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { pedirApi } from '../api/http';
+import type { EstadoResena, PedidoCliente } from '../api/tipos';
+import { useRecurso } from '../api/useRecurso';
+import { AvisoParcial } from '../catalogo/AvisoParcial';
+import { EncabezadoPagina } from '../componentes/EncabezadoPagina';
+import { Esqueleto } from '../componentes/Esqueleto';
+import { EstadoError } from '../componentes/EstadoError';
+import { EstadoVacio } from '../componentes/EstadoVacio';
+import { Segmentado } from '../componentes/Segmentado';
+import { CONTENEDOR } from '../layout/contenedor';
+import { Aparecer } from '../movimiento/Aparecer';
+import { TARJETA } from '../movimiento/clases';
+import { ElementoAnimado, ListaAnimada } from '../movimiento/ListaAnimada';
+import { pendientesDeOpinar } from '../resenas/pendientes';
+import { PorOpinar } from '../resenas/PorOpinar';
+import { TarjetaResena } from '../resenas/TarjetaResena';
+import type { MiResena } from '../resenas/TarjetaResena';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+// Mis opiniones (Diseno_Panel_Cliente.md §4.10): «Te falta opinar» con los
+// productos recibidos sin calificar, el filtro por estado y cada opinión con
+// su estado, la respuesta de Pier y «Editar». Los pedidos se piden una vez
+// (sin refresco) junto con las opiniones: así «Te falta opinar» no empuja la
+// lista cuando llega (en teléfono va arriba; desde 1024 px, a la derecha).
 
-type EstadoResena = 'pendiente' | 'aprobada' | 'rechazada';
+type Filtro = 'todas' | EstadoResena;
 
-interface Resena {
-  id: number;
-  producto_id: number;
-  producto_nombre: string;
-  producto_imagen: string | null;
-  rating: number;
-  titulo: string | null;
-  comentario: string;
-  fotos: { url: string }[] | null;
-  estado: EstadoResena;
-  motivo_rechazo: string | null;
-  respuesta_negocio: string | null;
-  verificada: boolean;
-  util_count: number;
-  created_at: string;
+const FILTROS: readonly Filtro[] = ['todas', 'aprobada', 'pendiente', 'rechazada'];
+const esFiltro = (valor: string): valor is Filtro => (FILTROS as readonly string[]).includes(valor);
+
+const SIN_RESULTADOS: Record<Filtro, string> = {
+  todas: 'Aún no escribes opiniones.',
+  aprobada: 'Aún no tienes opiniones publicadas.',
+  pendiente: 'No tienes opiniones en revisión.',
+  rechazada: 'Todas tus opiniones se publicaron.',
+};
+
+interface DatosOpiniones {
+  resenas: MiResena[];
+  /** null si no se pudieron cargar: la página sigue sin «Te falta opinar» */
+  pedidos: PedidoCliente[] | null;
+}
+
+async function cargarOpiniones(signal: AbortSignal): Promise<DatosOpiniones> {
+  const pedidos = pedirApi<{ success: true; pedidos: PedidoCliente[] }>('/api/pedidos/mis-pedidos', { signal })
+    .then((respuesta) => respuesta.pedidos)
+    .catch(() => null);
+  const { resenas } = await pedirApi<{ success: true; resenas: MiResena[] }>('/api/resenas/mis-resenas', { signal });
+  return { resenas, pedidos: await pedidos };
+}
+
+const formatoPromedio = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 1 });
+
+function EsqueletoOpiniones() {
+  return (
+    <div aria-busy="true" className="max-w-4xl">
+      <p className="sr-only">Cargando tus opiniones</p>
+      <Esqueleto className="mb-4 h-11 w-full max-w-md rounded-xl" />
+      <ul className="grid gap-3 sm:gap-4">
+        {[0, 1, 2].map((i) => (
+          <li key={i} className={`${TARJETA} p-4 sm:p-5`}>
+            <div className="flex gap-3 sm:gap-4">
+              <Esqueleto className="h-16 w-16 shrink-0 rounded-xl" />
+              <div className="flex-1 space-y-2 pt-1">
+                <Esqueleto className="h-4 w-1/2 rounded" />
+                <Esqueleto className="h-3 w-1/3 rounded" />
+              </div>
+            </div>
+            <Esqueleto className="mt-4 h-3 w-full rounded" />
+            <Esqueleto className="mt-2 h-3 w-4/5 rounded" />
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
 }
 
 const Resenas = () => {
-  const [resenas, setResenas] = useState<Resena[]>([]);
-  const [cargando, setCargando] = useState(true);
-  const [resenaExpandida, setResenaExpandida] = useState<number | null>(null);
-  const [filtroEstrellas, setFiltroEstrellas] = useState<number>(0);
-  const [visibleSections, setVisibleSections] = useState<Set<string>>(new Set());
+  const { datos, error, cargando, recargar } = useRecurso(cargarOpiniones, []);
+  const [filtro, setFiltro] = useState<Filtro>('todas');
 
-  const getToken = () => localStorage.getItem('pierreposteria_token');
-  const authHeaders = () => ({ 'Authorization': `Bearer ${getToken()}`, 'Content-Type': 'application/json' });
+  const resenas = useMemo(() => datos?.resenas ?? [], [datos]);
+  const porOpinar = useMemo(() => {
+    if (!datos?.pedidos) return [];
+    return pendientesDeOpinar(datos.pedidos, new Set(datos.resenas.map((resena) => resena.producto_id)));
+  }, [datos]);
 
-  useEffect(() => {
-    const cargar = async () => {
-      try {
-        const res = await fetch(`${API_URL}/api/resenas/mis-resenas`, { headers: authHeaders() });
-        const data = await res.json();
-        if (data.success) setResenas(data.resenas);
-      } catch { /* silencio */ }
-      finally { setCargando(false); }
-    };
-    cargar();
-  }, []);
+  const cuenta = { aprobada: 0, pendiente: 0, rechazada: 0 };
+  for (const resena of resenas) if (resena.estado in cuenta) cuenta[resena.estado] += 1;
+  const visibles = filtro === 'todas' ? resenas : resenas.filter((resena) => resena.estado === filtro);
+  const promedio = resenas.length > 0 ? resenas.reduce((suma, resena) => suma + resena.rating, 0) / resenas.length : 0;
 
-  useEffect(() => {
-    const observer = new IntersectionObserver((entries) => {
-      entries.forEach((entry) => { if (entry.isIntersecting) { const s = entry.target.getAttribute('data-section'); if (s) setVisibleSections(prev => new Set([...prev, s])); } });
-    }, { threshold: 0.1 });
-    document.querySelectorAll('[data-section]').forEach(s => observer.observe(s));
-    return () => observer.disconnect();
-  }, [resenas]);
+  let detalle;
+  if (datos === null) {
+    detalle = cargando ? <Esqueleto className="h-[22px] w-52 rounded" /> : undefined;
+  } else if (resenas.length > 0) {
+    detalle = `${resenas.length} ${resenas.length === 1 ? 'opinión' : 'opiniones'} · promedio ${formatoPromedio.format(promedio)}`;
+  }
 
-  const getEstadoBadge = (estado: EstadoResena) => {
-    switch (estado) {
-      case 'aprobada': return { label: 'Publicada', color: 'bg-green-100 text-green-700', icon: <Check size={12} /> };
-      case 'pendiente': return { label: 'En revisión', color: 'bg-yellow-100 text-yellow-700', icon: <Clock size={12} /> };
-      case 'rechazada': return { label: 'Rechazada', color: 'bg-red-100 text-red-700', icon: <Clock size={12} /> };
-    }
-  };
+  let contenido;
+  if (datos === null && cargando) {
+    contenido = <EsqueletoOpiniones />;
+  } else if (datos === null) {
+    contenido = (
+      <EstadoError
+        titulo="No pudimos cargar tus opiniones"
+        mensaje={error ?? 'Revisa tu conexión y vuelve a intentarlo.'}
+        onReintentar={recargar}
+      />
+    );
+  } else {
+    // Sin la lista de pedidos no se sabe qué falta calificar: se dice y se
+    // ofrece «Reintentar», sin afirmar que aún no hay pedidos
+    const sinPedidos = datos.pedidos === null;
+    const lista =
+      resenas.length === 0 ? (
+        <EstadoVacio
+          titulo="Aún no escribes opiniones."
+          texto={
+            porOpinar.length > 0
+              ? 'Califica los productos que ya recibiste: tu opinión aparece en el producto.'
+              : sinPedidos
+                ? 'Aquí verás las opiniones que escribas de los productos que recibas.'
+                : 'Cuando recibas un pedido, aquí verás qué productos puedes calificar.'
+          }
+          accion={porOpinar.length > 0 ? undefined : { texto: 'Ver productos', a: '/cliente/productos' }}
+        />
+      ) : (
+        <>
+          <div className="mb-4">
+            <Segmentado
+              etiqueta="Filtrar opiniones"
+              valor={filtro}
+              onCambio={(valor) => {
+                if (esFiltro(valor)) setFiltro(valor);
+              }}
+              opciones={[
+                { valor: 'todas', texto: 'Todas', contador: resenas.length },
+                { valor: 'aprobada', texto: 'Publicadas', contador: cuenta.aprobada },
+                { valor: 'pendiente', texto: 'En revisión', contador: cuenta.pendiente },
+                { valor: 'rechazada', texto: 'No publicadas', contador: cuenta.rechazada },
+              ]}
+            />
+          </div>
+          {visibles.length === 0 ? (
+            <Aparecer alMontar>
+              <p className={`${TARJETA} px-5 py-8 text-center text-[15px] text-gray-600`}>{SIN_RESULTADOS[filtro]}</p>
+            </Aparecer>
+          ) : (
+            <ListaAnimada como="ul" className="grid gap-3 sm:gap-4">
+              {visibles.map((resena, indice) => (
+                <ElementoAnimado key={resena.id} indice={indice} layout={visibles.length <= 30}>
+                  <TarjetaResena resena={resena} />
+                </ElementoAnimado>
+              ))}
+            </ListaAnimada>
+          )}
+        </>
+      );
 
-  const resenasFiltradas = filtroEstrellas === 0 ? resenas : resenas.filter(r => r.rating === filtroEstrellas);
-
-  const promedioRating = resenas.length > 0 ? (resenas.reduce((a, r) => a + r.rating, 0) / resenas.length).toFixed(1) : '0.0';
-
-  if (cargando) {
-    return (<div className="min-h-screen bg-gradient-to-b from-pier-arena/30 to-white pt-32 flex items-center justify-center"><RefreshCw size={32} className="animate-spin text-pier-verde" /></div>);
+    contenido =
+      porOpinar.length > 0 ? (
+        <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start xl:grid-cols-[minmax(0,1fr)_360px]">
+          <aside className="lg:sticky lg:top-24 lg:col-start-2 lg:row-start-1">
+            <PorOpinar items={porOpinar} />
+          </aside>
+          <div className="min-w-0 lg:col-start-1 lg:row-start-1">{lista}</div>
+        </div>
+      ) : (
+        <div className="max-w-4xl">
+          {sinPedidos && (
+            <AvisoParcial
+              className="mb-4"
+              texto="No pudimos revisar tus pedidos para «Te falta opinar»."
+              onReintentar={recargar}
+            />
+          )}
+          {lista}
+        </div>
+      );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-pier-arena/30 to-white pt-24">
-      <section className="bg-gradient-to-br from-pier-verde-oscuro via-pier-verde to-pier-verde-oscuro text-white pt-12 pb-16">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-4">
-            <div className="w-16 h-16 bg-white/20 rounded-2xl flex items-center justify-center backdrop-blur-sm"><Star size={32} className="text-white" /></div>
-            <div><h1 className="text-4xl font-heading font-bold">Mis Reseñas</h1><p className="text-pier-arena">{resenas.length} reseñas escritas · Promedio: {promedioRating} ★</p></div>
-          </div>
-        </div>
-      </section>
-
-      <section className="py-6 -mt-6 relative z-10">
-        <div className="max-w-4xl mx-auto px-4">
-          {/* Filtro por estrellas */}
-          <div className="bg-white rounded-2xl shadow-xl p-4 mb-6">
-            <div className="flex flex-wrap gap-2 justify-center items-center">
-              <Filter size={16} className="text-gray-400" />
-              <button onClick={() => setFiltroEstrellas(0)} className={`px-4 py-1.5 rounded-full text-sm font-medium transition-all ${filtroEstrellas === 0 ? 'bg-pier-verde text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}>Todas</button>
-              {[5, 4, 3, 2, 1].map(n => (
-                <button key={n} onClick={() => setFiltroEstrellas(n)} className={`px-4 py-1.5 rounded-full text-sm font-medium transition-all flex items-center gap-1 ${filtroEstrellas === n ? 'bg-pier-verde text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}>
-                  {n} <Star size={12} className={filtroEstrellas === n ? 'fill-white' : 'fill-yellow-400 text-yellow-400'} />
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {resenasFiltradas.length === 0 ? (
-            <div className="text-center py-20 bg-white rounded-3xl shadow-xl">
-              <Star size={48} className="mx-auto text-gray-300 mb-4" />
-              <h2 className="text-2xl font-bold text-pier-verde-oscuro mb-2">{filtroEstrellas > 0 ? `No tienes reseñas de ${filtroEstrellas} estrellas` : 'No has escrito reseñas'}</h2>
-              <p className="text-gray-500 mb-6">Compra productos y comparte tu opinión.</p>
-              <Link to="/cliente/productos" className="inline-flex items-center gap-2 bg-pier-verde text-white px-6 py-3 rounded-full font-semibold hover:bg-pier-verde-oscuro transition-all">Ver Productos</Link>
-            </div>
-          ) : (
-            <div data-section="resenas" className="space-y-4">
-              {resenasFiltradas.map((resena, index) => {
-                const estadoBadge = getEstadoBadge(resena.estado);
-                const expandida = resenaExpandida === resena.id;
-
-                return (
-                  <div key={resena.id}
-                    className={`bg-white rounded-2xl shadow-lg overflow-hidden transition-all duration-300 ${visibleSections.has('resenas') ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-10'}`}
-                    style={{ transitionDelay: `${index * 80}ms` }}>
-                    <div className="p-6 cursor-pointer hover:bg-gray-50 transition-colors" onClick={() => setResenaExpandida(expandida ? null : resena.id)}>
-                      <div className="flex gap-4">
-                        <div className="w-16 h-16 rounded-xl overflow-hidden flex-shrink-0">
-                          <img src={resena.producto_imagen || 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=100'} alt={resena.producto_nombre}
-                            className="w-full h-full object-cover" onError={(e) => { (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=100'; }} />
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-start justify-between gap-2">
-                            <div>
-                              <Link to={`/cliente/producto/${resena.producto_id}`} className="font-bold text-pier-verde-oscuro hover:text-pier-verde transition-colors">{resena.producto_nombre}</Link>
-                              <div className="flex items-center gap-2 mt-1">
-                                <div className="flex gap-0.5">{[...Array(5)].map((_, i) => <Star key={i} size={14} className={i < resena.rating ? 'fill-yellow-400 text-yellow-400' : 'text-gray-300'} />)}</div>
-                                <span className={`px-2 py-0.5 rounded-full text-xs font-medium flex items-center gap-1 ${estadoBadge.color}`}>{estadoBadge.icon} {estadoBadge.label}</span>
-                              </div>
-                            </div>
-                            <div className="flex items-center gap-2">
-                              <span className="text-xs text-gray-400">{new Date(resena.created_at).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
-                              {expandida ? <ChevronUp size={18} className="text-gray-400" /> : <ChevronDown size={18} className="text-gray-400" />}
-                            </div>
-                          </div>
-                          {resena.titulo && <p className="font-semibold text-gray-800 text-sm mt-2">{resena.titulo}</p>}
-                          <p className="text-gray-600 text-sm mt-1 line-clamp-2">{resena.comentario}</p>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className={`overflow-hidden transition-all duration-300 ${expandida ? 'max-h-96' : 'max-h-0'}`}>
-                      <div className="px-6 pb-6 border-t border-gray-100 pt-4">
-                        <p className="text-gray-600 text-sm">{resena.comentario}</p>
-                        {resena.verificada && <div className="flex items-center gap-1 text-pier-verde text-xs mt-3"><Award size={14} /> Compra verificada</div>}
-                        <div className="flex items-center gap-1 text-gray-400 text-xs mt-2"><ThumbsUp size={12} /> {resena.util_count} personas encontraron esto útil</div>
-                        {resena.respuesta_negocio && (
-                          <div className="mt-4 bg-pier-arena/30 rounded-xl p-4">
-                            <p className="text-xs font-bold text-pier-verde-oscuro mb-1">Respuesta de Pier Repostería:</p>
-                            <p className="text-sm text-gray-700">{resena.respuesta_negocio}</p>
-                          </div>
-                        )}
-                        {resena.estado === 'rechazada' && resena.motivo_rechazo && (
-                          <div className="mt-4 bg-red-50 rounded-xl p-4">
-                            <p className="text-xs font-bold text-red-700 mb-1">Motivo de rechazo:</p>
-                            <p className="text-sm text-red-600">{resena.motivo_rechazo}</p>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      </section>
+    <div className={`${CONTENEDOR} py-6 sm:py-8`}>
+      <div className="mx-auto max-w-6xl">
+        <EncabezadoPagina titulo="Mis opiniones" detalle={detalle} />
+        {contenido}
+      </div>
     </div>
   );
 };

@@ -1,596 +1,507 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { Link } from 'react-router-dom';
-import { Search, Star, Heart, ShoppingCart, SlidersHorizontal, X, Grid3X3, LayoutList, RefreshCw, Check, Zap, Tag } from 'lucide-react';
-import { useAutoRefresh } from '../../hooks/useAutoRefresh';
-import { registrarBusqueda, registrarClicAgotado } from '../../utils/demandaNoAtendida';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useLocation, useNavigationType, useSearchParams } from 'react-router-dom';
+import { AnimatePresence, motion } from 'motion/react';
+import { Search, SlidersHorizontal, X } from 'lucide-react';
+import { registrarBusqueda } from '../../utils/demandaNoAtendida';
+import { obtenerIdsFavoritos } from '../api/favoritos';
+import { obtenerPromocionesActivas } from '../api/promociones';
+import { useRecurso } from '../api/useRecurso';
+import { obtenerCategorias, obtenerFiltros, obtenerProductos } from '../catalogo/api';
+import { AvisoParcial } from '../catalogo/AvisoParcial';
+import {
+  ORDENES,
+  POR_PAGINA,
+  SIN_FILTROS,
+  armarCatalogo,
+  contarFiltros,
+  filtrarCatalogo,
+  filtrosRecordados,
+  leerOrden,
+  limitesPrecio,
+  lugaresDe,
+  pideRestaurar,
+  recordarCatalogo,
+} from '../catalogo/filtros';
+import type { FiltrosLocales, Orden } from '../catalogo/filtros';
+import type { OpcionGrupo } from '../catalogo/GrupoOpciones';
+import { PanelFiltros } from '../catalogo/PanelFiltros';
+import { Paginacion } from '../catalogo/Paginacion';
+import { PestanasCategorias } from '../catalogo/PestanasCategorias';
+import { EncabezadoPagina } from '../componentes/EncabezadoPagina';
+import { Esqueleto } from '../componentes/Esqueleto';
+import { EstadoError } from '../componentes/EstadoError';
+import { EstadoVacio } from '../componentes/EstadoVacio';
+import { TarjetaProducto } from '../componentes/TarjetaProducto';
+import { CONTENEDOR } from '../layout/contenedor';
+import { Aparecer } from '../movimiento/Aparecer';
+import { BotonMovimiento } from '../movimiento/BotonMovimiento';
+import { CAMPO, ETIQUETA_CAMPO, PRESIONABLE, TARJETA } from '../movimiento/clases';
+import { Dialogo } from '../movimiento/Dialogo';
+import { ElementoAnimado, ListaAnimada } from '../movimiento/ListaAnimada';
+import { NumeroAnimado } from '../movimiento/NumeroAnimado';
+import { RESORTE } from '../movimiento/tokens';
+import { useAnchoMinimo } from '../movimiento/useAnchoMinimo';
+import { useMovimientoReducido } from '../movimiento/useMovimientoReducido';
+import { legible, normalizarTexto } from '../utilidades/texto';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+// Catálogo del cliente (Diseno_Panel_Cliente.md §4.2).
+// - Cinco cargas independientes (productos, categorías, filtros, favoritos y
+//   promociones), cada una con su error, y refresco silencioso cada 60 s.
+// - Categoría, búsqueda, orden y página viven en la URL (atajos del Inicio y
+//   «Atrás» los conservan); sabor, tamaño, tipo y precio, en la página.
+//   Filtrar es local: nunca vuelve a pedir nada al servidor.
+// - El precio que se ve, se filtra y se ordena es el del cobro
+//   (precioConDescuento con la promoción vigente).
 
-interface ProductoAPI {
-  id: number;
-  nombre: string;
-  categoria: string;
-  descripcion: string;
-  precio_chico: string;
-  precio_grande: string | null;
-  imagen_url: string | null;
-  rating: string;
-  reviews: string;
-  sabor: string | null;
-  tamano: string | null;
-  tipo: string | null;
-  popular: boolean;
-  stock_online: number;
-}
+const REFRESCO_MS = 60_000;
+/** Lo más que la rejilla espera a las promociones antes de pintarse sin ellas (como el Inicio) */
+const ESPERA_PROMOCIONES_MS = 1500;
+const RUTA_CATALOGO = '/cliente/productos';
+/** Valor de «Todas» en las categorías (sin ?categoria=) */
+const TODAS = '';
+const REJILLA = 'grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-4 min-[1800px]:grid-cols-5';
 
-interface CategoriaAPI {
-  id: number;
-  nombre: string;
-}
+export default function ProductosCliente() {
+  const [params, setParams] = useSearchParams();
+  const location = useLocation();
+  const tipoNavegacion = useNavigationType();
+  const escritorio = useAnchoMinimo(1024);
+  const reducido = useMovimientoReducido();
+  const inicioRejilla = useRef<HTMLDivElement>(null);
 
-interface PromocionActiva {
-  id: number;
-  tipo: string;
-  producto_id: number | null;
-  descuento_porcentaje: number | null;
-  precio_oferta: number | null;
-  fecha_fin: string | null;
-  badge_destacado: string | null;
-  codigo_descuento: string | null;
-}
+  const productos = useRecurso(obtenerProductos, [], { refrescoMs: REFRESCO_MS });
+  const categorias = useRecurso(obtenerCategorias, [], { refrescoMs: REFRESCO_MS });
+  const opcionesFiltro = useRecurso(obtenerFiltros, [], { refrescoMs: REFRESCO_MS });
+  const favoritos = useRecurso(obtenerIdsFavoritos, [], { refrescoMs: REFRESCO_MS });
+  const promociones = useRecurso(obtenerPromocionesActivas, [], { refrescoMs: REFRESCO_MS });
 
-interface Producto {
-  id: number;
-  nombre: string;
-  categoria: string;
-  descripcion: string;
-  precio: number;
-  precioGrande?: number;
-  imagen: string;
-  rating: number;
-  reviews: number;
-  sabor?: string;
-  tamano?: string;
-  tipo?: string;
-  popular?: boolean;
-  agotado: boolean;
-}
-
-const RANGOS_PRECIO = [
-  { label: 'Todos', min: 0, max: 999 },
-  { label: '$0 - $100', min: 0, max: 100 },
-  { label: '$100 - $250', min: 100, max: 250 },
-  { label: '$250 - $400', min: 250, max: 400 },
-  { label: '$400+', min: 400, max: 999 },
-];
-
-const PRECIO_MIN = 0;
-const PRECIO_MAX = 99999;
-
-const ProductosCliente: React.FC = () => {
-  const [busqueda, setBusqueda] = useState('');
-  const [categoriaActiva, setCategoriaActiva] = useState('Todos');
-  const [mostrarFiltros, setMostrarFiltros] = useState(false);
-  const [vistaGrid, setVistaGrid] = useState(true);
-  
-  const [filtroSabor, setFiltroSabor] = useState('Todos');
-  const [filtroTamano, setFiltroTamano] = useState('Todos');
-  const [filtroTipo, setFiltroTipo] = useState('Todos');
-  const [rangoPrecios, setRangoPrecios] = useState<[number, number]>([PRECIO_MIN, PRECIO_MAX]);
-  const [ordenarPor, setOrdenarPor] = useState('popular');
-  const [paginaActual, setPaginaActual] = useState(1);
-  const PRODUCTOS_POR_PAGINA = 12;
-
-  // ── DATOS DESDE LA BD ──
-  const [productos, setProductos] = useState<Producto[]>([]);
-  const [categorias, setCategorias] = useState<string[]>(['Todos']);
-  const [sabores, setSabores] = useState<string[]>(['Todos']);
-  const [tamanos, setTamanos] = useState<string[]>(['Todos']);
-  const [tipos, setTipos] = useState<string[]>(['Todos']);
-  const [cargando, setCargando] = useState(true);
-  const [promociones, setPromociones] = useState<PromocionActiva[]>([]);
-
-  // ── FAVORITOS DESDE LA BD ──
-  const [favoritos, setFavoritos] = useState<number[]>([]);
-
-  // ── TOAST ──
-  const [toast, setToast] = useState<{ msg: string; tipo: 'exito' | 'error' } | null>(null);
-  const mostrarToast = (msg: string, tipo: 'exito' | 'error') => {
-    setToast({ msg, tipo });
-    setTimeout(() => setToast(null), 3000);
-  };
-
-  const getToken = () => localStorage.getItem('pierreposteria_token');
-  const authHeaders = () => ({
-    'Authorization': `Bearer ${getToken()}`,
-    'Content-Type': 'application/json'
-  });
-
-  // ── Cargar datos ──
-  const cargarDatos = async (silencioso = false) => {
-    if (!silencioso) setCargando(true);
-    try {
-      const [prodRes, catRes, filtrosRes, favRes, promoRes] = await Promise.all([
-        fetch(`${API_URL}/api/productos`),
-        fetch(`${API_URL}/api/categorias`),
-        fetch(`${API_URL}/api/filtros`),
-        fetch(`${API_URL}/api/favoritos/ids`, { headers: authHeaders() }),
-        fetch(`${API_URL}/api/promociones/activas`)
-      ]);
-
-      const prodData = await prodRes.json();
-      const catData = await catRes.json();
-      const filtrosData = await filtrosRes.json();
-      const favData = await favRes.json();
-      const promoData = await promoRes.json();
-
-      if (prodData.success) {
-        setProductos(prodData.productos.map((p: ProductoAPI) => ({
-          id: p.id,
-          nombre: p.nombre,
-          categoria: p.categoria,
-          descripcion: p.descripcion || '',
-          precio: parseFloat(p.precio_chico),
-          precioGrande: p.precio_grande ? parseFloat(p.precio_grande) : undefined,
-          imagen: p.imagen_url || 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=400',
-          rating: Math.round(parseFloat(p.rating) || 0),
-          reviews: parseInt(p.reviews) || 0,
-          sabor: p.sabor,
-          tamano: p.tamano,
-          tipo: p.tipo,
-          popular: p.popular,
-          agotado: Number(p.stock_online) === 0
-        })));
-      }
-      if (catData.success) setCategorias(['Todos', ...catData.categorias.map((c: CategoriaAPI) => c.nombre)]);
-      if (filtrosData.success) {
-        setSabores(filtrosData.filtros.sabores);
-        setTamanos(filtrosData.filtros.tamanos);
-        setTipos(filtrosData.filtros.tipos);
-      }
-      if (favData.success) setFavoritos(favData.ids);
-      if (promoData.success) setPromociones(promoData.promociones);
-    } catch (error) {
-      if (!silencioso) console.error('Error cargando productos:', error);
-    } finally {
-      setCargando(false);
-    }
-  };
-
-  useEffect(() => { cargarDatos(); }, []);
-
-  // Datos al momento: se refrescan solos sin recargar la página
-  useAutoRefresh(() => cargarDatos(true), 60000);
-
-
-  // ── Toggle favorito contra BD ──
-  const toggleFavorito = useCallback(async (id: number) => {
-    const esFavorito = favoritos.includes(id);
-    try {
-      if (esFavorito) {
-        const res = await fetch(`${API_URL}/api/favoritos/${id}`, { method: 'DELETE', headers: authHeaders() });
-        const data = await res.json();
-        if (data.success) {
-          setFavoritos(prev => prev.filter(f => f !== id));
-          mostrarToast('Eliminado de favoritos', 'exito');
-        }
-      } else {
-        const res = await fetch(`${API_URL}/api/favoritos/${id}`, { method: 'POST', headers: authHeaders() });
-        const data = await res.json();
-        if (data.success) {
-          setFavoritos(prev => [...prev, id]);
-          mostrarToast(data.message, 'exito');
-        }
-      }
-    } catch {
-      mostrarToast('Error al actualizar favoritos', 'error');
-    }
-  }, [favoritos]);
-
-  // ── Agregar al carrito contra BD ──
-  const agregarAlCarrito = useCallback(async (productoId: number, nombre: string) => {
-    try {
-      const res = await fetch(`${API_URL}/api/carrito`, {
-        method: 'POST',
-        headers: authHeaders(),
-        body: JSON.stringify({ producto_id: productoId, cantidad: 1, tamano: 'chico' })
-      });
-      const data = await res.json();
-      if (data.success) mostrarToast(data.message || `"${nombre}" agregado al carrito`, 'exito');
-      else mostrarToast(data.message || 'No se pudo agregar al carrito', 'error');
-    } catch {
-      mostrarToast('Error al agregar al carrito', 'error');
-    }
+  // La rejilla aparece una sola vez y ya en el orden «Destacados» (con
+  // promoción primero): sigue en esqueleto hasta que respondan productos y
+  // promociones, o hasta 1.5 s si las promociones tardan o fallan. Si llegan
+  // después, solo cambian el precio y la insignia (el orden queda fijo: ordenFijo)
+  const [esperaVencida, setEsperaVencida] = useState(false);
+  useEffect(() => {
+    const temporizador = window.setTimeout(() => setEsperaVencida(true), ESPERA_PROMOCIONES_MS);
+    return () => window.clearTimeout(temporizador);
   }, []);
+  const rejillaLista = productos.datos !== null && (esperaVencida || !promociones.cargando);
 
-  const limpiarFiltros = useCallback(() => {
-    setFiltroSabor('Todos'); setFiltroTamano('Todos'); setFiltroTipo('Todos');
-    setRangoPrecios([PRECIO_MIN, PRECIO_MAX]); setOrdenarPor('popular');
-  }, []);
+  // ── Lo que dice la URL ──
+  const categoria = params.get('categoria') ?? TODAS;
+  const q = (params.get('q') ?? '').trim();
+  const orden = leerOrden(params.get('orden'));
+  const paginaPedida = Math.max(1, Number.parseInt(params.get('pagina') ?? '', 10) || 1);
 
-  const getPromocion = useCallback((productoId: number) => promociones.find(p => p.producto_id === productoId), [promociones]);
+  const [busqueda, setBusqueda] = useState(q);
+  // «Atrás» (o «← Productos» desde un producto) regresa con los mismos filtros
+  const [filtros, setFiltros] = useState<FiltrosLocales>(() =>
+    tipoNavegacion === 'POP' || pideRestaurar(location.state) ? filtrosRecordados() : SIN_FILTROS,
+  );
+  const [hojaAbierta, setHojaAbierta] = useState(false);
+  const [favoritosCambiados, setFavoritosCambiados] = useState<Record<number, boolean>>({});
+  if (escritorio && hojaAbierta) setHojaAbierta(false);
 
-  const calcularPrecioPromo = (precio: number, promo: PromocionActiva): number => {
-    if (promo.descuento_porcentaje) return Math.round(precio * (1 - promo.descuento_porcentaje / 100));
-    return precio;
-  };
+  const cambiarParams = useCallback(
+    (cambios: Record<string, string | null>, reiniciarPagina = true) => {
+      setParams(
+        (previos) => {
+          const nuevos = new URLSearchParams(previos);
+          for (const [clave, valor] of Object.entries(cambios)) {
+            if (valor === null || valor === '') nuevos.delete(clave);
+            else nuevos.set(clave, valor);
+          }
+          if (reiniciarPagina) nuevos.delete('pagina');
+          return nuevos;
+        },
+        { replace: true },
+      );
+    },
+    [setParams],
+  );
 
-  const filtrosActivos = useMemo(() => {
-    let count = 0;
-    if (filtroSabor !== 'Todos') count++;
-    if (filtroTamano !== 'Todos') count++;
-    if (filtroTipo !== 'Todos') count++;
-    if (rangoPrecios[0] !== PRECIO_MIN || rangoPrecios[1] !== PRECIO_MAX) count++;
-    return count;
-  }, [filtroSabor, filtroTamano, filtroTipo, rangoPrecios]);
+  // Mientras sale (la transición la deja montada un momento), la URL ya es la de la página
+  // nueva: no se escribe en ella ni se pisa lo guardado para «Atrás»
+  const enCatalogo = location.pathname === RUTA_CATALOGO;
 
-  const productosFiltrados = useMemo(() => {
-    const filtered = productos.filter(producto => {
-      const matchBusqueda = producto.nombre.toLowerCase().includes(busqueda.toLowerCase()) || producto.descripcion.toLowerCase().includes(busqueda.toLowerCase());
-      const matchCategoria = categoriaActiva === 'Todos' || producto.categoria === categoriaActiva;
-      const matchSabor = filtroSabor === 'Todos' || producto.sabor === filtroSabor;
-      const matchTamano = filtroTamano === 'Todos' || producto.tamano === filtroTamano;
-      const matchTipo = filtroTipo === 'Todos' || producto.tipo === filtroTipo;
-      const matchPrecio = producto.precio >= rangoPrecios[0] && producto.precio <= rangoPrecios[1];
-      return matchBusqueda && matchCategoria && matchSabor && matchTamano && matchTipo && matchPrecio;
-    });
-
-    switch (ordenarPor) {
-      case 'precio-asc': filtered.sort((a, b) => a.precio - b.precio); break;
-      case 'precio-desc': filtered.sort((a, b) => b.precio - a.precio); break;
-      case 'nombre': filtered.sort((a, b) => a.nombre.localeCompare(b.nombre)); break;
-      case 'rating': filtered.sort((a, b) => b.reviews - a.reviews); break;
-      default: filtered.sort((a, b) => {
-        const aPromo = getPromocion(a.id) ? 1 : 0;
-        const bPromo = getPromocion(b.id) ? 1 : 0;
-        if (bPromo !== aPromo) return bPromo - aPromo;
-        if ((b.popular ? 1 : 0) !== (a.popular ? 1 : 0)) return (b.popular ? 1 : 0) - (a.popular ? 1 : 0);
-        return 0;
-      }); break;
-    }
-    // Lo agotado siempre al final: se sigue viendo, pero sin estorbar
-    filtered.sort((a, b) => Number(a.agotado) - Number(b.agotado));
-    return filtered;
-  }, [productos, busqueda, categoriaActiva, filtroSabor, filtroTamano, filtroTipo, rangoPrecios, ordenarPor, getPromocion]);
-
-  useEffect(() => { setPaginaActual(1); }, [busqueda, categoriaActiva, filtroSabor, filtroTamano, filtroTipo, rangoPrecios, ordenarPor]);
-
-  // Lo que la gente busca se registra (con cuántos resultados obtuvo)
+  // La búsqueda filtra al escribir; ?q= se actualiza al dejar de escribir
   useEffect(() => {
     const termino = busqueda.trim();
-    if (termino.length < 2) return;
-    const t = setTimeout(() => registrarBusqueda(termino, productosFiltrados.length), 1200);
-    return () => clearTimeout(t);
-  }, [busqueda, productosFiltrados.length]);
+    if (!enCatalogo || termino === q) return;
+    const temporizador = window.setTimeout(() => cambiarParams({ q: termino || null }), 350);
+    return () => window.clearTimeout(temporizador);
+  }, [busqueda, q, cambiarParams, enCatalogo]);
 
-  // El interés en un producto agotado queda registrado para el negocio
-  const avisarme = useCallback((productoId: number, nombre: string) => {
-    registrarClicAgotado(productoId);
-    mostrarToast(`Anotamos tu interés en "${nombre}". Te avisaremos cuando vuelva.`, 'exito');
-  }, []);
+  useEffect(() => {
+    if (enCatalogo) recordarCatalogo(filtros, location.search);
+  }, [filtros, location.search, enCatalogo]);
 
-  const totalPaginas = Math.ceil(productosFiltrados.length / PRODUCTOS_POR_PAGINA);
-  const productosPaginados = useMemo(() => {
-    const inicio = (paginaActual - 1) * PRODUCTOS_POR_PAGINA;
-    return productosFiltrados.slice(inicio, inicio + PRODUCTOS_POR_PAGINA);
-  }, [productosFiltrados, paginaActual]);
+  // ── Datos armados ──
+  const catalogo = useMemo(
+    () => armarCatalogo(productos.datos ?? [], promociones.datos ?? []),
+    [productos.datos, promociones.datos],
+  );
+  const limites = useMemo(() => limitesPrecio(catalogo), [catalogo]);
 
-  const getSliderBackground = () => {
-    const minPercent = ((rangoPrecios[0] - PRECIO_MIN) / (PRECIO_MAX - PRECIO_MIN)) * 100;
-    const maxPercent = ((rangoPrecios[1] - PRECIO_MIN) / (PRECIO_MAX - PRECIO_MIN)) * 100;
-    return `linear-gradient(to right, #e5e7eb ${minPercent}%, #6b7c3e ${minPercent}%, #6b7c3e ${maxPercent}%, #e5e7eb ${maxPercent}%)`;
+  const opcionesCategoria = useMemo<OpcionGrupo[]>(() => {
+    const conteo = new Map<string, number>();
+    for (const producto of catalogo) conteo.set(producto.categoria, (conteo.get(producto.categoria) ?? 0) + 1);
+    const activas = (categorias.datos ?? [])
+      .filter((c) => c.activo)
+      .map((c) => {
+        const nombre = legible(c.nombre);
+        return { valor: nombre, texto: nombre, detalle: conteo.get(normalizarTexto(nombre)) ?? 0 };
+      })
+      // Sin productos a la venta, una categoría solo llevaría a una página vacía
+      .filter((opcion) => productos.datos === null || opcion.detalle > 0);
+    return [{ valor: TODAS, texto: 'Todas', detalle: catalogo.length }, ...activas];
+  }, [catalogo, categorias.datos, productos.datos]);
+
+  // La categoría de la URL aunque llegue sin acentos o en minúsculas («cafeteria»)
+  const categoriaElegida =
+    opcionesCategoria.find((opcion) => normalizarTexto(opcion.valor) === normalizarTexto(categoria))?.valor ?? categoria;
+
+  // El orden con que se pintó la rejilla se queda fijo: lo que llega después
+  // (promociones tardías, refrescos) cambia precio, insignia y existencias sin
+  // reacomodar tarjetas (§2.6). Se vuelve a ordenar con una acción de la
+  // persona (búsqueda, categoría, filtros u orden) o en la siguiente carga;
+  // cambiar de página no reordena, para que las páginas no repitan productos
+  const criteriosOrden = JSON.stringify([orden, busqueda.trim(), categoria, filtros]);
+  const [ordenFijo, setOrdenFijo] = useState<{ criterios: string; lugares: ReadonlyMap<number, number> } | null>(null);
+  if (rejillaLista && ordenFijo?.criterios !== criteriosOrden) {
+    setOrdenFijo({ criterios: criteriosOrden, lugares: lugaresDe(catalogo, orden) });
+  }
+  const lugares = ordenFijo?.lugares;
+
+  const visibles = useMemo(
+    () => filtrarCatalogo(catalogo, { busqueda, categoria, filtros, orden }, lugares),
+    [catalogo, busqueda, categoria, filtros, orden, lugares],
+  );
+  const totalPaginas = Math.max(1, Math.ceil(visibles.length / POR_PAGINA));
+  // Mientras ?q= alcanza a lo escrito, se ve la primera página de los resultados nuevos
+  const pagina = busqueda.trim() !== q ? 1 : Math.min(paginaPedida, totalPaginas);
+  const deLaPagina = visibles.slice((pagina - 1) * POR_PAGINA, pagina * POR_PAGINA);
+
+  const idsFavoritos = useMemo(() => new Set(favoritos.datos ?? []), [favoritos.datos]);
+  const numFiltros = contarFiltros(filtros);
+  const hayCriterios = numFiltros > 0 || busqueda.trim() !== '' || categoria !== TODAS;
+
+  // Lo que la gente busca se registra una vez por término, con cuántos resultados obtuvo
+  const ultimaRegistrada = useRef(q);
+  const cargado = productos.datos !== null;
+  useEffect(() => {
+    const termino = busqueda.trim();
+    if (termino.length < 2 || !cargado || termino === ultimaRegistrada.current) return;
+    const temporizador = window.setTimeout(() => {
+      ultimaRegistrada.current = termino;
+      registrarBusqueda(termino, visibles.length);
+    }, 1200);
+    return () => window.clearTimeout(temporizador);
+  }, [busqueda, visibles.length, cargado]);
+
+  // ── Acciones ──
+  const cambiarFiltros = (nuevos: FiltrosLocales) => {
+    setFiltros(nuevos);
+    if (params.has('pagina')) cambiarParams({});
+  };
+  const cambiarCategoria = (valor: string) => cambiarParams({ categoria: valor || null });
+  const cambiarOrden = (valor: Orden) => cambiarParams({ orden: valor === 'destacados' ? null : valor });
+  const quitarFiltros = () => {
+    setFiltros(SIN_FILTROS);
+    setBusqueda('');
+    cambiarParams({ categoria: null, q: null });
+  };
+  const irAPagina = (n: number) => {
+    cambiarParams({ pagina: n <= 1 ? null : String(n) }, false);
+    inicioRejilla.current?.scrollIntoView({ behavior: reducido ? 'auto' : 'smooth', block: 'start' });
   };
 
-  if (cargando) {
-    return (
-      <div className="min-h-screen bg-gradient-to-b from-pier-arena/30 to-white pt-24 flex items-center justify-center">
-        <div className="text-center">
-          <RefreshCw size={32} className="animate-spin text-pier-verde mx-auto mb-3" />
-          <p className="text-gray-500 text-sm">Cargando productos...</p>
-        </div>
-      </div>
-    );
-  }
+  const numCategorias = opcionesCategoria.length - 1;
+  const detalle = productos.datos
+    ? `${catalogo.length} ${catalogo.length === 1 ? 'producto' : 'productos'}${
+        categorias.datos ? ` · ${numCategorias} ${numCategorias === 1 ? 'categoría' : 'categorías'}` : ''
+      }`
+    : undefined;
 
-  return (
-    <div className="min-h-screen bg-gradient-to-b from-pier-arena/30 to-white pt-24">
-      <section className="bg-gradient-to-br from-pier-verde-oscuro via-pier-verde to-pier-verde-oscuro text-white pt-6 pb-12">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <h1 className="text-3xl md:text-4xl font-heading font-bold mb-2">Nuestros Productos</h1>
-          <p className="text-pier-arena text-base max-w-2xl">Explora nuestra selección de pasteles, postres y bebidas artesanales.</p>
-        </div>
-      </section>
+  const panelLateral = (
+    <PanelFiltros
+      variante="lateral"
+      opciones={opcionesFiltro.datos}
+      errorOpciones={opcionesFiltro.error}
+      onReintentarOpciones={opcionesFiltro.recargar}
+      filtros={filtros}
+      onFiltros={cambiarFiltros}
+      limites={limites}
+      categorias={categorias.datos ? { opciones: opcionesCategoria, valor: categoriaElegida, onCambio: cambiarCategoria } : undefined}
+    />
+  );
 
-      <section className="sticky top-20 z-30 bg-white/95 backdrop-blur-md shadow-md py-3 -mt-6">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col sm:flex-row gap-3">
-            <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
-              <input type="text" placeholder="Buscar productos..." value={busqueda} onChange={(e) => setBusqueda(e.target.value)}
-                className="w-full pl-10 pr-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-pier-verde focus:ring-1 focus:ring-pier-verde transition-all" />
-              {busqueda && <button onClick={() => setBusqueda('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"><X size={16} /></button>}
-            </div>
+  const avisos = (
+    <>
+      {promociones.error && (
+        <AvisoParcial
+          className="mb-3"
+          texto="No pudimos revisar las promociones de hoy: si un producto tiene descuento, lo verás en tu carrito."
+          onReintentar={promociones.recargar}
+        />
+      )}
+      {favoritos.error && (
+        <AvisoParcial className="mb-3" texto="No pudimos cargar tus favoritos." onReintentar={favoritos.recargar} />
+      )}
+    </>
+  );
 
-            <select value={ordenarPor} onChange={(e) => setOrdenarPor(e.target.value)}
-              className="px-4 py-2.5 border border-gray-200 rounded-xl text-sm bg-white focus:outline-none focus:border-pier-verde cursor-pointer">
-              <option value="popular">Más populares</option>
-              <option value="precio-asc">Precio: menor a mayor</option>
-              <option value="precio-desc">Precio: mayor a menor</option>
-              <option value="nombre">Nombre A-Z</option>
-              <option value="rating">Mejor valorados</option>
-            </select>
-
-            <button onClick={() => setMostrarFiltros(!mostrarFiltros)}
-              className={`flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium transition-all ${
-                mostrarFiltros || filtrosActivos > 0 ? 'bg-pier-verde text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-              }`}>
-              <SlidersHorizontal size={18} /><span className="hidden sm:inline">Filtros</span>
-              {filtrosActivos > 0 && <span className="bg-white text-pier-verde text-xs font-bold w-5 h-5 rounded-full flex items-center justify-center">{filtrosActivos}</span>}
-            </button>
-
-            <div className="hidden md:flex items-center gap-1 bg-gray-100 rounded-xl p-1">
-              <button onClick={() => setVistaGrid(true)} className={`p-2 rounded-lg transition-colors ${vistaGrid ? 'bg-white shadow-sm text-pier-verde' : 'text-gray-500'}`}><Grid3X3 size={18} /></button>
-              <button onClick={() => setVistaGrid(false)} className={`p-2 rounded-lg transition-colors ${!vistaGrid ? 'bg-white shadow-sm text-pier-verde' : 'text-gray-500'}`}><LayoutList size={18} /></button>
-            </div>
-          </div>
-
-          <div className="flex gap-2 mt-3 overflow-x-auto pb-1 scrollbar-hide">
-            {categorias.map(cat => (
-              <button key={cat} onClick={() => setCategoriaActiva(cat)}
-                className={`px-4 py-1.5 rounded-full text-sm font-medium whitespace-nowrap transition-all ${categoriaActiva === cat ? 'bg-pier-dorado text-white shadow-md' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}>
-                {cat}
+  const resultados = (
+    <div ref={inicioRejilla} className="scroll-mt-52 lg:scroll-mt-28">
+      <h2 className="sr-only">Resultados</h2>
+      {productos.error && !productos.datos ? (
+        <EstadoError titulo="No pudimos cargar los productos" mensaje={productos.error} onReintentar={productos.recargar} />
+      ) : !rejillaLista ? (
+        <>
+          <p role="status" className="sr-only">
+            Cargando productos
+          </p>
+          <ul className={REJILLA} aria-hidden="true">
+            {Array.from({ length: POR_PAGINA }, (_, i) => (
+              <li key={i} className={`${TARJETA} overflow-hidden`}>
+                <Esqueleto className="aspect-square w-full rounded-none" />
+                <div className="space-y-2 p-3 sm:p-4">
+                  <Esqueleto className="h-3 w-1/2 rounded" />
+                  <Esqueleto className="h-4 w-4/5 rounded" />
+                  <div className="flex items-end justify-between pt-2">
+                    <Esqueleto className="h-5 w-16 rounded" />
+                    <Esqueleto className="h-11 w-11 rounded-full" />
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : catalogo.length === 0 ? (
+        <EstadoVacio titulo="Por ahora no hay productos a la venta" texto="Vuelve más tarde: la sucursal los publica aquí." />
+      ) : visibles.length === 0 ? (
+        <EstadoVacio
+          titulo="No encontramos productos con esos filtros"
+          texto={busqueda.trim() ? `Nada coincide con «${busqueda.trim()}» y los filtros elegidos.` : 'Prueba con otra categoría o quita algún filtro.'}
+          accion={{ texto: 'Quitar filtros', alPulsar: quitarFiltros }}
+        />
+      ) : (
+        <>
+          <div className="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-x-3">
+            <p className="text-[14px] text-gray-600" aria-live="polite">
+              <NumeroAnimado valor={visibles.length} className="font-semibold text-gray-900" />{' '}
+              {visibles.length === 1 ? 'producto' : 'productos'}
+              {totalPaginas > 1 && (
+                <span className="tabular-nums">
+                  {' '}
+                  · página {pagina} de {totalPaginas}
+                </span>
+              )}
+            </p>
+            {hayCriterios && (
+              <button
+                type="button"
+                onClick={quitarFiltros}
+                className={`inline-flex h-11 items-center gap-1.5 rounded-xl px-3 text-[14px] font-semibold text-pier-verde-oscuro hover:bg-pier-verde/10 ${PRESIONABLE}`}
+              >
+                <X size={16} aria-hidden="true" />
+                Quitar filtros
               </button>
+            )}
+          </div>
+          <ListaAnimada como="ul" className={REJILLA} clave={String(pagina)}>
+            {deLaPagina.map((producto, i) => (
+              <ElementoAnimado key={producto.tarjeta.id} indice={i} layout>
+                <TarjetaProducto
+                  producto={producto.tarjeta}
+                  favorito={favoritosCambiados[producto.tarjeta.id] ?? idsFavoritos.has(producto.tarjeta.id)}
+                  onFavorito={(activo) => setFavoritosCambiados((previos) => ({ ...previos, [producto.tarjeta.id]: activo }))}
+                />
+              </ElementoAnimado>
             ))}
-          </div>
-
-          <div className={`overflow-hidden transition-all duration-300 ${mostrarFiltros ? 'max-h-80 mt-3' : 'max-h-0'}`}>
-            <div className="bg-gray-50 rounded-xl p-4">
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                <div><label className="block text-xs font-semibold text-gray-600 mb-1.5">Sabor</label>
-                  <select value={filtroSabor} onChange={(e) => setFiltroSabor(e.target.value)} className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg bg-white focus:outline-none focus:border-pier-verde">
-                    {sabores.map(s => <option key={s} value={s}>{s}</option>)}
-                  </select></div>
-                <div><label className="block text-xs font-semibold text-gray-600 mb-1.5">Tamaño</label>
-                  <select value={filtroTamano} onChange={(e) => setFiltroTamano(e.target.value)} className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg bg-white focus:outline-none focus:border-pier-verde">
-                    {tamanos.map(t => <option key={t} value={t}>{t}</option>)}
-                  </select></div>
-                <div><label className="block text-xs font-semibold text-gray-600 mb-1.5">Tipo</label>
-                  <select value={filtroTipo} onChange={(e) => setFiltroTipo(e.target.value)} className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg bg-white focus:outline-none focus:border-pier-verde">
-                    {tipos.map(t => <option key={t} value={t}>{t}</option>)}
-                  </select></div>
-                <div>
-                  <label className="block text-xs font-semibold text-gray-600 mb-1.5">Precio: <span className="text-pier-verde">${rangoPrecios[0]} - ${rangoPrecios[1] >= 500 ? '500+' : rangoPrecios[1]}</span></label>
-                  <div className="relative pt-1">
-                    <div className="h-2 rounded-full" style={{ background: getSliderBackground() }} />
-                    <input type="range" min={PRECIO_MIN} max={PRECIO_MAX} value={rangoPrecios[0]} onChange={(e) => setRangoPrecios([Math.min(Number(e.target.value), rangoPrecios[1] - 10), rangoPrecios[1]])}
-                      className="absolute top-1 left-0 w-full h-2 appearance-none bg-transparent pointer-events-none [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:bg-pier-verde [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:cursor-pointer [&::-webkit-slider-thumb]:shadow-md [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-white [&::-moz-range-thumb]:pointer-events-auto [&::-moz-range-thumb]:appearance-none [&::-moz-range-thumb]:w-4 [&::-moz-range-thumb]:h-4 [&::-moz-range-thumb]:bg-pier-verde [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:cursor-pointer [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-white" />
-                    <input type="range" min={PRECIO_MIN} max={PRECIO_MAX} value={rangoPrecios[1]} onChange={(e) => setRangoPrecios([rangoPrecios[0], Math.max(Number(e.target.value), rangoPrecios[0] + 10)])}
-                      className="absolute top-1 left-0 w-full h-2 appearance-none bg-transparent pointer-events-none [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:bg-pier-verde [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:cursor-pointer [&::-webkit-slider-thumb]:shadow-md [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-white [&::-moz-range-thumb]:pointer-events-auto [&::-moz-range-thumb]:appearance-none [&::-moz-range-thumb]:w-4 [&::-moz-range-thumb]:h-4 [&::-moz-range-thumb]:bg-pier-verde [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:cursor-pointer [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-white" />
-                  </div>
-                  <div className="flex flex-wrap gap-1 mt-2">
-                    {RANGOS_PRECIO.slice(1).map((r) => (
-                      <button key={r.label} onClick={() => setRangoPrecios([r.min, Math.min(r.max, PRECIO_MAX)])}
-                        className={`px-2 py-0.5 text-xs rounded-full transition-colors ${rangoPrecios[0] === r.min && (rangoPrecios[1] === r.max || rangoPrecios[1] === PRECIO_MAX) ? 'bg-pier-verde text-white' : 'bg-gray-200 text-gray-600 hover:bg-gray-300'}`}>{r.label}</button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-              {filtrosActivos > 0 && <button onClick={limpiarFiltros} className="mt-3 text-pier-verde hover:text-pier-verde-oscuro text-sm font-medium flex items-center gap-1"><X size={14} /> Limpiar filtros ({filtrosActivos})</button>}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-        <p className="text-sm text-gray-600"><span className="font-bold text-pier-verde">{productosFiltrados.length}</span> productos encontrados — Página {paginaActual} de {totalPaginas || 1}</p>
-      </div>
-
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-16">
-        {productosFiltrados.length === 0 ? (
-          <div className="text-center py-16">
-            <div className="w-20 h-20 mx-auto mb-4 bg-gray-100 rounded-full flex items-center justify-center"><Search size={40} className="text-gray-400" /></div>
-            <h3 className="text-xl font-bold text-gray-700 mb-2">No encontramos productos</h3>
-            <p className="text-gray-500 mb-6 text-sm">Intenta con otros filtros o términos de búsqueda</p>
-            <button onClick={() => { setBusqueda(''); setCategoriaActiva('Todos'); limpiarFiltros(); }}
-              className="bg-pier-verde text-white px-6 py-2.5 rounded-full text-sm font-bold hover:bg-pier-verde-oscuro transition-colors">Ver todos</button>
-          </div>
-        ) : vistaGrid ? (
-          <div data-section="productos" className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-6 lista-escalonada">
-            {productosPaginados.map((producto, index) => (
-              <div key={producto.id}
-               className="group bg-white rounded-2xl shadow-md overflow-hidden hover:shadow-xl transition-all duration-300 hover:-translate-y-1"
-                style={{ transitionDelay: `${Math.min(index * 30, 300)}ms` }}>
-                <div className="relative aspect-square overflow-hidden">
-                  <img src={producto.imagen} alt={producto.nombre} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                    onError={(e) => { (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=400'; }} />
-                  <div className="absolute top-2 left-2 z-20 flex flex-col gap-1">
-                    {producto.popular && (
-                      <div className="bg-pier-dorado text-white text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1"><Star size={10} className="fill-white" /> Popular</div>
-                    )}
-                    {(() => { const promo = getPromocion(producto.id); if (!promo) return null; return (<>
-                      {promo.descuento_porcentaje && (
-                        <div className="bg-red-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1"><Tag size={10} /> -{promo.descuento_porcentaje}%</div>
-                      )}
-                      {promo.tipo === 'relampago' && (
-                        <div className="bg-orange-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1"><Zap size={10} className="fill-white" /> Flash</div>
-                      )}
-                      {promo.tipo === 'nuevo' && (
-                        <div className="bg-blue-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1">Nuevo</div>
-                      )}
-                      {promo.tipo === 'temporada' && (
-                        <div className="bg-orange-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1">De Temporada</div>
-                      )}
-                      {promo.tipo === 'destacado' && promo.badge_destacado && (
-                        <div className="bg-purple-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1">{promo.badge_destacado}</div>
-                      )}
-                    </>); })()}
-                  </div>
-                  {producto.agotado && (
-                    <div className="absolute inset-0 z-20 bg-white/55 flex items-start justify-center pt-4 pointer-events-none">
-                      <span className="bg-gray-800/85 text-white text-[11px] font-bold px-3 py-1 rounded-full">Agotado</span>
-                    </div>
-                  )}
-                  <button onClick={(e) => { e.preventDefault(); e.stopPropagation(); toggleFavorito(producto.id); }}
-                    className="absolute top-2 right-2 z-30 w-8 h-8 bg-white/90 hover:bg-white rounded-full flex items-center justify-center shadow hover:scale-110 transition-all cursor-pointer">
-                    <Heart size={16} className={favoritos.includes(producto.id) ? 'fill-red-500 text-red-500' : 'text-gray-400'} />
-                  </button>
-                  <div className="absolute inset-0 z-10 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center pointer-events-none">
-                    <Link to={`/cliente/producto/${producto.id}`} className="bg-white text-pier-verde-oscuro px-4 py-2 rounded-full text-sm font-bold hover:bg-pier-verde hover:text-white transition-colors pointer-events-auto">Ver Detalles</Link>
-                  </div>
-                </div>
-                <div className="p-3">
-                  <span className="text-[10px] font-medium text-pier-verde bg-pier-verde/10 px-1.5 py-0.5 rounded">{producto.categoria}</span>
-                  <h3 className="font-bold text-gray-800 text-sm leading-tight line-clamp-1 group-hover:text-pier-verde transition-colors mt-1">{producto.nombre}</h3>
-                  <p className="text-gray-500 text-xs mt-0.5 line-clamp-1">{producto.descripcion}</p>
-                  <div className="flex items-center gap-0.5 mt-1.5">
-                    {[...Array(Math.min(producto.rating, 5))].map((_, i) => <Star key={i} size={10} className="fill-yellow-400 text-yellow-400" />)}
-                    <span className="text-[10px] text-gray-400 ml-1">({producto.reviews})</span>
-                  </div>
-                  <div className="flex items-center justify-between mt-2">
-                    <div>
-                      {(() => { const promo = getPromocion(producto.id); if (promo && (promo.descuento_porcentaje || promo.precio_oferta)) { const precioFinal = calcularPrecioPromo(producto.precio, promo); return (<>
-                        <div className="flex items-center gap-1.5">
-                          <p className="text-lg font-bold text-red-500">${precioFinal}</p>
-                          <p className="text-xs text-gray-400 line-through">${producto.precio}</p>
-                        </div>
-                      </>); } return <p className="text-lg font-bold text-pier-verde">${producto.precio}</p>; })()}
-                      {producto.precioGrande && <p className="text-[10px] text-gray-400">Grande: ${producto.precioGrande}</p>}
-                    </div>
-                    {producto.agotado ? (
-                      <button onClick={(e) => { e.preventDefault(); avisarme(producto.id, producto.nombre); }}
-                        className="text-[10px] font-bold text-gray-600 bg-gray-100 hover:bg-pier-dorado hover:text-white px-2.5 py-1.5 rounded-full transition-colors">
-                        Avísame
-                      </button>
-                    ) : (
-                      <button className="w-8 h-8 bg-pier-verde rounded-full flex items-center justify-center text-white hover:bg-pier-verde-oscuro hover:scale-110 transition-all"
-                        onClick={(e) => { e.preventDefault(); agregarAlCarrito(producto.id, producto.nombre); }}>
-                        <ShoppingCart size={14} />
-                      </button>
-                    )}
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <div data-section="productos" className="space-y-3 lista-escalonada">
-            {productosPaginados.map((producto, index) => (
-              <div key={producto.id}
-                className="group bg-white rounded-xl shadow-md overflow-hidden hover:shadow-lg transition-all duration-300"
-                style={{ transitionDelay: `${Math.min(index * 30, 300)}ms` }}>
-                <div className="flex">
-                  <Link to={`/cliente/producto/${producto.id}`} className="relative w-28 h-28 md:w-36 md:h-36 flex-shrink-0">
-                    <img src={producto.imagen} alt={producto.nombre} className="w-full h-full object-cover"
-                      onError={(e) => { (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=400'; }} />
-                    <div className="absolute top-2 left-2 flex flex-col gap-1">
-                      {producto.popular && (
-                        <div className="bg-pier-dorado text-white text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1"><Star size={10} className="fill-white" /> Popular</div>
-                      )}
-                      {(() => { const promo = getPromocion(producto.id); if (!promo) return null; return (<>
-                        {promo.descuento_porcentaje && (
-                          <div className="bg-red-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1"><Tag size={10} /> -{promo.descuento_porcentaje}%</div>
-                        )}
-                        {promo.tipo === 'relampago' && (
-                          <div className="bg-orange-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1"><Zap size={10} className="fill-white" /> Flash</div>
-                        )}
-                        {promo.tipo === 'nuevo' && (
-                          <div className="bg-blue-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1">Nuevo</div>
-                        )}
-                        {promo.tipo === 'destacado' && promo.badge_destacado && (
-                          <div className="bg-purple-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1">{promo.badge_destacado}</div>
-                        )}
-                      </>); })()}
-                    </div>
-                    {producto.agotado && (
-                      <div className="absolute inset-0 bg-white/55 flex items-center justify-center">
-                        <span className="bg-gray-800/85 text-white text-[10px] font-bold px-2.5 py-1 rounded-full">Agotado</span>
-                      </div>
-                    )}
-                  </Link>
-                  <div className="flex-1 p-3 md:p-4 flex flex-col justify-between">
-                    <div>
-                      <div className="flex items-center gap-2 mb-1">
-                        <span className="text-xs font-medium text-pier-verde bg-pier-verde/10 px-2 py-0.5 rounded">{producto.categoria}</span>
-                        <div className="flex items-center gap-0.5">
-                          {[...Array(Math.min(producto.rating, 5))].map((_, i) => <Star key={i} size={10} className="fill-yellow-400 text-yellow-400" />)}
-                          <span className="text-xs text-gray-400 ml-1">({producto.reviews})</span>
-                        </div>
-                      </div>
-                      <Link to={`/cliente/producto/${producto.id}`}><h3 className="font-bold text-gray-800 group-hover:text-pier-verde transition-colors">{producto.nombre}</h3></Link>
-                      <p className="text-gray-500 text-sm mt-0.5 line-clamp-1">{producto.descripcion}</p>
-                    </div>
-                    <div className="flex items-center justify-between mt-2">
-                      <div className="flex items-center gap-3">
-                        {(() => { const promo = getPromocion(producto.id); if (promo && (promo.descuento_porcentaje || promo.precio_oferta)) { const precioFinal = calcularPrecioPromo(producto.precio, promo); return (<>
-                          <p className="text-xl font-bold text-red-500">${precioFinal}</p>
-                          <p className="text-sm text-gray-400 line-through">${producto.precio}</p>
-                        </>); } return <p className="text-xl font-bold text-pier-verde">${producto.precio}</p>; })()}
-                        {producto.precioGrande && <p className="text-xs text-gray-400">Grande: ${producto.precioGrande}</p>}
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <button onClick={(e) => { e.preventDefault(); e.stopPropagation(); toggleFavorito(producto.id); }}
-                          className="w-9 h-9 border border-gray-200 rounded-full flex items-center justify-center hover:border-red-300 transition-colors">
-                          <Heart size={16} className={favoritos.includes(producto.id) ? 'fill-red-500 text-red-500' : 'text-gray-400'} />
-                        </button>
-                        {producto.agotado ? (
-                          <button onClick={() => avisarme(producto.id, producto.nombre)}
-                            className="bg-gray-100 text-gray-600 px-4 py-2 rounded-full text-sm font-medium hover:bg-pier-dorado hover:text-white transition-colors">
-                            Avísame
-                          </button>
-                        ) : (
-                          <button onClick={() => agregarAlCarrito(producto.id, producto.nombre)}
-                            className="bg-pier-verde text-white px-4 py-2 rounded-full text-sm font-medium hover:bg-pier-verde-oscuro transition-colors flex items-center gap-1">
-                            <ShoppingCart size={14} /> <span className="hidden md:inline">Agregar</span>
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {/* Paginación */}
-        {totalPaginas > 1 && (
-          <div className="flex items-center justify-center gap-2 mt-10">
-            <button onClick={() => { setPaginaActual(p => Math.max(1, p - 1)); window.scrollTo({ top: 300, behavior: 'smooth' }); }}
-              disabled={paginaActual === 1}
-              className="px-4 py-2 rounded-lg border border-gray-200 text-sm font-medium hover:bg-pier-verde hover:text-white transition-all disabled:opacity-40 disabled:cursor-not-allowed">
-              Anterior
-            </button>
-            {Array.from({ length: totalPaginas }, (_, i) => i + 1)
-              .filter(p => p === 1 || p === totalPaginas || Math.abs(p - paginaActual) <= 1)
-              .map((p, idx, arr) => (
-                <React.Fragment key={p}>
-                  {idx > 0 && arr[idx - 1] !== p - 1 && <span className="text-gray-400">...</span>}
-                  <button onClick={() => { setPaginaActual(p); window.scrollTo({ top: 300, behavior: 'smooth' }); }}
-                    className={`w-10 h-10 rounded-lg text-sm font-bold transition-all ${paginaActual === p ? 'bg-pier-verde text-white shadow-lg' : 'border border-gray-200 hover:bg-pier-verde/10'}`}>
-                    {p}
-                  </button>
-                </React.Fragment>
-              ))}
-            <button onClick={() => { setPaginaActual(p => Math.min(totalPaginas, p + 1)); window.scrollTo({ top: 300, behavior: 'smooth' }); }}
-              disabled={paginaActual === totalPaginas}
-              className="px-4 py-2 rounded-lg border border-gray-200 text-sm font-medium hover:bg-pier-verde hover:text-white transition-all disabled:opacity-40 disabled:cursor-not-allowed">
-              Siguiente
-            </button>
-          </div>
-        )}
-      </section>
-
-      {/* Toast */}
-      {toast && (
-        <div className="fixed bottom-6 right-6 z-50 animate-fade-in-up">
-          <div className={`flex items-center gap-3 px-5 py-3 rounded-xl shadow-lg border ${toast.tipo === 'exito' ? 'bg-green-50 border-green-200 text-green-800' : 'bg-red-50 border-red-200 text-red-800'}`}>
-            {toast.tipo === 'exito' ? <Check size={18} className="text-green-600" /> : <X size={18} className="text-red-600" />}
-            <p className="text-sm font-medium">{toast.msg}</p>
-          </div>
-        </div>
+          </ListaAnimada>
+          <Paginacion pagina={pagina} total={totalPaginas} onCambio={irAPagina} />
+        </>
       )}
     </div>
   );
-};
 
-export default ProductosCliente;
+  return (
+    <div className={`${CONTENEDOR} py-6 sm:py-8`}>
+      <EncabezadoPagina titulo="Productos" detalle={detalle} />
+
+      {escritorio ? (
+        <div className="grid grid-cols-[248px_minmax(0,1fr)] items-start gap-8">
+          <Aparecer como="aside" alMontar className="sticky top-24 max-h-[calc(100vh-7rem)] overflow-y-auto overscroll-contain pb-4 pr-1">
+            <h2 className="sr-only">Filtros</h2>
+            {categorias.error && !categorias.datos && (
+              <AvisoParcial className="mb-2" texto="No pudimos cargar las categorías." onReintentar={categorias.recargar} />
+            )}
+            {panelLateral}
+          </Aparecer>
+          <div className="min-w-0">
+            <Aparecer alMontar className="mb-4 flex items-end gap-3">
+              <div className="min-w-0 flex-1">
+                <Buscador valor={busqueda} onCambio={setBusqueda} />
+              </div>
+              <SelectorOrden valor={orden} onCambio={cambiarOrden} />
+            </Aparecer>
+            {avisos}
+            {resultados}
+          </div>
+        </div>
+      ) : (
+        <>
+          <div className="sticky top-20 z-20 -mx-4 mb-4 border-b border-black/5 bg-pier-arena px-4 pt-2 sm:-mx-6 sm:px-6">
+            <div className="flex gap-2">
+              <div className="min-w-0 flex-1">
+                <Buscador valor={busqueda} onCambio={setBusqueda} />
+              </div>
+              <button
+                type="button"
+                onClick={() => setHojaAbierta(true)}
+                aria-haspopup="dialog"
+                aria-label={numFiltros > 0 ? `Filtros y orden, ${numFiltros} ${numFiltros === 1 ? 'filtro activo' : 'filtros activos'}` : 'Filtros y orden'}
+                className={`relative inline-flex h-11 shrink-0 items-center gap-2 rounded-xl bg-white px-3.5 text-[14px] font-semibold text-pier-verde-oscuro ring-1 ring-pier-verde/30 hover:bg-pier-verde/5 ${PRESIONABLE}`}
+              >
+                <SlidersHorizontal size={18} aria-hidden="true" />
+                <span aria-hidden="true" className="max-[359px]:hidden">
+                  Filtros y orden
+                </span>
+                <AnimatePresence initial={false}>
+                  {numFiltros > 0 && (
+                    <motion.span
+                      key="contador"
+                      aria-hidden="true"
+                      initial={{ scale: 0.6, opacity: 0 }}
+                      animate={{ scale: 1, opacity: 1 }}
+                      exit={{ scale: 0.6, opacity: 0 }}
+                      transition={RESORTE.rebote}
+                      className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-pier-verde px-1 text-[12px] text-white"
+                    >
+                      <NumeroAnimado valor={numFiltros} />
+                    </motion.span>
+                  )}
+                </AnimatePresence>
+              </button>
+            </div>
+            <div className="mt-1">
+              {categorias.datos ? (
+                <PestanasCategorias opciones={opcionesCategoria} valor={categoriaElegida} onCambio={cambiarCategoria} />
+              ) : categorias.error ? (
+                <AvisoParcial className="pb-2" texto="No pudimos cargar las categorías." onReintentar={categorias.recargar} />
+              ) : (
+                <div className="flex h-11 items-center gap-3" aria-hidden="true">
+                  {['w-12', 'w-20', 'w-24', 'w-16', 'w-20'].map((ancho, i) => (
+                    <Esqueleto key={i} className={`h-4 shrink-0 rounded ${ancho}`} />
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+          {avisos}
+          {resultados}
+
+          <Dialogo
+            abierto={hojaAbierta}
+            onCerrar={() => setHojaAbierta(false)}
+            titulo="Filtros y orden"
+            variante="hoja"
+            pie={
+              <>
+                <BotonMovimiento variante="secundario" onClick={() => cambiarFiltros(SIN_FILTROS)} disabled={numFiltros === 0}>
+                  Quitar filtros
+                </BotonMovimiento>
+                <BotonMovimiento onClick={() => setHojaAbierta(false)}>
+                  {visibles.length === 0 ? (
+                    'Sin resultados'
+                  ) : (
+                    <>
+                      Ver <NumeroAnimado valor={visibles.length} /> {visibles.length === 1 ? 'producto' : 'productos'}
+                    </>
+                  )}
+                </BotonMovimiento>
+              </>
+            }
+          >
+            <PanelFiltros
+              variante="hoja"
+              opciones={opcionesFiltro.datos}
+              errorOpciones={opcionesFiltro.error}
+              onReintentarOpciones={opcionesFiltro.recargar}
+              filtros={filtros}
+              onFiltros={cambiarFiltros}
+              limites={limites}
+              orden={{ valor: orden, onCambio: cambiarOrden }}
+            />
+          </Dialogo>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Buscador del catálogo: sin acentos ni mayúsculas («limon» encuentra «Limón») */
+function Buscador({ valor, onCambio }: { valor: string; onCambio: (valor: string) => void }) {
+  const id = useId();
+  const campo = useRef<HTMLInputElement>(null);
+  // Junto a «Filtros y orden», en un teléfono el ejemplo largo se cortaría a media frase
+  const amplio = useAnchoMinimo(520);
+
+  return (
+    <div className="relative">
+      <label htmlFor={id} className="sr-only">
+        Buscar productos
+      </label>
+      <Search size={18} aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-500" />
+      <input
+        ref={campo}
+        id={id}
+        type="search"
+        enterKeyHint="search"
+        autoComplete="off"
+        value={valor}
+        onChange={(e) => onCambio(e.target.value)}
+        placeholder={amplio ? 'Buscar pastel, café, sabor…' : 'Buscar…'}
+        className={`${CAMPO} pl-10 pr-11 [&::-webkit-search-cancel-button]:hidden`}
+      />
+      <AnimatePresence initial={false}>
+        {valor && (
+          <motion.button
+            key="borrar"
+            type="button"
+            aria-label="Borrar búsqueda"
+            onClick={() => {
+              onCambio('');
+              campo.current?.focus();
+            }}
+            initial={{ scale: 0.6, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            exit={{ scale: 0.6, opacity: 0 }}
+            transition={RESORTE.rebote}
+            className="absolute right-0 top-0 flex h-11 w-11 items-center justify-center rounded-xl text-gray-500 hover:text-gray-900"
+          >
+            <X size={16} aria-hidden="true" />
+          </motion.button>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+function SelectorOrden({ valor, onCambio }: { valor: Orden; onCambio: (orden: Orden) => void }) {
+  const id = useId();
+  return (
+    <div className="w-56 shrink-0">
+      <label htmlFor={id} className={ETIQUETA_CAMPO}>
+        Ordenar por
+      </label>
+      <select id={id} className={CAMPO} value={valor} onChange={(e) => onCambio(leerOrden(e.target.value))}>
+        {ORDENES.map((opcion) => (
+          <option key={opcion.valor} value={opcion.valor}>
+            {opcion.texto}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}

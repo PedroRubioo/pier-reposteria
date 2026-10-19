@@ -1,150 +1,185 @@
-import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
-import { Heart, ShoppingCart, ShoppingBag, Star, RefreshCw, Check, AlertCircle } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { guardarFavorito } from '../api/favoritos';
+import { mensajeError, pedirApi } from '../api/http';
+import { descuentoVigente, obtenerPromocionesActivas } from '../api/promociones';
+import { aProductoTarjeta } from '../api/tipos';
+import type { FavoritoApi, ProductoTarjeta } from '../api/tipos';
+import { useRecurso } from '../api/useRecurso';
+import { AvisoParcial } from '../catalogo/AvisoParcial';
+import { useAvisos } from '../componentes/Avisos';
+import { EncabezadoPagina } from '../componentes/EncabezadoPagina';
+import { Esqueleto } from '../componentes/Esqueleto';
+import { EstadoError } from '../componentes/EstadoError';
+import { EstadoVacio } from '../componentes/EstadoVacio';
+import { SugerenciasCompactas } from '../componentes/SugerenciasCompactas';
+import { TarjetaProducto } from '../componentes/TarjetaProducto';
+import { CONTENEDOR } from '../layout/contenedor';
+import { TARJETA } from '../movimiento/clases';
+import { ElementoAnimado, ListaAnimada } from '../movimiento/ListaAnimada';
+import { NumeroAnimado } from '../movimiento/NumeroAnimado';
+import { legible } from '../utilidades/texto';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+// Favoritos del cliente (Diseno_Panel_Cliente.md §4.9). La rejilla es la del
+// catálogo (TarjetaProducto: «Desde» solo con tamaño grande, media estrella,
+// «Avísame» si está agotado y toda la tarjeta abre el producto). Quitar con
+// el corazón deja «Deshacer»; la página conserva el orden que pintó, así la
+// tarjeta vuelve a su lugar aunque el servidor la liste primero la próxima
+// vez (favoritosRoutes.js ordena por fecha de guardado).
 
-interface ProductoFavorito {
-  id: number;
-  nombre: string;
-  categoria: string;
-  imagen_url: string | null;
-  precio_chico: string;
-  rating: string;
-  reviews: string;
+/** Mismas columnas que el atributo sizes de TarjetaProducto */
+const REJILLA = 'grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:gap-5 xl:grid-cols-4 min-[1800px]:grid-cols-5';
+
+async function cargarFavoritos(signal: AbortSignal): Promise<FavoritoApi[]> {
+  const { favoritos } = await pedirApi<{ success: true; favoritos: FavoritoApi[] }>('/api/favoritos', { signal });
+  return favoritos;
+}
+
+function EsqueletoRejilla() {
+  return (
+    <div aria-busy="true">
+      <p className="sr-only">Cargando tus favoritos</p>
+      <ul className={REJILLA}>
+        {Array.from({ length: 8 }, (_, i) => (
+          <li key={i} className={`${TARJETA} overflow-hidden`}>
+            <Esqueleto className="aspect-square w-full" />
+            <div className="space-y-2 p-3 sm:p-4">
+              <Esqueleto className="h-3 w-1/2 rounded" />
+              <Esqueleto className="h-4 w-4/5 rounded" />
+              <Esqueleto className="h-3 w-2/5 rounded" />
+              <div className="flex items-end justify-between pt-2">
+                <Esqueleto className="h-5 w-16 rounded" />
+                <Esqueleto className="h-11 w-11 rounded-xl" />
+              </div>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
 }
 
 const Favoritos = () => {
-  const [favoritos, setFavoritos] = useState<ProductoFavorito[]>([]);
-  const [cargando, setCargando] = useState(true);
-  const [visibleSections, setVisibleSections] = useState<Set<string>>(new Set());
-  const [toast, setToast] = useState<{ msg: string; tipo: 'exito' | 'error' } | null>(null);
+  const { avisar } = useAvisos();
+  const { datos: filas, error, cargando, recargar } = useRecurso(cargarFavoritos, []);
+  // El precio es el del carrito (con la promoción vigente). Si las promociones
+  // fallan, la página sigue con el precio completo y un aviso con «Reintentar»
+  const promociones = useRecurso(obtenerPromocionesActivas, []);
+  // Las tarjetas esperan la primera respuesta de las promociones para no
+  // cambiar de precio al llegar; «Reintentar» ya no regresa al esqueleto
+  const [promocionesResueltas, setPromocionesResueltas] = useState(false);
+  if (!promocionesResueltas && !promociones.cargando) setPromocionesResueltas(true);
+  const datos = useMemo(
+    () =>
+      filas && promocionesResueltas
+        ? filas.map((fila) => aProductoTarjeta(fila, descuentoVigente(fila.id, promociones.datos ?? [])))
+        : null,
+    [filas, promocionesResueltas, promociones.datos],
+  );
+  const esperando = datos === null && (cargando || filas !== null);
+  // Quitados en esta visita: se filtran de la lista que llegó (no se reordena)
+  const [quitados, setQuitados] = useState<ReadonlySet<number>>(() => new Set());
 
-  const getToken = () => localStorage.getItem('pierreposteria_token');
-  const authHeaders = () => ({ 'Authorization': `Bearer ${getToken()}`, 'Content-Type': 'application/json' });
+  const visibles = (datos ?? []).filter((producto) => !quitados.has(producto.id));
+  const conPromocion = visibles.filter((producto) => producto.descuento !== null && producto.descuento > 0).length;
+  const agotados = visibles.filter((producto) => producto.stock_online <= 0).length;
 
-  const mostrarToast = (msg: string, tipo: 'exito' | 'error') => {
-    setToast({ msg, tipo });
-    setTimeout(() => setToast(null), 3000);
-  };
+  const ocultar = (id: number) => setQuitados((previo) => new Set(previo).add(id));
+  const mostrar = (id: number) =>
+    setQuitados((previo) => {
+      const siguiente = new Set(previo);
+      siguiente.delete(id);
+      return siguiente;
+    });
 
-  const cargarFavoritos = async () => {
+  const deshacer = async (producto: ProductoTarjeta) => {
+    mostrar(producto.id);
     try {
-      const res = await fetch(`${API_URL}/api/favoritos`, { headers: authHeaders() });
-      const data = await res.json();
-      if (data.success) setFavoritos(data.favoritos);
-    } catch { mostrarToast('Error al cargar favoritos', 'error'); }
-    finally { setCargando(false); }
+      await guardarFavorito(producto.id);
+    } catch (falla) {
+      ocultar(producto.id);
+      avisar(`No pudimos volver a guardar "${legible(producto.nombre)}". ${mensajeError(falla)}`, 'error');
+    }
   };
 
-  useEffect(() => { cargarFavoritos(); }, []);
-
-  useEffect(() => {
-    const observer = new IntersectionObserver((entries) => {
-      entries.forEach((entry) => { if (entry.isIntersecting) { const s = entry.target.getAttribute('data-section'); if (s) setVisibleSections(prev => new Set([...prev, s])); } });
-    }, { threshold: 0.1 });
-    document.querySelectorAll('[data-section]').forEach(s => observer.observe(s));
-    return () => observer.disconnect();
-  }, [favoritos]);
-
-  const eliminarFavorito = async (productoId: number) => {
-    try {
-      const res = await fetch(`${API_URL}/api/favoritos/${productoId}`, { method: 'DELETE', headers: authHeaders() });
-      const data = await res.json();
-      if (data.success) {
-        setFavoritos(prev => prev.filter(f => f.id !== productoId));
-        mostrarToast('Eliminado de favoritos', 'exito');
-      }
-    } catch { mostrarToast('Error al eliminar', 'error'); }
+  // El corazón es optimista: avisa false al tocarlo y true si el servidor falló
+  const alCambiarFavorito = (producto: ProductoTarjeta, activo: boolean) => {
+    if (activo) {
+      mostrar(producto.id);
+      return;
+    }
+    ocultar(producto.id);
+    avisar(`Quitamos "${legible(producto.nombre)}" de favoritos`, 'info', {
+      accion: { texto: 'Deshacer', alPulsar: () => void deshacer(producto) },
+    });
   };
 
-  const agregarAlCarrito = async (productoId: number) => {
-    try {
-      const res = await fetch(`${API_URL}/api/carrito`, {
-        method: 'POST', headers: authHeaders(),
-        body: JSON.stringify({ producto_id: productoId, cantidad: 1, tamano: 'chico' })
-      });
-      const data = await res.json();
-      if (data.success) mostrarToast(data.message, 'exito');
-      else mostrarToast(data.message, 'error');
-    } catch { mostrarToast('Error al agregar al carrito', 'error'); }
-  };
+  const detalle =
+    esperando ? (
+      <Esqueleto className="h-[22px] w-56 rounded" />
+    ) : visibles.length > 0 ? (
+      <span>
+        <NumeroAnimado valor={visibles.length} /> {visibles.length === 1 ? 'guardado' : 'guardados'}
+        {conPromocion > 0 && (
+          <>
+            {' · '}
+            <NumeroAnimado valor={conPromocion} /> con promoción hoy
+          </>
+        )}
+        {agotados > 0 && (
+          <>
+            {' · '}
+            <NumeroAnimado valor={agotados} /> {agotados === 1 ? 'agotado' : 'agotados'}
+          </>
+        )}
+      </span>
+    ) : undefined;
 
-  if (cargando) {
-    return (<div className="min-h-screen bg-gradient-to-b from-pier-arena/30 to-white pt-32 flex items-center justify-center"><RefreshCw size={32} className="animate-spin text-pier-verde" /></div>);
-  }
-
-  if (favoritos.length === 0) {
-    return (
-      <div className="min-h-screen bg-gradient-to-b from-pier-arena/30 to-white pt-32">
-        <div className="max-w-4xl mx-auto px-4 text-center">
-          <div className="bg-white rounded-3xl shadow-xl p-12">
-            <div className="w-24 h-24 bg-red-50 rounded-full flex items-center justify-center mx-auto mb-6"><Heart size={48} className="text-red-400" /></div>
-            <h1 className="text-3xl font-heading font-bold text-pier-verde-oscuro mb-4">No tienes favoritos aún</h1>
-            <p className="text-gray-600 mb-8">Explora nuestros productos y guarda tus favoritos para encontrarlos fácilmente.</p>
-            <Link to="/cliente/productos" className="inline-flex items-center gap-2 bg-gradient-to-r from-pier-verde to-pier-verde-oscuro text-white px-8 py-4 rounded-full font-bold hover:shadow-xl hover:scale-105 transition-all"><ShoppingBag size={20} /> Ver Productos</Link>
-          </div>
-        </div>
-      </div>
+  let contenido;
+  if (esperando) {
+    contenido = <EsqueletoRejilla />;
+  } else if (datos === null) {
+    contenido = (
+      <EstadoError
+        titulo="No pudimos cargar tus favoritos"
+        mensaje={error ?? 'Revisa tu conexión y vuelve a intentarlo.'}
+        onReintentar={recargar}
+      />
+    );
+  } else if (visibles.length === 0) {
+    contenido = (
+      <EstadoVacio
+        titulo="Aún no guardas favoritos."
+        texto="Toca el corazón de un producto para tenerlo aquí."
+        accion={{ texto: 'Ver productos', a: '/cliente/productos' }}
+      >
+        <SugerenciasCompactas />
+      </EstadoVacio>
+    );
+  } else {
+    contenido = (
+      <>
+        {promociones.error && !promociones.datos && (
+          <AvisoParcial
+            className="mb-3"
+            texto="No pudimos revisar las promociones de hoy: si un producto tiene descuento, lo verás en tu carrito."
+            onReintentar={promociones.recargar}
+          />
+        )}
+        <ListaAnimada como="ul" className={REJILLA}>
+          {visibles.map((producto, indice) => (
+            <ElementoAnimado key={producto.id} indice={indice} layout={visibles.length <= 30}>
+              <TarjetaProducto producto={producto} favorito onFavorito={(activo) => alCambiarFavorito(producto, activo)} />
+            </ElementoAnimado>
+          ))}
+        </ListaAnimada>
+      </>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-pier-arena/30 to-white pt-24">
-      <section className="bg-gradient-to-br from-pier-verde-oscuro via-pier-verde to-pier-verde-oscuro text-white pt-12 pb-16">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-4">
-            <div className="w-16 h-16 bg-white/20 rounded-2xl flex items-center justify-center backdrop-blur-sm"><Heart size={32} className="text-white" /></div>
-            <div><h1 className="text-4xl font-heading font-bold">Mis Favoritos</h1><p className="text-pier-arena">{favoritos.length} productos guardados</p></div>
-          </div>
-        </div>
-      </section>
-
-      <section className="py-12 -mt-8">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div data-section="favoritos" className="grid md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-            {favoritos.map((producto, index) => (
-              <div key={producto.id}
-                className={`group bg-white rounded-2xl shadow-lg overflow-hidden hover:shadow-xl transition-all duration-500 hover:-translate-y-2 ${visibleSections.has('favoritos') ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-10'}`}
-                style={{ transitionDelay: `${index * 100}ms` }}>
-                <div className="relative aspect-square overflow-hidden">
-                  <img src={producto.imagen_url || 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=400'} alt={producto.nombre}
-                    className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
-                    onError={(e) => { (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=400'; }} />
-                  <button onClick={() => eliminarFavorito(producto.id)}
-                    className="absolute top-3 right-3 w-10 h-10 bg-white/90 rounded-full flex items-center justify-center shadow-lg hover:bg-red-50 hover:scale-110 transition-all">
-                    <Heart size={20} className="fill-red-500 text-red-500" />
-                  </button>
-                  <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                    <Link to={`/cliente/producto/${producto.id}`} className="bg-white text-pier-verde-oscuro px-6 py-3 rounded-full font-bold hover:bg-pier-verde hover:text-white transition-colors transform scale-90 group-hover:scale-100">Ver Producto</Link>
-                  </div>
-                </div>
-                <div className="p-4">
-                  <span className="inline-block px-3 py-1 bg-pier-verde/10 text-pier-verde text-xs font-semibold rounded-full mb-2">{producto.categoria}</span>
-                  <h3 className="font-bold text-pier-verde-oscuro mb-2 line-clamp-2 group-hover:text-pier-verde transition-colors">{producto.nombre}</h3>
-                  <div className="flex items-center gap-1 mb-3">
-                    {[...Array(Math.min(Math.round(parseFloat(producto.rating) || 0), 5))].map((_, i) => <Star key={i} size={14} className="fill-yellow-400 text-yellow-400" />)}
-                    <span className="text-xs text-gray-400 ml-1">({producto.reviews})</span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <p className="text-xl font-bold text-pier-verde">Desde ${parseFloat(producto.precio_chico).toLocaleString('es-MX')}</p>
-                    <button onClick={() => agregarAlCarrito(producto.id)} className="w-10 h-10 bg-pier-verde/10 rounded-full flex items-center justify-center text-pier-verde hover:bg-pier-verde hover:text-white transition-colors"><ShoppingCart size={18} /></button>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {toast && (
-        <div className="fixed bottom-6 right-6 z-50 animate-fade-in-up">
-          <div className={`flex items-center gap-3 px-5 py-3 rounded-xl shadow-lg border ${toast.tipo === 'exito' ? 'bg-green-50 border-green-200 text-green-800' : 'bg-red-50 border-red-200 text-red-800'}`}>
-            {toast.tipo === 'exito' ? <Check size={18} className="text-green-600" /> : <AlertCircle size={18} className="text-red-600" />}
-            <p className="text-sm font-medium">{toast.msg}</p>
-          </div>
-        </div>
-      )}
+    <div className={`${CONTENEDOR} py-6 sm:py-8`}>
+      <EncabezadoPagina titulo="Favoritos" detalle={detalle} />
+      {contenido}
     </div>
   );
 };

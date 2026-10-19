@@ -1,10 +1,22 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { AnimatePresence, motion, useIsPresent, useReducedMotion } from 'motion/react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { MapPin, Check, X, LocateFixed, RefreshCw, Search } from 'lucide-react';
 import markerIcon from 'leaflet/dist/images/marker-icon.png';
 import markerIcon2x from 'leaflet/dist/images/marker-icon-2x.png';
 import markerShadow from 'leaflet/dist/images/marker-shadow.png';
+
+// Mapa para ubicar el domicilio (lo abre la hoja de dirección del checkout,
+// Diseno_Panel_Cliente.md §4.5). Va en su propio portal a document.body con
+// z-[65], encima de la hoja (z-[60]) y debajo de los avisos (z-[70]): un
+// fixed dentro de un panel con transform quedaría atrapado en ese panel.
+// Entra con resorte (desde abajo en teléfono, con escala en escritorio) y al
+// terminar la entrada llama a invalidateSize(), además del setTimeout de
+// siempre, para que Leaflet no pinte los mosaicos desacomodados.
+//
+// Escape y Tab se atienden en la fase de captura: Escape cierra solo el mapa
+// (la hoja de abajo no se entera) y Tab no sale del mapa.
 
 // Vite empaqueta los assets con hash; los paths por default de Leaflet se rompen
 const iconoPin = L.icon({
@@ -20,6 +32,82 @@ const iconoPin = L.icon({
 const CENTRO_HUEJUTLA: [number, number] = [21.1418, -98.42];
 // Caja que abarca la ciudad y las comunidades cercanas (minLon,minLat,maxLon,maxLat)
 const BBOX_HUEJUTLA = '-98.62,21.02,-98.27,21.27';
+
+// Los mismos valores de src/cliente/movimiento/tokens.ts (RESORTE.hoja,
+// RESORTE.ui, DURACION y CURVA.salida). Este archivo no importa de la
+// carpeta del cliente: su chunk se precarga y no puede depender de uno de
+// assets/panel/ (vite.config.ts, pier-verificar-paneles).
+const RESORTE_HOJA = { type: 'spring', stiffness: 320, damping: 32 } as const;
+const RESORTE_UI = { type: 'spring', stiffness: 420, damping: 34, mass: 0.9 } as const;
+const DURACION_CORTA = 0.18;
+const DURACION_MEDIA = 0.28;
+const CURVA_SALIDA: [number, number, number, number] = [0.4, 0, 1, 1];
+
+const ENFOCABLES =
+  'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+// Íconos de lucide (licencia ISC) dibujados aquí: si se importaran de
+// lucide-react, Rollup los tomaría del chunk del checkout (assets/panel/),
+// que este chunk precargado no puede importar.
+const TRAZOS = {
+  pin: (
+    <>
+      <path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0" />
+      <circle cx="12" cy="10" r="3" />
+    </>
+  ),
+  palomita: <path d="M20 6 9 17l-5-5" />,
+  cerrar: (
+    <>
+      <path d="M18 6 6 18" />
+      <path d="m6 6 12 12" />
+    </>
+  ),
+  ubicar: (
+    <>
+      <line x1="2" x2="5" y1="12" y2="12" />
+      <line x1="19" x2="22" y1="12" y2="12" />
+      <line x1="12" x2="12" y1="2" y2="5" />
+      <line x1="12" x2="12" y1="19" y2="22" />
+      <circle cx="12" cy="12" r="7" />
+      <circle cx="12" cy="12" r="3" />
+    </>
+  ),
+  girando: <path d="M21 12a9 9 0 1 1-6.219-8.56" />,
+  buscar: (
+    <>
+      <circle cx="11" cy="11" r="8" />
+      <path d="m21 21-4.3-4.3" />
+    </>
+  ),
+} as const;
+
+function Icono({ nombre, tamano, className }: { nombre: keyof typeof TRAZOS; tamano: number; className?: string }) {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width={tamano}
+      height={tamano}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className={className}
+    >
+      {TRAZOS[nombre]}
+    </svg>
+  );
+}
+
+const PRESIONABLE =
+  'transition-[color,background-color,border-color,box-shadow,opacity,transform] duration-150 ease-out motion-safe:active:scale-[0.97]';
+const BASE_BOTON =
+  'inline-flex h-11 items-center justify-center gap-2 rounded-xl text-[15px] font-semibold disabled:cursor-not-allowed disabled:opacity-60';
+const BOTON_PRIMARIO = `${BASE_BOTON} bg-pier-verde px-5 text-white hover:bg-pier-verde-oscuro ${PRESIONABLE}`;
+const BOTON_SECUNDARIO = `${BASE_BOTON} bg-white px-4 text-pier-verde-oscuro ring-1 ring-pier-verde/30 hover:bg-pier-verde/5 ${PRESIONABLE}`;
 
 export interface CoordenadasMapa {
   lat: number;
@@ -51,9 +139,14 @@ interface PhotonFeature {
 
 const etiquetaDe = (p: PhotonFeature['properties']): string => {
   const principal = p.name || [p.street, p.housenumber].filter(Boolean).join(' ');
-  const contexto = [p.district, p.city || p.county].filter(Boolean).filter(v => v !== principal);
+  const contexto = [p.district, p.city || p.county].filter(Boolean).filter((v) => v !== principal);
   return [principal, ...contexto].filter(Boolean).join(', ') || 'Lugar sin nombre';
 };
+
+const redondear = (lat: number, lng: number): CoordenadasMapa => ({
+  lat: parseFloat(lat.toFixed(6)),
+  lng: parseFloat(lng.toFixed(6)),
+});
 
 interface SelectorUbicacionMapaProps {
   abierto: boolean;
@@ -62,36 +155,58 @@ interface SelectorUbicacionMapaProps {
   onCerrar: () => void;
 }
 
-const SelectorUbicacionMapa = ({ abierto, inicial, onConfirmar, onCerrar }: SelectorUbicacionMapaProps) => {
+function PanelMapa({ inicial, onConfirmar, onCerrar }: Omit<SelectorUbicacionMapaProps, 'abierto'>) {
+  const presente = useIsPresent();
+  const reducido = useReducedMotion() === true;
+  // Hoja desde abajo en teléfono; centrado con escala desde 640 px (como Dialogo)
+  const [escritorio] = useState(() => window.matchMedia('(min-width: 640px)').matches);
+  const idTitulo = useId();
+  const idAyuda = useId();
+  const idBuscador = useId();
+  const idResultados = useId();
+
+  const panelRef = useRef<HTMLDivElement>(null);
+  const buscadorRef = useRef<HTMLInputElement>(null);
   const contenedorRef = useRef<HTMLDivElement>(null);
   const mapaRef = useRef<L.Map | null>(null);
   const marcadorRef = useRef<L.Marker | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const omitirBusquedaRef = useRef(false);
-  const [seleccion, setSeleccion] = useState<CoordenadasMapa | null>(null);
+
+  const [seleccion, setSeleccion] = useState<CoordenadasMapa | null>(inicial);
+  const [inicialVisto, setInicialVisto] = useState(inicial);
+  if (inicial !== inicialVisto) {
+    setInicialVisto(inicial);
+    setSeleccion(inicial);
+  }
   const [buscandoGPS, setBuscandoGPS] = useState(false);
   const [avisoGPS, setAvisoGPS] = useState('');
   const [busqueda, setBusqueda] = useState('');
   const [buscando, setBuscando] = useState(false);
   const [resultados, setResultados] = useState<ResultadoBusqueda[]>([]);
   const [sinResultados, setSinResultados] = useState(false);
+  const hayLista = resultados.length > 0 || sinResultados;
 
+  // Los escuchas del documento siempre usan lo más reciente
+  const actual = useRef({ onCerrar, hayLista });
   useEffect(() => {
-    if (!abierto || !contenedorRef.current) return;
+    actual.current = { onCerrar, hayLista };
+  });
 
+  // Leaflet vive mientras el panel está montado (también durante la salida)
+  useEffect(() => {
+    if (!contenedorRef.current) return;
     const centro: [number, number] = inicial ? [inicial.lat, inicial.lng] : CENTRO_HUEJUTLA;
     const mapa = L.map(contenedorRef.current).setView(centro, inicial ? 17 : 15);
-    // Estilo CARTO Voyager: misma data de OSM pero con apariencia tipo Google Maps
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
+    // Mosaicos de OpenStreetMap (ya permitidos en la CSP de vercel.json). Los de
+    // CARTO Voyager ahora piden llave: llegaban con «API KEY REQUIRED» y sin calles
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
       maxZoom: 19,
-      subdomains: 'abcd',
     }).addTo(mapa);
 
     const marcador = L.marker(centro, { draggable: true, icon: iconoPin }).addTo(mapa);
-    const actualizar = (latlng: L.LatLng) => {
-      setSeleccion({ lat: parseFloat(latlng.lat.toFixed(6)), lng: parseFloat(latlng.lng.toFixed(6)) });
-    };
+    const actualizar = (latlng: L.LatLng) => setSeleccion(redondear(latlng.lat, latlng.lng));
     marcador.on('dragend', () => actualizar(marcador.getLatLng()));
     mapa.on('click', (e: L.LeafletMouseEvent) => {
       marcador.setLatLng(e.latlng);
@@ -100,21 +215,61 @@ const SelectorUbicacionMapa = ({ abierto, inicial, onConfirmar, onCerrar }: Sele
 
     mapaRef.current = mapa;
     marcadorRef.current = marcador;
-    setSeleccion(inicial);
-    setAvisoGPS('');
-    setBusqueda('');
-    setResultados([]);
-    setSinResultados(false);
 
-    // El modal termina de renderizar después de montar el mapa
-    setTimeout(() => mapa.invalidateSize(), 100);
-
+    // Respaldo por si la animación de entrada no avisa (pestaña en segundo plano)
+    const temporizador = window.setTimeout(() => mapa.invalidateSize(), 100);
     return () => {
+      window.clearTimeout(temporizador);
       mapa.remove();
       mapaRef.current = null;
       marcadorRef.current = null;
     };
-  }, [abierto, inicial]);
+  }, [inicial]);
+
+  // Foco al buscador, Escape y Tab atrapado (en captura: la hoja de abajo no los recibe)
+  useEffect(() => {
+    if (!presente) return;
+    const previo = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    buscadorRef.current?.focus({ preventScroll: true });
+
+    const alTeclear = (e: KeyboardEvent) => {
+      const panel = panelRef.current;
+      if (!panel) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        if (actual.current.hayLista) {
+          setResultados([]);
+          setSinResultados(false);
+        } else {
+          actual.current.onCerrar();
+        }
+        return;
+      }
+      if (e.key !== 'Tab') return;
+      const enfocables = Array.from(panel.querySelectorAll<HTMLElement>(ENFOCABLES)).filter(
+        (elemento) => elemento.getClientRects().length > 0,
+      );
+      if (enfocables.length === 0) return;
+      const activo = document.activeElement;
+      const dentro = activo instanceof Node && panel.contains(activo);
+      const inicio = enfocables[0];
+      const fin = enfocables[enfocables.length - 1];
+      if (e.shiftKey && (!dentro || activo === inicio)) {
+        e.preventDefault();
+        fin.focus();
+      } else if (!e.shiftKey && (!dentro || activo === fin)) {
+        e.preventDefault();
+        inicio.focus();
+      }
+    };
+
+    document.addEventListener('keydown', alTeclear, true);
+    return () => {
+      document.removeEventListener('keydown', alTeclear, true);
+      if (previo?.isConnected) previo.focus({ preventScroll: true });
+    };
+  }, [presente]);
 
   // Búsqueda en tiempo real: espera 400ms tras la última tecla y cancela la petición anterior
   useEffect(() => {
@@ -145,7 +300,7 @@ const SelectorUbicacionMapa = ({ abierto, inicial, onConfirmar, onCerrar }: Sele
         const res = await fetch(`https://photon.komoot.io/api/?${params.toString()}`, { signal: controller.signal });
         const data: { features?: PhotonFeature[] } = await res.json();
         if (controller.signal.aborted) return;
-        const encontrados: ResultadoBusqueda[] = (data.features || []).map(f => ({
+        const encontrados: ResultadoBusqueda[] = (data.features || []).map((f) => ({
           id: `${f.properties.osm_type || ''}${f.properties.osm_id}`,
           etiqueta: etiquetaDe(f.properties),
           lat: f.geometry.coordinates[1],
@@ -164,11 +319,14 @@ const SelectorUbicacionMapa = ({ abierto, inicial, onConfirmar, onCerrar }: Sele
     return () => clearTimeout(timer);
   }, [busqueda]);
 
+  // Al desmontar, la búsqueda en vuelo ya no sirve
+  useEffect(() => () => abortRef.current?.abort(), []);
+
   const irA = (lat: number, lng: number, zoom = 17) => {
     const latlng = L.latLng(lat, lng);
     mapaRef.current?.setView(latlng, zoom);
     marcadorRef.current?.setLatLng(latlng);
-    setSeleccion({ lat: parseFloat(lat.toFixed(6)), lng: parseFloat(lng.toFixed(6)) });
+    setSeleccion(redondear(lat, lng));
   };
 
   const elegirResultado = (r: ResultadoBusqueda) => {
@@ -181,7 +339,7 @@ const SelectorUbicacionMapa = ({ abierto, inicial, onConfirmar, onCerrar }: Sele
 
   const centrarConGPS = () => {
     if (!navigator.geolocation) {
-      setAvisoGPS('Tu navegador no soporta geolocalización; mueve el pin manualmente.');
+      setAvisoGPS('Tu navegador no permite usar la ubicación; mueve el pin a mano.');
       return;
     }
     setBuscandoGPS(true);
@@ -189,83 +347,195 @@ const SelectorUbicacionMapa = ({ abierto, inicial, onConfirmar, onCerrar }: Sele
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         irA(pos.coords.latitude, pos.coords.longitude, 17);
-        setAvisoGPS('Pin colocado en tu ubicación aproximada; en computadora puede ser imprecisa, ajústalo a tu casa.');
+        setAvisoGPS('Pusimos el pin en tu ubicación aproximada; en computadora puede fallar por unas calles: ajústalo a tu casa.');
         setBuscandoGPS(false);
       },
       () => {
-        setAvisoGPS('No se pudo obtener tu ubicación; usa el buscador o coloca el pin manualmente.');
+        setAvisoGPS('No pudimos obtener tu ubicación; usa el buscador o coloca el pin a mano.');
         setBuscandoGPS(false);
       },
-      { enableHighAccuracy: true, timeout: 10000 }
+      { enableHighAccuracy: true, timeout: 10000 },
     );
   };
 
-  if (!abierto) return null;
+  const animacionPanel = reducido
+    ? {
+        initial: { opacity: 0 },
+        animate: { opacity: 1, transition: { duration: DURACION_CORTA } },
+        exit: { opacity: 0, transition: { duration: DURACION_CORTA } },
+      }
+    : escritorio
+      ? {
+          initial: { opacity: 0, scale: 0.96 },
+          animate: { opacity: 1, scale: 1, transition: RESORTE_UI },
+          exit: { opacity: 0, scale: 0.96, transition: { duration: DURACION_CORTA, ease: CURVA_SALIDA } },
+        }
+      : {
+          initial: { y: '100%' },
+          animate: { y: 0, transition: RESORTE_HOJA },
+          exit: { y: '100%', transition: { duration: DURACION_MEDIA, ease: CURVA_SALIDA } },
+        };
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center p-2 sm:p-4">
-      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onCerrar} />
-      <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-6xl h-[92vh] flex flex-col overflow-hidden">
-        <div className="flex items-center justify-between px-5 pt-4 pb-3">
-          <div>
-            <h3 className="font-bold text-gray-800 flex items-center gap-2"><MapPin size={18} className="text-pier-verde" /> Ubica tu domicilio</h3>
-            <p className="text-xs text-gray-500 mt-0.5">Busca tu colonia o calle, luego haz clic sobre tu casa o arrastra el pin para afinar.</p>
+    <div className={`fixed inset-0 z-[65] ${presente ? '' : 'pointer-events-none'}`}>
+      <motion.div
+        aria-hidden="true"
+        className="absolute inset-0 bg-black/60"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        transition={{ duration: DURACION_CORTA }}
+        onClick={onCerrar}
+      />
+      <div className="pointer-events-none absolute inset-0 flex items-end justify-center sm:items-center sm:p-4">
+        <motion.div
+          ref={panelRef}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={idTitulo}
+          aria-describedby={idAyuda}
+          {...animacionPanel}
+          onAnimationComplete={() => {
+            // Terminó de entrar: Leaflet vuelve a medir su caja
+            if (presente) mapaRef.current?.invalidateSize();
+          }}
+          className="pointer-events-auto relative flex h-[calc(100dvh-0.75rem)] w-full flex-col overflow-hidden rounded-t-2xl bg-white shadow-xl sm:h-[min(88vh,820px)] sm:max-w-5xl sm:rounded-2xl"
+        >
+          <div className="flex items-start justify-between gap-3 px-5 pb-3 pt-4">
+            <div className="min-w-0">
+              <h2 id={idTitulo} className="flex items-center gap-2 text-[17px] font-semibold text-gray-900">
+                <Icono nombre="pin" tamano={18} className="shrink-0 text-gray-500" />
+                Ubica tu domicilio
+              </h2>
+              <p id={idAyuda} className="mt-0.5 text-[13px] text-gray-600">
+                Busca tu colonia o calle; luego toca tu casa en el mapa o arrastra el pin para afinar.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onCerrar}
+              aria-label="Cerrar mapa"
+              className={`-mr-2 -mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-gray-600 hover:bg-black/5 hover:text-gray-900 ${PRESIONABLE}`}
+            >
+              <Icono nombre="cerrar" tamano={20} />
+            </button>
           </div>
-          <button onClick={onCerrar} className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-xl transition-colors"><X size={18} /></button>
-        </div>
 
-        {/* Buscador en tiempo real (Photon / OpenStreetMap) */}
-        <div className="relative px-5 pb-3 border-b border-gray-100">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
-            <input type="text" value={busqueda}
-              onChange={e => setBusqueda(e.target.value)}
-              className="w-full pl-9 pr-10 py-2.5 border-2 border-gray-200 rounded-xl text-sm focus:outline-none focus:border-pier-verde"
-              placeholder="Escribe tu colonia, calle o comunidad (ej. Colonia Juárez, Chalahuiyapa...)" />
-            {buscando && <RefreshCw size={15} className="absolute right-3 top-1/2 -translate-y-1/2 text-pier-verde animate-spin" />}
-          </div>
-          {(resultados.length > 0 || sinResultados) && (
-            // z-index mayor a 1000: los panes internos de Leaflet llegan hasta ahí y taparían la lista
-            <div className="absolute z-[1200] left-5 right-5 mt-1 bg-white rounded-xl border border-gray-200 shadow-xl overflow-hidden">
-              {resultados.map(r => (
-                <button key={r.id} onClick={() => elegirResultado(r)}
-                  className="w-full flex items-center gap-2 px-3 py-2.5 text-left hover:bg-pier-verde/5 transition-colors border-b border-gray-50 last:border-0">
-                  <MapPin size={14} className="text-pier-verde flex-shrink-0" />
-                  <span className="text-sm text-gray-700">{r.etiqueta}</span>
-                </button>
-              ))}
-              {sinResultados && (
-                <p className="px-3 py-2.5 text-xs text-gray-400">Sin resultados en la zona de Huejutla. Intenta con otro nombre o coloca el pin directamente en el mapa.</p>
+          {/* Buscador en tiempo real (Photon / OpenStreetMap) */}
+          <div className="relative border-b border-gray-100 px-5 pb-3">
+            <label htmlFor={idBuscador} className="sr-only">
+              Buscar colonia, calle o comunidad
+            </label>
+            <div className="relative">
+              <Icono nombre="buscar" tamano={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-500" />
+              <input
+                ref={buscadorRef}
+                id={idBuscador}
+                type="text"
+                role="combobox"
+                aria-expanded={hayLista}
+                aria-controls={idResultados}
+                aria-autocomplete="list"
+                value={busqueda}
+                onChange={(e) => setBusqueda(e.target.value)}
+                autoComplete="off"
+                className="h-11 w-full rounded-xl border border-gray-300 bg-white pl-10 pr-10 text-[15px] text-gray-900 focus:border-pier-verde focus:outline-none focus:ring-2 focus:ring-pier-verde/30"
+                placeholder="Colonia, calle o comunidad (p. ej. Colonia Juárez)"
+              />
+              {buscando && (
+                <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-pier-verde">
+                  <Icono nombre="girando" tamano={16} className="motion-safe:animate-spin" />
+                </span>
               )}
             </div>
-          )}
-        </div>
+            <AnimatePresence>
+              {hayLista && (
+                // z-index mayor a 1000: los panes internos de Leaflet llegan hasta ahí y taparían la lista
+                <motion.div
+                  id={idResultados}
+                  role="listbox"
+                  aria-label="Lugares encontrados"
+                  initial={{ opacity: 0, y: -4 }}
+                  animate={{ opacity: 1, y: 0, transition: { duration: DURACION_CORTA } }}
+                  exit={{ opacity: 0, transition: { duration: DURACION_CORTA } }}
+                  className="absolute left-5 right-5 z-[1200] mt-1 max-h-72 overflow-y-auto rounded-xl bg-white py-1 shadow-xl ring-1 ring-black/10"
+                >
+                  {resultados.map((r) => (
+                    <button
+                      key={r.id}
+                      type="button"
+                      role="option"
+                      aria-selected={false}
+                      onClick={() => elegirResultado(r)}
+                      className="flex min-h-11 w-full items-center gap-2 px-3.5 py-2 text-left text-[14px] text-gray-800 transition-colors duration-150 hover:bg-pier-verde/5 focus-visible:bg-pier-verde/10"
+                    >
+                      <Icono nombre="pin" tamano={14} className="shrink-0 text-gray-500" />
+                      <span>{r.etiqueta}</span>
+                    </button>
+                  ))}
+                  {sinResultados && (
+                    <p className="px-3.5 py-2.5 text-[13px] text-gray-600">
+                      Sin resultados en la zona de Huejutla. Intenta con otro nombre o coloca el pin directamente en el mapa.
+                    </p>
+                  )}
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
 
-        <div ref={contenedorRef} className="flex-1 min-h-0" />
+          <div ref={contenedorRef} className="min-h-0 flex-1 bg-pier-arena" />
 
-        <div className="px-5 py-4 border-t border-gray-100 space-y-2">
-          {avisoGPS && <p className="text-[11px] text-amber-600">{avisoGPS}</p>}
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-            <button onClick={centrarConGPS} disabled={buscandoGPS}
-              className="flex items-center justify-center gap-2 px-4 py-2.5 border border-gray-200 rounded-xl text-sm font-semibold text-gray-600 hover:bg-gray-50 transition-colors disabled:opacity-50">
-              {buscandoGPS ? <><RefreshCw size={14} className="animate-spin" /> Buscando...</> : <><LocateFixed size={14} /> Ir a mi ubicación</>}
-            </button>
-            <p className="flex-1 text-xs text-gray-400 text-center sm:text-left">
-              {seleccion ? <span className="font-mono">{seleccion.lat}, {seleccion.lng}</span> : 'Aún no has colocado el pin'}
-            </p>
-            <div className="flex gap-2">
-              <button onClick={onCerrar}
-                className="px-4 py-2.5 text-sm font-semibold text-gray-600 bg-gray-100 rounded-xl hover:bg-gray-200 transition-colors">Cancelar</button>
-              <button onClick={() => seleccion && onConfirmar(seleccion)} disabled={!seleccion}
-                className="flex items-center gap-2 px-5 py-2.5 text-sm font-bold text-white bg-pier-verde rounded-xl hover:bg-pier-verde-oscuro transition-colors disabled:opacity-50">
-                <Check size={15} /> Confirmar ubicación
+          <div className="space-y-2 border-t border-gray-100 px-5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 sm:pb-4">
+            {avisoGPS && (
+              <p role="status" className="text-[13px] text-gray-700">
+                {avisoGPS}
+              </p>
+            )}
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
+              <button type="button" onClick={centrarConGPS} disabled={buscandoGPS} className={BOTON_SECUNDARIO}>
+                {buscandoGPS ? (
+                  <>
+                    <Icono nombre="girando" tamano={16} className="motion-safe:animate-spin" />
+                    Buscando…
+                  </>
+                ) : (
+                  <>
+                    <Icono nombre="ubicar" tamano={16} />
+                    Ir a mi ubicación
+                  </>
+                )}
               </button>
+              <p className="flex-1 text-center text-[13px] tabular-nums text-gray-600 sm:text-left">
+                {seleccion ? `${seleccion.lat}, ${seleccion.lng}` : 'Aún no colocas el pin'}
+              </p>
+              <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-2 sm:flex">
+                <button type="button" onClick={onCerrar} className={BOTON_SECUNDARIO}>
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  onClick={() => seleccion && onConfirmar(seleccion)}
+                  disabled={!seleccion}
+                  className={BOTON_PRIMARIO}
+                >
+                  <Icono nombre="palomita" tamano={16} />
+                  Confirmar ubicación
+                </button>
+              </div>
             </div>
           </div>
-        </div>
+        </motion.div>
       </div>
     </div>
   );
-};
+}
+
+const SelectorUbicacionMapa = ({ abierto, inicial, onConfirmar, onCerrar }: SelectorUbicacionMapaProps) =>
+  createPortal(
+    <AnimatePresence>
+      {abierto && <PanelMapa key="mapa" inicial={inicial} onConfirmar={onConfirmar} onCerrar={onCerrar} />}
+    </AnimatePresence>,
+    document.body,
+  );
 
 export default SelectorUbicacionMapa;

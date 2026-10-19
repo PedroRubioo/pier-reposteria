@@ -1,207 +1,371 @@
-import { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { ShoppingCart, Trash2, Plus, Minus, ArrowRight, ShoppingBag, ChevronLeft, RefreshCw, Check, X, AlertCircle } from 'lucide-react';
-import Recomendaciones from '../../components/compartido/Recomendaciones';
+import { useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { agregarAlCarrito, avisarCarritoActualizado, cambiarCantidad, obtenerCarrito, quitarDelCarrito } from '../api/carrito';
+import { mensajeError } from '../api/http';
+import type { Carrito as DatosCarrito, ItemCarrito } from '../api/tipos';
+import { useRecurso } from '../api/useRecurso';
+import { RenglonCarrito, TOPE_RENGLON } from '../carrito/RenglonCarrito';
+import { BarraPagoMovil, ResumenCarrito } from '../carrito/ResumenCarrito';
+import { AvisoCobro } from '../checkout/AvisoCobro';
+import type { ResultadoCobro } from '../checkout/AvisoCobro';
+import { AvisoPagoPendiente } from '../checkout/AvisoPagoPendiente';
+import { Comprobante } from '../checkout/Comprobante';
+import type { PedidoRegistrado } from '../checkout/tipos';
+import { usePagoPendiente } from '../checkout/usePagoPendiente';
+import { Acompanantes } from '../componentes/Acompanantes';
+import { useAvisos } from '../componentes/Avisos';
+import { EncabezadoPagina } from '../componentes/EncabezadoPagina';
+import { Esqueleto } from '../componentes/Esqueleto';
+import { EstadoError } from '../componentes/EstadoError';
+import { EstadoVacio } from '../componentes/EstadoVacio';
+import { SugerenciasCompactas } from '../componentes/SugerenciasCompactas';
+import { CONTENEDOR } from '../layout/contenedor';
+import { ElementoAnimado, ListaAnimada } from '../movimiento/ListaAnimada';
+import { MontoAnimado } from '../movimiento/MontoAnimado';
+import { NumeroAnimado } from '../movimiento/NumeroAnimado';
+import { useMovimientoReducido } from '../movimiento/useMovimientoReducido';
+import { legible } from '../utilidades/texto';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+// Tu carrito (Diseno_Panel_Cliente.md §4.4).
+// - Un error de carga se ve como error con «Reintentar», nunca como vacío.
+// - Cambiar la cantidad es optimista: se guarda 350 ms después del último
+//   toque, en orden por renglón, y avisa al encabezado con el count del
+//   servidor. Si el servidor lo rechaza, regresa, avisa y el control se sacude.
+// - Quitar no pide confirmación: ofrece «Deshacer» 5 s (vuelve a agregar la
+//   misma cantidad y tamaño). La página conserva el orden que pintó: al
+//   deshacer, el renglón regresa a su lugar aunque el servidor lo liste primero.
+// - Con un pago pendiente guardado (§4.5), primero se intenta registrar y
+//   «Continuar al pago» lleva a ese aviso, no a pagar otra vez.
 
-interface ItemCarrito {
-  carrito_item_id: number;
-  producto_id: number;
-  nombre: string;
-  descripcion: string | null;
-  imagen_url: string | null;
-  precio_unitario: string;
-  precio_original?: number;
-  subtotal: string;
-  tamano: string;
-  cantidad: number;
-  categoria: string;
-  stock_online: number;
-  tiene_descuento?: boolean;
-  promo_tipo?: string;
-  promo_nombre?: string;
+const ESPERA_GUARDADO_MS = 350;
+
+const claveDe = (item: ItemCarrito): string => `${item.producto_id}:${item.tamano}`;
+
+const conTotales = (carrito: DatosCarrito, items: ItemCarrito[]): DatosCarrito => ({
+  ...carrito,
+  items,
+  total: items.reduce((suma, i) => suma + i.subtotal, 0),
+  total_items: items.reduce((suma, i) => suma + i.cantidad, 0),
+});
+
+/** El carrito en memoria con la cantidad nueva de un renglón (el refresco silencioso trae lo demás) */
+function conCantidad(carrito: DatosCarrito, itemId: number, cantidad: number): DatosCarrito {
+  const item = carrito.items.find((i) => i.carrito_item_id === itemId);
+  if (!item) return carrito;
+  const diferencia = cantidad - item.cantidad;
+  return conTotales(
+    carrito,
+    carrito.items.map((i) => {
+      if (i.carrito_item_id === itemId) {
+        return { ...i, cantidad, subtotal: i.precio_unitario * cantidad, cantidad_producto: i.cantidad_producto + diferencia };
+      }
+      return i.producto_id === item.producto_id ? { ...i, cantidad_producto: i.cantidad_producto + diferencia } : i;
+    }),
+  );
 }
 
-interface CarritoData {
-  items: ItemCarrito[];
-  total: number;
-  total_items: number;
+function sinRenglon(carrito: DatosCarrito, itemId: number): DatosCarrito {
+  const item = carrito.items.find((i) => i.carrito_item_id === itemId);
+  if (!item) return carrito;
+  return conTotales(
+    carrito,
+    carrito.items
+      .filter((i) => i.carrito_item_id !== itemId)
+      .map((i) => (i.producto_id === item.producto_id ? { ...i, cantidad_producto: i.cantidad_producto - item.cantidad } : i)),
+  );
 }
 
-const Carrito = () => {
+/** Copia sin la cantidad local de un renglón (si se pasa `soloSi`, solo cuando sigue siendo esa) */
+function sinLocal(locales: Readonly<Record<number, number>>, itemId: number, soloSi?: number): Record<number, number> {
+  if (!(itemId in locales) || (soloSi !== undefined && locales[itemId] !== soloSi)) return locales;
+  const copia = { ...locales };
+  delete copia[itemId];
+  return copia;
+}
+
+function EsqueletoCarrito() {
+  return (
+    <div aria-hidden="true" className="lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-6 xl:grid-cols-[minmax(0,1fr)_400px]">
+      <div className="flex flex-col gap-3">
+        {[0, 1, 2].map((i) => (
+          <Esqueleto key={i} className="h-[128px] w-full rounded-2xl sm:h-[130px]" />
+        ))}
+      </div>
+      <Esqueleto className="mt-6 h-[230px] w-full rounded-2xl lg:mt-0" />
+    </div>
+  );
+}
+
+export default function Carrito() {
   const navigate = useNavigate();
-  const [carrito, setCarrito] = useState<CarritoData | null>(null);
-  const [cargando, setCargando] = useState(true);
-  const [actualizando, setActualizando] = useState<number | null>(null);
-  const [toast, setToast] = useState<{ msg: string; tipo: 'exito' | 'error' } | null>(null);
+  const { avisar } = useAvisos();
+  const reducido = useMovimientoReducido();
+  const carrito = useRecurso(obtenerCarrito, []);
 
-  const getToken = () => localStorage.getItem('pierreposteria_token');
-  const authHeaders = () => ({ 'Authorization': `Bearer ${getToken()}`, 'Content-Type': 'application/json' });
+  const [locales, setLocales] = useState<Record<number, number>>({});
+  const [rechazos, setRechazos] = useState<Record<number, number>>({});
+  const [ocultos, setOcultos] = useState<ReadonlySet<number>>(() => new Set());
+  const [saliendo, setSaliendo] = useState(false);
+  const [registrado, setRegistrado] = useState<PedidoRegistrado | null>(null);
+  const [cobro, setCobro] = useState<ResultadoCobro | null>(null);
+  const avisoRef = useRef<HTMLDivElement>(null);
+  /** Guardados por renglón, en orden; cada uno resuelve true si salió bien */
+  const colas = useRef(new Map<number, Promise<boolean>>());
+  const temporizadores = useRef(new Map<number, { id: number; cantidad: number }>());
 
-  const mostrarToast = (msg: string, tipo: 'exito' | 'error') => {
-    setToast({ msg, tipo });
-    setTimeout(() => setToast(null), 3000);
+  // ── Orden pintado: lo que no estaba (nuevo de otra pestaña) entra arriba ──
+  const [orden, setOrden] = useState<string[]>([]);
+  const [datosVistos, setDatosVistos] = useState<DatosCarrito | null>(null);
+  if (carrito.datos !== datosVistos) {
+    setDatosVistos(carrito.datos);
+    if (carrito.datos) {
+      const nuevas = carrito.datos.items.map(claveDe).filter((clave) => !orden.includes(clave));
+      if (nuevas.length > 0) setOrden([...nuevas, ...orden]);
+    }
+  }
+
+  const { estado: registro, reintentar } = usePagoPendiente((resultado) => {
+    if (resultado.tipo === 'registrado') {
+      setRegistrado(resultado.pedido);
+      avisarCarritoActualizado(0);
+      carrito.recargar();
+      return;
+    }
+    setCobro(resultado);
+    carrito.recargar();
+    avisarCarritoActualizado(null);
+  });
+  const pendiente = registro.fase !== 'libre';
+
+  // El comprobante (pago pendiente ya registrado) o el aviso del cobro salen arriba: que se vean
+  useEffect(() => {
+    if (registrado || cobro) window.scrollTo({ top: 0, behavior: reducido ? 'auto' : 'smooth' });
+  }, [registrado, cobro, reducido]);
+
+  // Al salir con un cambio de cantidad sin guardar, se guarda igual
+  useEffect(() => {
+    const pendientes = temporizadores.current;
+    const enOrden = colas.current;
+    return () => {
+      for (const [itemId, { id, cantidad }] of pendientes) {
+        window.clearTimeout(id);
+        void (enOrden.get(itemId) ?? Promise.resolve(true)).then(() => cambiarCantidad(itemId, cantidad)).catch(() => undefined);
+      }
+      pendientes.clear();
+    };
+  }, []);
+
+  const guardar = (itemId: number, cantidad: number): Promise<boolean> => {
+    const previa = colas.current.get(itemId) ?? Promise.resolve(true);
+    const tarea = previa.then(async () => {
+      try {
+        await cambiarCantidad(itemId, cantidad);
+        carrito.actualizar((datos) => conCantidad(datos, itemId, cantidad));
+        setLocales((actuales) => sinLocal(actuales, itemId, cantidad));
+        carrito.recargar();
+        return true;
+      } catch (error) {
+        setLocales((actuales) => sinLocal(actuales, itemId));
+        setRechazos((actuales) => ({ ...actuales, [itemId]: (actuales[itemId] ?? 0) + 1 }));
+        avisar(mensajeError(error), 'error');
+        carrito.recargar();
+        return false;
+      }
+    });
+    colas.current.set(itemId, tarea);
+    return tarea;
   };
 
-  const cargarCarrito = async () => {
+  const programarCantidad = (item: ItemCarrito, cantidad: number) => {
+    const itemId = item.carrito_item_id;
+    setLocales((actuales) => ({ ...actuales, [itemId]: cantidad }));
+    const previo = temporizadores.current.get(itemId);
+    if (previo) window.clearTimeout(previo.id);
+    const id = window.setTimeout(() => {
+      temporizadores.current.delete(itemId);
+      void guardar(itemId, cantidad);
+    }, ESPERA_GUARDADO_MS);
+    temporizadores.current.set(itemId, { id, cantidad });
+  };
+
+  /** Guarda ya lo que esperaba y espera todos los guardados; false si alguno falló */
+  const guardarTodo = async (): Promise<boolean> => {
+    for (const [itemId, { id, cantidad }] of Array.from(temporizadores.current)) {
+      window.clearTimeout(id);
+      temporizadores.current.delete(itemId);
+      void guardar(itemId, cantidad);
+    }
+    const resultados = await Promise.all(Array.from(colas.current.values()));
+    colas.current.clear();
+    return resultados.every(Boolean);
+  };
+
+  const deshacer = async (item: ItemCarrito, cantidad: number) => {
     try {
-      const res = await fetch(`${API_URL}/api/carrito`, { headers: authHeaders() });
-      const data = await res.json();
-      if (data.success) setCarrito(data.carrito);
-    } catch {
-      mostrarToast('Error al cargar carrito', 'error');
-    } finally {
-      setCargando(false);
+      await agregarAlCarrito({ producto_id: item.producto_id, cantidad, tamano: item.tamano });
+      // Toma el nuevo carrito_item_id; el orden pintado lo regresa a su lugar
+      carrito.recargar();
+    } catch (error) {
+      avisar(mensajeError(error), 'error');
     }
   };
 
-  useEffect(() => { cargarCarrito(); }, []);
-
-  const actualizarCantidad = async (itemId: number, nuevaCantidad: number) => {
-    if (nuevaCantidad < 1) return;
-    setActualizando(itemId);
+  const quitar = async (item: ItemCarrito, cantidad: number) => {
+    const itemId = item.carrito_item_id;
+    const nombre = legible(item.nombre);
+    const enEspera = temporizadores.current.get(itemId);
+    if (enEspera) {
+      window.clearTimeout(enEspera.id);
+      temporizadores.current.delete(itemId);
+    }
+    setOcultos((actuales) => new Set(actuales).add(itemId));
     try {
-      const res = await fetch(`${API_URL}/api/carrito/${itemId}`, {
-        method: 'PUT', headers: authHeaders(),
-        body: JSON.stringify({ cantidad: nuevaCantidad })
+      await (colas.current.get(itemId) ?? Promise.resolve(true));
+      await quitarDelCarrito(itemId);
+      carrito.actualizar((datos) => sinRenglon(datos, itemId));
+      setLocales((actuales) => sinLocal(actuales, itemId));
+      avisar(`"${nombre}" se quitó del carrito`, 'info', {
+        accion: { texto: 'Deshacer', alPulsar: () => void deshacer(item, cantidad) },
+        duracionMs: 5000,
       });
-      const data = await res.json();
-      if (data.success) await cargarCarrito();
-      else mostrarToast(data.message, 'error');
-    } catch { mostrarToast('Error al actualizar', 'error'); }
-    finally { setActualizando(null); }
+    } catch (error) {
+      avisar(mensajeError(error), 'error');
+    } finally {
+      setOcultos((actuales) => {
+        const siguientes = new Set(actuales);
+        siguientes.delete(itemId);
+        return siguientes;
+      });
+      carrito.recargar();
+    }
   };
 
-  const eliminarItem = async (itemId: number) => {
-    try {
-      const res = await fetch(`${API_URL}/api/carrito/${itemId}`, { method: 'DELETE', headers: authHeaders() });
-      const data = await res.json();
-      if (data.success) { await cargarCarrito(); mostrarToast('Producto eliminado del carrito', 'exito'); }
-    } catch { mostrarToast('Error al eliminar', 'error'); }
+  const continuar = async () => {
+    if (pendiente) {
+      const aviso = avisoRef.current;
+      aviso?.scrollIntoView({ block: 'center', behavior: reducido ? 'auto' : 'smooth' });
+      aviso?.focus({ preventScroll: true });
+      return;
+    }
+    if (saliendo) return;
+    setSaliendo(true);
+    const todoGuardado = await guardarTodo();
+    if (todoGuardado) navigate('/cliente/checkout');
+    else setSaliendo(false);
   };
 
-  if (cargando) {
+  // ── Pedido registrado al abrir con un pago pendiente ──
+  if (registrado) {
     return (
-      <div className="min-h-screen bg-gradient-to-b from-pier-arena/30 to-white pt-28">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
-          <div className="h-10 esqueleto w-72" />
-          <div className="grid lg:grid-cols-3 gap-8">
-            <div className="lg:col-span-2 space-y-4">
-              <div className="h-40 esqueleto" /><div className="h-40 esqueleto" /><div className="h-40 esqueleto" />
-            </div>
-            <div className="h-96 esqueleto" />
-          </div>
+      <div className={`${CONTENEDOR} py-6 sm:py-8`}>
+        <div className="mx-auto max-w-2xl">
+          <Comprobante pedido={registrado} />
         </div>
       </div>
     );
   }
 
-  if (!carrito || carrito.items.length === 0) {
-    return (
-      <div className="min-h-screen bg-gradient-to-b from-pier-arena/30 to-white pt-32">
-        <div className="max-w-4xl mx-auto px-4 text-center">
-          <div className="bg-white rounded-3xl shadow-xl p-12 anim-aparicion">
-            <div className="w-24 h-24 bg-pier-verde/10 rounded-full flex items-center justify-center mx-auto mb-6"><ShoppingCart size={48} className="text-pier-verde" /></div>
-            <h1 className="text-3xl font-heading font-bold text-pier-verde-oscuro mb-4">Tu carrito está vacío</h1>
-            <p className="text-gray-600 mb-8">Parece que aún no has agregado productos a tu carrito. ¡Explora nuestro catálogo!</p>
-            <Link to="/cliente/productos" className="inline-flex items-center gap-2 bg-gradient-to-r from-pier-verde to-pier-verde-oscuro text-white px-8 py-4 rounded-full font-bold hover:shadow-xl hover:scale-105 transition-all"><ShoppingBag size={20} /> Ver Productos</Link>
+  const posicion = (item: ItemCarrito) => orden.indexOf(claveDe(item));
+  const visibles = (carrito.datos?.items ?? [])
+    .filter((item) => !ocultos.has(item.carrito_item_id))
+    .sort((a, b) => posicion(a) - posicion(b));
+  const cantidadDe = (item: ItemCarrito): number => locales[item.carrito_item_id] ?? item.cantidad;
+  const maximoDe = (item: ItemCarrito): number => {
+    if (item.problema === 'no_disponible') return 0;
+    const otros = visibles
+      .filter((i) => i.producto_id === item.producto_id && i.carrito_item_id !== item.carrito_item_id)
+      .reduce((suma, i) => suma + cantidadDe(i), 0);
+    return Math.min(TOPE_RENGLON, item.disponibles - otros);
+  };
+  const piezas = visibles.reduce((suma, item) => suma + cantidadDe(item), 0);
+  const subtotal = visibles.reduce((suma, item) => suma + item.precio_unitario * cantidadDe(item), 0);
+  const hayNoDisponibles = visibles.some((item) => item.problema === 'no_disponible');
+  const haySinExistencias = visibles.some((item) => item.problema === 'agotado' || item.problema === 'insuficiente');
+  const ids = Array.from(new Set(visibles.map((item) => item.producto_id)));
+  const nombres: Record<number, string> = Object.fromEntries(visibles.map((item) => [item.producto_id, legible(item.nombre)]));
+
+  let cuerpo: ReactNode;
+  if (!carrito.datos) {
+    cuerpo = carrito.error ? (
+      <EstadoError titulo="No pudimos cargar tu carrito" mensaje={carrito.error} onReintentar={carrito.recargar} />
+    ) : (
+      <EsqueletoCarrito />
+    );
+  } else if (visibles.length === 0) {
+    cuerpo = (
+      <EstadoVacio
+        titulo="Tu carrito está vacío"
+        texto="Agrega productos desde el catálogo."
+        accion={{ texto: 'Ver productos', a: '/cliente/productos' }}
+      >
+        <SugerenciasCompactas />
+      </EstadoVacio>
+    );
+  } else {
+    cuerpo = (
+      <>
+        <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-6 xl:grid-cols-[minmax(0,1fr)_400px]">
+          <ListaAnimada como="ul" className="flex flex-col gap-3">
+            {visibles.map((item, i) => {
+              const cantidad = cantidadDe(item);
+              return (
+                <ElementoAnimado key={item.carrito_item_id} indice={i} layout={visibles.length <= 30}>
+                  <RenglonCarrito
+                    item={item}
+                    cantidad={cantidad}
+                    maximo={maximoDe(item)}
+                    onCantidad={(nueva) => programarCantidad(item, nueva)}
+                    onQuitar={() => void quitar(item, cantidad)}
+                    rechazos={rechazos[item.carrito_item_id] ?? 0}
+                  />
+                </ElementoAnimado>
+              );
+            })}
+          </ListaAnimada>
+          <div className="mt-6 lg:sticky lg:top-24 lg:mt-0">
+            <ResumenCarrito
+              subtotal={subtotal}
+              piezas={piezas}
+              bloqueado={hayNoDisponibles}
+              sinExistencias={haySinExistencias}
+              saliendo={saliendo}
+              onContinuar={() => void continuar()}
+            />
           </div>
+          <BarraPagoMovil subtotal={subtotal} bloqueado={hayNoDisponibles} saliendo={saliendo} onContinuar={() => void continuar()} />
         </div>
-      </div>
+        <div className="mt-10">
+          <Acompanantes variante="carrito" idsCarrito={ids} nombres={nombres} />
+        </div>
+      </>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-pier-arena/30 to-white pt-24">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-        <button onClick={() => navigate(-1)} className="flex items-center gap-2 text-pier-verde hover:text-pier-verde-oscuro transition-colors font-medium"><ChevronLeft size={20} /> Seguir comprando</button>
-      </div>
-
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-16">
-        <h1 className="text-4xl font-heading font-bold text-pier-verde-oscuro mb-8 anim-aparicion">
-          Mi Carrito <span className="text-lg font-normal text-gray-500 ml-3">({carrito.total_items} productos)</span>
-        </h1>
-
-        <div className="grid lg:grid-cols-3 gap-8">
-          <div className="lg:col-span-2 space-y-4 lista-escalonada">
-            {carrito.items.map((item) => (
-              <div key={item.carrito_item_id} className="bg-white rounded-2xl shadow-lg p-6 flex gap-6 hover:shadow-xl transition-all">
-                <div className="w-32 h-32 rounded-xl overflow-hidden flex-shrink-0">
-                  <img src={item.imagen_url || 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=200'} alt={item.nombre} className="w-full h-full object-cover"
-                    onError={(e) => { (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=200'; }} />
-                </div>
-                <div className="flex-1 flex flex-col">
-                  <div className="flex justify-between items-start">
-                    <div>
-                      <h3 className="font-bold text-lg text-pier-verde-oscuro">{item.nombre}</h3>
-                      <span className="inline-block px-3 py-1 bg-pier-verde/10 text-pier-verde text-sm rounded-full mt-2">{item.tamano}</span>
-                    </div>
-                    <button onClick={() => eliminarItem(item.carrito_item_id)} className="text-gray-400 hover:text-red-500 transition-colors p-2"><Trash2 size={20} /></button>
-                  </div>
-                  <div className="mt-auto flex items-center justify-between">
-                    <div className="flex items-center gap-3 bg-gray-100 rounded-full p-1">
-                      <button onClick={() => actualizarCantidad(item.carrito_item_id, item.cantidad - 1)} disabled={actualizando === item.carrito_item_id}
-                        className="w-8 h-8 rounded-full bg-white shadow flex items-center justify-center hover:bg-gray-50 transition-colors disabled:opacity-50"><Minus size={16} /></button>
-                      <span className="font-bold w-8 text-center">{actualizando === item.carrito_item_id ? <RefreshCw size={14} className="animate-spin mx-auto" /> : item.cantidad}</span>
-                      <button onClick={() => actualizarCantidad(item.carrito_item_id, item.cantidad + 1)} disabled={actualizando === item.carrito_item_id}
-                        className="w-8 h-8 rounded-full bg-white shadow flex items-center justify-center hover:bg-gray-50 transition-colors disabled:opacity-50"><Plus size={16} /></button>
-                    </div>
-                    <div className="text-right">
-                      {item.tiene_descuento && item.precio_original && (
-                        <p className="text-xs text-gray-400 line-through">${(item.precio_original * item.cantidad).toLocaleString('es-MX')}</p>
-                      )}
-                      <p className={`text-xl font-bold ${item.tiene_descuento ? 'text-red-600' : 'text-pier-verde'}`}>${parseFloat(item.subtotal).toLocaleString('es-MX')}</p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            ))}
-
-            {/* Antes de pagar: acompañante sugerido según el historial de compras */}
-            <Recomendaciones
-              variante="carrito"
-              idsCarrito={carrito.items.map(item => item.producto_id)}
-              onAgregado={cargarCarrito}
-            />
-          </div>
-
-          <div className="lg:col-span-1 anim-aparicion">
-            <div className="bg-white rounded-2xl shadow-xl p-6 sticky top-28">
-              <h2 className="text-xl font-bold text-pier-verde-oscuro mb-6">Resumen del Pedido</h2>
-              <div className="space-y-4 mb-6">
-                {carrito.items.map(item => (
-                  <div key={item.carrito_item_id} className="flex justify-between text-sm">
-                    <span className="text-gray-600">{item.nombre} × {item.cantidad}</span>
-                    <span className="font-semibold">${parseFloat(item.subtotal).toLocaleString('es-MX')}</span>
-                  </div>
-                ))}
-              </div>
-              <div className="border-t border-gray-200 pt-4 mb-6">
-                <div className="flex justify-between items-center"><span className="text-gray-600">Subtotal</span><span className="font-bold text-xl">${carrito.total.toLocaleString('es-MX')}</span></div>
-                <p className="text-sm text-gray-500 mt-2">* Recoger en sucursal (sin costo de envío)</p>
-              </div>
-              <div className="bg-pier-arena/50 rounded-xl p-4 mb-6">
-                <div className="flex justify-between items-center"><span className="text-lg font-bold text-pier-verde-oscuro">Total</span><span className="text-2xl font-bold text-pier-verde">${carrito.total.toLocaleString('es-MX')}</span></div>
-              </div>
-              <button onClick={() => navigate('/cliente/checkout')} className="w-full bg-gradient-to-r from-pier-verde to-pier-verde-oscuro text-white py-4 rounded-full font-bold text-lg flex items-center justify-center gap-2 hover:shadow-xl hover:scale-[1.02] transition-all">Proceder al Pago <ArrowRight size={20} /></button>
-              <Link to="/cliente/productos" className="block text-center text-pier-verde hover:text-pier-verde-oscuro font-medium mt-4 transition-colors">Seguir comprando</Link>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {toast && (
-        <div className="fixed bottom-6 right-6 z-50 animate-fade-in-up">
-          <div className={`flex items-center gap-3 px-5 py-3 rounded-xl shadow-lg border ${toast.tipo === 'exito' ? 'bg-green-50 border-green-200 text-green-800' : 'bg-red-50 border-red-200 text-red-800'}`}>
-            {toast.tipo === 'exito' ? <Check size={18} className="text-green-600" /> : <AlertCircle size={18} className="text-red-600" />}
-            <p className="text-sm font-medium">{toast.msg}</p>
-            <button onClick={() => setToast(null)}><X size={14} className="text-gray-400" /></button>
-          </div>
+    <div className={`${CONTENEDOR} py-6 sm:py-8`}>
+      <EncabezadoPagina
+        titulo="Tu carrito"
+        volver={{ texto: 'Seguir comprando', a: '/cliente/productos' }}
+        detalle={
+          visibles.length > 0 ? (
+            <span className="tabular-nums">
+              <NumeroAnimado valor={piezas} /> {piezas === 1 ? 'producto' : 'productos'} · <MontoAnimado valor={subtotal} />
+            </span>
+          ) : undefined
+        }
+      />
+      {pendiente && (
+        <div className="mb-6">
+          <AvisoPagoPendiente ref={avisoRef} estado={registro} onReintentar={reintentar} />
         </div>
       )}
+      {cobro && (
+        <div className="mb-6">
+          <AvisoCobro resultado={cobro} onCerrar={() => setCobro(null)} />
+        </div>
+      )}
+      {cuerpo}
     </div>
   );
-};
-
-export default Carrito;
+}

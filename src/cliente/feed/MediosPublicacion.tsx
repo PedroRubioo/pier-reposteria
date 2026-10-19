@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, ImageOff } from 'lucide-react';
+import { PRESIONABLE } from '../movimiento/clases';
 import type { MedioPublicacion } from './tipos';
 import { srcDe, srcsetDe } from './imagenes';
 import { useMovimientoReducido } from './useMovimientoReducido';
@@ -142,8 +143,9 @@ function Carrusel({ medios }: { medios: MedioPublicacion[] }) {
     setActual(Math.min(total - 1, Math.max(0, indice)));
   };
 
-  const claseFlecha =
-    'presionable absolute top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-gray-800 shadow-md transition-opacity hover:bg-white aria-disabled:cursor-default aria-disabled:opacity-40';
+  // PRESIONABLE compone su escala con el -translate-y-1/2 (un solo transform):
+  // la flecha ya no brinca al presionarla
+  const claseFlecha = `absolute top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-gray-800 shadow-md hover:bg-white aria-disabled:cursor-default aria-disabled:opacity-40 ${PRESIONABLE}`;
 
   return (
     <div role="region" aria-roledescription="carrusel" aria-label={`${total} fotos y videos de la publicación`}>
@@ -213,9 +215,12 @@ function Carrusel({ medios }: { medios: MedioPublicacion[] }) {
             onClick={() => irA(i)}
             className="flex h-6 w-6 items-center justify-center rounded-full"
           >
+            {/* El activo cambia de color y crece con scale (sin animar el ancho) */}
             <span
               aria-hidden="true"
-              className={`block h-2 rounded-full transition-all duration-300 ${i === actual ? 'w-4 bg-pier-verde' : 'w-2 bg-gray-300'}`}
+              className={`block h-2 w-2 rounded-full transition-colors duration-300 motion-safe:transition-[background-color,transform] ${
+                i === actual ? 'scale-125 bg-pier-verde' : 'bg-gray-300'
+              }`}
             />
           </button>
         ))}

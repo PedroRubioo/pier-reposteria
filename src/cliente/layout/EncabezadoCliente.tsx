@@ -1,401 +1,524 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { 
-  Menu, X, LogOut, Home, ShoppingBag, ShoppingCart, Package, Heart, Bell, User,
-  ChevronDown, CheckCheck, Clock, CreditCard, Star, MessageSquare
-} from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
+import { Bell, ChevronDown, LogOut, Menu, MessageSquare, ShoppingCart, Star, Undo2, User, X } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { useAutoRefresh } from '../../hooks/useAutoRefresh';
 import Logo from '../assets/PierLogo.webp';
+import { EVENTO_CARRITO } from '../api/carrito';
+import { leerToken, pedirApi } from '../api/http';
+import type { Notificacion, RespuestaNotificaciones } from '../api/tipos';
+import { urlConAncho } from '../feed/api';
+import { iniciales } from '../feed/formatos';
+import { NumeroAnimado } from '../movimiento/NumeroAnimado';
+import { PRESIONABLE } from '../movimiento/clases';
+import { CURVA, DURACION, RESORTE } from '../movimiento/tokens';
+import { useMovimientoReducido } from '../movimiento/useMovimientoReducido';
+import { destinoNotificacion } from '../utilidades/notificaciones';
+import { legible } from '../utilidades/texto';
+import { CONTENEDOR } from './contenedor';
+import MenuMovil from './MenuMovil';
+import PanelNotificaciones from './PanelNotificaciones';
+import type { EstadoCarga } from './PanelNotificaciones';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+// Encabezado del cliente (Diseno_Panel_Cliente.md §4.1). Fijo, blanco, de
+// 80 px (feed/posicion.ts depende de esa altura) y con el CONTENEDOR común.
+// - Desde 1024 px: logo · Inicio, Productos, Mis pedidos, Favoritos · campana · carrito · avatar.
+// - Menos de 1024 px: logo · campana · carrito · menú (antes la barra de
+//   escritorio aparecía desde 768 con 6 enlaces y no cabía).
+// - Una sola campana y un solo carrito para todos los anchos: el carrito
+//   lleva data-destino-carrito (destino del vuelo de «Agregar»).
+// - Campana: GET /api/notificaciones al entrar, cada 30 s, al cambiar de
+//   ruta y con el evento 'pier:notificaciones-actualizadas'.
+// - Carrito: escucha 'pier:carrito-actualizado'; con detail.count lo toma tal
+//   cual, sin él vuelve a pedir /api/carrito/count.
+// - Un desplegable a la vez; clic fuera, Escape y cambiar de ruta lo cierran.
+// - El logo ya no es h1: el único h1 es el de cada página.
 
-type TipoNotificacion = 'pedido' | 'pago' | 'promocion' | 'sistema' | 'aviso' | 'recordatorio' | 'personalizada';
+type Desplegable = 'notificaciones' | 'cuenta' | 'menu' | null;
 
-interface Notificacion {
-  id: number;
-  tipo: TipoNotificacion;
-  titulo: string;
-  mensaje: string;
-  leida: boolean;
-  created_at: string;
+const EVENTO_NOTIFICACIONES = 'pier:notificaciones-actualizadas';
+const REFRESCO_MS = 30_000;
+
+const empiezaCon = (prefijo: string) => (ruta: string) => ruta === prefijo || ruta.startsWith(`${prefijo}/`);
+
+const ENLACES = [
+  { texto: 'Inicio', a: '/cliente/dashboard', activo: empiezaCon('/cliente/dashboard') },
+  // /cliente/producto/15 también marca «Productos»
+  { texto: 'Productos', a: '/cliente/productos', activo: (ruta: string) => ruta.startsWith('/cliente/producto') },
+  { texto: 'Mis pedidos', a: '/cliente/pedidos', activo: empiezaCon('/cliente/pedidos') },
+  { texto: 'Favoritos', a: '/cliente/favoritos', activo: empiezaCon('/cliente/favoritos') },
+] as const;
+
+const ENLACES_CUENTA: { texto: string; a: string; Icono: LucideIcon; conGlobo?: boolean }[] = [
+  { texto: 'Mi perfil', a: '/cliente/perfil', Icono: User },
+  { texto: 'Notificaciones', a: '/cliente/notificaciones', Icono: Bell, conGlobo: true },
+  { texto: 'Mis opiniones', a: '/cliente/resenas', Icono: Star },
+  { texto: 'Quejas y sugerencias', a: '/cliente/quejas', Icono: MessageSquare },
+  { texto: 'Reembolsos', a: '/cliente/reembolsos', Icono: Undo2 },
+];
+
+const textoGlobo = (n: number): string => (n > 9 ? '9+' : String(n));
+
+/** Notificaciones de la campana: carga, refrescos y marcas de leída (optimistas) */
+function useNotificaciones(ruta: string) {
+  const [lista, setLista] = useState<Notificacion[]>([]);
+  const [noLeidas, setNoLeidas] = useState(0);
+  const [estado, setEstado] = useState<EstadoCarga>('cargando');
+  const [sacudidas, setSacudidas] = useState(0);
+  const [rebotes, setRebotes] = useState(0);
+  const ultimoId = useRef<number | null>(null);
+  const noLeidasPrevias = useRef<number | null>(null);
+  const turno = useRef(0);
+
+  const cargar = useCallback(async () => {
+    if (!leerToken()) return;
+    const miTurno = ++turno.current;
+    try {
+      const respuesta = await pedirApi<RespuestaNotificaciones>('/api/notificaciones');
+      if (miTurno !== turno.current) return;
+      const mayorId = respuesta.notificaciones.reduce((mayor, n) => Math.max(mayor, n.id), 0);
+      // Llegó una notificación nueva (no en la primera carga): la campana se sacude
+      if (ultimoId.current !== null && mayorId > ultimoId.current) setSacudidas((n) => n + 1);
+      ultimoId.current = Math.max(ultimoId.current ?? 0, mayorId);
+      // Subió el número: el globo salta una vez
+      if (noLeidasPrevias.current !== null && respuesta.no_leidas > noLeidasPrevias.current) setRebotes((n) => n + 1);
+      noLeidasPrevias.current = respuesta.no_leidas;
+      setLista(respuesta.notificaciones);
+      setNoLeidas(respuesta.no_leidas);
+      setEstado('listo');
+    } catch {
+      if (miTurno !== turno.current) return;
+      // Si ya había datos se conservan; el siguiente ciclo reintenta
+      setEstado((previo) => (previo === 'listo' ? 'listo' : 'error'));
+    }
+  }, []);
+
+  // Al entrar y en cada cambio de ruta
+  useEffect(() => {
+    void cargar();
+  }, [cargar, ruta]);
+
+  useAutoRefresh(cargar, REFRESCO_MS);
+
+  // La página Notificaciones avisa cuando marca
+  useEffect(() => {
+    const alActualizar = () => void cargar();
+    window.addEventListener(EVENTO_NOTIFICACIONES, alActualizar);
+    return () => window.removeEventListener(EVENTO_NOTIFICACIONES, alActualizar);
+  }, [cargar]);
+
+  const marcarLeida = useCallback(
+    (notificacion: Notificacion) => {
+      if (notificacion.leida) return;
+      setLista((actual) => actual.map((n) => (n.id === notificacion.id ? { ...n, leida: true } : n)));
+      setNoLeidas((n) => {
+        const nuevo = Math.max(0, n - 1);
+        noLeidasPrevias.current = nuevo;
+        return nuevo;
+      });
+      pedirApi(`/api/notificaciones/${notificacion.id}/leer`, { metodo: 'PUT' }).catch(() => void cargar());
+    },
+    [cargar],
+  );
+
+  const marcarTodas = useCallback(() => {
+    setLista((actual) => actual.map((n) => ({ ...n, leida: true })));
+    setNoLeidas(0);
+    noLeidasPrevias.current = 0;
+    pedirApi('/api/notificaciones/leer-todas', { metodo: 'PUT' }).catch(() => void cargar());
+  }, [cargar]);
+
+  return { lista, noLeidas, estado, sacudidas, rebotes, cargar, marcarLeida, marcarTodas };
+}
+
+/** Piezas del carrito para el globo */
+function useCuentaCarrito(ruta: string) {
+  const [cuenta, setCuenta] = useState(0);
+  const [rebotes, setRebotes] = useState(0);
+  const previa = useRef<number | null>(null);
+  const turno = useRef(0);
+
+  const aplicar = useCallback((nueva: number) => {
+    if (previa.current !== null && nueva > previa.current) setRebotes((n) => n + 1);
+    previa.current = nueva;
+    setCuenta(nueva);
+  }, []);
+
+  const cargar = useCallback(async () => {
+    if (!leerToken()) return;
+    const miTurno = ++turno.current;
+    try {
+      const { count } = await pedirApi<{ success: true; count: number }>('/api/carrito/count');
+      if (miTurno === turno.current && typeof count === 'number') aplicar(count);
+    } catch {
+      // El siguiente refresco lo corrige
+    }
+  }, [aplicar]);
+
+  useEffect(() => {
+    void cargar();
+  }, [cargar, ruta]);
+
+  useAutoRefresh(cargar, REFRESCO_MS);
+
+  useEffect(() => {
+    const alCambiar = (evento: Event) => {
+      const detalle: unknown = evento instanceof CustomEvent ? evento.detail : null;
+      const count =
+        detalle !== null && typeof detalle === 'object' && 'count' in detalle ? (detalle as { count: unknown }).count : null;
+      if (typeof count === 'number') {
+        // Una respuesta en vuelo de /count ya no debe pisar este valor
+        turno.current += 1;
+        aplicar(count);
+      } else {
+        void cargar();
+      }
+    };
+    window.addEventListener(EVENTO_CARRITO, alCambiar);
+    return () => window.removeEventListener(EVENTO_CARRITO, alCambiar);
+  }, [aplicar, cargar]);
+
+  return { cuenta, rebotes };
+}
+
+function Avatar({ nombre, url, tamano }: { nombre: string; url: string | null; tamano: 36 | 44 }) {
+  const [fallo, setFallo] = useState(false);
+  const clase = tamano === 44 ? 'h-11 w-11 text-[15px]' : 'h-9 w-9 text-[13px]';
+  if (url && !fallo) {
+    return (
+      <img
+        src={urlConAncho(url, 96)}
+        alt=""
+        width={tamano}
+        height={tamano}
+        onError={() => setFallo(true)}
+        className={`${clase} shrink-0 rounded-full object-cover ring-1 ring-black/5`}
+      />
+    );
+  }
+  return (
+    <span
+      aria-hidden="true"
+      className={`${clase} inline-flex shrink-0 items-center justify-center rounded-full bg-pier-dorado-claro/60 font-semibold text-pier-verde-oscuro`}
+    >
+      {iniciales(nombre)}
+    </span>
+  );
+}
+
+function Globo({ valor, rebotes, color }: { valor: number; rebotes: number; color: string }) {
+  const reducido = useMovimientoReducido();
+  return (
+    <motion.span
+      key={rebotes}
+      aria-hidden="true"
+      initial={rebotes > 0 && !reducido ? { scale: 1.4 } : false}
+      animate={{ scale: 1 }}
+      transition={RESORTE.rebote}
+      className={`pointer-events-none absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11px] font-bold leading-none text-white ring-2 ring-white ${color}`}
+    >
+      {textoGlobo(valor)}
+    </motion.span>
+  );
 }
 
 const EncabezadoCliente = () => {
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const [isScrolled, setIsScrolled] = useState(false);
-  const [isProfileOpen, setIsProfileOpen] = useState(false);
-  const [isNotificacionesOpen, setIsNotificacionesOpen] = useState(false);
-  
-  // Datos reales desde la API
-  const [notificaciones, setNotificaciones] = useState<Notificacion[]>([]);
-  const [notificacionesNoLeidas, setNotificacionesNoLeidas] = useState(0);
-  const [itemsCarrito, setItemsCarrito] = useState(0);
-  
-  const notificacionesRef = useRef<HTMLDivElement>(null);
-  const profileRef = useRef<HTMLDivElement>(null);
-  
   const location = useLocation();
   const navigate = useNavigate();
   const { user, logout } = useAuth();
+  const reducido = useMovimientoReducido();
+  const ruta = location.pathname;
 
-  const getToken = () => localStorage.getItem('pierreposteria_token');
-  const authHeaders = useCallback(() => ({ 'Authorization': `Bearer ${getToken()}`, 'Content-Type': 'application/json' }), []);
+  const [abierto, setAbierto] = useState<Desplegable>(null);
+  const [desplazado, setDesplazado] = useState(false);
+  const notificaciones = useNotificaciones(ruta);
+  const carrito = useCuentaCarrito(ruta);
 
-  // Cargar contadores reales
+  const idNotificaciones = useId();
+  const idCuenta = useId();
+  const idMenu = useId();
+  const campanaRef = useRef<HTMLDivElement>(null);
+  const botonCampanaRef = useRef<HTMLButtonElement>(null);
+  const cuentaRef = useRef<HTMLDivElement>(null);
+  const botonCuentaRef = useRef<HTMLButtonElement>(null);
+  const botonMenuRef = useRef<HTMLButtonElement>(null);
+  const panelMenuRef = useRef<HTMLDivElement>(null);
+
+  const nombreCompleto = legible(`${user?.nombre ?? ''} ${user?.apellido ?? ''}`) || 'Cliente';
+  const nombreCorto = legible(user?.nombre) || 'Cliente';
+  const avatarUrl = user?.avatar_url ?? null;
+
+  // Cambiar de ruta cierra cualquier desplegable
   useEffect(() => {
-    const cargarContadores = async () => {
-      const token = getToken();
-      if (!token) return;
+    setAbierto(null);
+  }, [ruta]);
 
-      try {
-        const [notifRes, carritoRes] = await Promise.all([
-          fetch(`${API_URL}/api/notificaciones`, { headers: authHeaders() }),
-          fetch(`${API_URL}/api/carrito/count`, { headers: authHeaders() })
-        ]);
-
-        const notifData = await notifRes.json();
-        const carritoData = await carritoRes.json();
-
-        if (notifData.success) {
-          setNotificaciones(notifData.notificaciones.slice(0, 5)); // Solo las últimas 5 para el dropdown
-          setNotificacionesNoLeidas(notifData.no_leidas);
-        }
-
-        if (carritoData.success) {
-          setItemsCarrito(carritoData.count);
-        }
-      } catch {
-        // Silencio - no bloquear la UI por error de contadores
-      }
-    };
-
-    cargarContadores();
-
-    // Refrescar contadores cada 30 segundos
-    const intervalo = setInterval(cargarContadores, 30000);
-    return () => clearInterval(intervalo);
-  }, [location.pathname, authHeaders]);
-
-  // Al agregar algo al carrito desde la página (p. ej. el feed del inicio),
-  // el contador cambia al instante sin esperar el refresco de 30 s
+  // Fondo esmerilado solo después de 20 px de scroll
   useEffect(() => {
-    const actualizarCarrito = async () => {
-      if (!getToken()) return;
-      try {
-        const res = await fetch(`${API_URL}/api/carrito/count`, { headers: authHeaders() });
-        const data = await res.json();
-        if (data.success) setItemsCarrito(data.count);
-      } catch {
-        // Silencio - el refresco periódico lo corrige
-      }
-    };
-    window.addEventListener('pier:carrito-actualizado', actualizarCarrito);
-    return () => window.removeEventListener('pier:carrito-actualizado', actualizarCarrito);
-  }, [authHeaders]);
-
-  // Scroll listener
-  useEffect(() => {
-    const handleScroll = () => setIsScrolled(window.scrollY > 20);
-    window.addEventListener('scroll', handleScroll);
-    return () => window.removeEventListener('scroll', handleScroll);
+    const alDesplazar = () => setDesplazado(window.scrollY > 20);
+    alDesplazar();
+    window.addEventListener('scroll', alDesplazar, { passive: true });
+    return () => window.removeEventListener('scroll', alDesplazar);
   }, []);
 
-  // Click outside
+  // Clic fuera y Escape
   useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      if (notificacionesRef.current && !notificacionesRef.current.contains(e.target as Node)) setIsNotificacionesOpen(false);
-      if (profileRef.current && !profileRef.current.contains(e.target as Node)) setIsProfileOpen(false);
+    if (!abierto) return;
+    const contenedores =
+      abierto === 'notificaciones' ? [campanaRef] : abierto === 'cuenta' ? [cuentaRef] : [botonMenuRef, panelMenuRef];
+    const disparador =
+      abierto === 'notificaciones' ? botonCampanaRef : abierto === 'cuenta' ? botonCuentaRef : botonMenuRef;
+
+    const alPulsar = (evento: PointerEvent) => {
+      const objetivo = evento.target;
+      if (objetivo instanceof Node && contenedores.some((ref) => ref.current?.contains(objetivo))) return;
+      setAbierto(null);
     };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
+    const alTeclear = (evento: KeyboardEvent) => {
+      if (evento.key !== 'Escape' || evento.defaultPrevented) return;
+      setAbierto(null);
+      disparador.current?.focus();
+    };
+    document.addEventListener('pointerdown', alPulsar);
+    document.addEventListener('keydown', alTeclear);
+    return () => {
+      document.removeEventListener('pointerdown', alPulsar);
+      document.removeEventListener('keydown', alTeclear);
+    };
+  }, [abierto]);
 
-  // Navegación al estilo del encabezado público: pocos enlaces arriba y
-  // el resto de la cuenta vive en el menú del avatar
-  const enlacesPrincipales = [
-    { name: 'Inicio', path: '/cliente/dashboard', icon: Home },
-    { name: 'Productos', path: '/cliente/productos', icon: ShoppingBag },
-    { name: 'Mis Pedidos', path: '/cliente/pedidos', icon: Package },
-  ];
-  const enlacesCuenta = [
-    { name: 'Favoritos', path: '/cliente/favoritos', icon: Heart },
-    { name: 'Mis Reseñas', path: '/cliente/resenas', icon: Star },
-    { name: 'Quejas', path: '/cliente/quejas', icon: MessageSquare },
-  ];
+  const alternar = (cual: Exclude<Desplegable, null>) => setAbierto((actual) => (actual === cual ? null : cual));
 
-  const handleLogout = () => { logout(); navigate('/'); };
-
-  // Marcar notificación como leída vía API
-  const marcarComoLeida = async (id: number) => {
-    try {
-      await fetch(`${API_URL}/api/notificaciones/${id}/leer`, { method: 'PUT', headers: authHeaders() });
-      setNotificaciones(prev => prev.map(n => n.id === id ? { ...n, leida: true } : n));
-      setNotificacionesNoLeidas(prev => Math.max(prev - 1, 0));
-    } catch { /* silencio */ }
+  const elegirNotificacion = (notificacion: Notificacion) => {
+    notificaciones.marcarLeida(notificacion);
+    setAbierto(null);
+    const destino = destinoNotificacion(notificacion);
+    if (destino) navigate(destino);
   };
 
-  const marcarTodasComoLeidas = async () => {
-    try {
-      await fetch(`${API_URL}/api/notificaciones/leer-todas`, { method: 'PUT', headers: authHeaders() });
-      setNotificaciones(prev => prev.map(n => ({ ...n, leida: true })));
-      setNotificacionesNoLeidas(0);
-    } catch { /* silencio */ }
+  const cerrarSesion = async () => {
+    setAbierto(null);
+    await logout();
+    navigate('/');
   };
 
-  const handleNotificacionClick = (notificacion: Notificacion) => {
-    if (!notificacion.leida) marcarComoLeida(notificacion.id);
-    setIsNotificacionesOpen(false);
-    if (notificacion.tipo === 'pedido' || notificacion.tipo === 'pago') navigate('/cliente/pedidos');
-  };
-
-  const getInitials = (nombre: string) => nombre.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2);
-
-  const formatearFecha = (fechaStr: string): string => {
-    const fecha = new Date(fechaStr);
-    const ahora = new Date();
-    const diff = ahora.getTime() - fecha.getTime();
-    const horas = Math.floor(diff / (1000 * 60 * 60));
-    const dias = Math.floor(horas / 24);
-    if (horas < 1) return 'Hace unos minutos';
-    if (horas < 24) return `Hace ${horas} hora${horas > 1 ? 's' : ''}`;
-    if (dias < 7) return `Hace ${dias} día${dias > 1 ? 's' : ''}`;
-    return fecha.toLocaleDateString('es-MX', { day: 'numeric', month: 'short' });
-  };
-
-  const getIconoNotificacion = (tipo: TipoNotificacion) => {
-    switch (tipo) {
-      case 'pedido': return <Package size={18} className="text-white" />;
-      case 'pago': return <CreditCard size={18} className="text-white" />;
-      case 'promocion': return <Star size={18} className="text-white" />;
-      case 'aviso': case 'recordatorio': return <Clock size={18} className="text-white" />;
-      case 'personalizada': return <MessageSquare size={18} className="text-white" />;
-      default: return <Bell size={18} className="text-white" />;
-    }
-  };
-
-  const getColorTipo = (tipo: TipoNotificacion) => {
-    switch (tipo) {
-      case 'pedido': return 'bg-blue-500';
-      case 'pago': return 'bg-green-500';
-      case 'promocion': return 'bg-pier-dorado';
-      case 'aviso': case 'recordatorio': return 'bg-orange-500';
-      case 'personalizada': return 'bg-purple-500';
-      default: return 'bg-gray-500';
-    }
-  };
-
-  const userName = user?.nombre || 'Usuario';
+  const { noLeidas } = notificaciones;
+  const piezas = carrito.cuenta;
 
   return (
-    <header className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${isScrolled ? 'bg-white/95 backdrop-blur-md shadow-lg' : 'bg-white/90 backdrop-blur-sm'}`}>
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex justify-between items-center h-20">
-          {/* Logo */}
-          <Link to="/cliente/dashboard" className="flex items-center space-x-3 group">
-            <img src={Logo} alt="Pier Repostería" className="w-12 h-12 rounded-xl shadow-lg object-cover group-hover:scale-110 transition-transform duration-300" />
-            <div className="hidden sm:block">
-              <h1 className="text-2xl font-heading font-bold text-gray-800 group-hover:text-pier-verde transition-colors">Pier Repostería</h1>
-              <p className="text-xs text-gray-500 font-light">Repostería Artesanal</p>
-            </div>
-          </Link>
+    <header
+      className={`fixed inset-x-0 top-0 z-50 h-20 bg-white/95 transition-shadow duration-200 ${
+        desplazado ? 'shadow-sm ring-1 ring-black/5 backdrop-blur-sm' : ''
+      }`}
+    >
+      <div className={`${CONTENEDOR} flex h-20 items-center justify-between gap-3`}>
+        <Link
+          to="/cliente/dashboard"
+          aria-label="Pier Repostería, ir al inicio"
+          className="flex shrink-0 items-center gap-2.5 rounded-xl"
+        >
+          <img src={Logo} alt="" width={44} height={44} className="h-11 w-11 rounded-xl object-cover" />
+          <span className="font-heading text-lg font-bold text-gray-900 max-[379px]:hidden sm:text-xl">Pier Repostería</span>
+        </Link>
 
-          {/* Desktop Nav: todos los enlaces, texto limpio como el público */}
-          <nav className="hidden md:flex items-center space-x-1">
-            {[...enlacesPrincipales, ...enlacesCuenta].map((link) => {
-              const isActive = location.pathname === link.path;
+        <nav aria-label="Principal" className="hidden lg:block">
+          <ul className="flex items-center gap-1">
+            {ENLACES.map((enlace) => {
+              const activo = enlace.activo(ruta);
               return (
-                <Link key={link.path} to={link.path}
-                  className={`relative font-medium whitespace-nowrap transition-all duration-300 px-3 py-2 text-[15px] ${isActive ? 'text-pier-verde' : 'text-gray-600 hover:text-pier-verde'}`}>
-                  {link.name}
-                  <span className={`absolute bottom-0 left-3 right-3 h-0.5 rounded-full bg-pier-verde transition-all duration-300 ${isActive ? 'opacity-100 scale-x-100' : 'opacity-0 scale-x-50'}`}></span>
-                </Link>
+                <li key={enlace.a}>
+                  <Link
+                    to={enlace.a}
+                    aria-current={activo ? 'page' : undefined}
+                    className={`relative flex h-11 items-center rounded-xl px-3 text-[15px] font-medium transition-colors duration-150 ${
+                      activo ? 'text-pier-verde-oscuro' : 'text-gray-700 hover:text-pier-verde-oscuro'
+                    }`}
+                  >
+                    {enlace.texto}
+                    {activo && (
+                      <motion.span
+                        // Con movimiento reducido el subrayado aparece en su lugar (sin FLIP)
+                        layoutId={reducido ? undefined : 'enlace-activo'}
+                        aria-hidden="true"
+                        className="absolute inset-x-3 bottom-1 h-0.5 rounded-full bg-pier-verde"
+                        transition={RESORTE.ui}
+                      />
+                    )}
+                  </Link>
+                </li>
               );
             })}
-          </nav>
+          </ul>
+        </nav>
 
-          {/* Right Side */}
-          <div className="hidden md:flex items-center space-x-2">
-            {/* Notificaciones */}
-            <div className="relative" ref={notificacionesRef}>
-              <button onClick={() => { setIsNotificacionesOpen(!isNotificacionesOpen); setIsProfileOpen(false); }}
-                className={`relative p-3 rounded-xl transition-all ${isNotificacionesOpen ? 'text-pier-verde bg-pier-verde/10' : 'text-gray-500 hover:text-pier-verde hover:bg-pier-verde/10'}`}>
-                <Bell size={22} />
-                {notificacionesNoLeidas > 0 && (
-                  <span className="absolute top-1 right-1 w-5 h-5 bg-red-500 text-white text-xs font-bold rounded-full flex items-center justify-center animate-pulse">{notificacionesNoLeidas}</span>
-                )}
-              </button>
-
-              <AnimatePresence>
-              {isNotificacionesOpen && (
-                <motion.div
-                  initial={{ opacity: 0, y: 10, scale: 0.96 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: 8, scale: 0.96 }}
-                  transition={{ duration: 0.18, ease: 'easeOut' }}
-                  style={{ transformOrigin: 'top right' }}
-                  className="absolute right-0 top-full mt-3 w-96 z-50">
-                  {/* Flecha apuntando a la campana */}
-                  <span className="absolute -top-1.5 right-6 w-3 h-3 bg-white rotate-45 border-l border-t border-gray-100" />
-                  <div className="bg-white rounded-2xl shadow-2xl border border-gray-100 overflow-hidden">
-                  <div className="px-4 py-3 bg-gradient-to-r from-pier-verde/10 to-pier-dorado/10 flex items-center justify-between">
-                    <div><h3 className="font-bold text-gray-800">Notificaciones</h3><p className="text-xs text-gray-500">{notificacionesNoLeidas > 0 ? `${notificacionesNoLeidas} sin leer` : 'Todas leídas'}</p></div>
-                    {notificacionesNoLeidas > 0 && (
-                      <button onClick={marcarTodasComoLeidas} className="text-xs text-pier-verde hover:text-pier-verde-oscuro font-medium flex items-center gap-1"><CheckCheck size={14} /> Marcar todas</button>
-                    )}
-                  </div>
-                  <div className="max-h-[400px] overflow-y-auto">
-                    {notificaciones.length === 0 ? (
-                      <div className="py-12 text-center"><Bell size={40} className="mx-auto text-gray-300 mb-3" /><p className="text-gray-500">No tienes notificaciones</p></div>
-                    ) : (
-                      notificaciones.map((notificacion) => (
-                        <div key={notificacion.id} className={`relative group ${!notificacion.leida ? 'bg-pier-verde/5' : ''}`}>
-                          <button onClick={() => handleNotificacionClick(notificacion)}
-                            className="w-full px-4 py-3 flex items-start gap-3 hover:bg-gray-50 transition-colors text-left">
-                            {!notificacion.leida && <span className="absolute left-1 top-1/2 -translate-y-1/2 w-2 h-2 bg-pier-verde rounded-full" />}
-                            <div className={`w-10 h-10 ${getColorTipo(notificacion.tipo)} rounded-xl flex items-center justify-center flex-shrink-0`}>{getIconoNotificacion(notificacion.tipo)}</div>
-                            <div className="flex-1 min-w-0">
-                              <p className={`text-sm ${!notificacion.leida ? 'font-semibold text-gray-800' : 'font-medium text-gray-700'}`}>{notificacion.titulo}</p>
-                              <p className="text-xs text-gray-500 truncate">{notificacion.mensaje}</p>
-                              <p className="text-xs text-gray-400 mt-1 flex items-center gap-1"><Clock size={12} />{formatearFecha(notificacion.created_at)}</p>
-                            </div>
-                          </button>
-                        </div>
-                      ))
-                    )}
-                  </div>
-                  {notificaciones.length > 0 && (
-                    <div className="px-4 py-3 border-t border-gray-100">
-                      <Link to="/cliente/notificaciones" onClick={() => setIsNotificacionesOpen(false)} className="text-sm text-pier-verde hover:text-pier-verde-oscuro font-medium flex items-center justify-center gap-1">Ver todas las notificaciones</Link>
-                    </div>
-                  )}
-                  </div>
-                </motion.div>
-              )}
-              </AnimatePresence>
-            </div>
-
-            {/* Carrito */}
-            <Link to="/cliente/carrito" className="relative p-3 text-gray-500 hover:text-pier-verde hover:bg-pier-verde/10 rounded-xl transition-all">
-              <ShoppingCart size={22} />
-              {itemsCarrito > 0 && (
-                <span className="absolute top-1 right-1 w-5 h-5 bg-pier-dorado text-white text-xs font-bold rounded-full flex items-center justify-center">{itemsCarrito}</span>
-              )}
-            </Link>
-
-            <div className="w-px h-8 bg-gray-200 mx-2"></div>
-
-            {/* Perfil */}
-            <div className="relative" ref={profileRef}>
-              <button onClick={() => { setIsProfileOpen(!isProfileOpen); setIsNotificacionesOpen(false); }}
-                className="flex items-center gap-3 p-2 pr-4 rounded-xl hover:bg-gray-50 transition-colors">
-                <div className="w-10 h-10 bg-gradient-to-br from-pier-verde to-pier-verde-oscuro rounded-xl flex items-center justify-center text-white font-bold text-sm shadow-md">{getInitials(userName)}</div>
-                <div className="hidden lg:block text-left">
-                  <p className="font-semibold text-gray-800 text-sm">{userName.split(' ')[0]}</p>
-                  <p className="text-xs text-gray-400">Cliente</p>
-                </div>
-                <ChevronDown size={16} className={`text-gray-400 transition-transform ${isProfileOpen ? 'rotate-180' : ''}`} />
-              </button>
-
-              <AnimatePresence>
-              {isProfileOpen && (
-                <motion.div
-                  initial={{ opacity: 0, y: 10, scale: 0.96 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: 8, scale: 0.96 }}
-                  transition={{ duration: 0.18, ease: 'easeOut' }}
-                  style={{ transformOrigin: 'top right' }}
-                  className="absolute right-0 top-full mt-3 w-64 z-50">
-                  {/* Flecha apuntando al avatar */}
-                  <span className="absolute -top-1.5 right-7 w-3 h-3 bg-white rotate-45 border-l border-t border-gray-100" />
-                  <div className="bg-white rounded-2xl shadow-2xl border border-gray-100 py-2 overflow-hidden">
-                  <div className="px-4 py-3 bg-gradient-to-r from-pier-verde/10 to-pier-dorado/10">
-                    <p className="font-bold text-gray-800">{userName}</p>
-                    <p className="text-sm text-gray-500">{user?.email || ''}</p>
-                  </div>
-                  <div className="py-2">
-                    <Link to="/cliente/perfil" onClick={() => setIsProfileOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-gray-700 hover:bg-pier-verde/10 hover:text-pier-verde transition-colors"><User size={18} /> Mi Perfil</Link>
-                    {enlacesCuenta.map((link) => {
-                      const Icon = link.icon;
-                      return (
-                        <Link key={link.path} to={link.path} onClick={() => setIsProfileOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-gray-700 hover:bg-pier-verde/10 hover:text-pier-verde transition-colors"><Icon size={18} /> {link.name}</Link>
-                      );
-                    })}
-                  </div>
-                  <div className="border-t border-gray-100 pt-2">
-                    <button onClick={handleLogout} className="flex items-center gap-3 px-4 py-3 text-red-600 hover:bg-red-50 transition-colors w-full"><LogOut size={18} /> Cerrar Sesión</button>
-                  </div>
-                  </div>
-                </motion.div>
-              )}
-              </AnimatePresence>
-            </div>
-          </div>
-
-          {/* Mobile */}
-          <div className="flex items-center gap-1 md:hidden">
-            <button onClick={() => setIsNotificacionesOpen(!isNotificacionesOpen)} className="relative p-2 text-gray-600">
-              <Bell size={22} />
-              {notificacionesNoLeidas > 0 && <span className="absolute -top-0.5 -right-0.5 w-4 h-4 bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center">{notificacionesNoLeidas}</span>}
+        <div className="flex shrink-0 items-center gap-1">
+          {/* Campana (la misma en todos los anchos) */}
+          <div ref={campanaRef} className="lg:relative">
+            <button
+              ref={botonCampanaRef}
+              type="button"
+              onClick={() => alternar('notificaciones')}
+              aria-label={`Notificaciones, ${noLeidas} sin leer`}
+              aria-expanded={abierto === 'notificaciones'}
+              aria-controls={idNotificaciones}
+              className={`relative flex h-11 w-11 items-center justify-center rounded-xl ${PRESIONABLE} ${
+                abierto === 'notificaciones'
+                  ? 'bg-pier-verde/10 text-pier-verde-oscuro'
+                  : 'text-gray-700 hover:bg-pier-verde/10 hover:text-pier-verde-oscuro'
+              }`}
+            >
+              <motion.span
+                key={notificaciones.sacudidas}
+                className="inline-flex"
+                style={{ transformOrigin: '50% 10%' }}
+                initial={notificaciones.sacudidas > 0 && !reducido ? { rotate: 0 } : false}
+                animate={notificaciones.sacudidas > 0 && !reducido ? { rotate: [0, -12, 10, -6, 0] } : { rotate: 0 }}
+                transition={{ duration: 0.6, ease: 'easeInOut' }}
+              >
+                <Bell size={22} aria-hidden="true" />
+              </motion.span>
+              {noLeidas > 0 && <Globo valor={noLeidas} rebotes={notificaciones.rebotes} color="bg-red-600" />}
             </button>
-            <Link to="/cliente/carrito" className="relative p-2 text-gray-600">
-              <ShoppingCart size={22} />
-              {itemsCarrito > 0 && <span className="absolute -top-0.5 -right-0.5 w-4 h-4 bg-pier-dorado text-white text-[10px] font-bold rounded-full flex items-center justify-center">{itemsCarrito}</span>}
-            </Link>
-            <button onClick={() => setIsMenuOpen(!isMenuOpen)} className="p-2 text-gray-700 hover:text-pier-verde transition-colors">{isMenuOpen ? <X size={26} /> : <Menu size={26} />}</button>
+            <PanelNotificaciones
+              id={idNotificaciones}
+              abierto={abierto === 'notificaciones'}
+              notificaciones={notificaciones.lista}
+              noLeidas={noLeidas}
+              estado={notificaciones.estado}
+              onElegir={elegirNotificacion}
+              onMarcarTodas={notificaciones.marcarTodas}
+              onReintentar={() => void notificaciones.cargar()}
+              onCerrar={() => setAbierto(null)}
+            />
           </div>
+
+          {/* Carrito: destino del vuelo de «Agregar» */}
+          <Link
+            to="/cliente/carrito"
+            data-destino-carrito=""
+            aria-label={`Carrito, ${piezas} ${piezas === 1 ? 'producto' : 'productos'}`}
+            className={`relative flex h-11 w-11 items-center justify-center rounded-xl text-gray-700 hover:bg-pier-verde/10 hover:text-pier-verde-oscuro ${PRESIONABLE}`}
+          >
+            <ShoppingCart size={22} aria-hidden="true" />
+            {piezas > 0 && (
+              <motion.span
+                key={carrito.rebotes}
+                aria-hidden="true"
+                initial={carrito.rebotes > 0 && !reducido ? { scale: 1.4 } : false}
+                animate={{ scale: 1 }}
+                transition={RESORTE.rebote}
+                className="pointer-events-none absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-pier-verde px-1 text-[11px] font-bold leading-none text-white ring-2 ring-white"
+              >
+                <NumeroAnimado valor={piezas} formato={textoGlobo} />
+              </motion.span>
+            )}
+          </Link>
+
+          {/* Escritorio: avatar con el menú de la cuenta */}
+          <div ref={cuentaRef} className="relative hidden lg:block">
+            <button
+              ref={botonCuentaRef}
+              type="button"
+              onClick={() => alternar('cuenta')}
+              aria-label={`Tu cuenta, ${nombreCorto}`}
+              aria-expanded={abierto === 'cuenta'}
+              aria-controls={idCuenta}
+              className={`ml-1 flex h-11 items-center gap-1.5 rounded-xl pl-1 pr-2 hover:bg-pier-arena ${PRESIONABLE}`}
+            >
+              <Avatar nombre={nombreCompleto} url={avatarUrl} tamano={36} />
+              <ChevronDown
+                size={16}
+                aria-hidden="true"
+                className={`text-gray-500 motion-safe:transition-transform motion-safe:duration-200 ${abierto === 'cuenta' ? 'rotate-180' : ''}`}
+              />
+            </button>
+            <AnimatePresence>
+              {abierto === 'cuenta' && (
+                <motion.div
+                  key="cuenta"
+                  id={idCuenta}
+                  className="absolute right-0 top-full z-50 mt-2 w-72"
+                  style={{ transformOrigin: 'top right' }}
+                  initial={{ opacity: 0, scale: 0.96 }}
+                  animate={{ opacity: 1, scale: 1, transition: RESORTE.ui }}
+                  exit={{ opacity: 0, transition: { duration: DURACION.toque, ease: CURVA.salida } }}
+                >
+                  <nav
+                    aria-label="Tu cuenta"
+                    className="overflow-hidden rounded-2xl bg-white py-2 shadow-xl ring-1 ring-black/5"
+                  >
+                    <div className="flex items-center gap-3 px-4 pb-3 pt-2">
+                      <Avatar nombre={nombreCompleto} url={avatarUrl} tamano={44} />
+                      <div className="min-w-0">
+                        <p className="truncate text-[15px] font-semibold text-gray-900">{nombreCompleto}</p>
+                        {user?.email && <p className="truncate text-[13px] text-gray-600">{user.email}</p>}
+                      </div>
+                    </div>
+                    <ul className="border-t border-gray-100 px-2 pt-2">
+                      {ENLACES_CUENTA.map(({ texto, a, Icono, conGlobo }) => (
+                        <li key={a}>
+                          <Link
+                            to={a}
+                            aria-current={empiezaCon(a)(ruta) ? 'page' : undefined}
+                            className={`flex h-11 items-center gap-3 rounded-xl px-3 text-[15px] text-gray-800 hover:bg-pier-arena ${PRESIONABLE}`}
+                          >
+                            <Icono size={18} aria-hidden="true" className="text-gray-500" />
+                            <span className="flex-1">{texto}</span>
+                            {conGlobo && noLeidas > 0 && (
+                              <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-[11px] font-bold text-white">
+                                {textoGlobo(noLeidas)}
+                                <span className="sr-only"> sin leer</span>
+                              </span>
+                            )}
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                    <div className="mt-2 border-t border-gray-100 px-2 pt-2">
+                      <button
+                        type="button"
+                        onClick={() => void cerrarSesion()}
+                        className={`flex h-11 w-full items-center gap-3 rounded-xl px-3 text-[15px] text-red-700 hover:bg-red-50 ${PRESIONABLE}`}
+                      >
+                        <LogOut size={18} aria-hidden="true" />
+                        Cerrar sesión
+                      </button>
+                    </div>
+                  </nav>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+
+          {/* Teléfono y tableta: menú */}
+          <button
+            ref={botonMenuRef}
+            type="button"
+            onClick={() => alternar('menu')}
+            aria-label={abierto === 'menu' ? 'Cerrar menú' : 'Abrir menú'}
+            aria-expanded={abierto === 'menu'}
+            aria-controls={idMenu}
+            className={`flex h-11 w-11 items-center justify-center rounded-xl text-gray-800 hover:bg-pier-verde/10 lg:hidden ${PRESIONABLE}`}
+          >
+            {abierto === 'menu' ? <X size={24} aria-hidden="true" /> : <Menu size={24} aria-hidden="true" />}
+          </button>
         </div>
       </div>
 
-      {/* Mobile Notificaciones */}
-      {isNotificacionesOpen && (
-        <div className="md:hidden absolute top-20 left-0 right-0 bg-white border-t border-gray-100 shadow-lg max-h-[70vh] overflow-y-auto z-50">
-          <div className="px-4 py-3 bg-gradient-to-r from-pier-verde/10 to-pier-dorado/10 flex items-center justify-between sticky top-0">
-            <div><h3 className="font-bold text-gray-800">Notificaciones</h3><p className="text-xs text-gray-500">{notificacionesNoLeidas > 0 ? `${notificacionesNoLeidas} sin leer` : 'Todas leídas'}</p></div>
-            <button onClick={() => setIsNotificacionesOpen(false)} className="p-2 text-gray-500 hover:text-gray-700"><X size={20} /></button>
-          </div>
-          {notificaciones.length === 0 ? (
-            <div className="py-12 text-center"><Bell size={40} className="mx-auto text-gray-300 mb-3" /><p className="text-gray-500">No tienes notificaciones</p></div>
-          ) : (
-            notificaciones.map((notificacion) => (
-              <button key={notificacion.id} onClick={() => handleNotificacionClick(notificacion)}
-                className={`w-full px-4 py-3 flex items-start gap-3 hover:bg-gray-50 transition-colors text-left border-b border-gray-50 ${!notificacion.leida ? 'bg-pier-verde/5' : ''}`}>
-                <div className={`w-10 h-10 ${getColorTipo(notificacion.tipo)} rounded-xl flex items-center justify-center flex-shrink-0`}>{getIconoNotificacion(notificacion.tipo)}</div>
-                <div className="flex-1 min-w-0">
-                  <p className={`text-sm ${!notificacion.leida ? 'font-semibold text-gray-800' : 'font-medium text-gray-700'}`}>{notificacion.titulo}</p>
-                  <p className="text-xs text-gray-500 truncate">{notificacion.mensaje}</p>
-                  <p className="text-xs text-gray-400 mt-1 flex items-center gap-1"><Clock size={12} />{formatearFecha(notificacion.created_at)}</p>
-                </div>
-                {!notificacion.leida && <span className="w-2 h-2 bg-pier-verde rounded-full flex-shrink-0 mt-2" />}
-              </button>
-            ))
-          )}
-        </div>
-      )}
-
-      {/* Mobile Menu */}
-      <div className={`md:hidden overflow-hidden transition-all duration-300 ${isMenuOpen ? 'max-h-[600px]' : 'max-h-0'}`}>
-        <div className="px-4 pt-2 pb-6 space-y-2 bg-white border-t border-gray-100">
-          <div className="flex items-center gap-3 p-4 bg-gradient-to-r from-pier-verde/10 to-pier-dorado/10 rounded-xl mb-4">
-            <div className="w-12 h-12 bg-gradient-to-br from-pier-verde to-pier-verde-oscuro rounded-xl flex items-center justify-center text-white font-bold shadow-md">{getInitials(userName)}</div>
-            <div><p className="font-bold text-gray-800">{userName}</p><p className="text-sm text-gray-500">Cliente</p></div>
-          </div>
-          {[...enlacesPrincipales, ...enlacesCuenta].map((link) => {
-            const Icon = link.icon;
-            const isActive = location.pathname === link.path;
-            return (
-              <Link key={link.path} to={link.path} onClick={() => setIsMenuOpen(false)}
-                className={`flex items-center gap-3 py-3 px-4 rounded-xl transition-colors ${isActive ? 'bg-pier-verde text-white' : 'text-gray-700 hover:bg-pier-arena'}`}>
-                <Icon size={20} />{link.name}
-              </Link>
-            );
-          })}
-          <Link to="/cliente/perfil" onClick={() => setIsMenuOpen(false)} className="flex items-center gap-3 py-3 px-4 rounded-xl text-gray-700 hover:bg-pier-arena transition-colors"><User size={20} /> Mi Perfil</Link>
-          <div className="pt-4 border-t border-gray-200">
-            <button onClick={handleLogout} className="flex items-center gap-3 py-3 px-4 rounded-xl text-red-600 hover:bg-red-50 transition-colors w-full"><LogOut size={20} /> Cerrar Sesión</button>
-          </div>
-        </div>
-      </div>
+      <MenuMovil
+        ref={panelMenuRef}
+        id={idMenu}
+        abierto={abierto === 'menu'}
+        ruta={ruta}
+        noLeidas={noLeidas}
+        avatar={<Avatar nombre={nombreCompleto} url={avatarUrl} tamano={44} />}
+        nombre={nombreCompleto}
+        correo={user?.email ?? ''}
+        onCerrar={() => setAbierto(null)}
+        onCerrarSesion={() => void cerrarSesion()}
+      />
     </header>
   );
 };

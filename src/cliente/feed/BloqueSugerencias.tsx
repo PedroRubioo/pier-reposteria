@@ -1,30 +1,35 @@
 import { memo, useId } from 'react';
 import { Link } from 'react-router-dom';
-import { Loader2, ShoppingCart, Sparkles } from 'lucide-react';
+import { aNumero } from '../api/tipos';
+import { BotonAgregar } from '../componentes/BotonAgregar';
+import { FotoProducto } from '../componentes/FotoProducto';
+import { Precio } from '../componentes/Precio';
+import { ELEVABLE, TARJETA } from '../movimiento/clases';
+import { legible } from '../utilidades/texto';
 import type { ProductoSugerido } from './tipos';
-import type { Avisar } from './estado';
-import ImagenProducto from './ImagenProducto';
-import { useAgregarAlCarrito } from './carrito';
-import { formatearPrecio } from './formatos';
 
-// Rejilla "Te podría gustar" que sigue al acabarse las publicaciones:
-// productos afines a lo que la persona ha comprado y luego los más pedidos.
-// Cada bloque trae hasta 6; solo el primero lleva el título.
+// Rejilla de sugerencias que sigue al acabarse las publicaciones: productos
+// afines a lo que la persona ha comprado y luego los más pedidos (el motivo
+// lo da el servidor). Cada bloque trae hasta 6; solo el primero lleva el
+// título. Toda la tarjeta enlaza al producto (enlace estirado) y «Agregar»
+// lleva 1 pieza chica al carrito con el vuelo, el aviso y el globo del
+// encabezado de BotonAgregar. El precio es el que cobra el carrito: con la
+// promoción vigente del producto, si la tiene.
 
-/** 2 columnas en teléfono, 3 desde 640 px, dentro de la columna del feed */
-const TAMANOS = '(min-width: 704px) 200px, (min-width: 640px) 30vw, 45vw';
+/** 2 columnas en teléfono, 3 desde 640 px, dentro de la columna del feed (680 px como máximo) */
+const TAMANOS = '(min-width: 1024px) 216px, (min-width: 640px) 30vw, 45vw';
 
 interface Props {
   productos: ProductoSugerido[];
   conTitulo: boolean;
   /** Lugar en el feed (aria-posinset) */
   posicion?: number;
-  onAviso: Avisar;
+  /** Descuento vigente por producto (el mismo que aplica el carrito) */
+  descuentos?: ReadonlyMap<number, number>;
 }
 
-function BloqueSugerencias({ productos, conTitulo, posicion, onAviso }: Props) {
+function BloqueSugerencias({ productos, conTitulo, posicion, descuentos }: Props) {
   const idTitulo = useId();
-  const { agregando, agregar } = useAgregarAlCarrito(onAviso);
 
   return (
     <article
@@ -34,61 +39,61 @@ function BloqueSugerencias({ productos, conTitulo, posicion, onAviso }: Props) {
       aria-setsize={posicion === undefined ? undefined : -1}
     >
       {conTitulo && (
-        <div className="mb-3 flex items-center gap-2.5 px-1 pt-2">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-pier-verde/10 text-pier-verde-oscuro" aria-hidden="true">
-            <Sparkles size={18} />
-          </span>
-          <div>
-            <h3 id={idTitulo} className="font-heading text-lg font-bold leading-tight text-gray-900">
-              Te podría gustar
-            </h3>
-            <p className="text-xs text-gray-500">Más delicias de nuestro catálogo</p>
-          </div>
-        </div>
+        <h3 id={idTitulo} className="mb-3 px-1 pt-2 font-heading text-lg font-semibold leading-tight text-gray-900">
+          También te podría gustar
+        </h3>
       )}
 
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        {productos.map((producto) => (
-          <li
-            key={producto.id}
-            className="flex flex-col overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-black/5"
-          >
-            <Link to={`/cliente/producto/${producto.id}`} className="group block">
-              <div className="aspect-square overflow-hidden bg-pier-arena">
-                <ImagenProducto
+        {productos.map((producto) => {
+          const nombre = legible(producto.nombre);
+          const motivo = legible(producto.motivo);
+          const descuento = descuentos?.get(producto.id) ?? null;
+          return (
+            <li key={producto.id} className={`group relative flex flex-col ${TARJETA} ${ELEVABLE}`}>
+              <div className="relative shrink-0">
+                <FotoProducto
                   url={producto.imagen_url}
+                  nombre={nombre}
                   tamanos={TAMANOS}
-                  className="transition-transform duration-500 motion-safe:group-hover:scale-105"
+                  zoom
+                  className="aspect-square w-full rounded-t-2xl"
                 />
-              </div>
-              <div className="px-3 pt-2.5">
-                <p className="line-clamp-1 text-[11px] font-medium text-pier-verde-oscuro" title={producto.motivo}>
-                  {producto.motivo}
-                </p>
-                <h4 className="mt-0.5 line-clamp-2 text-sm font-semibold leading-snug text-gray-800 group-hover:text-pier-verde-oscuro">
-                  {producto.nombre}
-                </h4>
-              </div>
-            </Link>
-            <div className="mt-auto px-3 pb-3 pt-1.5">
-              <p className="font-bold text-pier-verde-oscuro">{formatearPrecio(producto.precio_chico)}</p>
-              <button
-                type="button"
-                onClick={() => void agregar(producto.id)}
-                disabled={agregando === producto.id}
-                aria-label={`Agregar ${producto.nombre} al carrito`}
-                className="presionable mt-2 flex w-full items-center justify-center gap-1.5 rounded-xl bg-pier-verde py-2 text-sm font-semibold text-white transition-colors hover:bg-pier-verde-oscuro disabled:opacity-60"
-              >
-                {agregando === producto.id ? (
-                  <Loader2 size={15} className="motion-safe:animate-spin" aria-hidden="true" />
-                ) : (
-                  <ShoppingCart size={15} aria-hidden="true" />
+                {descuento !== null && (
+                  <span className="absolute left-2 top-2 rounded-md bg-pier-dorado px-2 py-0.5 text-xs font-semibold text-gray-900">
+                    −{Math.round(descuento)} %
+                  </span>
                 )}
-                Agregar
-              </button>
-            </div>
-          </li>
-        ))}
+              </div>
+              <div className="flex min-w-0 flex-1 flex-col px-3 pb-3 pt-2.5">
+                {motivo && (
+                  <p className="truncate text-[13px] text-gray-600" title={motivo}>
+                    {motivo}
+                  </p>
+                )}
+                <h4 className="mt-0.5 line-clamp-2 break-words text-[15px] font-semibold leading-snug text-gray-900">
+                  <Link
+                    to={`/cliente/producto/${producto.id}`}
+                    className="rounded-sm after:absolute after:inset-0 after:rounded-2xl after:content-[''] hover:text-pier-verde-oscuro focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-pier-verde/70"
+                  >
+                    {nombre}
+                  </Link>
+                </h4>
+                <div className="mt-auto flex items-end justify-between gap-2 pt-2">
+                  <Precio
+                    precio={aNumero(producto.precio_chico) ?? 0}
+                    descuento={descuento}
+                    desde={aNumero(producto.precio_grande) !== null}
+                    tamano="sm"
+                  />
+                  <div className="relative z-10">
+                    <BotonAgregar productoId={producto.id} nombre={nombre} imagenUrl={producto.imagen_url} variante="icono" />
+                  </div>
+                </div>
+              </div>
+            </li>
+          );
+        })}
       </ul>
     </article>
   );

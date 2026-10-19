@@ -1,7 +1,10 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { FormEvent, KeyboardEvent, RefObject } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { BadgeCheck, Loader2, SendHorizontal } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { PRESIONABLE } from '../movimiento/clases';
+import { CURVA, DURACION } from '../movimiento/tokens';
 import { ErrorFeed, mensajeErrorFeed, pedirFeed } from './api';
 import type { Comentario, PublicacionFeed, RespuestaComentario, RespuestaComentarios } from './tipos';
 import { unirSinRepetir } from './estado';
@@ -15,7 +18,8 @@ import { fechaCompleta, haceCuanto, iniciales } from './formatos';
 // falten páginas, los recientes siguen al final, después del botón "Ver
 // más", como en Facebook. Las respuestas oficiales (del personal) salen
 // resaltadas como "Pier Repostería" y en los comentarios propios aparece
-// "Eliminar" con confirmación.
+// "Eliminar" con confirmación. Un comentario nuevo entra subiendo 6 px y uno
+// eliminado sale desvaneciéndose; los que ya estaban al montar no se animan.
 
 const MAX_COMENTARIO = 1000;
 /** Desde aquí el contador avisa que ya casi no cabe más */
@@ -58,7 +62,12 @@ function AvatarPersona({ nombre, url }: { nombre: string; url: string | null | u
 function ItemComentario({ comentario, onEliminar }: { comentario: Comentario; onEliminar: (comentario: Comentario) => void }) {
   const { autor, es_oficial: oficial } = comentario;
   return (
-    <li className="flex gap-2.5">
+    <motion.li
+      className="flex gap-2.5"
+      initial={{ opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0, transition: { duration: DURACION.media, ease: CURVA.entrada } }}
+      exit={{ opacity: 0, transition: { duration: DURACION.corta, ease: CURVA.salida } }}
+    >
       {oficial ? <AvatarMarca chico /> : <AvatarPersona nombre={autor.nombre} url={autor.avatar_url} />}
       <div className="min-w-0 flex-1">
         <div
@@ -91,7 +100,7 @@ function ItemComentario({ comentario, onEliminar }: { comentario: Comentario; on
           )}
         </div>
       </div>
-    </li>
+    </motion.li>
   );
 }
 
@@ -238,9 +247,11 @@ export default function ComentariosPublicacion({ publicacion, cajaRef, onActuali
 
       {lista.length > 0 && (
         <ul ref={listaRef} tabIndex={-1} aria-label="Comentarios" className="space-y-3 rounded-xl outline-offset-4">
-          {lista.map((comentario) => (
-            <ItemComentario key={comentario.id} comentario={comentario} onEliminar={setPorEliminar} />
-          ))}
+          <AnimatePresence initial={false}>
+            {lista.map((comentario) => (
+              <ItemComentario key={comentario.id} comentario={comentario} onEliminar={setPorEliminar} />
+            ))}
+          </AnimatePresence>
         </ul>
       )}
 
@@ -252,9 +263,11 @@ export default function ComentariosPublicacion({ publicacion, cajaRef, onActuali
 
       {cola.length > 0 && (
         <ul aria-label="Comentarios recientes" className="space-y-3">
-          {cola.map((comentario) => (
-            <ItemComentario key={comentario.id} comentario={comentario} onEliminar={setPorEliminar} />
-          ))}
+          <AnimatePresence initial={false}>
+            {cola.map((comentario) => (
+              <ItemComentario key={comentario.id} comentario={comentario} onEliminar={setPorEliminar} />
+            ))}
+          </AnimatePresence>
         </ul>
       )}
 
@@ -294,7 +307,7 @@ export default function ComentariosPublicacion({ publicacion, cajaRef, onActuali
               type="submit"
               disabled={!puedePublicar}
               aria-label="Publicar comentario"
-              className="presionable mb-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-pier-verde-oscuro hover:bg-pier-verde/10 disabled:text-gray-400 disabled:hover:bg-transparent"
+              className={`mb-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-pier-verde-oscuro hover:bg-pier-verde/10 disabled:text-gray-400 disabled:hover:bg-transparent ${PRESIONABLE}`}
             >
               {enviando ? (
                 <Loader2 size={18} className="motion-safe:animate-spin" aria-hidden="true" />
@@ -331,21 +344,20 @@ export default function ComentariosPublicacion({ publicacion, cajaRef, onActuali
         </div>
       </form>
 
-      {porEliminar && (
-        <DialogoConfirmacion
-          titulo="¿Eliminar tu comentario?"
-          descripcion="Dejará de verse en la publicación."
-          textoConfirmar="Eliminar"
-          procesando={eliminando}
-          error={errorEliminar}
-          onConfirmar={() => void eliminar()}
-          onCancelar={() => {
-            setPorEliminar(null);
-            setErrorEliminar(null);
-          }}
-          focoAlternativo={cajaRef}
-        />
-      )}
+      <DialogoConfirmacion
+        abierto={porEliminar !== null}
+        titulo="¿Eliminar tu comentario?"
+        descripcion="Dejará de verse en la publicación."
+        textoConfirmar="Eliminar"
+        procesando={eliminando}
+        error={errorEliminar}
+        onConfirmar={() => void eliminar()}
+        onCancelar={() => {
+          setPorEliminar(null);
+          setErrorEliminar(null);
+        }}
+        focoAlternativo={cajaRef}
+      />
     </div>
   );
 }

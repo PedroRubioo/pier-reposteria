@@ -1,204 +1,224 @@
-﻿import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { useAuth } from '../../context/AuthContext';
-import { useAutoRefresh } from '../../hooks/useAutoRefresh';
-import { ArrowRight, CakeSlice, ChevronRight, Clock, Heart, Package, ShoppingCart } from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
+﻿import { useMemo } from 'react';
+import type { ReactNode } from 'react';
+import { Esqueleto } from '../componentes/Esqueleto';
 import FeedInicio from '../feed/FeedInicio';
-import { HORARIO_TEXTO, dentroDeHorario } from '../../utils/horarioNegocio';
+import { BloqueCategorias } from '../inicio/BloqueCategorias';
+import { BloqueFavoritos } from '../inicio/BloqueFavoritos';
+import { BloqueMasPedido } from '../inicio/BloqueMasPedido';
+import { BloqueOpiniones } from '../inicio/BloqueOpiniones';
+import { BloquePideDeNuevo } from '../inicio/BloquePideDeNuevo';
+import { BloquePromociones, EsqueletoPromociones } from '../inicio/BloquePromociones';
+import { BloqueSucursales } from '../inicio/BloqueSucursales';
+import { BloqueTePodriaGustar } from '../inicio/BloqueTePodriaGustar';
+import { ParaHoy } from '../inicio/ParaHoy';
+import type { FuenteParaHoy } from '../inicio/ParaHoy';
+import { EsqueletoRenglones } from '../inicio/RenglonProducto';
+import { Saludo } from '../inicio/Saludo';
+import { TarjetaEstado } from '../inicio/TarjetaEstado';
+import { pedidosPorUrgencia } from '../inicio/pedidos';
+import { useDatosInicio } from '../inicio/useDatosInicio';
+import type { Disposicion } from '../inicio/useDatosInicio';
+import { CONTENEDOR } from '../layout/contenedor';
+import { Aparecer } from '../movimiento/Aparecer';
+import { useAnchoMinimo } from '../movimiento/useAnchoMinimo';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+// Inicio del cliente (Diseno_Panel_Cliente.md §3). Todo sale de endpoints
+// que ya existen y cada petición se hace una sola vez (useDatosInicio).
+// - Teléfono y tableta: saludo, tarjeta de estado (alto fijo), «Para hoy»
+//   (alto fijo, con pestañas), categorías y el feed. La primera pantalla ya
+//   trae algo que se puede agregar y nada brinca al llegar los datos.
+// - 1024-1279: el feed al centro y una columna a la derecha.
+// - Desde 1280: tres columnas; los lados se quedan a la vista (sticky, con
+//   su propio scroll) mientras se recorre el feed, que nunca pasa de 680 px.
+// Cada bloque va en un solo lado según el ancho (no se duplica en el DOM ni
+// se pide dos veces) y ninguna columna lateral se queda vacía: si la
+// derecha se queda sin bloques, Sucursales pasa a ella.
 
-interface PedidoActivo {
-  id: number;
-  numero: string;
-  estado: string;
-  total: string;
-  created_at: string;
-  items: { nombre: string; cantidad: number }[] | null;
-}
-
-interface EstadoPedido {
-  label: string;
-  color: string;
-}
-
-const ESTADOS_EN_CURSO = ['pendiente', 'en_preparacion', 'listo', 'asignado', 'en_camino'];
-
-const getToken = () => localStorage.getItem('pierreposteria_token');
-const authHeaders = () => ({ 'Authorization': `Bearer ${getToken()}`, 'Content-Type': 'application/json' });
-
-const getEstadoLabel = (estado: string): EstadoPedido => {
-  switch (estado) {
-    case 'pendiente': return { label: 'Pendiente', color: 'text-yellow-600 bg-yellow-100' };
-    case 'en_preparacion': return { label: 'Preparando', color: 'text-blue-600 bg-blue-100' };
-    case 'listo': return { label: 'Listo', color: 'text-green-600 bg-green-100' };
-    case 'asignado': return { label: 'Repartidor asignado', color: 'text-indigo-600 bg-indigo-100' };
-    case 'en_camino': return { label: 'En camino', color: 'text-amber-600 bg-amber-100' };
-    case 'entregado': return { label: 'Entregado', color: 'text-emerald-600 bg-emerald-100' };
-    default: return { label: estado, color: 'text-gray-600 bg-gray-100' };
-  }
+const REJILLA: Record<Disposicion, string> = {
+  una: '',
+  dos: 'grid grid-cols-[minmax(0,1fr)_300px] items-start gap-8',
+  tres:
+    'grid grid-cols-[240px_minmax(0,1fr)_288px] items-start gap-6 2xl:grid-cols-[264px_minmax(0,680px)_336px] 2xl:justify-center 2xl:gap-8 min-[1800px]:grid-cols-[320px_680px_440px] min-[1800px]:gap-10',
 };
 
-/** Tarjeta blanca de la columna lateral (misma piel que las tarjetas del feed) */
-const TARJETA_LATERAL = 'rounded-2xl bg-white shadow-sm ring-1 ring-black/5';
-
-const ACCESOS: { to: string; etiqueta: string; icono: LucideIcon }[] = [
-  { to: '/cliente/productos', etiqueta: 'Catálogo', icono: CakeSlice },
-  { to: '/cliente/pedidos', etiqueta: 'Mis pedidos', icono: Package },
-  { to: '/cliente/favoritos', etiqueta: 'Favoritos', icono: Heart },
-  { to: '/cliente/carrito', etiqueta: 'Carrito', icono: ShoppingCart },
-];
-
 /**
- * El pedido en curso. En teléfono va dentro del saludo; en escritorio vive
- * en la columna lateral fija, así sigue a la vista mientras se recorre el feed.
+ * Columna lateral fija con su propio scroll. El margen negativo con el mismo
+ * relleno deja ver los bordes y sombras de las tarjetas (el scroll los recortaría)
  */
-function TarjetaPedido({ pedido, estado, lateral = false }: { pedido: PedidoActivo; estado: EstadoPedido; lateral?: boolean }) {
-  const totalItems = pedido.items?.length ?? 0;
-  return (
-    <Link
-      to="/cliente/pedidos"
-      className={`presionable block p-4 transition-shadow sm:p-5 ${
-        lateral ? `${TARJETA_LATERAL} hover:shadow-md` : 'rounded-2xl bg-white shadow-lg hover:shadow-2xl'
-      }`}
-    >
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="w-12 h-12 bg-pier-verde/10 rounded-xl flex items-center justify-center shrink-0"><Package className="text-pier-verde-oscuro" size={22} aria-hidden="true" /></div>
-          <div className="min-w-0"><p className="text-xs text-gray-500 font-medium">Pedido en curso</p><p className="font-bold text-gray-800 text-lg truncate">#{pedido.numero}</p></div>
-        </div>
-        <span className={`px-3 py-1.5 rounded-full text-xs font-bold ${estado.color}`}>{estado.label}</span>
-      </div>
-      <div className="bg-gray-50 rounded-xl p-3">
-        <p className="text-sm text-gray-600">{pedido.items?.[0]?.nombre || 'Pedido'} {totalItems > 1 ? `y ${totalItems - 1} más` : ''}</p>
-        <p className="text-pier-verde-oscuro font-bold text-lg mt-1">${parseFloat(pedido.total).toLocaleString('es-MX')}</p>
-      </div>
-      <div className="flex items-center justify-end mt-3 text-pier-verde-oscuro text-sm font-medium">
-        <span>Ver detalle</span><ChevronRight size={16} aria-hidden="true" />
-      </div>
-    </Link>
-  );
-}
+const LADO =
+  'sticky top-24 -mx-2 max-h-[calc(100dvh-7rem)] space-y-6 overflow-y-auto overscroll-contain px-2 pb-3 pt-1 [scrollbar-width:thin]';
 
-/** En la columna lateral, cuando no hay pedido en curso */
-function InvitacionCatalogo() {
+/** Silueta de un bloque lateral (título y contenido) mientras la columna espera sus datos */
+function EsqueletoBloque({ children }: { children: ReactNode }) {
   return (
-    <div className={`${TARJETA_LATERAL} p-5`}>
-      <div className="flex items-center gap-3">
-        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-pier-dorado/15">
-          <CakeSlice size={22} className="text-pier-dorado-oscuro" aria-hidden="true" />
-        </div>
-        <div className="min-w-0">
-          <p className="font-heading font-bold text-gray-900">¿Se te antoja algo?</p>
-          <p className="text-sm text-gray-600">Pide y recógelo en tienda o recíbelo en casa.</p>
-        </div>
-      </div>
-      <Link
-        to="/cliente/productos"
-        className="presionable mt-4 flex items-center justify-center gap-2 rounded-full bg-pier-verde px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-pier-verde-oscuro"
-      >
-        Ver el catálogo
-        <ArrowRight size={16} aria-hidden="true" />
-      </Link>
+    <div aria-hidden="true">
+      <Esqueleto className="mb-3 h-4 w-36" />
+      {children}
     </div>
   );
 }
 
-function HorarioTienda() {
-  const abierto = dentroDeHorario();
-  return (
-    <div className={`${TARJETA_LATERAL} flex items-center gap-3 p-5`}>
-      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-pier-verde/10">
-        <Clock size={22} className="text-pier-verde-oscuro" aria-hidden="true" />
-      </div>
-      <div className="min-w-0">
-        <p className="text-xs font-medium text-gray-500">Horario de la tienda</p>
-        <p className="whitespace-nowrap font-semibold text-gray-900">{HORARIO_TEXTO}</p>
-        <span className={`mt-1.5 inline-block rounded-full px-2.5 py-0.5 text-xs font-bold ${abierto ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'}`}>
-          {abierto ? 'Abierto ahora' : 'Cerrado'}
-        </span>
-      </div>
-    </div>
-  );
-}
-
-function AccesosRapidos() {
-  return (
-    <nav aria-label="Accesos rápidos" className={`${TARJETA_LATERAL} p-2`}>
-      <p className="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-gray-500">Accesos rápidos</p>
-      <ul>
-        {ACCESOS.map(({ to, etiqueta, icono: Icono }) => (
-          <li key={to}>
-            <Link
-              to={to}
-              className="presionable flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-gray-700 transition-colors hover:bg-pier-arena"
-            >
-              <Icono size={18} className="shrink-0 text-pier-verde-oscuro" aria-hidden="true" />
-              {etiqueta}
-              <ChevronRight size={16} className="ml-auto text-gray-400" aria-hidden="true" />
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </nav>
-  );
-}
-
-// Inicio del cliente con sesión: el saludo, la tarjeta del pedido en curso
-// (dato en vivo) y el feed de Pier con las promociones intercaladas. En
-// escritorio el feed conserva un ancho cómodo de lectura (las fotos van de
-// 4:5 a 1.91:1, a todo el ancho serían gigantes) y a su lado va una columna
-// fija con el pedido en curso, el horario y accesos rápidos, como las redes.
 export default function DashboardCliente() {
-  const { user } = useAuth();
-  const [pedidoEnCurso, setPedidoEnCurso] = useState<PedidoActivo | null>(null);
+  const datos = useDatosInicio();
+  const { plan, renglones, primerCorte, ladosListos } = datos;
+  const desde1800 = useAnchoMinimo(1800);
+  const una = plan.disposicion === 'una';
+  const dos = plan.disposicion === 'dos';
+  const tres = plan.disposicion === 'tres';
 
-  const cargarPedido = useCallback(async () => {
-    try {
-      const res = await fetch(`${API_URL}/api/pedidos/mis-pedidos`, { headers: authHeaders() });
-      const data: { success?: boolean; pedidos?: PedidoActivo[] } = await res.json();
-      if (data.success && data.pedidos) {
-        setPedidoEnCurso(data.pedidos.find((p) => ESTADOS_EN_CURSO.includes(p.estado)) ?? null);
-      }
-    } catch { /* silencio: reintenta en el siguiente ciclo */ }
-  }, []);
+  const pedidosEnCurso = useMemo(() => pedidosPorUrgencia(datos.pedidos.datos ?? []), [datos.pedidos.datos]);
+  const estadoPedidos = {
+    pedidos: pedidosEnCurso,
+    cargando: datos.pedidos.cargando,
+    // Si la petición falló no se sabe si hay pedido: se muestra la tienda y se reintenta en el siguiente ciclo
+    sinRespuesta: datos.pedidos.datos === null && datos.pedidos.error !== null,
+  };
 
-  useEffect(() => { cargarPedido(); }, [cargarPedido]);
+  const fuentesParaHoy: FuenteParaHoy[] = [
+    { valor: 'promociones', texto: 'Promociones', renglones: renglones.promociones, resuelta: !datos.promociones.cargando },
+    { valor: 'masPedido', texto: 'Lo más pedido', renglones: renglones.masPedido, resuelta: !datos.masPedido.cargando },
+    { valor: 'pideDeNuevo', texto: 'Pide de nuevo', renglones: renglones.pideDeNuevo, resuelta: !datos.pideDeNuevo.cargando },
+    {
+      valor: 'tePodriaGustar',
+      texto: 'Te podría gustar',
+      renglones: renglones.tePodriaGustar,
+      resuelta: !datos.tePodriaGustar.cargando,
+    },
+  ];
 
-  // Datos al momento: solo la parte viva del inicio (estado del pedido en curso)
-  useAutoRefresh(cargarPedido, 20000);
-
-  const estadoPedido = pedidoEnCurso ? getEstadoLabel(pedidoEnCurso.estado) : null;
+  const promociones = (retraso: number, rejilla: boolean) => (
+    <BloquePromociones
+      renglones={renglones.promociones}
+      limite={plan.limites.promociones}
+      cargando={datos.promociones.cargando}
+      rejilla={rejilla}
+      retraso={retraso}
+    />
+  );
+  const tePodriaGustar = (retraso: number) => (
+    <BloqueTePodriaGustar
+      renglones={renglones.tePodriaGustar}
+      limite={plan.limites.tePodriaGustar}
+      cargando={datos.tePodriaGustar.cargando}
+      retraso={retraso}
+    />
+  );
+  const pideDeNuevo = (retraso: number) => (
+    <BloquePideDeNuevo
+      renglones={renglones.pideDeNuevo}
+      limite={plan.limites.pideDeNuevo}
+      cargando={datos.pideDeNuevo.cargando}
+      retraso={retraso}
+    />
+  );
 
   return (
-    <div className="min-h-screen bg-pier-arena pt-24 pb-16">
-      <div className="mx-auto max-w-2xl px-4 sm:px-6 lg:grid lg:max-w-[1100px] lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-8 lg:px-8">
-        <div className="min-w-0">
-          {/* Saludo (+ pedido en curso en teléfono) */}
-          <section className="anim-aparicion bg-gradient-to-r from-pier-verde-oscuro via-pier-verde to-pier-verde-oscuro rounded-3xl p-6 md:p-8 shadow-xl">
-            <p className="text-white/80 text-sm font-medium mb-1">Bienvenido de vuelta</p>
-            <h1 className="text-3xl md:text-4xl font-heading font-bold text-white mb-2">Hola, {user?.nombre?.split(' ')[0] || 'Cliente'}</h1>
-            <p className="text-white/90 md:text-lg">¿Qué antojo dulce tienes hoy? Descubre nuestras deliciosas creaciones.</p>
-
-            {pedidoEnCurso && estadoPedido && (
-              <div className="mt-6 lg:hidden">
-                <TarjetaPedido pedido={pedidoEnCurso} estado={estadoPedido} />
-              </div>
+    <div className={`${CONTENEDOR} py-6 sm:py-8`}>
+      <div className={REJILLA[plan.disposicion]}>
+        {tres && (
+          <aside key="izquierda" aria-label="Tu pedido y la tienda" className={LADO}>
+            <TarjetaEstado variante="lado" {...estadoPedidos} />
+            {ladosListos ? (
+              <>
+                {pideDeNuevo(0.05)}
+                <BloqueCategorias
+                  variante="lado"
+                  categorias={datos.categorias.datos}
+                  cargando={datos.categorias.cargando}
+                  retraso={0.1}
+                />
+                {!plan.sucursalesALaDerecha && <BloqueSucursales retraso={0.15} />}
+              </>
+            ) : (
+              <EsqueletoBloque>
+                <EsqueletoRenglones cantidad={plan.limites.pideDeNuevo} boton="icono" />
+              </EsqueletoBloque>
             )}
-          </section>
+          </aside>
+        )}
 
-          <FeedInicio />
+        {/* El centro conserva su lugar en el árbol con cualquier ancho: girar una tableta no reinicia el feed */}
+        <div key="centro" className={una ? 'mx-auto w-full max-w-2xl' : 'min-w-0'}>
+          <Saludo
+            pedido={pedidosEnCurso[0] ?? null}
+            cargandoPedido={datos.pedidos.cargando}
+            totalPromociones={renglones.promociones.length}
+          />
+          {una && (
+            <Aparecer alMontar retraso={0.1} className="mt-4">
+              <TarjetaEstado variante="telefono" {...estadoPedidos} />
+            </Aparecer>
+          )}
+          {una && (
+            <Aparecer alMontar retraso={0.15} className="mt-6">
+              <ParaHoy fuentes={fuentesParaHoy} limite={plan.paraHoy} primerCorte={primerCorte} />
+            </Aparecer>
+          )}
+          {(una || dos) && (
+            <Aparecer alMontar retraso={una ? 0.2 : 0.1} className={una ? 'mt-5' : 'mt-4'}>
+              <BloqueCategorias variante="fila" categorias={datos.categorias.datos} cargando={datos.categorias.cargando} />
+            </Aparecer>
+          )}
+          <FeedInicio excluirIds={datos.excluirIds} descuentos={datos.descuentos} />
         </div>
 
-        {/* Columna lateral de escritorio: se queda a la vista al recorrer el feed */}
-        <aside aria-label="Tu pedido y accesos rápidos" className="hidden space-y-4 lg:sticky lg:top-24 lg:block">
-          {pedidoEnCurso && estadoPedido
-            ? <TarjetaPedido pedido={pedidoEnCurso} estado={estadoPedido} lateral />
-            : <InvitacionCatalogo />}
-          <HorarioTienda />
-          <AccesosRapidos />
-        </aside>
+        {dos && (
+          <aside key="derecha" aria-label="Tu pedido y productos para hoy" className={LADO}>
+            <TarjetaEstado variante="lado" {...estadoPedidos} />
+            {ladosListos ? (
+              <>
+                {promociones(0.05, false)}
+                {tePodriaGustar(0.05)}
+                {pideDeNuevo(0.1)}
+                <BloqueSucursales retraso={0.15} />
+              </>
+            ) : (
+              <EsqueletoBloque>
+                <EsqueletoRenglones cantidad={3} boton="icono" />
+              </EsqueletoBloque>
+            )}
+          </aside>
+        )}
+
+        {tres && (
+          <aside key="derecha" aria-label="Productos para hoy y opiniones" className={LADO}>
+            {ladosListos ? (
+              <>
+                {promociones(0, desde1800)}
+                <BloqueMasPedido
+                  renglones={renglones.masPedido}
+                  limite={plan.limites.masPedido}
+                  cargando={datos.masPedido.cargando}
+                  retraso={0.05}
+                />
+                <BloqueFavoritos
+                  renglones={renglones.favoritos}
+                  limite={plan.limites.favoritos}
+                  cargando={datos.favoritos.cargando}
+                  retraso={0.1}
+                />
+                {tePodriaGustar(0.15)}
+                <BloqueOpiniones
+                  opiniones={datos.opiniones.datos ?? []}
+                  limite={plan.limites.opiniones}
+                  cargando={datos.opiniones.cargando}
+                  retraso={0.2}
+                />
+                {plan.sucursalesALaDerecha && <BloqueSucursales retraso={0.05} />}
+              </>
+            ) : (
+              <>
+                {/* Mientras cargan: las siluetas de Promociones y de Lo más pedido */}
+                <EsqueletoBloque>
+                  <EsqueletoPromociones cantidad={desde1800 ? 2 : 1} rejilla={desde1800} />
+                </EsqueletoBloque>
+                <EsqueletoBloque>
+                  <EsqueletoRenglones cantidad={plan.limites.masPedido} boton="icono" />
+                </EsqueletoBloque>
+              </>
+            )}
+          </aside>
+        )}
       </div>
     </div>
   );

@@ -1,296 +1,146 @@
-import { useState, useEffect } from 'react';
-import { User, Mail, Phone, Lock, Camera, Save, Check, Eye, EyeOff, AlertCircle, Shield, Calendar } from 'lucide-react';
+import { useId, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import VincularAlexa from '../../components/VincularAlexa';
+import { ErrorApi, leerToken } from '../api/http';
+import { useRecurso } from '../api/useRecurso';
+import { EncabezadoPagina } from '../componentes/EncabezadoPagina';
+import { Esqueleto } from '../componentes/Esqueleto';
+import { EstadoError } from '../componentes/EstadoError';
+import { CONTENEDOR } from '../layout/contenedor';
+import { Aparecer } from '../movimiento/Aparecer';
+import { BotonMovimiento } from '../movimiento/BotonMovimiento';
+import { TARJETA, TITULO_SECCION } from '../movimiento/clases';
+import { obtenerPerfil } from '../perfil/api';
+import type { UsuarioActualizado } from '../perfil/api';
+import { DatosPersonales } from '../perfil/DatosPersonales';
+import { FormularioContrasena } from '../perfil/FormularioContrasena';
+import { FotoPerfil } from '../perfil/FotoPerfil';
+import { TarjetaAlexa } from '../perfil/TarjetaAlexa';
+import { mesYAnio } from '../utilidades/texto';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+// Mi perfil (Diseno_Panel_Cliente.md §4.12): foto, datos, contraseña,
+// Alexa y cerrar sesión, con los datos de la propia cuenta
+// (GET /api/usuarios/:id). Al guardar, la sesión se actualiza con
+// iniciarSesion: el encabezado y el menú cambian al instante.
+
+function EsqueletoPerfil() {
+  return (
+    <div aria-busy="true" className="grid gap-4 sm:gap-6 lg:grid-cols-2 lg:items-start">
+      <p className="sr-only">Cargando tu perfil</p>
+      {[0, 1].map((columna) => (
+        <div key={columna} className="grid gap-4 sm:gap-6">
+          <div className={`${TARJETA} space-y-4 p-5 sm:p-6`}>
+            <Esqueleto className="h-6 w-32 rounded" />
+            <div className="flex items-center gap-4">
+              <Esqueleto className="h-24 w-24 shrink-0 rounded-full" />
+              <div className="flex-1 space-y-2">
+                <Esqueleto className="h-4 w-2/3 rounded" />
+                <Esqueleto className="h-3 w-1/2 rounded" />
+              </div>
+            </div>
+          </div>
+          <div className={`${TARJETA} space-y-3 p-5 sm:p-6`}>
+            <Esqueleto className="h-6 w-28 rounded" />
+            <Esqueleto className="h-4 w-full rounded" />
+            <Esqueleto className="h-4 w-4/5 rounded" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 const Perfil = () => {
-  const { user } = useAuth();
-  const [visibleSections, setVisibleSections] = useState<Set<string>>(new Set());
-  const [editando, setEditando] = useState(false);
-  const [guardando, setGuardando] = useState(false);
-  const [guardadoExitoso, setGuardadoExitoso] = useState(false);
-  const [mostrarPassword, setMostrarPassword] = useState(false);
-  const [cambiarPassword, setCambiarPassword] = useState(false);
+  const { user, iniciarSesion, logout } = useAuth();
+  const navigate = useNavigate();
+  const idSesion = useId();
+  const idUsuario = user?.id ?? null;
+  const [saliendo, setSaliendo] = useState(false);
 
-  const [datosUsuario, setDatosUsuario] = useState({
-    nombre: '',
-    apellido: '',
-    email: '',
-    telefono: '',
-    avatar: ''
-  });
+  const { datos, error, cargando, recargar, actualizar } = useRecurso(
+    (signal) =>
+      idUsuario === null
+        ? Promise.reject(new ErrorApi('No encontramos tu cuenta. Vuelve a iniciar sesión.', 0, {}))
+        : obtenerPerfil(idUsuario, signal),
+    [idUsuario],
+  );
 
-  const [passwordData, setPasswordData] = useState({ actual: '', nueva: '', confirmar: '' });
-  const [errores, setErrores] = useState<Record<string, string>>({});
-
-  const [subiendoAvatar, setSubiendoAvatar] = useState(false);
-
-  const getToken = () => localStorage.getItem('pierreposteria_token');
-  const authHeaders = () => ({ 'Authorization': `Bearer ${getToken()}`, 'Content-Type': 'application/json' });
-
-  const subirAvatar = async (file: File) => {
-    setSubiendoAvatar(true);
-    try {
-      const formData = new FormData();
-      formData.append('imagen', file);
-      formData.append('tipo', 'perfil');
-      const res = await fetch(`${API_URL}/api/upload/imagen`, {
-        method: 'POST', headers: { 'Authorization': `Bearer ${getToken()}` }, body: formData
-      });
-      const data = await res.json();
-      if (data.success) {
-        const avatarUrl = data.imagen.url;
-        setDatosUsuario(prev => ({ ...prev, avatar: avatarUrl }));
-        const resUpdate = await fetch(`${API_URL}/api/usuarios/perfil/actualizar`, {
-          method: 'PUT', headers: authHeaders(),
-          body: JSON.stringify({ avatar_url: avatarUrl })
-        });
-        const updateData = await resUpdate.json();
-        if (updateData.success) {
-          const stored = localStorage.getItem('pierreposteria_current_user');
-          if (stored) {
-            const parsed = JSON.parse(stored);
-            localStorage.setItem('pierreposteria_current_user', JSON.stringify({ ...parsed, avatar_url: avatarUrl }));
-          }
-          setGuardadoExitoso(true);
-          setTimeout(() => setGuardadoExitoso(false), 3000);
-        }
-      }
-    } catch {
-      setErrores({ general: 'Error al subir avatar' });
-    } finally { setSubiendoAvatar(false); }
-  };
-
-  // Cargar datos del usuario autenticado
-useEffect(() => {
-    if (user) {
-      setDatosUsuario({
-        nombre: user.nombre || '',
-        apellido: user.apellido || '',
-        email: user.email || '',
-        telefono: user.telefono || '',
-        avatar: user.avatar_url || ''
+  // Lo guardado pasa a la página y a la sesión (encabezado y menú)
+  const alGuardar = (actualizado: UsuarioActualizado) => {
+    actualizar((previo) => ({
+      ...previo,
+      nombre: actualizado.nombre,
+      apellido: actualizado.apellido,
+      telefono: actualizado.telefono,
+      avatar_url: actualizado.avatar_url,
+    }));
+    const token = leerToken();
+    if (user && token) {
+      iniciarSesion(token, {
+        ...user,
+        nombre: actualizado.nombre,
+        apellido: actualizado.apellido,
+        telefono: actualizado.telefono ?? undefined,
+        avatar_url: actualizado.avatar_url ?? undefined,
       });
     }
-  }, [user]);
-
-  useEffect(() => {
-    const observer = new IntersectionObserver((entries) => {
-      entries.forEach((entry) => { if (entry.isIntersecting) { const s = entry.target.getAttribute('data-section'); if (s) setVisibleSections(prev => new Set([...prev, s])); } });
-    }, { threshold: 0.1 });
-    document.querySelectorAll('[data-section]').forEach(s => observer.observe(s));
-    return () => observer.disconnect();
-  }, []);
-
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const { name, value } = e.target;
-    setDatosUsuario(prev => ({ ...prev, [name]: value }));
-    if (errores[name]) setErrores(prev => ({ ...prev, [name]: '' }));
   };
 
-  const handlePasswordChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const { name, value } = e.target;
-    setPasswordData(prev => ({ ...prev, [name]: value }));
-    if (errores[name]) setErrores(prev => ({ ...prev, [name]: '' }));
+  const cerrarSesion = async () => {
+    setSaliendo(true);
+    await logout();
+    navigate('/');
   };
 
-  const validarFormulario = () => {
-    const nuevosErrores: Record<string, string> = {};
-    if (!datosUsuario.nombre.trim()) nuevosErrores.nombre = 'El nombre es requerido';
-    if (!datosUsuario.apellido.trim()) nuevosErrores.apellido = 'El apellido es requerido';
-    if (!datosUsuario.email.trim()) nuevosErrores.email = 'El email es requerido';
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(datosUsuario.email)) nuevosErrores.email = 'Email inválido';
-    if (datosUsuario.telefono && !/^\d{10}$/.test(datosUsuario.telefono.replace(/\s/g, ''))) nuevosErrores.telefono = 'El teléfono debe tener 10 dígitos';
-    if (cambiarPassword) {
-      if (!passwordData.actual) nuevosErrores.actual = 'Ingresa tu contraseña actual';
-      if (!passwordData.nueva) nuevosErrores.nueva = 'Ingresa la nueva contraseña';
-      else if (passwordData.nueva.length < 6) nuevosErrores.nueva = 'Mínimo 6 caracteres';
-      else if (!/[a-zA-Z]/.test(passwordData.nueva) || !/\d/.test(passwordData.nueva)) nuevosErrores.nueva = 'Debe incluir letras y números';
-      if (passwordData.nueva !== passwordData.confirmar) nuevosErrores.confirmar = 'Las contraseñas no coinciden';
-    }
-    setErrores(nuevosErrores);
-    return Object.keys(nuevosErrores).length === 0;
-  };
+  let detalle;
+  if (datos) detalle = `Cliente desde ${mesYAnio(datos.created_at)}`;
+  else if (cargando) detalle = <Esqueleto className="h-[22px] w-56 rounded" />;
 
-  const handleGuardar = async () => {
-    if (!validarFormulario()) return;
-    setGuardando(true);
-    try {
-      const res = await fetch(`${API_URL}/api/usuarios/perfil/actualizar`, {
-        method: 'PUT', headers: authHeaders(),
-        body: JSON.stringify({ nombre: datosUsuario.nombre, apellido: datosUsuario.apellido, telefono: datosUsuario.telefono })
-      });
-      const data = await res.json();
-      if (data.success) {
-        // Actualizar localStorage con datos nuevos
-        const stored = localStorage.getItem('pierreposteria_current_user');
-        if (stored) {
-          const parsed = JSON.parse(stored);
-          localStorage.setItem('pierreposteria_current_user', JSON.stringify({ ...parsed, ...data.user }));
-        }
-        setEditando(false);
-        setCambiarPassword(false);
-        setPasswordData({ actual: '', nueva: '', confirmar: '' });
-        setGuardadoExitoso(true);
-        setTimeout(() => setGuardadoExitoso(false), 3000);
-      } else {
-        setErrores({ general: data.message || 'Error al guardar' });
-      }
-    } catch {
-      setErrores({ general: 'Error de conexión' });
-    } finally { setGuardando(false); }
-  };
-
-  const getInitials = (nombre: string) => nombre.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2);
+  let contenido;
+  if (datos === null && cargando) {
+    contenido = <EsqueletoPerfil />;
+  } else if (datos === null) {
+    contenido = (
+      <EstadoError
+        titulo="No pudimos cargar tu perfil"
+        mensaje={error ?? 'Revisa tu conexión y vuelve a intentarlo.'}
+        onReintentar={recargar}
+      />
+    );
+  } else {
+    contenido = (
+      <div className="grid gap-4 sm:gap-6 lg:grid-cols-2 lg:items-start">
+        <div className="grid gap-4 sm:gap-6">
+          <FotoPerfil usuario={datos} alGuardar={alGuardar} />
+          <DatosPersonales usuario={datos} alGuardar={alGuardar} retraso={0.05} />
+        </div>
+        <div className="grid gap-4 sm:gap-6">
+          <FormularioContrasena correo={datos.email} conGoogle={Boolean(datos.google_id)} retraso={0.1} />
+          <TarjetaAlexa retraso={0.15} />
+          <Aparecer como="section" retraso={0.2} aria-labelledby={idSesion} className={`${TARJETA} p-5 sm:p-6`}>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 id={idSesion} className={TITULO_SECCION}>
+                  Sesión
+                </h2>
+                <p className="mt-1 text-[14px] text-gray-600">Cierra la sesión en este dispositivo.</p>
+              </div>
+              <BotonMovimiento variante="secundario" cargando={saliendo} onClick={() => void cerrarSesion()}>
+                Cerrar sesión
+              </BotonMovimiento>
+            </div>
+          </Aparecer>
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-pier-arena/30 to-white pt-24">
-      <section className="bg-gradient-to-br from-pier-verde-oscuro via-pier-verde to-pier-verde-oscuro text-white pt-8 pb-32">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-4">
-            <div className="w-14 h-14 bg-white/15 rounded-2xl flex items-center justify-center backdrop-blur-sm"><User size={28} className="text-white" /></div>
-            <div><h1 className="text-3xl md:text-4xl font-heading font-bold">Mi Perfil</h1><p className="text-pier-arena/80 text-sm">Administra tu información personal y seguridad</p></div>
-          </div>
-        </div>
-      </section>
-
-      <section className="py-8 -mt-24 relative z-10">
-        <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
-          {guardadoExitoso && (
-            <div className="mb-6 flex items-center gap-3 bg-green-50 border border-green-200 text-green-800 px-5 py-3 rounded-xl"><Check size={18} className="text-green-600" /><p className="text-sm font-medium">Perfil actualizado correctamente</p></div>
-          )}
-          {errores.general && (
-            <div className="mb-6 flex items-center gap-3 bg-red-50 border border-red-200 text-red-800 px-5 py-3 rounded-xl"><AlertCircle size={18} /><p className="text-sm font-medium">{errores.general}</p></div>
-          )}
-
-          <div data-section="perfil" className={`bg-white rounded-3xl shadow-2xl overflow-hidden transition-all duration-700 ${visibleSections.has('perfil') ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-10'}`}>
-            {/* Avatar + Info principal */}
-            <div className="bg-gradient-to-br from-pier-verde-oscuro via-pier-verde to-pier-verde-oscuro p-8 flex flex-col items-center relative overflow-hidden">
-              <div className="absolute inset-0 opacity-10">
-                <div className="absolute top-5 left-10 w-32 h-32 bg-pier-dorado rounded-full blur-3xl" />
-                <div className="absolute bottom-5 right-10 w-40 h-40 bg-pier-dorado-claro rounded-full blur-3xl" />
-              </div>
-              <div className="relative">
-                <div className="w-32 h-32 bg-gradient-to-br from-pier-dorado to-pier-dorado-oscuro rounded-full flex items-center justify-center text-white text-4xl font-bold shadow-2xl ring-4 ring-white/20">
-                  {datosUsuario.avatar ? <img src={datosUsuario.avatar} alt="Avatar" className="w-full h-full rounded-full object-cover" /> : getInitials(`${datosUsuario.nombre} ${datosUsuario.apellido}`)}
-                </div>
-                {editando && (
-                  <label className="absolute bottom-1 right-1 w-10 h-10 bg-white text-pier-verde rounded-full flex items-center justify-center shadow-lg hover:bg-pier-arena transition-colors cursor-pointer">
-                    {subiendoAvatar ? <div className="w-4 h-4 border-2 border-pier-verde border-t-transparent rounded-full animate-spin"></div> : <Camera size={18} />}
-                    <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" disabled={subiendoAvatar}
-                      onChange={(e) => { const f = e.target.files?.[0]; if (f) subirAvatar(f); }} />
-                  </label>
-                )}
-              </div>
-              <h2 className="text-2xl font-bold text-white mt-4 relative">{datosUsuario.nombre} {datosUsuario.apellido}</h2>
-              <p className="text-pier-arena/70 text-sm relative">{datosUsuario.email}</p>
-              <div className="flex items-center gap-4 mt-4 relative">
-                <div className="flex items-center gap-1.5 bg-white/10 backdrop-blur-sm px-3 py-1.5 rounded-full text-xs text-white/80">
-                  <Shield size={12} /> Cliente verificado
-                </div>
-                <div className="flex items-center gap-1.5 bg-white/10 backdrop-blur-sm px-3 py-1.5 rounded-full text-xs text-white/80">
-                  <Calendar size={12} /> Desde {new Date(user?.created_at || Date.now()).getFullYear()}
-                </div>
-              </div>
-            </div>
-
-            {/* Formulario */}
-            <div className="p-8">
-              <div className="flex items-center justify-between mb-6">
-                <h3 className="text-lg font-bold text-pier-verde-oscuro">Información Personal</h3>
-                {!editando && <button onClick={() => setEditando(true)} className="text-pier-verde hover:text-pier-verde-oscuro font-semibold text-sm transition-colors">Editar</button>}
-              </div>
-
-              <div className="space-y-5">
-                <div className="grid md:grid-cols-2 gap-5">
-                  <div>
-                    <label className="block text-sm font-semibold text-gray-700 mb-1.5"><User size={14} className="inline mr-1" />Nombre</label>
-                    <input type="text" name="nombre" value={datosUsuario.nombre} onChange={handleChange} disabled={!editando}
-                      className={`w-full px-4 py-3 border-2 rounded-xl transition-all ${editando ? errores.nombre ? 'border-red-400' : 'border-gray-200 focus:border-pier-verde' : 'border-transparent bg-gray-50'} focus:outline-none`} />
-                    {errores.nombre && <p className="text-red-500 text-xs mt-1 flex items-center gap-1"><AlertCircle size={12} />{errores.nombre}</p>}
-                  </div>
-                  <div>
-                    <label className="block text-sm font-semibold text-gray-700 mb-1.5"><User size={14} className="inline mr-1" />Apellido</label>
-                    <input type="text" name="apellido" value={datosUsuario.apellido} onChange={handleChange} disabled={!editando}
-                      className={`w-full px-4 py-3 border-2 rounded-xl transition-all ${editando ? errores.apellido ? 'border-red-400' : 'border-gray-200 focus:border-pier-verde' : 'border-transparent bg-gray-50'} focus:outline-none`} />
-                    {errores.apellido && <p className="text-red-500 text-xs mt-1 flex items-center gap-1"><AlertCircle size={12} />{errores.apellido}</p>}
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-1.5"><Mail size={14} className="inline mr-1" />Email</label>
-                  <input type="email" name="email" value={datosUsuario.email} disabled
-                    className="w-full px-4 py-3 border-2 border-transparent bg-gray-50 rounded-xl text-gray-500 focus:outline-none cursor-not-allowed" />
-                  <p className="text-xs text-gray-400 mt-1">El email no se puede cambiar</p>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-1.5"><Phone size={14} className="inline mr-1" />Teléfono</label>
-                  <input type="tel" name="telefono" value={datosUsuario.telefono} onChange={handleChange} disabled={!editando} maxLength={10}
-                    className={`w-full px-4 py-3 border-2 rounded-xl transition-all ${editando ? errores.telefono ? 'border-red-400' : 'border-gray-200 focus:border-pier-verde' : 'border-transparent bg-gray-50'} focus:outline-none`} />
-                  {errores.telefono && <p className="text-red-500 text-xs mt-1 flex items-center gap-1"><AlertCircle size={12} />{errores.telefono}</p>}
-                </div>
-
-                {/* Cambiar contraseña */}
-                {editando && (
-                  <div className="border-t border-gray-200 pt-5">
-                    <button onClick={() => setCambiarPassword(!cambiarPassword)} className="flex items-center gap-2 text-pier-verde hover:text-pier-verde-oscuro font-semibold text-sm transition-colors">
-                      <Lock size={16} /> {cambiarPassword ? 'Cancelar cambio de contraseña' : 'Cambiar contraseña'}
-                    </button>
-
-                    {cambiarPassword && (
-                      <div className="space-y-4 mt-4">
-                        <div>
-                          <label className="block text-sm font-semibold text-gray-700 mb-1.5">Contraseña actual</label>
-                          <div className="relative">
-                            <input type={mostrarPassword ? 'text' : 'password'} name="actual" value={passwordData.actual} onChange={handlePasswordChange}
-                              className={`w-full px-4 py-3 border-2 rounded-xl pr-12 focus:outline-none transition-all ${errores.actual ? 'border-red-400' : 'border-gray-200 focus:border-pier-verde'}`} />
-                            <button type="button" onClick={() => setMostrarPassword(!mostrarPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
-                              {mostrarPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                            </button>
-                          </div>
-                          {errores.actual && <p className="text-red-500 text-xs mt-1 flex items-center gap-1"><AlertCircle size={12} />{errores.actual}</p>}
-                        </div>
-                        <div>
-                          <label className="block text-sm font-semibold text-gray-700 mb-1.5">Nueva contraseña</label>
-                          <input type="password" name="nueva" value={passwordData.nueva} onChange={handlePasswordChange}
-                            className={`w-full px-4 py-3 border-2 rounded-xl focus:outline-none transition-all ${errores.nueva ? 'border-red-400' : 'border-gray-200 focus:border-pier-verde'}`} />
-                          {errores.nueva && <p className="text-red-500 text-xs mt-1 flex items-center gap-1"><AlertCircle size={12} />{errores.nueva}</p>}
-                        </div>
-                        <div>
-                          <label className="block text-sm font-semibold text-gray-700 mb-1.5">Confirmar nueva contraseña</label>
-                          <input type="password" name="confirmar" value={passwordData.confirmar} onChange={handlePasswordChange}
-                            className={`w-full px-4 py-3 border-2 rounded-xl focus:outline-none transition-all ${errores.confirmar ? 'border-red-400' : 'border-gray-200 focus:border-pier-verde'}`} />
-                          {errores.confirmar && <p className="text-red-500 text-xs mt-1 flex items-center gap-1"><AlertCircle size={12} />{errores.confirmar}</p>}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-
-              {/* Botones */}
-              {editando && (
-                <div className="flex gap-4 mt-8">
-                  <button onClick={() => { setEditando(false); setCambiarPassword(false); setErrores({}); setPasswordData({ actual: '', nueva: '', confirmar: '' }); }}
-                    className="flex-1 py-3 border-2 border-gray-200 rounded-xl font-semibold text-gray-600 hover:bg-gray-50 transition-all">Cancelar</button>
-                  <button onClick={handleGuardar} disabled={guardando}
-                    className="flex-1 py-3 bg-gradient-to-r from-pier-verde to-pier-verde-oscuro text-white rounded-xl font-semibold hover:shadow-lg transition-all disabled:opacity-50 flex items-center justify-center gap-2">
-                    {guardando ? <><div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>Guardando...</> : <><Save size={18} /> Guardar Cambios</>}
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Vinculación con Alexa (componente compartido con empleado/repartidor) */}
-          <div className="mt-8">
-            <VincularAlexa />
-          </div>
-        </div>
-      </section>
+    <div className={`${CONTENEDOR} py-6 sm:py-8`}>
+      <div className="mx-auto max-w-5xl">
+        <EncabezadoPagina titulo="Mi perfil" detalle={detalle} />
+        {contenido}
+      </div>
     </div>
   );
 };

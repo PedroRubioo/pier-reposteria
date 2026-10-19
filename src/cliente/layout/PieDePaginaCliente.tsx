@@ -1,134 +1,156 @@
-import React from 'react';
 import { Link } from 'react-router-dom';
-import { Phone, Mail, MapPin, Heart } from 'lucide-react';
+import { ExternalLink, Mail, MapPin, MessageCircle, Phone } from 'lucide-react';
+import Logo from '../assets/PierLogo.webp';
+import { useBloque } from '../../sitio/ContenidoSitioProvider';
+import { direccionSucursal, enlaceComoLlegar, enlacesContacto } from '../utilidades/contacto';
+import { hoyHuejutla } from '../utilidades/horario';
+import { CONTENEDOR } from './contenedor';
 
-const PieDePaginaCliente: React.FC = () => {
-  const currentYear = new Date().getFullYear();
+// Pie del cliente (Diseno_Panel_Cliente.md §4.1). Fondo pier-footer (el
+// verde oscurecido del tema, con contraste AA para el texto arena), el logo
+// real y los datos del Editor del sitio (antes: un teléfono y un correo
+// fijos, y un logo dibujado con la letra «P»). Ninguna sucursal lleva la
+// dirección general mientras haya dos (es la de Tahuizán).
+
+const CUENTA = [
+  { texto: 'Inicio', a: '/cliente/dashboard' },
+  { texto: 'Mis pedidos', a: '/cliente/pedidos' },
+  { texto: 'Favoritos', a: '/cliente/favoritos' },
+  { texto: 'Notificaciones', a: '/cliente/notificaciones' },
+  { texto: 'Mi perfil', a: '/cliente/perfil' },
+];
+
+const AYUDA = [
+  { texto: 'Quejas y sugerencias', a: '/cliente/quejas' },
+  { texto: 'Reembolsos', a: '/cliente/reembolsos' },
+];
+
+const ENLACE = 'rounded-sm text-pier-arena underline-offset-4 hover:text-white hover:underline';
+const TITULO = 'mb-4 font-heading text-lg font-semibold text-pier-dorado-claro';
+
+const PieDePaginaCliente = () => {
+  const marca = useBloque('pie.marca');
+  const telefono = useBloque('contacto.telefono');
+  const whatsapp = useBloque('contacto.whatsapp');
+  const correo = useBloque('contacto.email');
+  const direccion = useBloque('contacto.direccion');
+  const sucursales = useBloque('contacto.horarios');
+
+  const llamada = enlacesContacto(telefono);
+  const chat = enlacesContacto(whatsapp);
+  const anio = hoyHuejutla().slice(0, 4);
+  const ciudad = direccion.ciudad.trim();
 
   return (
-    <footer className="bg-gradient-to-br from-pier-verde-oscuro via-pier-verde to-pier-verde-oscuro text-white">
-      {/* Main Footer */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
-          {/* Brand */}
-          <div className="lg:col-span-1">
-            <Link to="/cliente/dashboard" className="flex items-center space-x-3 mb-4">
-              <div className="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center backdrop-blur-sm">
-                <span className="text-white text-2xl font-bold font-heading">P</span>
-              </div>
-              <div>
-                <h2 className="text-2xl font-heading font-bold">Pier</h2>
-                <p className="text-pier-arena text-sm">Repostería Artesanal</p>
-              </div>
-            </Link>
-            <p className="text-pier-arena/80 text-sm leading-relaxed">
-              Endulzando momentos especiales con productos artesanales hechos con amor desde Huejutla de Reyes.
-            </p>
-          </div>
-
-          {/* Quick Links */}
-          <div>
-            <h3 className="font-bold text-lg mb-4">Mi Cuenta</h3>
-            <ul className="space-y-2">
-              <li>
-                <Link to="/cliente/dashboard" className="text-pier-arena/80 hover:text-white transition-colors">
-                  Dashboard
-                </Link>
-              </li>
-              <li>
-                <Link to="/cliente/pedidos" className="text-pier-arena/80 hover:text-white transition-colors">
-                  Mis Pedidos
-                </Link>
-              </li>
-              <li>
-                <Link to="/cliente/favoritos" className="text-pier-arena/80 hover:text-white transition-colors">
-                  Favoritos
-                </Link>
-              </li>
-              <li>
-                <Link to="/cliente/perfil" className="text-pier-arena/80 hover:text-white transition-colors">
-                  Mi Perfil
-                </Link>
-              </li>
-            </ul>
-          </div>
-
-          {/* Explore */}
-          <div>
-            <h3 className="font-bold text-lg mb-4">Explorar</h3>
-            <ul className="space-y-2">
-              <li>
-                <Link to="/productos" className="text-pier-arena/80 hover:text-white transition-colors">
-                  Productos
-                </Link>
-              </li>
-              <li>
-                <Link to="/nosotros" className="text-pier-arena/80 hover:text-white transition-colors">
-                  Nosotros
-                </Link>
-              </li>
-              <li>
-                <Link to="/preguntas-frecuentes" className="text-pier-arena/80 hover:text-white transition-colors">
-                  Preguntas Frecuentes
-                </Link>
-              </li>
-              <li>
-                <Link to="/contacto" className="text-pier-arena/80 hover:text-white transition-colors">
-                  Contacto
-                </Link>
-              </li>
-            </ul>
-          </div>
-
-          {/* Contact */}
-          <div>
-            <h3 className="font-bold text-lg mb-4">Contacto</h3>
-            <ul className="space-y-3">
-              <li className="flex items-start gap-3">
-                <MapPin size={18} className="text-pier-dorado flex-shrink-0 mt-0.5" />
-                <span className="text-pier-arena/80 text-sm">
-                  Huejutla de Reyes, Hidalgo
-                </span>
-              </li>
-              <li className="flex items-center gap-3">
-                <Phone size={18} className="text-pier-dorado flex-shrink-0" />
-                <a href="tel:+527717750043" className="text-pier-arena/80 hover:text-white transition-colors text-sm">
-                  771 775 0043
-                </a>
-              </li>
-              <li className="flex items-center gap-3">
-                <Mail size={18} className="text-pier-dorado flex-shrink-0" />
-                <a href="mailto:pierreposteria@gmail.com" className="text-pier-arena/80 hover:text-white transition-colors text-sm">
-                  pierreposteria@gmail.com
-                </a>
-              </li>
-            </ul>
-          </div>
+    <footer className="bg-pier-footer text-pier-arena">
+      <div className={`${CONTENEDOR} grid gap-10 py-12 sm:grid-cols-2 lg:grid-cols-[1.3fr_1fr_1fr_1.5fr] lg:gap-8`}>
+        <div className="max-w-sm">
+          <Link to="/cliente/dashboard" className="inline-flex items-center gap-3 rounded-xl">
+            <img src={Logo} alt="" width={48} height={48} className="h-12 w-12 rounded-xl object-cover" />
+            <span className="font-heading text-xl font-bold text-white">Pier Repostería</span>
+          </Link>
+          {marca.descripcion && <p className="mt-4 text-[14px] leading-relaxed text-pier-arena">{marca.descripcion}</p>}
         </div>
+
+        <nav aria-labelledby="pie-cuenta">
+          <h2 id="pie-cuenta" className={TITULO}>
+            Tu cuenta
+          </h2>
+          <ul className="space-y-2.5 text-[14px]">
+            {CUENTA.map((enlace) => (
+              <li key={enlace.a}>
+                <Link to={enlace.a} className={ENLACE}>
+                  {enlace.texto}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+
+        <nav aria-labelledby="pie-ayuda">
+          <h2 id="pie-ayuda" className={TITULO}>
+            Ayuda
+          </h2>
+          <ul className="space-y-2.5 text-[14px]">
+            {AYUDA.map((enlace) => (
+              <li key={enlace.a}>
+                <Link to={enlace.a} className={ENLACE}>
+                  {enlace.texto}
+                </Link>
+              </li>
+            ))}
+            <li>
+              {/* La página pública abre aparte: su encabezado no conoce la sesión */}
+              <a href="/legales" target="_blank" rel="noopener" className={`inline-flex items-center gap-1.5 ${ENLACE}`}>
+                Términos y privacidad
+                <ExternalLink size={14} aria-hidden="true" />
+                <span className="sr-only">(se abre en otra pestaña)</span>
+              </a>
+            </li>
+          </ul>
+        </nav>
+
+        <section aria-labelledby="pie-visitanos">
+          <h2 id="pie-visitanos" className={TITULO}>
+            Visítanos
+          </h2>
+          <ul className="space-y-4 text-[14px]">
+            {sucursales.map((sucursal, indice) => {
+              const domicilio = direccionSucursal(sucursal, direccion, sucursales.length);
+              return (
+                <li key={`${sucursal.sucursal}-${indice}`}>
+                  <p className="font-semibold text-white">{sucursal.sucursal}</p>
+                  <p className="text-pier-arena">{sucursal.horario}</p>
+                  {domicilio && <p className="text-pier-arena">{domicilio}</p>}
+                  <a
+                    href={enlaceComoLlegar(sucursal, direccion, sucursales.length)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={`mt-1 inline-flex items-center gap-1.5 font-semibold ${ENLACE}`}
+                  >
+                    <MapPin size={14} aria-hidden="true" />
+                    Cómo llegar
+                    <span className="sr-only">a {sucursal.sucursal} (se abre en otra pestaña)</span>
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+          <ul className="mt-5 space-y-2 text-[14px]">
+            {llamada && (
+              <li>
+                <a href={llamada.tel} className={`inline-flex items-center gap-2 ${ENLACE}`}>
+                  <Phone size={15} aria-hidden="true" />
+                  <span className="sr-only">Teléfono: </span>
+                  {llamada.texto}
+                </a>
+              </li>
+            )}
+            {chat && (
+              <li>
+                <a href={chat.whatsapp} target="_blank" rel="noopener noreferrer" className={`inline-flex items-center gap-2 ${ENLACE}`}>
+                  <MessageCircle size={15} aria-hidden="true" />
+                  WhatsApp {chat.texto}
+                  <span className="sr-only"> (se abre en otra pestaña)</span>
+                </a>
+              </li>
+            )}
+            {correo.trim() && (
+              <li>
+                <a href={`mailto:${correo.trim()}`} className={`inline-flex items-center gap-2 break-all ${ENLACE}`}>
+                  <Mail size={15} aria-hidden="true" />
+                  {correo.trim()}
+                </a>
+              </li>
+            )}
+          </ul>
+        </section>
       </div>
 
-      {/* Bottom Bar */}
       <div className="border-t border-white/10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-          <div className="flex flex-col md:flex-row justify-between items-center gap-4">
-            <p className="text-pier-arena/60 text-sm text-center md:text-left">
-              © {currentYear} Pier Repostería. Todos los derechos reservados.
-            </p>
-            <div className="flex items-center gap-1 text-pier-arena/60 text-sm">
-              <span>Hecho con</span>
-              <Heart size={14} className="text-red-400 fill-red-400" />
-              <span>en Huejutla</span>
-            </div>
-            <div className="flex gap-4">
-              <Link to="/legales" className="text-pier-arena/60 hover:text-white text-sm transition-colors">
-                Términos y Condiciones
-              </Link>
-              <Link to="/legales" className="text-pier-arena/60 hover:text-white text-sm transition-colors">
-                Privacidad
-              </Link>
-            </div>
-          </div>
-        </div>
+        <p className={`${CONTENEDOR} py-5 text-[13px] text-pier-arena`}>
+          © {anio} Pier Repostería{ciudad ? ` · ${ciudad}` : ''}
+        </p>
       </div>
     </footer>
   );
