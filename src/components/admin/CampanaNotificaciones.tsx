@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { AlertTriangle, Bell, CheckCheck, Clock, CreditCard, Gift, Package } from 'lucide-react';
 import { useAutoRefresh } from '../../hooks/useAutoRefresh';
+import { actualizarInsignia } from '../../pwa/insignia';
 
 // Campana de notificaciones de los paneles internos. La usan el encabezado
 // de los paneles con menú lateral (EncabezadoAdmin) y la barra de
@@ -28,7 +29,11 @@ interface RespuestaNotificaciones {
   success: boolean;
   notificaciones?: Notificacion[];
   no_leidas?: number;
+  /** Sin conexión, el service worker explica aquí por qué no hay avisos */
+  message?: string;
 }
+
+const SIN_CARGAR = 'No pudimos cargar las notificaciones. Revisa tu conexión e intenta de nuevo.';
 
 /** Colores del panel que muestra la campana */
 export interface AcentoCampana {
@@ -72,6 +77,14 @@ const CampanaNotificaciones = ({ acento, tactil = false }: CampanaNotificaciones
   const [abierta, setAbierta] = useState(false);
   const [notificaciones, setNotificaciones] = useState<Notificacion[]>([]);
   const [noLeidas, setNoLeidas] = useState(0);
+  // Hasta la primera respuesta no se afirma «Sin notificaciones»; si la
+  // última carga falló, se guarda su motivo (sin conexión y sin copia, el
+  // mensaje del service worker) para no pintar un falso vacío
+  const [cargada, setCargada] = useState(false);
+  const [errorCarga, setErrorCarga] = useState<string | null>(null);
+  // La insignia del ícono solo se toca después de una carga correcta: con el
+  // 0 inicial o tras un fallo, recargar sin red la borraría
+  const cargaCorrecta = useRef(false);
   const contenedor = useRef<HTMLDivElement>(null);
   const boton = useRef<HTMLButtonElement>(null);
   const idPanel = useId();
@@ -82,13 +95,27 @@ const CampanaNotificaciones = ({ acento, tactil = false }: CampanaNotificaciones
       const res = await fetch(`${API_URL}/api/notificaciones`, { headers: cabeceras() });
       const data = (await res.json()) as RespuestaNotificaciones;
       if (data.success && Array.isArray(data.notificaciones)) {
+        const pendientes = Number(data.no_leidas) || 0;
         setNotificaciones(data.notificaciones.slice(0, VISIBLES));
-        setNoLeidas(Number(data.no_leidas) || 0);
+        setNoLeidas(pendientes);
+        setErrorCarga(null);
+        cargaCorrecta.current = true;
+        actualizarInsignia(pendientes);
+      } else {
+        setErrorCarga(data.message || SIN_CARGAR);
       }
     } catch {
-      // Un fallo de notificaciones no debe bloquear el panel
+      // Un fallo de notificaciones no debe bloquear el panel: se explica dentro de la campana
+      setErrorCarga(SIN_CARGAR);
+    } finally {
+      setCargada(true);
     }
   }, []);
+
+  // Al marcar avisos como leídos (también en la cola sin conexión) la insignia acompaña al número
+  useEffect(() => {
+    if (cargaCorrecta.current) actualizarInsignia(noLeidas);
+  }, [noLeidas]);
 
   // Al entrar a cada pantalla, y cada 30 s mientras la pestaña está visible
   useEffect(() => {
@@ -115,9 +142,12 @@ const CampanaNotificaciones = ({ acento, tactil = false }: CampanaNotificaciones
     };
   }, [abierta]);
 
+  // Sin conexión, el service worker deja la marca en la cola y responde 202:
+  // cuenta como hecha. Un rechazo (4xx o 5xx) no cambia la pantalla
   const marcarLeida = async (id: number) => {
     try {
-      await fetch(`${API_URL}/api/notificaciones/${id}/leer`, { method: 'PUT', headers: cabeceras() });
+      const res = await fetch(`${API_URL}/api/notificaciones/${id}/leer`, { method: 'PUT', headers: cabeceras() });
+      if (!res.ok) return;
       setNotificaciones(prev => prev.map(n => n.id === id ? { ...n, leida: true } : n));
       setNoLeidas(prev => Math.max(prev - 1, 0));
     } catch { /* se corrige en la siguiente carga */ }
@@ -125,13 +155,16 @@ const CampanaNotificaciones = ({ acento, tactil = false }: CampanaNotificaciones
 
   const marcarTodas = async () => {
     try {
-      await fetch(`${API_URL}/api/notificaciones/leer-todas`, { method: 'PUT', headers: cabeceras() });
+      const res = await fetch(`${API_URL}/api/notificaciones/leer-todas`, { method: 'PUT', headers: cabeceras() });
+      if (!res.ok) return;
       setNotificaciones(prev => prev.map(n => ({ ...n, leida: true })));
       setNoLeidas(0);
     } catch { /* se corrige en la siguiente carga */ }
   };
 
   const insignia = noLeidas > 99 ? '99+' : String(noLeidas);
+  // Nada en pantalla y la última carga falló: no se sabe si hay avisos
+  const sinDatos = notificaciones.length === 0 && errorCarga !== null;
 
   return (
     <div className="sm:relative" ref={contenedor}>
@@ -168,7 +201,9 @@ const CampanaNotificaciones = ({ acento, tactil = false }: CampanaNotificaciones
             <div className={`px-4 py-3 ${acento.headerGrad} flex items-center justify-between gap-3`}>
               <div>
                 <h3 className="font-semibold text-stone-900 text-sm">Notificaciones</h3>
-                <p className="text-xs text-stone-500">{noLeidas > 0 ? `${noLeidas} sin leer` : 'Todas leídas'}</p>
+                {cargada && !sinDatos && (
+                  <p className="text-xs text-stone-500">{noLeidas > 0 ? `${noLeidas} sin leer` : 'Todas leídas'}</p>
+                )}
               </div>
               {noLeidas > 0 && (
                 <button
@@ -182,7 +217,22 @@ const CampanaNotificaciones = ({ acento, tactil = false }: CampanaNotificaciones
             </div>
             <div className={tactil ? 'max-h-[min(24rem,60vh)] overflow-y-auto overscroll-contain' : 'max-h-72 overflow-y-auto'}>
               {notificaciones.length === 0 && (
-                <p className="px-4 py-6 text-center text-xs text-stone-500">Sin notificaciones</p>
+                sinDatos ? (
+                  <div role="status" className="px-4 py-6 text-center">
+                    <p className="text-xs text-stone-600">{errorCarga}</p>
+                    <button
+                      type="button"
+                      onClick={() => void cargar()}
+                      className={`mt-2 font-medium text-xs ${acento.roleText} ${tactil ? 'min-h-[40px] px-2 rounded-lg' : ''}`}
+                    >
+                      Reintentar
+                    </button>
+                  </div>
+                ) : (
+                  <p className="px-4 py-6 text-center text-xs text-stone-500">
+                    {cargada ? 'Sin notificaciones' : 'Cargando notificaciones…'}
+                  </p>
+                )
               )}
               {notificaciones.map(n => (
                 <button

@@ -1,9 +1,11 @@
-import { ErrorApi, pedirApi } from '../api/http';
+import { ErrorApi, esCancelacion, pedirApi } from '../api/http';
 import type { Categoria, ImagenGaleria, ProductoApi, ResenaApi } from '../api/tipos';
 
 // Llamadas del catálogo y del detalle de producto (Diseno_Panel_Cliente.md
 // §4.2, §4.3, §5.8 y §5.14). Cada una se carga por separado con useRecurso:
 // si una falla, las demás siguen (antes un Promise.all fallaba entero).
+// Sin conexión y sin copia del detalle, el detalle se arma con la fila del
+// catálogo guardado (Diseno_PWA.md §3.4).
 
 // ── Catálogo ──
 
@@ -84,6 +86,11 @@ export type DetalleProducto =
       resenas: ResenaApi[];
       relacionados: RelacionadoApi[];
       distribucion: Distribucion;
+      /**
+       * Sin conexión y sin copia del detalle: se armó con la fila del catálogo
+       * guardado, sin opiniones ni relacionados (la página lo avisa)
+       */
+      desdeCatalogo: boolean;
     }
   | { encontrado: false };
 
@@ -103,7 +110,47 @@ const leerDistribucion = (crudo: Partial<Record<string, number>> | undefined): D
   return { 1: conteo(1), 2: conteo(2), 3: conteo(3), 4: conteo(4), 5: conteo(5) };
 };
 
-/** Un 404 no es un error de carga: el producto no existe (la página lo dice y ofrece salir) */
+/** Sin conexión: el service worker no tiene copia del detalle (503 propio) o no hubo red (status 0) */
+const esSinCopia = (error: unknown): error is ErrorApi =>
+  error instanceof ErrorApi && (error.codigo === 'SIN_CONEXION_SIN_COPIA' || error.status === 0);
+
+/** El detalle con la fila de /api/productos, que trae casi los mismos campos (productosRoutes.js:64-70) */
+const detalleDesdeCatalogo = (fila: ProductoApi): DetalleProducto => ({
+  encontrado: true,
+  producto: {
+    id: fila.id,
+    nombre: fila.nombre,
+    descripcion: fila.descripcion,
+    categoria_id: fila.categoria_id,
+    categoria: fila.categoria,
+    // La lista solo trae productos de categorías activas (productosRoutes.js:75)
+    categoria_activa: true,
+    precio_chico: fila.precio_chico,
+    precio_grande: fila.precio_grande,
+    imagen_url: fila.imagen_url,
+    imagenes: fila.imagenes,
+    ingredientes: fila.ingredientes,
+    sabor: fila.sabor,
+    tamano: fila.tamano,
+    tipo: fila.tipo,
+    popular: fila.popular,
+    activo: fila.activo,
+    es_nuevo: fila.es_nuevo,
+    stock_online: fila.stock_online,
+    rating_promedio: fila.rating,
+    reviews: fila.reviews,
+  },
+  resenas: [],
+  relacionados: [],
+  distribucion: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
+  desdeCatalogo: true,
+});
+
+/**
+ * Un 404 no es un error de carga: el producto no existe (la página lo dice y ofrece salir).
+ * Sin conexión y sin copia del detalle, lo arma con el catálogo guardado; si el producto
+ * tampoco está ahí, queda el error original (la página ofrece «Reintentar»).
+ */
 export async function obtenerDetalle(id: number, signal: AbortSignal): Promise<DetalleProducto> {
   try {
     const respuesta = await pedirApi<RespuestaDetalle>(`/api/productos/${id}`, { signal });
@@ -113,10 +160,21 @@ export async function obtenerDetalle(id: number, signal: AbortSignal): Promise<D
       resenas: respuesta.resenas ?? [],
       relacionados: respuesta.relacionados ?? [],
       distribucion: leerDistribucion(respuesta.distribucion),
+      desdeCatalogo: false,
     };
   } catch (error) {
     if (error instanceof ErrorApi && error.status === 404) return { encontrado: false };
-    throw error;
+    if (!esSinCopia(error)) throw error;
+    let productos: ProductoApi[];
+    try {
+      productos = await obtenerProductos(signal);
+    } catch (errorCatalogo) {
+      if (esCancelacion(errorCatalogo)) throw errorCatalogo;
+      throw error;
+    }
+    const fila = productos.find((producto) => producto.id === id);
+    if (!fila) throw error;
+    return detalleDesdeCatalogo(fila);
   }
 }
 

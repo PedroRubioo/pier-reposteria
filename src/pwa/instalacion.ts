@@ -25,8 +25,10 @@ interface EstadoInstalacion {
 }
 
 // La app ya corre instalada si el navegador la abrió en su propia ventana
+// (standalone, o minimal-ui cuando el navegador la degrada a ese modo)
 const esStandalone = () =>
   window.matchMedia('(display-mode: standalone)').matches ||
+  window.matchMedia('(display-mode: minimal-ui)').matches ||
   (navigator as Navigator & { standalone?: boolean }).standalone === true;
 
 // iPadOS se identifica como Mac: se distingue por la pantalla táctil

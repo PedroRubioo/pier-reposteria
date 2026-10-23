@@ -4,6 +4,8 @@ import { Heart, MessageCircle } from 'lucide-react';
 import { NumeroAnimado } from '../movimiento/NumeroAnimado';
 import { PRESIONABLE, TARJETA } from '../movimiento/clases';
 import { RESORTE } from '../movimiento/tokens';
+import { esRespuestaEncolada } from '../../pwa/protocolo';
+import type { RespuestaEncolada } from '../../pwa/protocolo';
 import { ErrorFeed, mensajeErrorFeed, pedirFeed } from './api';
 import type { PublicacionFeed, RespuestaCorazon } from './tipos';
 import type { Avisar, CambioPublicacion } from './estado';
@@ -68,7 +70,11 @@ function TarjetaPublicacion({ publicacion, posicion, onActualizar, onQuitar, onA
 
   // Corazón optimista: cambia al instante y se guarda atrás. Si la persona
   // toca varias veces seguidas, al final se guarda su último toque; si falla,
-  // vuelve a como estaba en el servidor.
+  // vuelve a como estaba en el servidor. Sin conexión, el service worker deja
+  // el toque en la cola (202 con `encolado`, Diseno_PWA.md §2.7): ese estado
+  // cuenta como confirmado con el conteo optimista y el ciclo termina; solo
+  // si la persona volvió a tocar mientras tanto, ese toque también va a la
+  // cola, detrás, para que el servidor quede con el último.
   const servidor = useRef({ me_encanta: meEncanta, corazones });
   const deseado = useRef(meEncanta);
   const enVuelo = useRef(false);
@@ -80,8 +86,18 @@ function TarjetaPublicacion({ publicacion, posicion, onActualizar, onQuitar, onA
     enVuelo.current = true;
     try {
       for (let vuelta = 0; vuelta < MAX_SINCRONIAS && deseado.current !== servidor.current.me_encanta; vuelta += 1) {
-        const respuesta = await pedirFeed<RespuestaCorazon>(`/${id}/corazon`, { metodo: deseado.current ? 'PUT' : 'DELETE' });
-        servidor.current = { me_encanta: respuesta.me_encanta, corazones: respuesta.corazones };
+        const pedido = deseado.current;
+        const respuesta = await pedirFeed<RespuestaCorazon | RespuestaEncolada>(`/${id}/corazon`, {
+          metodo: pedido ? 'PUT' : 'DELETE',
+        });
+        if (esRespuestaEncolada(respuesta)) {
+          const enCola = respuesta.me_encanta ?? pedido;
+          const { me_encanta: previo, corazones: base } = servidor.current;
+          const diferencia = enCola === previo ? 0 : enCola ? 1 : -1;
+          servidor.current = { me_encanta: enCola, corazones: Math.max(0, base + diferencia) };
+        } else {
+          servidor.current = { me_encanta: respuesta.me_encanta, corazones: respuesta.corazones };
+        }
       }
       // El conteo exacto del servidor (pudo cambiar por otras personas)
       deseado.current = servidor.current.me_encanta;

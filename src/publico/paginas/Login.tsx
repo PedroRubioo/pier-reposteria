@@ -215,6 +215,13 @@ function Login() {
   }, [formData.email, formData.password, login, navigate]);
 
   const handleGoogleLogin = useCallback(() => {
+    // Google es una navegación a otro origen que el service worker no
+    // atiende: sin red, la app mostraría la página de error del navegador
+    if (!navigator.onLine) {
+      setNeedsVerification(false);
+      setError('Sin conexión a internet. Para iniciar sesión con Google necesitas conexión.');
+      return;
+    }
     const backendUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000';
     window.location.href = `${backendUrl}/api/auth/google`;
   }, []);
@@ -226,6 +233,7 @@ function Login() {
   return (
     <LazyMotion features={domAnimation} strict>
       <div className="relative min-h-screen bg-gradient-to-br from-pier-arena via-white to-pier-verde/10 flex items-center justify-center p-4 overflow-hidden py-32">
+        <title>Iniciar sesión · Pier Repostería</title>
         {/* Ripple de fondo */}
         <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
           <Ripple 

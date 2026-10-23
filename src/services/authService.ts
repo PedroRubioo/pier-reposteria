@@ -10,6 +10,15 @@ const API_URL = BASE_URL.endsWith('/api') ? BASE_URL : `${BASE_URL}/api`;
 const TOKEN_KEY = 'pierreposteria_token';
 const CURRENT_USER_KEY = 'pierreposteria_current_user';
 
+// La autenticación nunca pasa por el service worker (Diseno_PWA.md §2.2):
+// sin red, fetch falla y aquí se explica qué necesita conexión
+type AccionConConexion = 'iniciar sesión' | 'registrarte' | 'verificar tu correo' | 'recuperar tu contraseña' | 'ver tu perfil';
+
+const mensajeSinConexion = (accion: AccionConConexion): string =>
+  navigator.onLine
+    ? 'No pudimos comunicarnos con el servidor. Inténtalo de nuevo en un momento.'
+    : `Sin conexión a internet. Para ${accion} necesitas conexión.`;
+
 class AuthService {
   // Registrar nuevo usuario
   async register(data: RegisterData): Promise<AuthResponse> {
@@ -34,7 +43,7 @@ class AuthService {
       console.error('Error en registro:', error);
       return {
         success: false,
-        message: 'Error de conexión. Verifica que el servidor esté corriendo.',
+        message: mensajeSinConexion('registrarte'),
       };
     }
   }
@@ -62,7 +71,7 @@ class AuthService {
       console.error('Error en verificación de email:', error);
       return {
         success: false,
-        message: 'Error de conexión. Verifica que el servidor esté corriendo.',
+        message: mensajeSinConexion('verificar tu correo'),
       };
     }
   }
@@ -84,7 +93,7 @@ class AuthService {
       console.error('Error al reenviar código:', error);
       return {
         success: false,
-        message: 'Error de conexión.',
+        message: mensajeSinConexion('verificar tu correo'),
       };
     }
   }
@@ -112,24 +121,28 @@ class AuthService {
       console.error('Error en login:', error);
       return {
         success: false,
-        message: 'Error de conexión. Verifica que el servidor esté corriendo.',
+        message: mensajeSinConexion('iniciar sesión'),
       };
     }
   }
 
   // 🔥 Cerrar sesión (llama al backend para invalidar token)
   async logout(): Promise<AuthResponse> {
-    try {
-      const token = this.getToken();
-      
-      if (!token) {
-        this.clearLocalStorage();
-        return {
-          success: true,
-          message: 'Sesión cerrada'
-        };
-      }
+    const token = this.getToken();
+    // La sesión del dispositivo se borra ANTES de avisar al servidor: si este
+    // no responde (Render dormido o señal sin datos), la sesión ya quedó
+    // cerrada aquí (AuthContext no espera más de unos segundos), y una
+    // respuesta que llegue tarde no borra la de quien inicie sesión después
+    this.clearLocalStorage();
 
+    if (!token) {
+      return {
+        success: true,
+        message: 'Sesión cerrada'
+      };
+    }
+
+    try {
       console.log('🔐 Enviando logout a:', `${API_URL}/auth/logout`);
 
       // Llamar al backend para invalidar el token
@@ -143,17 +156,13 @@ class AuthService {
 
       const result = await response.json();
 
-      // Limpiar localStorage independientemente de la respuesta
-      this.clearLocalStorage();
-
       console.log('✅ Logout exitoso - Token invalidado en backend');
 
       return result;
-      
+
     } catch (error) {
       console.error('Error en logout:', error);
-      // Aunque falle el backend, limpiar localStorage
-      this.clearLocalStorage();
+      // La sesión local ya se borró al empezar
       return {
         success: true,
         message: 'Sesión cerrada localmente'
@@ -200,7 +209,7 @@ class AuthService {
       console.error('Error en recuperación:', error);
       return {
         success: false,
-        message: 'Error de conexión',
+        message: mensajeSinConexion('recuperar tu contraseña'),
       };
     }
   }
@@ -222,7 +231,7 @@ class AuthService {
       console.error('Error al restablecer contraseña:', error);
       return {
         success: false,
-        message: 'Error de conexión',
+        message: mensajeSinConexion('recuperar tu contraseña'),
       };
     }
   }
@@ -258,7 +267,7 @@ class AuthService {
       console.error('Error obteniendo perfil:', error);
       return {
         success: false,
-        message: 'Error de conexión',
+        message: mensajeSinConexion('ver tu perfil'),
       };
     }
   }

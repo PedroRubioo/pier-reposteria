@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="es-MX" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#6B7C3E">
+  <meta name="robots" content="noindex">
+  <title>Sin conexión · Pier Repostería</title>
+  <link rel="icon" type="image/png" href="/icons/pwa-64x64.png">
+  <!-- Página propia del service worker para una navegación sin red a algo
+       que no está guardado (Diseno_PWA.md §2.3). Todo en línea: sin fuentes
+       ni archivos externos, para que se vea completa sin conexión. -->
+  <style>
+    :root { color-scheme: light; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 16px;
+      background: #FFFFFF;
+      color: #1F2937;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      line-height: 1.5;
+    }
+    main { width: 100%; max-width: 28rem; text-align: center; }
+    .icono { display: block; width: 72px; height: 72px; margin: 0 auto 20px; color: #6B7C3E; }
+    .marca {
+      margin: 0 0 8px;
+      font-size: 0.875rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #6B7C3E;
+    }
+    h1 { margin: 0 0 12px; font-size: 1.5rem; line-height: 1.25; }
+    .texto { margin: 0 0 28px; color: #4B5563; }
+    .acciones { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
+    .boton {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+      padding: 10px 22px;
+      border: 2px solid #6B7C3E;
+      border-radius: 9999px;
+      font: inherit;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    .principal { background: #6B7C3E; color: #FFFFFF; }
+    .principal:hover { background: #56642F; border-color: #56642F; }
+    .secundario { background: #FFFFFF; color: #6B7C3E; }
+    .secundario:hover { background: #F4F6EE; color: #56642F; border-color: #56642F; }
+    .boton:focus-visible { outline: 3px solid #1F2937; outline-offset: 3px; }
+  </style>
+</head>
+<body>
+  <main>
+    <svg class="icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+      <path d="M12 20h.01"/>
+      <path d="M8.5 16.429a5 5 0 0 1 7 0"/>
+      <path d="M5 12.859a10 10 0 0 1 5.17-2.69"/>
+      <path d="M19 12.859a10 10 0 0 0-2.007-1.523"/>
+      <path d="M2 8.82a15 15 0 0 1 4.177-2.643"/>
+      <path d="M22 8.82a15 15 0 0 0-11.288-3.764"/>
+      <path d="m2 2 20 20"/>
+    </svg>
+    <p class="marca">Pier Repostería</p>
+    <h1>Sin conexión</h1>
+    <p class="texto">No hay conexión a internet y esta página no está guardada en este dispositivo.</p>
+    <div class="acciones">
+      <button type="button" class="boton principal" id="reintentar">Reintentar</button>
+      <a class="boton secundario" href="/">Ir al inicio</a>
+    </div>
+  </main>
+  <script>
+    document.getElementById('reintentar').addEventListener('click', function () {
+      location.reload();
+    });
+  </script>
+</body>
+</html>

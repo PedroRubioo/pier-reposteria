@@ -5,7 +5,9 @@ import {
   ChevronLeft, ChevronRight, Sparkles, LoaderCircle,
 } from 'lucide-react';
 import { useAutoRefresh } from '../../hooks/useAutoRefresh';
+import { usarVistaDesdeCopia } from '../../pwa/estadoPwa';
 import { useAreaPersonal } from '../turno/turno';
+import { textoError } from '../../direccion/componentes/ventas/utilidadesVentas';
 import EncabezadoPagina from '../../components/admin/EncabezadoPagina';
 import FranjaKpi from '../../components/admin/FranjaKpi';
 import Boton from '../../components/admin/Boton';
@@ -145,6 +147,10 @@ const formVacio: FormProducto = {
 
 const PRODUCTOS_POR_PAGINA = 10;
 
+// Sin conexión el catálogo puede venir de la copia guardada: un PUT armado con
+// datos viejos pisaría cambios recientes (Diseno_PWA.md §3.4)
+const TEXTO_COPIA = 'Estás viendo una copia guardada sin conexión. Recarga la página con conexión para editar.';
+
 interface GestionProductosProps {
   /** Dentro de las pestañas de Dirección › Productos: sin h1 propio y con
    *  "Nuevo producto" en la barra de filtros */
@@ -157,6 +163,9 @@ interface GestionProductosProps {
 const GestionProductos = ({ incrustada = false }: GestionProductosProps) => {
   const [productos, setProductos] = useState<Producto[]>([]);
   const [cargando, setCargando] = useState(true);
+  /** Motivo de la última carga fallida; sin productos en pantalla se muestra en lugar del falso vacío */
+  const [errorCarga, setErrorCarga] = useState<string | null>(null);
+  const vistaCopia = usarVistaDesdeCopia();
   const [categoriasAPI, setCategoriasAPI] = useState<{id:number;nombre:string}[]>([]);
   const [promosPorProducto, setPromosPorProducto] = useState<Record<number, PromoActiva[]>>({});
 
@@ -181,7 +190,10 @@ const GestionProductos = ({ incrustada = false }: GestionProductosProps) => {
     if (!categoriaId) { setTiposCategoria([]); setSaboresCategoria([]); return; }
     setCargandoOpciones(true);
     try {
-      const res = await fetch(`${API_URL}/api/categoria-opciones/${categoriaId}`);
+      // Con token, como las demás lecturas del editor: con conexión siempre lo del servidor
+      const res = await fetch(`${API_URL}/api/categoria-opciones/${categoriaId}`, {
+        headers: { 'Authorization': `Bearer ${localStorage.getItem('pierreposteria_token')}` },
+      });
       const data = await res.json();
       if (data.success) { setTiposCategoria(data.tipos); setSaboresCategoria(data.sabores); }
     } catch { console.error('Error cargando opciones'); }
@@ -189,7 +201,7 @@ const GestionProductos = ({ incrustada = false }: GestionProductosProps) => {
   }, []);
 
   const agregarOpcion = async () => {
-    if (!modalAgregarOpcion || !nombreNuevaOpcion.trim() || !form.categoria_id) return;
+    if (!modalAgregarOpcion || !nombreNuevaOpcion.trim() || !form.categoria_id || vistaCopia) return;
     try {
       if (modalAgregarOpcion.editando) {
         const res = await fetch(`${API_URL}/api/categoria-opciones/${modalAgregarOpcion.editando.id}`, {
@@ -219,6 +231,7 @@ const GestionProductos = ({ incrustada = false }: GestionProductosProps) => {
   };
 
   const eliminarOpcion = async (id: number, tipo: 'tipo' | 'sabor') => {
+    if (vistaCopia) return;
     try {
       const res = await fetch(`${API_URL}/api/categoria-opciones/${id}`, { method: 'DELETE', headers: authHeaders() });
       const data = await res.json();
@@ -292,8 +305,9 @@ const GestionProductos = ({ incrustada = false }: GestionProductosProps) => {
 
   const cargarProductos = async () => {
     try {
-      // Con token: el service worker no guarda en caché las peticiones
-      // autenticadas, así el formulario siempre edita el stock real
+      // Con token: con conexión el service worker siempre trae lo del servidor,
+      // así el formulario edita lo real; sin conexión da la copia de esta
+      // persona y guardar queda bloqueado (vistaCopia)
       const lectura = { headers: { 'Authorization': `Bearer ${localStorage.getItem('pierreposteria_token')}` } };
       const [prodRes, catRes] = await Promise.all([
         fetch(`${API_URL}/api/productos?ordenar=recientes&incluir_inactivos=true`, lectura),
@@ -313,6 +327,10 @@ const GestionProductos = ({ incrustada = false }: GestionProductosProps) => {
           created_at: String(p.created_at), updated_at: String(p.updated_at),
           rating: parseFloat(String(p.rating || 0)), reviews: parseInt(String(p.reviews || 0)),
         })));
+        setErrorCarga(null);
+      } else {
+        // Sin conexión y sin copia llega el mensaje del service worker
+        setErrorCarga(prodData.message || 'No se pudo cargar el catálogo. Intenta de nuevo.');
       }
       if (catData.success) setCategoriasAPI(catData.categorias);
       // Cargar promociones activas
@@ -334,11 +352,20 @@ const GestionProductos = ({ incrustada = false }: GestionProductosProps) => {
         });
         setPromosPorProducto(map);
       }
-    } catch { console.error('Error cargando productos'); }
+    } catch (e) {
+      console.error('Error cargando productos');
+      setErrorCarga(textoError(e));
+    }
     finally { setCargando(false); }
   };
 
   useEffect(() => { cargarProductos(); }, []);
+
+  const reintentar = () => {
+    setCargando(true);
+    setErrorCarga(null);
+    void cargarProductos();
+  };
 
   // Datos al momento: se refrescan solos sin recargar la página
   useAutoRefresh(cargarProductos, 60000);
@@ -435,7 +462,7 @@ const GestionProductos = ({ incrustada = false }: GestionProductosProps) => {
   };
 
   const guardarProducto = async () => {
-    if (guardando || !validarForm()) return;
+    if (guardando || vistaCopia || !validarForm()) return;
     setGuardando(true);
     try {
       const tamanoAuto = form.precio_grande ? 'Chico y Grande' : 'Único';
@@ -471,7 +498,7 @@ const GestionProductos = ({ incrustada = false }: GestionProductosProps) => {
   // backend también solo lo ocultaba). Cambia la pantalla hasta que el
   // servidor confirma.
   const toggleEstado = async (p: Producto) => {
-    if (accionEnCurso !== null) return;
+    if (accionEnCurso !== null || vistaCopia) return;
     setAccionEnCurso(p.id);
     try {
       const res = await fetch(`${API_URL}/api/productos/${p.id}`, { method: 'PUT', headers: authHeaders(), body: JSON.stringify({ activo: !p.activo }) });
@@ -486,7 +513,7 @@ const GestionProductos = ({ incrustada = false }: GestionProductosProps) => {
   };
 
   const quitarNuevo = async (p: Producto) => {
-    if (accionEnCurso !== null) return;
+    if (accionEnCurso !== null || vistaCopia) return;
     setAccionEnCurso(p.id);
     try {
       const res = await fetch(`${API_URL}/api/productos/${p.id}`, { method: 'PUT', headers: authHeaders(), body: JSON.stringify({ es_nuevo: false }) });
@@ -519,6 +546,8 @@ const GestionProductos = ({ incrustada = false }: GestionProductosProps) => {
   const listaCategorias = categoriasAPI;
   const botonNuevo = <Boton icono={Plus} onClick={abrirCrear}>Nuevo producto</Boton>;
   const promosEditando = modoEdicion && productoEditando ? promosPorProducto[productoEditando] : undefined;
+  // La carga falló y no hay nada que mostrar: ni cifras en 0 ni «No se encontraron productos»
+  const sinCatalogo = !cargando && errorCarga !== null && productos.length === 0;
 
   return (
     <div className="space-y-6">
@@ -530,16 +559,29 @@ const GestionProductos = ({ incrustada = false }: GestionProductosProps) => {
         />
       )}
 
-      <FranjaKpi
-        etiqueta="Resumen del catálogo"
-        cargando={cargando}
-        cifras={[
-          { etiqueta: 'Productos', valor: String(stats.total) },
-          { etiqueta: 'Visibles en la tienda', valor: String(stats.activos) },
-          { etiqueta: 'Ocultos', valor: String(stats.inactivos) },
-          { etiqueta: 'Agotados', valor: String(stats.agotados), nota: 'Visibles con existencia en 0' },
-        ]}
-      />
+      {/* Sin catálogo no hay nada que editar: basta el error de abajo */}
+      {vistaCopia && !sinCatalogo && <Aviso tono="aviso">{TEXTO_COPIA}</Aviso>}
+
+      {sinCatalogo ? (
+        <Aviso
+          tono="error"
+          titulo="No se pudo cargar el catálogo"
+          accion={<Boton variante="secundario" onClick={reintentar}>Reintentar</Boton>}
+        >
+          {errorCarga}
+        </Aviso>
+      ) : (
+        <FranjaKpi
+          etiqueta="Resumen del catálogo"
+          cargando={cargando}
+          cifras={[
+            { etiqueta: 'Productos', valor: String(stats.total) },
+            { etiqueta: 'Visibles en la tienda', valor: String(stats.activos) },
+            { etiqueta: 'Ocultos', valor: String(stats.inactivos) },
+            { etiqueta: 'Agotados', valor: String(stats.agotados), nota: 'Visibles con existencia en 0' },
+          ]}
+        />
+      )}
 
       {/* Búsqueda y filtros */}
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
@@ -566,7 +608,7 @@ const GestionProductos = ({ incrustada = false }: GestionProductosProps) => {
       </div>
 
       {/* Tabla */}
-      <div className={clasesTabla.contenedor}>
+      {!sinCatalogo && <div className={clasesTabla.contenedor}>
         {cargando ? (
           <p className="px-4 py-12 text-center text-sm text-stone-500">Cargando productos…</p>
         ) : productosFiltrados.length === 0 ? (
@@ -634,13 +676,13 @@ const GestionProductos = ({ incrustada = false }: GestionProductosProps) => {
                       <td className="px-4 py-3">
                         <div className="flex items-center justify-end gap-1" aria-busy={accionEnCurso === producto.id || undefined}>
                           {producto.es_nuevo && (
-                            <button type="button" onClick={() => quitarNuevo(producto)} disabled={accionEnCurso !== null}
+                            <button type="button" onClick={() => quitarNuevo(producto)} disabled={accionEnCurso !== null || vistaCopia}
                               className={`${BOTON_ICONO} disabled:pointer-events-none disabled:opacity-40`}
                               aria-label={`Quitar la etiqueta Nuevo de ${producto.nombre}`} title="Quitar la etiqueta Nuevo">
                               <Sparkles size={16} aria-hidden="true" />
                             </button>
                           )}
-                          <button type="button" onClick={() => toggleEstado(producto)} disabled={accionEnCurso !== null}
+                          <button type="button" onClick={() => toggleEstado(producto)} disabled={accionEnCurso !== null || vistaCopia}
                             className={`${BOTON_ICONO} disabled:pointer-events-none disabled:opacity-40`}
                             aria-label={producto.activo ? `Ocultar ${producto.nombre}` : `Mostrar ${producto.nombre}`}
                             title={producto.activo ? 'Ocultar en la tienda' : 'Mostrar en la tienda'}>
@@ -682,7 +724,7 @@ const GestionProductos = ({ incrustada = false }: GestionProductosProps) => {
             </div>
           </>
         )}
-      </div>
+      </div>}
 
       {/* DIÁLOGO CREAR / EDITAR */}
       <Dialogo
@@ -695,11 +737,12 @@ const GestionProductos = ({ incrustada = false }: GestionProductosProps) => {
         pie={
           <>
             <Boton variante="secundario" onClick={() => setModalAbierto(false)} disabled={guardando}>Cancelar</Boton>
-            <Boton onClick={guardarProducto} cargando={guardando}>{modoEdicion ? 'Guardar cambios' : 'Crear producto'}</Boton>
+            <Boton onClick={guardarProducto} cargando={guardando} disabled={vistaCopia}>{modoEdicion ? 'Guardar cambios' : 'Crear producto'}</Boton>
           </>
         }
       >
         <div className="space-y-5">
+          {vistaCopia && <Aviso tono="aviso">{TEXTO_COPIA}</Aviso>}
           {/* Promos activas del producto (solo en edición) */}
           {promosEditando && (
             <div className="rounded-lg border border-stone-200 bg-stone-50 p-4">
@@ -1021,7 +1064,7 @@ const GestionProductos = ({ incrustada = false }: GestionProductosProps) => {
         pie={
           <>
             <Boton variante="secundario" onClick={() => { setModalAgregarOpcion(null); setNombreNuevaOpcion(''); }}>Cancelar</Boton>
-            <Boton onClick={agregarOpcion} disabled={!nombreNuevaOpcion.trim()}>
+            <Boton onClick={agregarOpcion} disabled={!nombreNuevaOpcion.trim() || vistaCopia}>
               {modalAgregarOpcion?.editando ? 'Guardar' : 'Agregar'}
             </Boton>
           </>

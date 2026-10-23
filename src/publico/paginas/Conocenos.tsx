@@ -46,11 +46,15 @@ const Conocenos: React.FC = () => {
   const descripciones = fotos.filter((foto) => foto.alt);
   const fondo = urlImagen(visita.fondo, ANCHO_FONDO_VISITA);
 
+  // React 19 lleva el <title> al <head> mientras la página está montada
+  const titulo = <title>Conócenos · Pier Repostería</title>;
+
   // La espiral precarga sus fotos al montar: se espera lo publicado
-  if (cargando) return <div className="min-h-screen bg-[#1a1410]" />;
+  if (cargando) return <div className="min-h-screen bg-[#1a1410]">{titulo}</div>;
 
   return (
     <div className="bg-[#1a1410]">
+      {titulo}
       {/* Experiencia cinematográfica con las fotos reales del local (sin fotos no hay espiral) */}
       <SeccionEditable seccion="conocenos-recorrido" className="relative">
         {imagenes.length > 0 && (

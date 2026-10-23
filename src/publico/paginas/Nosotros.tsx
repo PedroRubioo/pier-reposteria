@@ -85,6 +85,7 @@ const Nosotros: React.FC = () => {
   // no deben ensanchar la página en el teléfono mientras esperan su turno
   return (
     <div className="min-h-screen overflow-x-clip bg-white">
+      <title>Nosotros · Pier Repostería</title>
       {/* Hero Section */}
       <SeccionEditable seccion="nosotros-historia">
         <section className="relative bg-gradient-to-br from-pier-verde-oscuro via-pier-verde to-pier-verde-oscuro text-white pt-32 pb-16 overflow-hidden">

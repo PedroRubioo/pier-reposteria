@@ -2,11 +2,17 @@
 // todas las páginas y el layout; las excepciones que no cambian son
 // feed/api.ts (pedirFeed), hooks/useCodigoAlexa.ts y utils/demandaNoAtendida.ts.
 //
-// - Pone Authorization si hay sesión y Content-Type cuando hay cuerpo.
+// - Pone Authorization si hay sesión y Content-Type cuando hay cuerpo. Los
+//   GET públicos (catálogo, promociones, contenido…) van SIN token: así el
+//   service worker los guarda en la caché compartida y el catálogo del
+//   cliente usa la misma copia que el sitio público (Diseno_PWA.md §3.2).
 // - Lanza ErrorApi si la respuesta no es ok o success no es true, con el
-//   mensaje del servidor o uno en español según el código.
+//   mensaje del servidor o uno en español según el código. Sin conexión, el
+//   service worker responde un 503 con `codigo` SIN_CONEXION_* y su mensaje.
 // - Un 401 con sesión la cierra y lleva a /login (el JWT dura 7 días y
 //   nada lo revisaba: el cliente veía páginas vacías).
+
+import { esRutaApiPublica } from '../../pwa/rutasApi';
 
 export const URL_API: string = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
@@ -82,9 +88,11 @@ export function resolverRespuesta<T>(status: number, ok: boolean, datos: Record<
 
 /** ruta = '/api/…'. Lanza ErrorApi si la respuesta no es ok o success no es true */
 export async function pedirApi<T>(ruta: string, opciones: OpcionesApi = {}): Promise<T> {
+  const metodo = opciones.metodo ?? 'GET';
+  const publica = metodo === 'GET' && esRutaApiPublica(ruta);
   const cabeceras: Record<string, string> = {};
   const token = leerToken();
-  if (token) cabeceras.Authorization = `Bearer ${token}`;
+  if (token && !publica) cabeceras.Authorization = `Bearer ${token}`;
 
   let body: string | undefined;
   if (opciones.cuerpo !== undefined) {
@@ -95,7 +103,7 @@ export async function pedirApi<T>(ruta: string, opciones: OpcionesApi = {}): Pro
   let respuesta: Response;
   try {
     respuesta = await fetch(`${URL_API}${ruta}`, {
-      method: opciones.metodo ?? 'GET',
+      method: metodo,
       headers: cabeceras,
       body,
       signal: opciones.signal,
@@ -114,7 +122,7 @@ export async function pedirApi<T>(ruta: string, opciones: OpcionesApi = {}): Pro
     datos = {};
   }
 
-  return resolverRespuesta<T>(respuesta.status, respuesta.ok, datos, token !== null);
+  return resolverRespuesta<T>(respuesta.status, respuesta.ok, datos, token !== null && !publica);
 }
 
 export const mensajeError = (error: unknown): string =>

@@ -35,28 +35,13 @@
     <meta property="og:image" content="https://pier-reposteria.vercel.app/alexa-logo.jpg" />
     <meta name="twitter:card" content="summary_large_image" />
 
-    <!-- Origenes de terceros que la portada sí usa: abrir la conexión desde
+    <!-- Origen de terceros que la portada sí usa: abrir la conexión desde
          el HTML evita pagar DNS + TLS más tarde, ya en medio del render -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="preconnect" href="https://pier-reposteria-backend.onrender.com" />
 
-    <!-- Las fuentes se piden aquí y no con @import dentro del CSS: un @import
-         encadena descargas (CSS -> CSS -> fuente) y bloquea el primer pintado.
-         media="print" + onload las vuelve no bloqueantes; <noscript> las
-         conserva si no hay JS. -->
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700&family=Poppins:wght@300;400;500;600;700&display=swap"
-      media="print"
-      onload="this.media='all'"
-    />
-    <noscript>
-      <link
-        rel="stylesheet"
-        href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700&family=Poppins:wght@300;400;500;600;700&display=swap"
-      />
-    </noscript>
+    <!-- Las fuentes (Poppins y Playfair Display) ya no se piden a Google:
+         van alojadas en el sitio (src/estilos/fuentes.css, importado en
+         src/main.tsx) para que se vean igual sin conexión. -->
 
     <!-- Datos estructurados del negocio para los buscadores -->
     <script type="application/ld+json">

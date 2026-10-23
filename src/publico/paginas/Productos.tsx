@@ -1,9 +1,37 @@
-import { Grid3X3, Heart, LayoutList, LogIn, RefreshCw, Search, ShoppingCart, SlidersHorizontal, Star, Tag, X, Zap } from 'lucide-react';
+import { AlertCircle, Grid3X3, Heart, LayoutList, LogIn, RefreshCw, Search, ShoppingCart, SlidersHorizontal, Star, Tag, X, Zap } from 'lucide-react';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { registrarBusqueda, registrarClicAgotado } from '../../utils/demandaNoAtendida';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+
+/** Lo más que la rejilla espera a las promociones antes de pintarse sin ellas (como ProductosCliente) */
+const ESPERA_PROMOCIONES_MS = 1500;
+const SIN_SERVIDOR = 'No hay conexión con el servidor. Revisa tu internet e inténtalo de nuevo.';
+const ERROR_GENERICO = 'El servidor no respondió como esperábamos. Inténtalo de nuevo.';
+
+interface RespuestaApi {
+  success?: boolean;
+  message?: string;
+}
+
+/**
+ * GET público. Devuelve el JSON si la respuesta es correcta; si no, lanza un
+ * Error con el texto para la persona: sin conexión, el service worker
+ * responde con un JSON propio cuyo `message` ya lo explica (Diseno_PWA.md §2.4)
+ */
+async function pedirJson<T extends RespuestaApi>(ruta: string, signal: AbortSignal): Promise<T> {
+  let respuesta: Response;
+  try {
+    respuesta = await fetch(`${API_URL}${ruta}`, { signal });
+  } catch (error) {
+    if (signal.aborted) throw error;
+    throw new Error(SIN_SERVIDOR);
+  }
+  const datos: T = await respuesta.json().catch(() => ({}));
+  if (!respuesta.ok || datos.success !== true) throw new Error(datos.message || ERROR_GENERICO);
+  return datos;
+}
 
 interface ProductoAPI {
   id: number;
@@ -36,6 +64,22 @@ interface PromocionActiva {
   fecha_fin: string | null;
   badge_destacado: string | null;
   codigo_descuento: string | null;
+}
+
+interface RespuestaProductos extends RespuestaApi {
+  productos?: ProductoAPI[];
+}
+
+interface RespuestaCategorias extends RespuestaApi {
+  categorias?: CategoriaAPI[];
+}
+
+interface RespuestaFiltros extends RespuestaApi {
+  filtros?: { sabores: string[]; tamanos: string[]; tipos: string[] };
+}
+
+interface RespuestaPromociones extends RespuestaApi {
+  promociones?: PromocionActiva[];
 }
 
 interface Producto {
@@ -92,68 +136,86 @@ const Productos: React.FC = () => {
   const [sabores, setSabores] = useState<string[]>(['Todos']);
   const [tamanos, setTamanos] = useState<string[]>(['Todos']);
   const [tipos, setTipos] = useState<string[]>(['Todos']);
-  const [cargando, setCargando] = useState(true);
+  const [estado, setEstado] = useState<'cargando' | 'listo' | 'error'>('cargando');
+  const [mensajeError, setMensajeError] = useState('');
+  const [intento, setIntento] = useState(0);
   const [promociones, setPromociones] = useState<PromocionActiva[]>([]);
 
   // ── Cargar productos desde API ──
+  // La rejilla espera productos, categorías y filtros, y a las promociones
+  // como mucho 1.5 s: sin copia guardada de las promociones, el service
+  // worker espera a la red y la rejilla se quedaría cargando. Si llegan
+  // después, solo cambian el precio y la insignia (el orden queda fijo).
+  // Si fallan los productos, estado de error con «Reintentar» en vez de un
+  // falso «No encontramos productos».
   useEffect(() => {
-    const cargarDatos = async () => {
-      setCargando(true);
-      try {
-        const [prodRes, catRes, filtrosRes, promoRes] = await Promise.all([
-          fetch(`${API_URL}/api/productos`),
-          fetch(`${API_URL}/api/categorias`),
-          fetch(`${API_URL}/api/filtros`),
-          fetch(`${API_URL}/api/promociones/activas`)
-        ]);
+    const control = new AbortController();
+    const { signal } = control;
+    setEstado('cargando');
 
-        const prodData = await prodRes.json();
-        const catData = await catRes.json();
-        const filtrosData = await filtrosRes.json();
-        const promoData = await promoRes.json();
+    let temporizador = 0;
+    const promocionesListas = pedirJson<RespuestaPromociones>('/api/promociones/activas', signal)
+      .then((datos) => {
+        if (!signal.aborted && Array.isArray(datos.promociones)) setPromociones(datos.promociones);
+      })
+      // Sin promociones, la rejilla muestra los precios normales
+      .catch(() => undefined);
+    const esperaPromociones = Promise.race([
+      promocionesListas,
+      new Promise<void>((resolver) => { temporizador = window.setTimeout(resolver, ESPERA_PROMOCIONES_MS); }),
+    ]);
 
-        if (promoData.success && Array.isArray(promoData.promociones)) {
-          setPromociones(promoData.promociones);
+    const catalogo = Promise.all([
+      pedirJson<RespuestaProductos>('/api/productos', signal),
+      // Sin categorías o filtros la rejilla se sigue viendo: solo queda «Todos»
+      pedirJson<RespuestaCategorias>('/api/categorias', signal).catch(() => null),
+      pedirJson<RespuestaFiltros>('/api/filtros', signal).catch(() => null),
+    ]);
+
+    Promise.all([catalogo, esperaPromociones])
+      .then(([[prodData, catData, filtrosData]]) => {
+        if (signal.aborted) return;
+        // Mapear campos de BD a interfaz del frontend
+        setProductos((prodData.productos ?? []).map((p) => ({
+          id: p.id,
+          nombre: p.nombre,
+          categoria: p.categoria,
+          descripcion: p.descripcion || '',
+          precio: parseFloat(p.precio_chico),
+          precioGrande: p.precio_grande ? parseFloat(p.precio_grande) : undefined,
+          imagen: p.imagen_url || 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=400',
+          rating: Math.round(parseFloat(p.rating) || 0),
+          reviews: parseInt(p.reviews) || 0,
+          sabor: p.sabor ?? undefined,
+          tamano: p.tamano ?? undefined,
+          tipo: p.tipo ?? undefined,
+          popular: p.popular,
+          agotado: Number(p.stock_online) === 0
+        })));
+
+        if (catData?.categorias) {
+          setCategorias(['Todos', ...catData.categorias.map((c) => c.nombre)]);
         }
 
-        if (prodData.success) {
-          // Mapear campos de BD a interfaz del frontend
-          setProductos(prodData.productos.map((p: ProductoAPI) => ({
-            id: p.id,
-            nombre: p.nombre,
-            categoria: p.categoria,
-            descripcion: p.descripcion || '',
-            precio: parseFloat(p.precio_chico),
-            precioGrande: p.precio_grande ? parseFloat(p.precio_grande) : undefined,
-            imagen: p.imagen_url || 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=400',
-            rating: Math.round(parseFloat(p.rating) || 0),
-            reviews: parseInt(p.reviews) || 0,
-            sabor: p.sabor,
-            tamano: p.tamano,
-            tipo: p.tipo,
-            popular: p.popular,
-            agotado: Number(p.stock_online) === 0
-          })));
-        }
-
-        if (catData.success) {
-          setCategorias(['Todos', ...catData.categorias.map((c: CategoriaAPI) => c.nombre)]);
-        }
-
-        if (filtrosData.success) {
+        if (filtrosData?.filtros) {
           setSabores(filtrosData.filtros.sabores);
           setTamanos(filtrosData.filtros.tamanos);
           setTipos(filtrosData.filtros.tipos);
         }
-      } catch (error) {
+        setEstado('listo');
+      })
+      .catch((error: unknown) => {
+        if (signal.aborted) return;
         console.error('Error cargando productos:', error);
-      } finally {
-        setCargando(false);
-      }
-    };
+        setMensajeError(error instanceof Error ? error.message : ERROR_GENERICO);
+        setEstado('error');
+      });
 
-    cargarDatos();
-  }, []);
+    return () => {
+      control.abort();
+      window.clearTimeout(temporizador);
+    };
+  }, [intento]);
 
   const mostrarRequiereLogin = useCallback((accion: string) => {
     setAccionPendiente(accion);
@@ -200,6 +262,19 @@ const Productos: React.FC = () => {
     return count;
   }, [filtroSabor, filtroTamano, filtroTipo, rangoPrecios]);
 
+  // El orden con que se pintó la rejilla se queda fijo: las promociones que
+  // llegan tarde cambian precio e insignia sin reacomodar tarjetas. Se vuelve
+  // a ordenar con una acción de la persona (búsqueda, categoría, filtros u orden)
+  const criteriosOrden = JSON.stringify([intento, busqueda, categoriaActiva, filtroSabor, filtroTamano, filtroTipo, rangoPrecios, ordenarPor]);
+  const [ordenFijo, setOrdenFijo] = useState<{ criterios: string; conPromocion: ReadonlySet<number> } | null>(null);
+  if (estado === 'listo' && ordenFijo?.criterios !== criteriosOrden) {
+    setOrdenFijo({
+      criterios: criteriosOrden,
+      conPromocion: new Set(promociones.flatMap((promo) => (promo.producto_id === null ? [] : [promo.producto_id]))),
+    });
+  }
+  const conPromocion = ordenFijo?.conPromocion;
+
   const productosFiltrados = useMemo(() => {
     const filtered = productos.filter(producto => {
       const matchBusqueda = producto.nombre.toLowerCase().includes(busqueda.toLowerCase()) ||
@@ -219,8 +294,8 @@ const Productos: React.FC = () => {
       case 'rating': filtered.sort((a, b) => b.reviews - a.reviews); break;
       case 'popular':
       default: filtered.sort((a, b) => {
-        const aPromo = getPromocion(a.id) ? 1 : 0;
-        const bPromo = getPromocion(b.id) ? 1 : 0;
+        const aPromo = conPromocion?.has(a.id) ? 1 : 0;
+        const bPromo = conPromocion?.has(b.id) ? 1 : 0;
         if (bPromo !== aPromo) return bPromo - aPromo;
         if ((b.popular ? 1 : 0) !== (a.popular ? 1 : 0)) return (b.popular ? 1 : 0) - (a.popular ? 1 : 0);
         return 0;
@@ -229,7 +304,7 @@ const Productos: React.FC = () => {
     // Lo agotado siempre al final: se sigue viendo, pero sin estorbar
     filtered.sort((a, b) => Number(a.agotado) - Number(b.agotado));
     return filtered;
-  }, [productos, busqueda, categoriaActiva, filtroSabor, filtroTamano, filtroTipo, rangoPrecios, ordenarPor]);
+  }, [productos, busqueda, categoriaActiva, filtroSabor, filtroTamano, filtroTipo, rangoPrecios, ordenarPor, conPromocion]);
 
   // Resetear página al cambiar filtros
   useEffect(() => { setPaginaActual(1); }, [busqueda, categoriaActiva, filtroSabor, filtroTamano, filtroTipo, rangoPrecios, ordenarPor]);
@@ -255,10 +330,27 @@ const Productos: React.FC = () => {
     return `linear-gradient(to right, #e5e7eb ${minPercent}%, #6b7c3e ${minPercent}%, #6b7c3e ${maxPercent}%, #e5e7eb ${maxPercent}%)`;
   };
 
+  // React 19 lleva el <title> al <head> mientras la página está montada
+  const titulo = <title>Productos · Pier Repostería</title>;
+
+  const encabezado = (
+    <section className="bg-gradient-to-br from-pier-verde-oscuro via-pier-verde to-pier-verde-oscuro text-white pt-6 pb-12">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <h1 className="text-3xl md:text-4xl font-heading font-bold mb-2">
+          Nuestros Productos
+        </h1>
+        <p className="text-pier-arena text-base max-w-2xl">
+          Explora nuestra selección de pasteles, postres y bebidas artesanales.
+        </p>
+      </div>
+    </section>
+  );
+
   // ── LOADING STATE ──
-  if (cargando) {
+  if (estado === 'cargando') {
     return (
       <div className="min-h-screen bg-gradient-to-b from-pier-arena/30 to-white pt-24 flex items-center justify-center">
+        {titulo}
         <div className="text-center">
           <RefreshCw size={32} className="animate-spin text-pier-verde mx-auto mb-3" />
           <p className="text-gray-500 text-sm">Cargando productos...</p>
@@ -267,19 +359,37 @@ const Productos: React.FC = () => {
     );
   }
 
+  // ── ERROR: nunca un falso «No encontramos productos» ──
+  if (estado === 'error') {
+    return (
+      <div className="min-h-screen bg-gradient-to-b from-pier-arena/30 to-white pt-24">
+        {titulo}
+        {encabezado}
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
+          <div role="alert" className="max-w-lg mx-auto bg-white rounded-2xl shadow-md p-8 text-center">
+            <div className="w-16 h-16 mx-auto mb-4 bg-red-50 rounded-full flex items-center justify-center">
+              <AlertCircle size={32} className="text-red-500" aria-hidden="true" />
+            </div>
+            <h2 className="text-xl font-bold text-gray-800 mb-2">No pudimos cargar el catálogo</h2>
+            <p className="text-gray-600 text-sm mb-6">{mensajeError}</p>
+            <button
+              type="button"
+              onClick={() => setIntento((n) => n + 1)}
+              className="inline-flex items-center gap-2 bg-pier-verde text-white px-6 py-2.5 rounded-full text-sm font-bold hover:bg-pier-verde-oscuro transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-pier-verde focus-visible:ring-offset-2"
+            >
+              <RefreshCw size={16} aria-hidden="true" /> Reintentar
+            </button>
+          </div>
+        </section>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-gradient-to-b from-pier-arena/30 to-white pt-24">
+      {titulo}
       {/* Hero compacto */}
-      <section className="bg-gradient-to-br from-pier-verde-oscuro via-pier-verde to-pier-verde-oscuro text-white pt-6 pb-12">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <h1 className="text-3xl md:text-4xl font-heading font-bold mb-2">
-            Nuestros Productos
-          </h1>
-          <p className="text-pier-arena text-base max-w-2xl">
-            Explora nuestra selección de pasteles, postres y bebidas artesanales.
-          </p>
-        </div>
-      </section>
+      {encabezado}
 
       {/* Barra de búsqueda y filtros */}
       <section className="sticky top-20 z-30 bg-white/95 backdrop-blur-md shadow-md py-3 -mt-6">

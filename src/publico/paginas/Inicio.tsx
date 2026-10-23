@@ -434,6 +434,8 @@ const Inicio: React.FC = () => {
   // ============================================
   return (
     <div className="relative min-h-screen bg-white overflow-x-clip">
+      {/* El de index.html: al volver de otra página pública se repone (React 19 lo lleva al <head>) */}
+      <title>Pier Repostería | Pasteles y postres artesanales en Huejutla de Reyes</title>
       {/* Fondo decorativo */}
       <div className="fixed inset-0 z-0 pointer-events-none">
         <div 

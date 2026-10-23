@@ -478,7 +478,13 @@ function Registro() {
       setError('Debes aceptar los Términos y Condiciones y la Política de Privacidad para continuar');
       return;
     }
-    
+    // Google es una navegación a otro origen que el service worker no
+    // atiende: sin red, la app mostraría la página de error del navegador
+    if (!navigator.onLine) {
+      setError('Sin conexión a internet. Para iniciar sesión con Google necesitas conexión.');
+      return;
+    }
+
     const backendUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000';
     window.location.href = `${backendUrl}/api/auth/google`;
   }, [acceptTerms, acceptPrivacy]);
@@ -490,6 +496,7 @@ function Registro() {
     return (
       <LazyMotion features={domAnimation} strict>
         <div className="relative min-h-screen bg-gradient-to-br from-pier-arena via-white to-pier-verde/10 flex items-center justify-center p-4 overflow-hidden">
+          <title>Verifica tu correo · Pier Repostería</title>
           {/* Ripple de fondo */}
           <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
             <Ripple 
@@ -717,6 +724,7 @@ function Registro() {
   return (
     <LazyMotion features={domAnimation} strict>
       <div className="relative min-h-screen bg-gradient-to-br from-pier-arena via-white to-pier-verde/10 flex items-center justify-center p-4 py-32 overflow-hidden">
+        <title>Crear cuenta · Pier Repostería</title>
         {/* Ripple de fondo */}
         <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
           <Ripple 

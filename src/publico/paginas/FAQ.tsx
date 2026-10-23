@@ -76,6 +76,7 @@ const FAQ: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-pier-arena/30 to-white">
+      <title>Preguntas frecuentes · Pier Repostería</title>
       {/* Hero Section */}
       <section className="relative bg-gradient-to-br from-pier-verde-oscuro via-pier-verde to-pier-verde-oscuro text-white pt-32 pb-12 overflow-hidden">
         <div className="absolute inset-0 opacity-10">

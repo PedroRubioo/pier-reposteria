@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { MouseEvent, ReactNode } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
@@ -44,8 +44,14 @@ import { legible } from '../utilidades/texto';
 //   precio y «Agregar» cuando los botones principales no están en pantalla.
 // - Sin datos inventados: nada de porciones, tiempos de preparación,
 //   «Sucursal Principal» ni fotos de stock.
+// - Sin conexión y sin copia del detalle (Diseno_PWA.md §3.4): la ficha sale
+//   del catálogo guardado con un aviso arriba; las opiniones y los
+//   relacionados esperan a la conexión (nada de distribuciones en 0).
 
 const NO_ENCONTRADO: DetalleProducto = { encontrado: false };
+
+const AVISO_DESDE_CATALOGO =
+  'Sin conexión: mostramos los datos guardados del catálogo; las opiniones se verán al volver la conexión.';
 
 /** Secciones a las que puede llevar el enlace (#tu-opinion lo usa Mis opiniones) */
 const DESTINOS = ['tu-opinion', 'opiniones'];
@@ -84,6 +90,7 @@ export default function DetalleProductoCliente() {
   const escritorio = useAnchoMinimo(1024);
   const reducido = useMovimientoReducido();
   const hashInicial = useRef(location.hash.slice(1));
+  const idOpiniones = useId();
 
   const detalle = useRecurso(
     (signal) => (productoId === null ? Promise.resolve(NO_ENCONTRADO) : obtenerDetalle(productoId, signal)),
@@ -104,10 +111,11 @@ export default function DetalleProductoCliente() {
   const [botones, setBotones] = useState<HTMLDivElement | null>(null);
   const [botonesVisibles, setBotonesVisibles] = useState(true);
 
-  // Los relacionados llegan al azar: al volver a pedir el producto (tras opinar) no cambian
+  // Los relacionados llegan al azar: al volver a pedir el producto (tras opinar) no cambian.
+  // Los del catálogo guardado (sin conexión) no cuentan: no traen relacionados
   const [relacionados, setRelacionados] = useState<{ id: number; lista: RelacionadoApi[] } | null>(null);
   const datos = detalle.datos;
-  if (datos?.encontrado && relacionados?.id !== datos.producto.id) {
+  if (datos?.encontrado && !datos.desdeCatalogo && relacionados?.id !== datos.producto.id) {
     setRelacionados({ id: datos.producto.id, lista: datos.relacionados });
   }
 
@@ -251,6 +259,8 @@ export default function DetalleProductoCliente() {
     <div className={`${CONTENEDOR} py-6 sm:py-8`}>
       {regreso}
 
+      {datos.desdeCatalogo && <AvisoParcial className="mb-5" texto={AVISO_DESDE_CATALOGO} onReintentar={detalle.recargar} />}
+
       <div className="grid items-start gap-6 lg:grid-cols-2 lg:gap-10 xl:gap-14">
         <Aparecer alMontar className="lg:sticky lg:top-24">
           <GaleriaProducto
@@ -326,19 +336,33 @@ export default function DetalleProductoCliente() {
 
       <div className="mt-12 space-y-12 sm:mt-16 sm:space-y-16">
         {disponible && <Acompanantes variante="detalle" productoId={producto.id} nombre={nombre} />}
-        <OpinionesProducto
-          productoId={producto.id}
-          nombre={nombre}
-          promedio={promedio}
-          total={producto.reviews}
-          distribucion={distribucion}
-          recientes={resenas}
-          misResenas={misResenas}
-          misUtiles={misUtiles}
-          usuarioId={typeof user?.id === 'number' ? user.id : null}
-          formularioInicial={hashInicial.current === 'tu-opinion'}
-          onGuardada={detalle.recargar}
-        />
+        {datos.desdeCatalogo ? (
+          // Sin el detalle no hay distribución ni lista: la sección dice que esperan a la conexión
+          <section id="opiniones" aria-labelledby={idOpiniones} className="scroll-mt-24">
+            <Aparecer>
+              <h2 id={idOpiniones} className={TITULO_SECCION}>
+                Opiniones
+              </h2>
+              <p className="mt-3 text-[15px] text-gray-600">
+                Sin conexión: las opiniones de este producto se verán al volver la conexión.
+              </p>
+            </Aparecer>
+          </section>
+        ) : (
+          <OpinionesProducto
+            productoId={producto.id}
+            nombre={nombre}
+            promedio={promedio}
+            total={producto.reviews}
+            distribucion={distribucion}
+            recientes={resenas}
+            misResenas={misResenas}
+            misUtiles={misUtiles}
+            usuarioId={typeof user?.id === 'number' ? user.id : null}
+            formularioInicial={hashInicial.current === 'tu-opinion'}
+            onGuardada={detalle.recargar}
+          />
+        )}
         <Relacionados
           productos={relacionados?.id === producto.id ? relacionados.lista : datos.relacionados}
           promos={promos}

@@ -5,6 +5,7 @@ import { Bell, ChevronDown, LogOut, Menu, MessageSquare, ShoppingCart, Star, Und
 import type { LucideIcon } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useAutoRefresh } from '../../hooks/useAutoRefresh';
+import { actualizarInsignia } from '../../pwa/insignia';
 import Logo from '../assets/PierLogo.webp';
 import { EVENTO_CARRITO } from '../api/carrito';
 import { leerToken, pedirApi } from '../api/http';
@@ -30,7 +31,8 @@ import type { EstadoCarga } from './PanelNotificaciones';
 // - Una sola campana y un solo carrito para todos los anchos: el carrito
 //   lleva data-destino-carrito (destino del vuelo de «Agregar»).
 // - Campana: GET /api/notificaciones al entrar, cada 30 s, al cambiar de
-//   ruta y con el evento 'pier:notificaciones-actualizadas'.
+//   ruta y con el evento 'pier:notificaciones-actualizadas'. Los sin leer
+//   van también a la insignia del ícono de la app (Diseno_PWA.md §3.3).
 // - Carrito: escucha 'pier:carrito-actualizado'; con detail.count lo toma tal
 //   cual, sin él vuelve a pedir /api/carrito/count.
 // - Un desplegable a la vez; clic fuera, Escape y cambiar de ruta lo cierran.
@@ -101,6 +103,13 @@ function useNotificaciones(ruta: string) {
   }, [cargar, ruta]);
 
   useAutoRefresh(cargar, REFRESCO_MS);
+
+  // Insignia del ícono de la app: solo con el número de una carga correcta
+  // (y lo que se marque después). Con el 0 inicial o tras una carga fallida
+  // no se toca: recargar sin red no debe borrarla
+  useEffect(() => {
+    if (estado === 'listo') actualizarInsignia(noLeidas);
+  }, [estado, noLeidas]);
 
   // La página Notificaciones avisa cuando marca
   useEffect(() => {

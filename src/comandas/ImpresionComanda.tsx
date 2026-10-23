@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { AlertTriangle, ArrowLeft, Loader2, Printer } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Loader2, Printer, RefreshCw } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { ErrorComandas, mensajeError, pedir } from './api';
 import type { DetalleComanda, ItemComanda, ItemPastel, PermisosComanda, RespuestaDetalle } from './tipos';
@@ -19,7 +19,8 @@ import { conMayuscula, telefonoLegible } from './formulario/formato';
 
 type Estado =
   | { tipo: 'cargando' }
-  | { tipo: 'error'; mensaje: string }
+  // reintentable: falló la carga (sin conexión, servidor), no es que la comanda no exista
+  | { tipo: 'error'; mensaje: string; reintentable: boolean }
   | { tipo: 'listo'; comanda: DetalleComanda; permisos: PermisosComanda };
 
 const ESTILO_HOJA = `
@@ -276,6 +277,8 @@ export default function ImpresionComanda() {
   const idValido = id !== undefined && /^\d+$/.test(id);
 
   const [estado, setEstado] = useState<Estado>({ tipo: 'cargando' });
+  // «Reintentar» lo sube para volver a pedir la comanda
+  const [intento, setIntento] = useState(0);
   const [imagenesListas, setImagenesListas] = useState<ReadonlySet<number>>(() => new Set());
   const [esperaAgotada, setEsperaAgotada] = useState(false);
   const [impresaEn] = useState(() => new Date().toISOString());
@@ -288,13 +291,20 @@ export default function ImpresionComanda() {
       .then((r) => setEstado({ tipo: 'listo', comanda: r.comanda, permisos: r.permisos }))
       .catch((error: unknown) => {
         if (controlador.signal.aborted) return;
+        const noExiste = error instanceof ErrorComandas && error.status === 404;
         setEstado({
           tipo: 'error',
-          mensaje: error instanceof ErrorComandas && error.status === 404 ? 'No encontramos esta comanda.' : mensajeError(error),
+          mensaje: noExiste ? 'No encontramos esta comanda.' : mensajeError(error),
+          reintentable: !noExiste,
         });
       });
     return () => controlador.abort();
-  }, [id, idValido]);
+  }, [id, idValido, intento]);
+
+  const reintentar = () => {
+    setEstado({ tipo: 'cargando' });
+    setIntento((previo) => previo + 1);
+  };
 
   const comanda = estado.tipo === 'listo' ? estado.comanda : null;
   const puedeImprimir = estado.tipo === 'listo' && estado.permisos.imprimir;
@@ -352,11 +362,18 @@ export default function ImpresionComanda() {
 
   let contenido: ReactNode;
   if (!idValido || estado.tipo === 'error') {
+    // Sin conexión y sin copia guardada (o con el servidor caído) se puede
+    // volver a intentar sin recargar la página
     contenido = (
       <div className="mx-auto max-w-md rounded-2xl bg-white p-8 text-center shadow-sm" role="alert">
         <AlertTriangle size={36} className="mx-auto mb-3 text-gray-400" aria-hidden="true" />
-        <p className="font-semibold text-gray-800">No se pudo preparar la hoja</p>
+        <h1 className="font-semibold text-gray-800">No se pudo preparar la hoja</h1>
         <p className="mt-1 text-sm text-gray-500">{estado.tipo === 'error' ? estado.mensaje : 'No encontramos esta comanda.'}</p>
+        {idValido && estado.tipo === 'error' && estado.reintentable && (
+          <button type="button" onClick={reintentar} className={`${BOTON} mt-5 bg-gray-900 text-white hover:bg-gray-800`}>
+            <RefreshCw size={16} aria-hidden="true" /> Reintentar
+          </button>
+        )}
       </div>
     );
   } else if (estado.tipo === 'cargando') {

@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Truck, Plus, X } from 'lucide-react';
 import { useAutoRefresh } from '../../hooks/useAutoRefresh';
+import { usarVistaDesdeCopia } from '../../pwa/estadoPwa';
 import EncabezadoPagina from '../../components/admin/EncabezadoPagina';
 import Boton from '../../components/admin/Boton';
 import Insignia from '../../components/admin/Insignia';
@@ -40,6 +41,10 @@ const normalizar = (texto: string) => texto.trim().toLocaleLowerCase('es-MX');
 
 const formatearTarifa = (tarifa: string) => `$${parseFloat(tarifa).toLocaleString('es-MX')}`;
 
+// Sin conexión las zonas pueden venir de la copia guardada: no se guarda
+// nada armado con ellas (Diseno_PWA.md §3.4)
+const TEXTO_COPIA = 'Estás viendo una copia guardada sin conexión. Recarga la página con conexión para editar.';
+
 const textoSinCobertura = (total: number) => {
   if (total === 0) return 'La zona no tiene colonias ni comunidades.';
   if (total === 1) return 'Su colonia o comunidad quedará sin cobertura de envío.';
@@ -49,6 +54,9 @@ const textoSinCobertura = (total: number) => {
 const ZonasEnvio = () => {
   const [zonas, setZonas] = useState<Zona[]>([]);
   const [cargando, setCargando] = useState(true);
+  /** Motivo de la última carga fallida; sin zonas en pantalla se muestra en lugar de «Sin zonas» */
+  const [errorCarga, setErrorCarga] = useState<string | null>(null);
+  const vistaCopia = usarVistaDesdeCopia();
   const [guardando, setGuardando] = useState(false);
   const [toast, setToast] = useState<Toast | null>(null);
   const [modalZona, setModalZona] = useState<Zona | 'nueva' | null>(null);
@@ -65,20 +73,33 @@ const ZonasEnvio = () => {
     setTimeout(() => setToast(null), 3000);
   }, []);
 
-  const cargarZonas = useCallback(async (silencioso = false) => {
+  // Una carga que falla conserva las zonas que ya se veían
+  const cargarZonas = useCallback(async () => {
     try {
       const res = await fetch(`${API_URL}/api/zonas-envio`, { headers: getHeaders() });
       const data = await res.json();
-      if (data.success) setZonas(data.zonas);
-      else if (!silencioso) mostrarToast('Error al cargar zonas', 'error');
-    } catch { if (!silencioso) mostrarToast('Error de conexión', 'error'); }
+      if (data.success) {
+        setZonas(data.zonas);
+        setErrorCarga(null);
+      } else {
+        setErrorCarga(data.message || 'No se pudieron cargar las zonas de envío. Intenta de nuevo.');
+      }
+    } catch { setErrorCarga('No se pudo conectar con el servidor. Revisa tu conexión e intenta de nuevo.'); }
     finally { setCargando(false); }
-  }, [mostrarToast]);
+  }, []);
 
   useEffect(() => { cargarZonas(); }, [cargarZonas]);
 
   // Datos al momento: se refrescan solos sin recargar la página
-  useAutoRefresh(() => cargarZonas(true), 60000);
+  useAutoRefresh(cargarZonas, 60000);
+
+  const reintentar = () => {
+    setCargando(true);
+    void cargarZonas();
+  };
+
+  // La carga falló y no hay zonas que mostrar: ni «Sin zonas de envío» ni el aviso de la copia
+  const sinZonas = !cargando && errorCarga !== null && zonas.length === 0;
 
   const abrirModal = (zona: Zona | 'nueva') => {
     setModalZona(zona);
@@ -120,6 +141,7 @@ const ZonasEnvio = () => {
   };
 
   const guardarZona = async () => {
+    if (vistaCopia) return;
     if (!form.nombre.trim() || form.tarifa === '' || isNaN(parseFloat(form.tarifa)) || parseFloat(form.tarifa) < 0) {
       setErrorForm('Escribe el nombre y una tarifa válida.');
       return;
@@ -151,6 +173,7 @@ const ZonasEnvio = () => {
   };
 
   const toggleActiva = async (zona: Zona) => {
+    if (vistaCopia) return;
     try {
       const res = await fetch(`${API_URL}/api/zonas-envio/${zona.id}`, {
         method: 'PUT', headers: getHeaders(),
@@ -165,7 +188,7 @@ const ZonasEnvio = () => {
   };
 
   const borrarZona = async () => {
-    if (!confirmarBorrar) return;
+    if (!confirmarBorrar || vistaCopia) return;
     setGuardando(true);
     try {
       const res = await fetch(`${API_URL}/api/zonas-envio/${confirmarBorrar.id}`, {
@@ -188,6 +211,8 @@ const ZonasEnvio = () => {
         acciones={!cargando && <Boton icono={Plus} onClick={() => abrirModal('nueva')}>Nueva zona</Boton>}
       />
 
+      {vistaCopia && !sinZonas && <Aviso tono="aviso">{TEXTO_COPIA}</Aviso>}
+
       {cargando ? (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3" aria-busy="true">
           {[0, 1, 2].map(i => (
@@ -198,6 +223,14 @@ const ZonasEnvio = () => {
             </div>
           ))}
         </div>
+      ) : sinZonas ? (
+        <Aviso
+          tono="error"
+          titulo="No se pudieron cargar las zonas de envío"
+          accion={<Boton variante="secundario" onClick={reintentar}>Reintentar</Boton>}
+        >
+          {errorCarga}
+        </Aviso>
       ) : zonas.length === 0 ? (
         <div className="tarjeta-admin">
           <EstadoVacio
@@ -233,8 +266,8 @@ const ZonasEnvio = () => {
               </div>
               <div className="mt-4 flex flex-wrap gap-2 border-t border-stone-100 pt-4">
                 <Boton variante="secundario" onClick={() => abrirModal(zona)}>Editar</Boton>
-                <Boton variante="secundario" onClick={() => toggleActiva(zona)}>{zona.activa ? 'Desactivar' : 'Activar'}</Boton>
-                <Boton variante="secundario" onClick={() => setConfirmarBorrar(zona)}>Eliminar</Boton>
+                <Boton variante="secundario" onClick={() => toggleActiva(zona)} disabled={vistaCopia}>{zona.activa ? 'Desactivar' : 'Activar'}</Boton>
+                <Boton variante="secundario" onClick={() => setConfirmarBorrar(zona)} disabled={vistaCopia}>Eliminar</Boton>
               </div>
             </article>
           ))}
@@ -250,11 +283,12 @@ const ZonasEnvio = () => {
         pie={
           <>
             <Boton variante="secundario" onClick={cerrarModal} disabled={guardando}>Cancelar</Boton>
-            <Boton onClick={guardarZona} cargando={guardando}>{guardando ? 'Guardando…' : 'Guardar'}</Boton>
+            <Boton onClick={guardarZona} cargando={guardando} disabled={vistaCopia}>{guardando ? 'Guardando…' : 'Guardar'}</Boton>
           </>
         }
       >
         <div className="space-y-4">
+          {vistaCopia && <Aviso tono="aviso">{TEXTO_COPIA}</Aviso>}
           {errorForm && <Aviso tono="error">{errorForm}</Aviso>}
           <div>
             <label htmlFor="zona-nombre" className={ETIQUETA}>Nombre</label>
@@ -313,7 +347,7 @@ const ZonasEnvio = () => {
         pie={
           <>
             <Boton variante="secundario" onClick={() => setConfirmarBorrar(null)} disabled={guardando}>Cancelar</Boton>
-            <Boton variante="peligro" onClick={borrarZona} cargando={guardando}>{guardando ? 'Eliminando…' : 'Eliminar'}</Boton>
+            <Boton variante="peligro" onClick={borrarZona} cargando={guardando} disabled={vistaCopia}>{guardando ? 'Eliminando…' : 'Eliminar'}</Boton>
           </>
         }
       >

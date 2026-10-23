@@ -4,27 +4,39 @@ import { useAuth } from '../../context/AuthContext';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
+interface RespuestaDisponibilidad {
+  success?: boolean;
+  message?: string;
+  disponible?: boolean;
+}
+
 const PerfilRepartidor = () => {
   const { user } = useAuth();
   const [disponible, setDisponible] = useState<boolean | null>(null);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState('');
+  // Si la consulta falla (p. ej. sin conexión y sin copia) se dice y se puede
+  // reintentar: el indicador de carga no se queda girando
+  const [errorCarga, setErrorCarga] = useState('');
 
   const authHeaders = useCallback(() => ({
     'Authorization': `Bearer ${localStorage.getItem('pierreposteria_token')}`,
     'Content-Type': 'application/json',
   }), []);
 
-  useEffect(() => {
-    const cargar = async () => {
-      try {
-        const res = await fetch(`${API_URL}/api/entregas/disponibilidad`, { headers: authHeaders() });
-        const data = await res.json();
-        if (data.success) setDisponible(data.disponible);
-      } catch { setError('Error al consultar disponibilidad'); }
-    };
-    cargar();
+  const cargar = useCallback(async () => {
+    setErrorCarga('');
+    try {
+      const res = await fetch(`${API_URL}/api/entregas/disponibilidad`, { headers: authHeaders() });
+      const data = (await res.json()) as RespuestaDisponibilidad;
+      if (data.success && typeof data.disponible === 'boolean') setDisponible(data.disponible);
+      else setErrorCarga(data.message || 'No se pudo consultar tu disponibilidad.');
+    } catch { setErrorCarga('Error al consultar disponibilidad'); }
   }, [authHeaders]);
+
+  useEffect(() => {
+    void cargar();
+  }, [cargar]);
 
   const toggleDisponibilidad = async () => {
     if (disponible === null) return;
@@ -72,16 +84,23 @@ const PerfilRepartidor = () => {
         <div className="flex items-center justify-between">
           <div>
             <p className="font-bold text-gray-800 text-sm">Disponibilidad</p>
-            <p className="text-xs text-gray-500 mt-0.5">
+            <p className={`text-xs mt-0.5 ${disponible === null && errorCarga ? 'text-red-700' : 'text-gray-500'}`}>
               {disponible === null
-                ? 'Cargando...'
+                ? errorCarga || 'Cargando...'
                 : disponible
                   ? 'Puedes recibir nuevas asignaciones'
                   : 'No recibirás nuevas asignaciones'}
             </p>
           </div>
           {disponible === null ? (
-            <Loader2 size={20} className="animate-spin text-gray-400" />
+            errorCarga ? (
+              <button onClick={() => void cargar()}
+                className="ml-3 flex-shrink-0 px-3 py-2 bg-white border border-gray-200 rounded-xl text-xs font-semibold text-gray-700 hover:text-[#1a2744] transition-colors">
+                Reintentar
+              </button>
+            ) : (
+              <Loader2 size={20} className="animate-spin text-gray-400" />
+            )
           ) : (
             <button onClick={toggleDisponibilidad} disabled={guardando}
               className={`relative w-14 h-8 rounded-full transition-colors disabled:opacity-50 ${disponible ? 'bg-green-500' : 'bg-gray-300'}`}>

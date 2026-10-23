@@ -1,9 +1,10 @@
-import { Mail, Phone, MapPin, Clock, Send, MessageCircle } from 'lucide-react';
-import React, { useState, useEffect } from 'react';
+import { Mail, Phone, MapPin, MapPinOff, Clock, Send, MessageCircle } from 'lucide-react';
+import React, { useState, useEffect, useSyncExternalStore } from 'react';
 
 import { useBloque, useContenidoSitio } from '../../sitio/ContenidoSitioProvider';
 import SeccionEditable from '../../sitio/SeccionEditable';
 import { MAPAS_ACTUALES } from '../../sitio/bloques/contacto';
+import { esRespuestaEncolada } from '../../pwa/protocolo';
 
 // Teléfono, correo, WhatsApp, dirección, sucursales y mapas salen del editor
 // del sitio (bloques contacto.*, Diseno_Editor_Sitio.md §3.2). Cada sucursal
@@ -12,7 +13,9 @@ import { MAPAS_ACTUALES } from '../../sitio/bloques/contacto';
 // propio).
 //
 // El formulario manda el mensaje a POST /api/contacto: se guarda y le llega
-// al negocio por correo y como aviso en la campana del personal.
+// al negocio por correo y como aviso en la campana del personal. Sin
+// conexión, el service worker lo guarda en la cola y lo envía al volver la
+// red (Diseno_PWA.md §2.7): responde 202 con `encolado`.
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
@@ -24,6 +27,90 @@ function formatPhone(phone: string): string {
   return phone;
 }
 
+// ── Las mismas reglas, la misma limpieza y los mismos textos que el servidor
+// (Backend-Pier/routes/contactoRoutes.js:33, :63 y :129-141). Un mensaje que
+// sale a la cola sin conexión ya no se puede corregir si el servidor lo
+// rechaza después: el formulario ya se limpió.
+
+const TIPOS_PRODUCTO = new Set([
+  'pasteles', 'roscas', 'pays', 'postres', 'cafeteria', 'otro',
+  // Solo en la app
+  'informacion_general', 'pedidos', 'reembolsos', 'sugerencias', 'quejas',
+]);
+
+const limpiarTexto = (valor: string) => valor.normalize('NFC').replace(/\r\n?/g, '\n').trim();
+const claveTipo = (valor: string) => valor.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim().replace(/\s+/g, '_');
+const bytesUtf8 = (valor: string) => new TextEncoder().encode(valor).length;
+
+// validator.isEmail (13.15) con las opciones de fábrica que usa el servidor
+const PARTE_USUARIO = /^[a-z\d!#$%&'*+\-/=?^_`{|}~\u00A1-\uD7FF\uF900-\uFDCF\uFDF0-\uFFEF]+$/i;
+const DOMINIO_SUPERIOR = /^([a-z\u00A1-\u00A8\u00AA-\uD7FF\uF900-\uFDCF\uFDF0-\uFFEF]{2,}|xn[a-z0-9-]{2,})$/i;
+const PARTE_DOMINIO = /^[a-z_\u00a1-\uffff0-9-]+$/i;
+
+function esDominioValido(dominio: string): boolean {
+  const partes = dominio.split('.');
+  const superior = partes[partes.length - 1];
+  if (partes.length < 2 || !DOMINIO_SUPERIOR.test(superior) || /\s/.test(superior) || /^\d+$/.test(superior)) return false;
+  return partes.every((parte) =>
+    parte.length <= 63 &&
+    PARTE_DOMINIO.test(parte) &&
+    !/[\uff01-\uff5e]/.test(parte) &&
+    !/^-|-$/.test(parte) &&
+    !parte.includes('_'),
+  );
+}
+
+/** Sin la variante entre comillas ("juan perez"@…): el campo type="email" del navegador ya la rechaza */
+function esCorreoValido(correo: string): boolean {
+  if (correo.length > 254) return false;
+  const partes = correo.split('@');
+  const dominio = partes.pop() ?? '';
+  const usuario = partes.join('@');
+  if (bytesUtf8(usuario) > 64 || bytesUtf8(dominio) > 254) return false;
+  if (!esDominioValido(dominio)) return false;
+  return usuario.split('.').every((parte) => PARTE_USUARIO.test(parte));
+}
+
+interface DatosContacto {
+  nombre: string;
+  email: string;
+  telefono: string;
+  tipoProducto: string;
+  mensaje: string;
+}
+
+/** El primer error, como lo diría el servidor; null si el mensaje se puede enviar */
+function validarContacto(datos: DatosContacto): string | null {
+  const nombre = limpiarTexto(datos.nombre).replace(/\s+/g, ' ');
+  const correo = limpiarTexto(datos.email).toLowerCase();
+  const telefono = limpiarTexto(datos.telefono).replace(/[\s().-]/g, '');
+  const tipo = claveTipo(limpiarTexto(datos.tipoProducto));
+  const mensaje = limpiarTexto(datos.mensaje).replace(/\n{3,}/g, '\n\n');
+  if (nombre.length < 2 || nombre.length > 80) return 'Escribe tu nombre (de 2 a 80 caracteres).';
+  if (correo.length > 120 || !esCorreoValido(correo)) return 'Escribe un correo válido.';
+  if (telefono && !/^(\+?52)?\d{10}$/.test(telefono)) return 'El teléfono debe tener 10 dígitos.';
+  if (tipo && !TIPOS_PRODUCTO.has(tipo)) return 'Elige un tipo de producto de la lista.';
+  if (mensaje.length < 10 || mensaje.length > 2000) return 'Escribe un mensaje de 10 a 2000 caracteres.';
+  return null;
+}
+
+// ── Conexión del navegador: sin red, cada mapa de Google se sustituye
+function suscribirConexion(avisar: () => void): () => void {
+  window.addEventListener('online', avisar);
+  window.addEventListener('offline', avisar);
+  return () => {
+    window.removeEventListener('online', avisar);
+    window.removeEventListener('offline', avisar);
+  };
+}
+
+/** «Cómo llegar» en Google Maps: a las coordenadas del mapa incrustado (!2d longitud, !3d latitud) o, sin ellas, a la dirección */
+function enlaceComoLlegar(urlMapa: string, direccionTexto: string): string {
+  const coordenadas = /!2d(-?\d+(?:\.\d+)?)!3d(-?\d+(?:\.\d+)?)/.exec(urlMapa);
+  const destino = coordenadas ? `${coordenadas[2]},${coordenadas[1]}` : direccionTexto;
+  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destino)}`;
+}
+
 const Contacto: React.FC = () => {
   const [visibleSections, setVisibleSections] = useState<Set<string>>(new Set());
   const { cargando } = useContenidoSitio();
@@ -32,7 +119,7 @@ const Contacto: React.FC = () => {
   const whatsapp = useBloque('contacto.whatsapp');
   const direccion = useBloque('contacto.direccion');
   const sucursales = useBloque('contacto.horarios');
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState<DatosContacto>({
     nombre: '',
     email: '',
     telefono: '',
@@ -40,8 +127,11 @@ const Contacto: React.FC = () => {
     mensaje: ''
   });
 
-  const [formStatus, setFormStatus] = useState<'idle' | 'sending' | 'success' | 'error'>('idle');
+  // invalido: lo rechazan las reglas del servidor antes de enviar; encolado:
+  // sin conexión, quedó en la cola del service worker
+  const [formStatus, setFormStatus] = useState<'idle' | 'sending' | 'success' | 'encolado' | 'invalido' | 'error'>('idle');
   const [errorEnvio, setErrorEnvio] = useState('');
+  const enLinea = useSyncExternalStore(suscribirConexion, () => navigator.onLine, () => true);
   // Trampa para bots: campo invisible que una persona nunca llena
   const [sitioWeb, setSitioWeb] = useState('');
 
@@ -76,6 +166,12 @@ const Contacto: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (formStatus === 'sending') return;
+    const errorValidacion = validarContacto(formData);
+    if (errorValidacion) {
+      setErrorEnvio(errorValidacion);
+      setFormStatus('invalido');
+      return;
+    }
     setFormStatus('sending');
     setErrorEnvio('');
 
@@ -92,7 +188,27 @@ const Contacto: React.FC = () => {
           sitio_web: sitioWeb,
         }),
       });
-      const data: { success?: boolean; message?: string } = await res.json().catch(() => ({}));
+      const cuerpo: unknown = await res.json().catch(() => null);
+      const vaciarFormulario = () => setFormData({
+        nombre: '',
+        email: '',
+        telefono: '',
+        tipoProducto: '',
+        mensaje: ''
+      });
+
+      // Sin conexión: el service worker lo guardó y lo enviará solo
+      if (esRespuestaEncolada(cuerpo)) {
+        setFormStatus('encolado');
+        vaciarFormulario();
+        window.setTimeout(() => {
+          setFormStatus((estado) => (estado === 'encolado' ? 'idle' : estado));
+        }, 8000);
+        return;
+      }
+
+      const data: { success?: boolean; message?: string } =
+        typeof cuerpo === 'object' && cuerpo !== null ? cuerpo : {};
       if (!res.ok || !data.success) {
         setErrorEnvio(data.message || 'No pudimos enviar tu mensaje. Inténtalo de nuevo.');
         setFormStatus('error');
@@ -100,13 +216,7 @@ const Contacto: React.FC = () => {
       }
 
       setFormStatus('success');
-      setFormData({
-        nombre: '',
-        email: '',
-        telefono: '',
-        tipoProducto: '',
-        mensaje: ''
-      });
+      vaciarFormulario();
       window.setTimeout(() => {
         setFormStatus((estado) => (estado === 'success' ? 'idle' : estado));
       }, 6000);
@@ -144,18 +254,21 @@ const Contacto: React.FC = () => {
   const TARJETA_ESTILOS = ['bg-pier-arena text-gray-800', 'bg-pier-verde text-white'];
   const getEmojiSucursal = (nombre: string) => nombre.toLowerCase().includes('café') || nombre.toLowerCase().includes('cafetería') ? '☕' : '🍰';
 
-  // Un mapa por sucursal que lo tenga; el de siempre conserva su título
+  // Un mapa por sucursal que lo tenga; el de siempre conserva su título.
+  // Su dirección (o la general) y «Cómo llegar» sustituyen al mapa sin conexión
   const mapas = sucursales.flatMap((sucursal, i) => {
     if (!sucursal.mapa) return [];
     const actual = i < MAPAS_ACTUALES.length ? MAPAS_ACTUALES[i] : null;
     const titulo = actual && actual.url === sucursal.mapa ? actual.titulo : `Pier Repostería — ${sucursal.sucursal}`;
-    return [{ url: sucursal.mapa, titulo }];
+    const direccionTexto = sucursal.direccion || [direccion.calle, direccion.ciudad].filter(Boolean).join(', ');
+    return [{ url: sucursal.mapa, titulo, direccion: direccionTexto, comoLlegar: enlaceComoLlegar(sucursal.mapa, direccionTexto) }];
   });
 
   // overflow-x-clip: los bloques que entran desde la derecha (translate-x-20)
   // no deben ensanchar la página en el teléfono mientras esperan su turno
   return (
     <div className="min-h-screen overflow-x-clip bg-gradient-to-b from-pier-arena/30 to-white">
+      <title>Contacto · Pier Repostería</title>
       {/* Hero Section */}
       <section className="relative bg-gradient-to-br from-pier-verde-oscuro via-pier-verde to-pier-verde-oscuro text-white pt-32 pb-12 overflow-hidden">
         <div className="absolute inset-0 opacity-10">
@@ -355,6 +468,18 @@ const Contacto: React.FC = () => {
                       </p>
                     </div>
                   )}
+                  {formStatus === 'encolado' && (
+                    <div role="status" className="bg-amber-50 border-2 border-amber-400 rounded-lg p-4 animate-fadeIn">
+                      <p className="text-amber-900 font-semibold">
+                        Sin conexión: tu mensaje quedó guardado y se enviará en cuanto vuelva la conexión.
+                      </p>
+                    </div>
+                  )}
+                  {formStatus === 'invalido' && (
+                    <div role="alert" className="bg-red-50 border-2 border-red-400 rounded-lg p-4 animate-fadeIn">
+                      <p className="text-red-700 font-semibold">{errorEnvio}</p>
+                    </div>
+                  )}
                   {formStatus === 'error' && (
                     <div role="alert" className="bg-red-50 border-2 border-red-400 rounded-lg p-4 animate-fadeIn">
                       <p className="text-red-700 font-semibold">{errorEnvio}</p>
@@ -463,16 +588,33 @@ const Contacto: React.FC = () => {
                         <span className="text-sm font-semibold">{mapa.titulo}</span>
                       </div>
                       <div className="h-[300px]">
-                        <iframe
-                          src={mapa.url}
-                          width="100%"
-                          height="100%"
-                          style={{ border: 0 }}
-                          allowFullScreen
-                          loading="lazy"
-                          referrerPolicy="no-referrer-when-downgrade"
-                          title={mapa.titulo.replace(' — ', ' ')}
-                        ></iframe>
+                        {enLinea ? (
+                          <iframe
+                            src={mapa.url}
+                            width="100%"
+                            height="100%"
+                            style={{ border: 0 }}
+                            allowFullScreen
+                            loading="lazy"
+                            referrerPolicy="no-referrer-when-downgrade"
+                            title={mapa.titulo.replace(' — ', ' ')}
+                          ></iframe>
+                        ) : (
+                          // Sin red, el iframe mostraría la página de error del navegador
+                          <div className="h-full bg-pier-arena/40 flex flex-col items-center justify-center gap-2 px-6 text-center">
+                            <MapPinOff className="w-8 h-8 text-pier-verde-oscuro" aria-hidden="true" />
+                            <p className="font-semibold text-pier-verde-oscuro">El mapa necesita conexión</p>
+                            <p className="text-sm text-gray-700">{mapa.direccion}</p>
+                            <a
+                              href={mapa.comoLlegar}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-sm font-semibold text-pier-verde-oscuro underline hover:text-pier-verde focus:outline-none focus-visible:ring-2 focus-visible:ring-pier-verde rounded"
+                            >
+                              Cómo llegar
+                            </a>
+                          </div>
+                        )}
                       </div>
                     </div>
                   ))}

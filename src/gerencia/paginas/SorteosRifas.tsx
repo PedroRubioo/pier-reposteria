@@ -60,6 +60,8 @@ const SorteosRifas: React.FC = () => {
   const [ganador, setGanador] = useState<GanadorResult | null>(null);
   const [historial, setHistorial] = useState<Sorteo[]>([]);
   const [cargandoHistorial, setCargandoHistorial] = useState(true);
+  /** Motivo de la última carga fallida; sin sorteos en pantalla se muestra en lugar de «Aún no hay sorteos» */
+  const [errorHistorial, setErrorHistorial] = useState<string | null>(null);
   const [toast, setToast] = useState<{ msg: string; tipo: 'exito' | 'error' } | null>(null);
   const idBase = useId();
 
@@ -72,18 +74,20 @@ const SorteosRifas: React.FC = () => {
     setCargandoHistorial(true);
     try {
       const res = await fetch(`${API_URL}/api/sorteos`, { headers: getHeaders() });
-      const data: { success: boolean; sorteos: Sorteo[] } = await res.json();
+      const data: { success: boolean; sorteos: Sorteo[]; message?: string } = await res.json();
       if (data.success) {
         setHistorial(data.sorteos);
+        setErrorHistorial(null);
       } else {
-        mostrarToast('Error al cargar historial de sorteos', 'error');
+        // Sin conexión y sin copia llega el mensaje del service worker
+        setErrorHistorial(data.message || 'Error al cargar historial de sorteos');
       }
     } catch {
-      mostrarToast('Error de conexión al cargar sorteos', 'error');
+      setErrorHistorial('Error de conexión al cargar sorteos');
     } finally {
       setCargandoHistorial(false);
     }
-  }, [mostrarToast]);
+  }, []);
 
   useEffect(() => {
     cargarHistorial();
@@ -280,6 +284,16 @@ const SorteosRifas: React.FC = () => {
           <h2 id={`${idBase}-historial`} className="border-b border-stone-200 px-5 py-4 text-[15px] font-semibold text-stone-900">Historial</h2>
           {cargandoHistorial && historial.length === 0 ? (
             <p role="status" className="px-5 py-10 text-center text-sm text-stone-500">Cargando sorteos…</p>
+          ) : errorHistorial && historial.length === 0 ? (
+            <div className="p-5">
+              <Aviso
+                tono="error"
+                titulo="No se pudo cargar el historial"
+                accion={<Boton variante="secundario" onClick={() => void cargarHistorial()}>Reintentar</Boton>}
+              >
+                {errorHistorial}
+              </Aviso>
+            </div>
           ) : historial.length === 0 ? (
             <EstadoVacio titulo="Aún no hay sorteos" descripcion="Cada sorteo que hagas queda registrado aquí con su ganador." />
           ) : (

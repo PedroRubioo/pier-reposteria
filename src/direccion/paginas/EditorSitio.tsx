@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { usarVistaDesdeCopia } from '../../pwa/estadoPwa';
 import Aviso from '../../components/admin/Aviso';
 import Boton from '../../components/admin/Boton';
 import Dialogo from '../../components/admin/Dialogo';
@@ -67,6 +68,10 @@ const rutaDePagina = (pagina: IdPagina): string => PAGINAS_EDITOR.find((p) => p.
 
 const contarCambios = (n: number): string => (n === 1 ? '1 cambio' : `${n} cambios`);
 
+// Sin conexión lo publicado puede venir de la copia guardada: se puede seguir
+// armando el borrador, pero no se publica nada encima de una copia (Diseno_PWA.md §3.4)
+const TEXTO_COPIA = 'Estás viendo una copia guardada sin conexión. Recarga la página con conexión para editar.';
+
 const EditorSitio = () => {
   const { user } = useAuth();
   const [parametros, setParametros] = useSearchParams();
@@ -93,6 +98,7 @@ const EditorSitio = () => {
   const [aviso, setAviso] = useState<AvisoEditor | null>(null);
   const [confirmarDescarte, setConfirmarDescarte] = useState(false);
   const temaSitio = useTemaSitio();
+  const vistaCopia = usarVistaDesdeCopia();
 
   const iframe = useRef<HTMLIFrameElement>(null);
   // Sección a la que hay que llevar la vista previa cuando la página nueva avise que está lista
@@ -100,7 +106,8 @@ const EditorSitio = () => {
   const borradorAvisado = useRef(false);
 
   // ---------------------------------------------------------------------
-  // Lo publicado (con token: el service worker nunca responde con una copia)
+  // Lo publicado (con token: con conexión el service worker nunca responde
+  // con una copia; sin conexión sí, y entonces Publicar queda bloqueado)
   // ---------------------------------------------------------------------
 
   const cargar = useCallback((signal?: AbortSignal) => {
@@ -286,7 +293,7 @@ const EditorSitio = () => {
   // ---------------------------------------------------------------------
 
   const publicar = async () => {
-    if (!contenido || cambiados.length === 0 || publicando) return;
+    if (!contenido || cambiados.length === 0 || publicando || vistaCopia) return;
     const enviados = [...cambiados];
     const bloques: Partial<Record<IdBloque, unknown>> = {};
     for (const id of enviados) bloques[id] = normalizarBloque(id, borrador[id]);
@@ -354,6 +361,10 @@ const EditorSitio = () => {
   const nombrePagina = PAGINAS_EDITOR.find((p) => p.id === pagina)?.etiqueta;
 
   const aplicarTemaSitio = async () => {
+    if (vistaCopia) {
+      setAviso({ tono: 'error', texto: TEXTO_COPIA });
+      return;
+    }
     setAviso(null);
     if (await temaSitio.aplicar()) {
       setAviso({ tono: 'exito', texto: 'Tema aplicado al sitio y a la app. El sitio público cambia en menos de un minuto.' });
@@ -372,7 +383,7 @@ const EditorSitio = () => {
         estado={estado}
         hayCambios={hayCambios}
         publicando={publicando}
-        puedePublicar={contenido !== null && hayCambios}
+        puedePublicar={contenido !== null && hayCambios && !vistaCopia}
         alDescartar={() => setConfirmarDescarte(true)}
         alPublicar={() => void publicar()}
         panelVisible={lateral === 'secciones'}
@@ -381,6 +392,9 @@ const EditorSitio = () => {
         temaPendiente={temaSitio.hayCambios}
         alAlternarTema={() => setLateral((actual) => (actual === 'tema' ? lateralPorDefecto() : 'tema'))}
       />
+
+      {/* Sin lo publicado no hay nada que editar: el panel ya explica el error */}
+      {vistaCopia && contenido !== null && <Aviso tono="aviso">{TEXTO_COPIA}</Aviso>}
 
       <div className="relative flex min-h-0 flex-1 gap-3">
         <div className="relative min-w-0 flex-1">

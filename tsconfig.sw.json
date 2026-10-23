@@ -22,5 +22,5 @@
     "noFallthroughCasesInSwitch": true,
     "noUncheckedSideEffectImports": true
   },
-  "include": ["src/sw.ts"]
+  "include": ["src/sw.ts", "src/pwa/sw/**/*.ts"]
 }

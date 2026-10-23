@@ -1,6 +1,8 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { Plus, Search, Pencil, X, Eye, EyeOff, Image as ImageIcon, Tags } from 'lucide-react';
 import { useAutoRefresh } from '../../hooks/useAutoRefresh';
+import { usarVistaDesdeCopia } from '../../pwa/estadoPwa';
+import { textoError } from '../../direccion/componentes/ventas/utilidadesVentas';
 import EncabezadoPagina from '../../components/admin/EncabezadoPagina';
 import Boton from '../../components/admin/Boton';
 import Insignia from '../../components/admin/Insignia';
@@ -63,6 +65,10 @@ const BASE_CAMPO =
 const campo = (error?: string) =>
   `${BASE_CAMPO} ${error ? 'border-red-300 focus:border-red-600 focus:ring-red-600' : 'border-stone-300 focus:border-acento focus:ring-acento'}`;
 const ETIQUETA = 'mb-1.5 block text-sm font-medium text-stone-700';
+
+// Sin conexión las categorías pueden venir de la copia guardada: un PUT armado
+// con datos viejos pisaría cambios recientes (Diseno_PWA.md §3.4)
+const TEXTO_COPIA = 'Estás viendo una copia guardada sin conexión. Recarga la página con conexión para editar.';
 const BOTON_ICONO =
   'inline-flex h-8 w-8 items-center justify-center rounded-lg text-stone-500 transition-colors hover:bg-stone-100 hover:text-stone-900';
 
@@ -95,6 +101,9 @@ const GestionCategorias = ({ incrustada = false }: GestionCategoriasProps) => {
   // Estado principal
   const [categorias, setCategorias] = useState<Categoria[]>([]);
   const [cargando, setCargando] = useState(true);
+  /** Motivo de la última carga fallida; sin categorías en pantalla se muestra en lugar del falso vacío */
+  const [errorCarga, setErrorCarga] = useState<string | null>(null);
+  const vistaCopia = usarVistaDesdeCopia();
 
   const getToken = () => localStorage.getItem('pierreposteria_token');
   const authHeaders = () => ({ 'Authorization': `Bearer ${getToken()}`, 'Content-Type': 'application/json' });
@@ -121,8 +130,8 @@ const GestionCategorias = ({ incrustada = false }: GestionCategoriasProps) => {
 
   const cargarCategorias = async () => {
     try {
-      // Con token: el service worker no guarda en caché las peticiones
-      // autenticadas, así el panel siempre muestra los datos actuales
+      // Con token: con conexión el service worker siempre trae lo del servidor;
+      // sin conexión, la copia de esta persona (y guardar queda bloqueado)
       const lectura = { headers: { 'Authorization': `Bearer ${localStorage.getItem('pierreposteria_token')}` } };
       // incluir_inactivos: los productos ocultos también cuentan
       const [catRes, prodRes] = await Promise.all([
@@ -139,12 +148,25 @@ const GestionCategorias = ({ incrustada = false }: GestionCategoriasProps) => {
           orden: c.orden || 0, activo: c.activo !== false, created_at: String(c.created_at || ''), updated_at: String(c.updated_at || ''),
           totalProductos: c.activo === false || !prodData.success ? null : conteos[Number(c.id)] || 0,
         })));
+        setErrorCarga(null);
+      } else {
+        // Sin conexión y sin copia llega el mensaje del service worker
+        setErrorCarga(catData.message || 'No se pudieron cargar las categorías. Intenta de nuevo.');
       }
-    } catch { console.error('Error cargando categorías'); }
+    } catch (e) {
+      console.error('Error cargando categorías');
+      setErrorCarga(textoError(e));
+    }
     finally { setCargando(false); }
   };
 
   useEffect(() => { cargarCategorias(); }, []);
+
+  const reintentar = () => {
+    setCargando(true);
+    setErrorCarga(null);
+    void cargarCategorias();
+  };
 
   // Datos al momento: se refrescan solos sin recargar la página
   useAutoRefresh(cargarCategorias, 60000);
@@ -250,7 +272,7 @@ const GestionCategorias = ({ incrustada = false }: GestionCategoriasProps) => {
   };
 
   const guardarCategoria = async () => {
-    if (!validarForm()) return;
+    if (vistaCopia || !validarForm()) return;
     try {
       const body = { nombre: form.nombre.trim(), descripcion: form.descripcion.trim(), imagen_url: form.imagen_url, orden: form.orden, activo: form.activo };
       const url = modoEdicion ? `${API_URL}/api/categorias/${categoriaEditando}` : `${API_URL}/api/categorias`;
@@ -270,7 +292,7 @@ const GestionCategorias = ({ incrustada = false }: GestionCategoriasProps) => {
   // solo la ocultaba). Espera la respuesta y luego recarga: los conteos
   // cambian, porque una categoría oculta no muestra los suyos.
   const toggleEstado = async (cat: Categoria) => {
-    if (cambiando !== null) return;
+    if (cambiando !== null || vistaCopia) return;
     setCambiando(cat.id);
     try {
       const res = await fetch(`${API_URL}/api/categorias/${cat.id}`, { method: 'PUT', headers: authHeaders(), body: JSON.stringify({ activo: !cat.activo }) });
@@ -303,6 +325,8 @@ const GestionCategorias = ({ incrustada = false }: GestionCategoriasProps) => {
   const visibles = useMemo(() => categorias.filter(c => c.activo).length, [categorias]);
 
   const botonNueva = <Boton icono={Plus} onClick={abrirCrear}>Nueva categoría</Boton>;
+  // La carga falló y no hay nada que mostrar: ni conteos en 0 ni «No se encontraron categorías»
+  const sinCategorias = !cargando && errorCarga !== null && categorias.length === 0;
 
   // ============================================
   // RENDER
@@ -316,6 +340,9 @@ const GestionCategorias = ({ incrustada = false }: GestionCategoriasProps) => {
           acciones={botonNueva}
         />
       )}
+
+      {/* Sin categorías no hay nada que editar: basta el error de abajo */}
+      {vistaCopia && !sinCategorias && <Aviso tono="aviso">{TEXTO_COPIA}</Aviso>}
 
       {/* Búsqueda y filtros */}
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
@@ -341,14 +368,24 @@ const GestionCategorias = ({ incrustada = false }: GestionCategoriasProps) => {
           )}
         </div>
         <Segmentado opciones={OPCIONES_ESTADO} valor={filtroEstado} alCambiar={setFiltroEstado} etiqueta="Filtrar por estado" />
-        <p className="text-sm text-stone-500 lg:ml-2">
-          {categorias.length} {categorias.length === 1 ? 'categoría' : 'categorías'}, {visibles} {visibles === 1 ? 'visible' : 'visibles'}
-        </p>
+        {!sinCategorias && (
+          <p className="text-sm text-stone-500 lg:ml-2">
+            {categorias.length} {categorias.length === 1 ? 'categoría' : 'categorías'}, {visibles} {visibles === 1 ? 'visible' : 'visibles'}
+          </p>
+        )}
         {incrustada && <div className="lg:ml-auto">{botonNueva}</div>}
       </div>
 
       {/* Tabla de categorías */}
-      <div className={clasesTabla.contenedor}>
+      {sinCategorias ? (
+        <Aviso
+          tono="error"
+          titulo="No se pudieron cargar las categorías"
+          accion={<Boton variante="secundario" onClick={reintentar}>Reintentar</Boton>}
+        >
+          {errorCarga}
+        </Aviso>
+      ) : <div className={clasesTabla.contenedor}>
         {cargando ? (
           <p className="px-4 py-12 text-center text-sm text-stone-500">Cargando categorías…</p>
         ) : categoriasFiltradas.length === 0 ? (
@@ -400,7 +437,7 @@ const GestionCategorias = ({ incrustada = false }: GestionCategoriasProps) => {
                       <button
                         type="button"
                         onClick={() => toggleEstado(categoria)}
-                        disabled={cambiando !== null}
+                        disabled={cambiando !== null || vistaCopia}
                         aria-busy={cambiando === categoria.id || undefined}
                         className={`${BOTON_ICONO} disabled:pointer-events-none disabled:opacity-40`}
                         aria-label={categoria.activo ? `Ocultar ${categoria.nombre}` : `Mostrar ${categoria.nombre}`}
@@ -424,7 +461,7 @@ const GestionCategorias = ({ incrustada = false }: GestionCategoriasProps) => {
             </tbody>
           </table>
         )}
-      </div>
+      </div>}
 
       {/* ============================================ */}
       {/* DIÁLOGO CREAR / EDITAR                      */}
@@ -437,11 +474,12 @@ const GestionCategorias = ({ incrustada = false }: GestionCategoriasProps) => {
         pie={
           <>
             <Boton variante="secundario" onClick={() => setModalAbierto(false)}>Cancelar</Boton>
-            <Boton onClick={guardarCategoria}>{modoEdicion ? 'Guardar cambios' : 'Crear categoría'}</Boton>
+            <Boton onClick={guardarCategoria} disabled={vistaCopia}>{modoEdicion ? 'Guardar cambios' : 'Crear categoría'}</Boton>
           </>
         }
       >
         <div className="space-y-5">
+          {vistaCopia && <Aviso tono="aviso">{TEXTO_COPIA}</Aviso>}
           {/* Nombre */}
           <div>
             <label htmlFor="categoria-nombre" className={ETIQUETA}>Nombre de la categoría</label>

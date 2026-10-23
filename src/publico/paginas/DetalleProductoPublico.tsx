@@ -1,10 +1,22 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { ShoppingCart, Heart, Star, ChevronLeft, ChevronRight, Plus, Minus, Share2, ThumbsUp, X, LogIn, Check, Tag, Zap } from 'lucide-react';
+import { ShoppingCart, Heart, Star, ChevronLeft, ChevronRight, Plus, Minus, Share2, ThumbsUp, X, LogIn, Check, Tag, Zap, AlertCircle, RefreshCw, WifiOff } from 'lucide-react';
 
 import Recomendaciones from '../../components/compartido/Recomendaciones';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+const FOTO_RESPALDO = 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=600';
+
+/**
+ * - cargando: la primera petición (el spinner nunca se queda girando: cada
+ *   falla termina en otro estado)
+ * - listo: el detalle completo
+ * - sinCopia: sin conexión y sin copia del detalle; se pinta con la fila del
+ *   catálogo guardado (sin reseñas ni relacionados) o, si tampoco está, se dice
+ * - noEncontrado: el servidor respondió 404
+ * - error: otra falla, con su mensaje y «Reintentar»
+ */
+type EstadoDetalle = 'cargando' | 'listo' | 'sinCopia' | 'noEncontrado' | 'error';
 
 interface ProductoDetalle {
   id: number;
@@ -63,6 +75,63 @@ interface RelacionadoAPIRaw {
   precio_grande: string | null;
 }
 
+/** Campos comunes de GET /api/productos/:id y de cada fila de GET /api/productos */
+interface ProductoAPIRaw {
+  id: number;
+  nombre: string;
+  categoria: string;
+  descripcion: string | null;
+  precio_chico: string;
+  precio_grande: string | null;
+  imagen_url: string | null;
+  imagenes: ReadonlyArray<{ url?: string } | string> | null;
+  ingredientes: string[] | null;
+  popular: boolean;
+  sabor: string | null;
+  tipo: string | null;
+  reviews: number | string;
+}
+
+interface RespuestaDetalle {
+  success?: boolean;
+  message?: string;
+  codigo?: string;
+  producto?: ProductoAPIRaw & { rating_promedio: string };
+  resenas?: ResenaAPIRaw[];
+  relacionados?: RelacionadoAPIRaw[];
+}
+
+interface RespuestaCatalogo {
+  success?: boolean;
+  productos?: Array<ProductoAPIRaw & { rating: string }>;
+}
+
+interface PromocionProducto {
+  producto_id: number | null;
+  tipo: string;
+  descuento_porcentaje: number | null;
+  precio_oferta: number | null;
+  badge_destacado: string | null;
+  nombre_temporada: string | null;
+}
+
+/** El mismo armado para el detalle y para la fila del catálogo (calificación aparte: cada uno la nombra distinto) */
+function armarProducto(p: ProductoAPIRaw, calificacion: string): ProductoDetalle {
+  const galeriaImgs = (p.imagenes ?? [])
+    .map((img) => (typeof img === 'string' ? img : img.url ?? ''))
+    .filter((url) => url !== '');
+  const principal = p.imagen_url || FOTO_RESPALDO;
+  return {
+    id: p.id, nombre: p.nombre, categoria: p.categoria, descripcion: p.descripcion || '',
+    imagenes: [principal, ...galeriaImgs.filter(url => url !== principal)],
+    rating: Math.round(parseFloat(calificacion) || 0), reviews: Number(p.reviews) || 0,
+    precios: p.precio_grande ? { chico: parseFloat(p.precio_chico), grande: parseFloat(p.precio_grande) } : { unico: parseFloat(p.precio_chico) },
+    porciones: p.precio_grande ? { chico: '12 porciones aprox.', grande: '20-25 porciones aprox.' } : { unico: '1 porción' },
+    ingredientes: p.ingredientes || [], tiempoPreparacion: '24-48 horas', popular: p.popular,
+    sabor: p.sabor || null, tipo: p.tipo || null
+  };
+}
+
 const DetalleProductoPublico = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -71,6 +140,9 @@ const DetalleProductoPublico = () => {
   useEffect(() => { window.scrollTo({ top: 0, behavior: 'smooth' }); }, [id]);
 
   const [producto, setProducto] = useState<ProductoDetalle | null>(null);
+  const [estado, setEstado] = useState<EstadoDetalle>('cargando');
+  const [mensajeError, setMensajeError] = useState('');
+  const [intento, setIntento] = useState(0);
   const [tamanoSeleccionado, setTamanoSeleccionado] = useState<'chico' | 'grande' | 'unico'>('chico');
   const [cantidad, setCantidad] = useState(1);
   const [imagenActiva, setImagenActiva] = useState(0);
@@ -89,7 +161,7 @@ const DetalleProductoPublico = () => {
 
   const [resenasProducto, setResenasProducto] = useState<ResenaDisplay[]>([]);
   const [productosRelacionados, setProductosRelacionados] = useState<RelacionadoDisplay[]>([]);
-  const [promoProducto, setPromoProducto] = useState<{tipo: string; descuento_porcentaje: number | null; precio_oferta: number | null; badge_destacado: string | null; nombre_temporada: string | null} | null>(null);
+  const [promoProducto, setPromoProducto] = useState<PromocionProducto | null>(null);
 
   const cambiarImagen = (nueva: number, dir?: 'izq' | 'der') => {
     if (nueva === imagenActiva || animandoImg) return;
@@ -114,62 +186,104 @@ const DetalleProductoPublico = () => {
   useEffect(() => { return () => { document.body.style.overflow = ''; }; }, []);
 
   useEffect(() => {
+    const control = new AbortController();
+    const { signal } = control;
+
+    const mostrar = (p: ProductoAPIRaw, calificacion: string) => {
+      setProducto(armarProducto(p, calificacion));
+      setImagenActiva(0); setCantidad(1);
+      if (!p.precio_grande) setTamanoSeleccionado('unico'); else setTamanoSeleccionado('chico');
+    };
+
+    // Sin conexión y sin copia del detalle: la fila del catálogo guardado
+    // trae casi todos los campos. Sin reseñas ni relacionados (no se inventan)
+    const desdeCatalogo = async () => {
+      let fila: (ProductoAPIRaw & { rating: string }) | undefined;
+      try {
+        const res = await fetch(`${API_URL}/api/productos`, { signal });
+        const data: RespuestaCatalogo = await res.json().catch(() => ({}));
+        if (res.ok && data.success && Array.isArray(data.productos)) {
+          fila = data.productos.find((p) => p.id === Number(id));
+        }
+      } catch {
+        // Tampoco hay catálogo guardado: abajo se dice que el producto no está en el dispositivo
+      }
+      if (signal.aborted) return;
+      if (fila) mostrar(fila, fila.rating); else setProducto(null);
+      setResenasProducto([]);
+      setProductosRelacionados([]);
+      setEstado('sinCopia');
+    };
+
     const cargarProducto = async () => {
       try {
-        const res = await fetch(`${API_URL}/api/productos/${id}`);
-        const data = await res.json();
+        const res = await fetch(`${API_URL}/api/productos/${id}`, { signal });
+        const data: RespuestaDetalle = await res.json().catch(() => ({}));
+        if (signal.aborted) return;
 
-        if (data.success && data.producto) {
+        if (res.ok && data.success && data.producto) {
           const p = data.producto;
-          const fallbackImg = 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=600';
+          mostrar(p, p.rating_promedio);
 
-          const galeriaImgs: string[] = p.imagenes && Array.isArray(p.imagenes)
-            ? p.imagenes.map((img: { url?: string }) => img.url || String(img))
-            : [];
-          const principal = p.imagen_url || fallbackImg;
-          const imagenes: string[] = [principal, ...galeriaImgs.filter(url => url !== principal)];
+          const resenas = data.resenas ?? [];
+          setResenasProducto(resenas.map((r) => ({
+            nombre: `${r.autor_nombre} ${r.autor_apellido?.charAt(0) || ''}.`,
+            fecha: r.created_at, rating: r.rating, titulo: r.titulo || '',
+            comentario: r.comentario, verificada: r.verificada, util: r.util_count || 0,
+            respuesta_negocio: r.respuesta_negocio || undefined
+          })));
 
-          setProducto({
-            id: p.id, nombre: p.nombre, categoria: p.categoria, descripcion: p.descripcion || '', imagenes,
-            rating: Math.round(parseFloat(p.rating_promedio) || 0), reviews: parseInt(p.reviews) || 0,
-            precios: p.precio_grande ? { chico: parseFloat(p.precio_chico), grande: parseFloat(p.precio_grande) } : { unico: parseFloat(p.precio_chico) },
-            porciones: p.precio_grande ? { chico: '12 porciones aprox.', grande: '20-25 porciones aprox.' } : { unico: '1 porción' },
-            ingredientes: p.ingredientes || [], tiempoPreparacion: '24-48 horas', popular: p.popular,
-            sabor: p.sabor || null, tipo: p.tipo || null
-          });
-          setImagenActiva(0); setCantidad(1);
-          if (!p.precio_grande) setTamanoSeleccionado('unico'); else setTamanoSeleccionado('chico');
-
-          if (data.resenas?.length > 0) {
-            setResenasProducto(data.resenas.map((r: ResenaAPIRaw) => ({
-              nombre: `${r.autor_nombre} ${r.autor_apellido?.charAt(0) || ''}.`,
-              fecha: r.created_at, rating: r.rating, titulo: r.titulo || '',
-              comentario: r.comentario, verificada: r.verificada, util: r.util_count || 0,
-              respuesta_negocio: r.respuesta_negocio || undefined
-            })));
-          } else { setResenasProducto([]); }
-
-          if (data.relacionados?.length > 0) {
-            setProductosRelacionados(data.relacionados.map((r: RelacionadoAPIRaw) => ({
-              id: r.id, nombre: r.nombre, imagenes: [r.imagen_url || fallbackImg],
-              precios: r.precio_grande ? { chico: parseFloat(r.precio_chico), grande: parseFloat(r.precio_grande) } : { unico: parseFloat(r.precio_chico) }
-            })));
-          } else { setProductosRelacionados([]); }
+          const relacionados = data.relacionados ?? [];
+          setProductosRelacionados(relacionados.map((r) => ({
+            id: r.id, nombre: r.nombre, imagenes: [r.imagen_url || FOTO_RESPALDO],
+            precios: r.precio_grande ? { chico: parseFloat(r.precio_chico), grande: parseFloat(r.precio_grande) } : { unico: parseFloat(r.precio_chico) }
+          })));
+          setEstado('listo');
+          return;
         }
+        // Sin el producto anterior en pantalla: «Reintentar» muestra el spinner, no otro producto
+        if (res.status === 404) {
+          setProducto(null);
+          setEstado('noEncontrado');
+          return;
+        }
+        // El service worker responde así cuando no hay red ni copia guardada (Diseno_PWA.md §2.4)
+        if (data.codigo === 'SIN_CONEXION_SIN_COPIA') {
+          await desdeCatalogo();
+          return;
+        }
+        setProducto(null);
+        setMensajeError(data.message || 'No pudimos cargar este producto. Inténtalo de nuevo.');
+        setEstado('error');
       } catch (error) {
+        if (signal.aborted) return;
+        // Falla de red sin service worker que responda (primera visita, navegador sin SW)
         console.error('Error cargando producto:', error);
+        await desdeCatalogo();
       }
     };
-    if (id) {
-      cargarProducto();
-      fetch(`${API_URL}/api/promociones/activas`).then(r => r.json()).then(d => {
-        if (d.success) {
-          const promo = d.promociones.find((p: {producto_id: number}) => p.producto_id === Number(id));
-          if (promo) setPromoProducto(promo); else setPromoProducto(null);
-        }
-      }).catch(() => {});
+
+    // Un id que no es número nunca existe: el servidor respondería 500
+    if (!id || !/^\d+$/.test(id)) {
+      setProducto(null);
+      setEstado('noEncontrado');
+      return;
     }
-  }, [id]);
+    setEstado('cargando');
+    void cargarProducto();
+    fetch(`${API_URL}/api/promociones/activas`, { signal })
+      .then((r) => r.json())
+      .then((d: { success?: boolean; promociones?: PromocionProducto[] }) => {
+        if (signal.aborted) return;
+        // Sin la lista (sin conexión y sin copia), sin promoción: nunca la de otro producto
+        const promo = d.success && Array.isArray(d.promociones) ? d.promociones.find((p) => p.producto_id === Number(id)) : undefined;
+        setPromoProducto(promo ?? null);
+      })
+      .catch(() => {
+        if (!signal.aborted) setPromoProducto(null);
+      });
+    return () => control.abort();
+  }, [id, intento]);
 
   useEffect(() => {
     const observer = new IntersectionObserver((entries) => {
@@ -181,9 +295,55 @@ const DetalleProductoPublico = () => {
     return () => observer.disconnect();
   }, [producto]);
 
-  if (!producto) {
-    return (<div className="min-h-screen flex items-center justify-center bg-pier-arena/30"><div className="text-center"><div className="animate-spin rounded-full h-12 w-12 border-b-2 border-pier-verde mx-auto mb-4"></div><p className="text-gray-600">Cargando producto...</p></div></div>);
+  // Avisos de página completa: no encontrado, error y sin copia en el dispositivo
+  const avisoPagina = (opciones: { titulo: string; icono: 'alerta' | 'sinConexion'; encabezado: string; texto: string; reintentar?: boolean }) => (
+    <div className="min-h-screen bg-gradient-to-b from-pier-arena/30 to-white pt-24">
+      <title>{`${opciones.titulo} · Pier Repostería`}</title>
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
+        <div role="alert" className="max-w-lg mx-auto bg-white rounded-2xl shadow-md p-8 text-center">
+          <div className="w-16 h-16 mx-auto mb-4 bg-pier-arena/60 rounded-full flex items-center justify-center">
+            {opciones.icono === 'sinConexion'
+              ? <WifiOff size={30} className="text-pier-verde-oscuro" aria-hidden="true" />
+              : <AlertCircle size={30} className="text-red-500" aria-hidden="true" />}
+          </div>
+          <h1 className="text-2xl font-heading font-bold text-pier-verde-oscuro mb-2">{opciones.encabezado}</h1>
+          <p className="text-gray-600 mb-6">{opciones.texto}</p>
+          <div className="flex flex-col sm:flex-row gap-3 justify-center">
+            {opciones.reintentar && (
+              <button
+                type="button"
+                onClick={() => setIntento((n) => n + 1)}
+                className="inline-flex items-center justify-center gap-2 bg-pier-verde text-white px-6 py-2.5 rounded-full font-semibold hover:bg-pier-verde-oscuro transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-pier-verde focus-visible:ring-offset-2"
+              >
+                <RefreshCw size={16} aria-hidden="true" /> Reintentar
+              </button>
+            )}
+            <Link
+              to="/productos"
+              className={`inline-flex items-center justify-center px-6 py-2.5 rounded-full font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-pier-verde focus-visible:ring-offset-2 ${opciones.reintentar ? 'border-2 border-pier-verde text-pier-verde hover:bg-pier-verde/5' : 'bg-pier-verde text-white hover:bg-pier-verde-oscuro'}`}
+            >
+              Ver catálogo
+            </Link>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+
+  if (estado === 'noEncontrado') {
+    return avisoPagina({ titulo: 'Producto no encontrado', icono: 'alerta', encabezado: 'Producto no encontrado', texto: 'Este producto no existe o ya no está a la venta.' });
   }
+  if (estado === 'error') {
+    return avisoPagina({ titulo: 'Producto', icono: 'alerta', encabezado: 'No pudimos cargar el producto', texto: mensajeError, reintentar: true });
+  }
+  if (estado === 'sinCopia' && !producto) {
+    return avisoPagina({ titulo: 'Producto', icono: 'sinConexion', encabezado: 'No disponible sin conexión', texto: 'Sin conexión. Este producto todavía no se ha guardado en este dispositivo.' });
+  }
+  if (!producto) {
+    return (<div className="min-h-screen flex items-center justify-center bg-pier-arena/30"><title>Producto · Pier Repostería</title><div className="text-center"><div className="animate-spin rounded-full h-12 w-12 border-b-2 border-pier-verde mx-auto mb-4"></div><p className="text-gray-600">Cargando producto...</p></div></div>);
+  }
+  // Con la fila del catálogo: sin reseñas ni relacionados, y se dice por qué
+  const vistaDesdeCatalogo = estado === 'sinCopia';
 
   const precioActual = producto.precios[tamanoSeleccionado] ?? producto.precios.unico ?? 0;
   const porcionesActual = producto.porciones[tamanoSeleccionado] ?? producto.porciones.unico ?? '';
@@ -284,8 +444,16 @@ const DetalleProductoPublico = () => {
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-pier-arena/30 to-white pt-24">
+      <title>{`${producto.nombre} · Pier Repostería`}</title>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
         <button onClick={() => navigate(-1)} className="flex items-center gap-2 text-pier-verde hover:text-pier-verde-oscuro transition-colors font-medium"><ChevronLeft size={20} /> Volver al catálogo</button>
+        {vistaDesdeCatalogo && (
+          // id de las reseñas: «(N reseñas)» y los enlaces …#resenas-producto llegan a este aviso
+          <div id="resenas-producto" role="status" className="mt-4 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            <WifiOff size={18} className="mt-0.5 flex-shrink-0" aria-hidden="true" />
+            <p>Sin conexión: mostramos los datos guardados del catálogo; las opiniones se verán al volver la conexión.</p>
+          </div>
+        )}
       </div>
 
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-16">
@@ -396,8 +564,10 @@ const DetalleProductoPublico = () => {
           </div>
         </div>
 
-        {/* Quienes compraron esto también llevaron… */}
-        <Recomendaciones variante="detalle" productoId={producto.id} publico alRequerirLogin={() => mostrarRequiereLogin('agregar al carrito')} />
+        {/* Quienes compraron esto también llevaron… (sin conexión no hay qué recomendar) */}
+        {!vistaDesdeCatalogo && (
+          <Recomendaciones variante="detalle" productoId={producto.id} publico alRequerirLogin={() => mostrarRequiereLogin('agregar al carrito')} />
+        )}
 
         {producto.ingredientes.length > 0 && (
           <div data-section="ingredientes" className={`mt-16 bg-white rounded-3xl shadow-xl p-8 transition-all duration-1000 ${visibleSections.has('ingredientes') ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-10'}`}>
@@ -406,7 +576,8 @@ const DetalleProductoPublico = () => {
           </div>
         )}
 
-        {resenasProducto.length > 0 ? (
+        {/* Desde el catálogo no se sabe si hay opiniones: nunca un falso «aún no tiene reseñas» */}
+        {vistaDesdeCatalogo ? null : resenasProducto.length > 0 ? (
           <>
             <div id="resenas-producto" data-section="resenas" className={`mt-16 bg-white rounded-3xl shadow-xl p-8 transition-all duration-1000 ${visibleSections.has('resenas') ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-10'}`}>
               <h2 className="text-2xl font-heading font-bold text-pier-verde-oscuro mb-8">Opiniones del producto</h2>

@@ -1,8 +1,11 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { FormEvent, KeyboardEvent, RefObject } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { BadgeCheck, Loader2, SendHorizontal } from 'lucide-react';
+import { BadgeCheck, Clock, Loader2, SendHorizontal } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { escucharEnviosCompletados } from '../../pwa/estadoPwa';
+import { esRespuestaEncolada } from '../../pwa/protocolo';
+import type { RespuestaEncolada } from '../../pwa/protocolo';
 import { PRESIONABLE } from '../movimiento/clases';
 import { CURVA, DURACION } from '../movimiento/tokens';
 import { ErrorFeed, mensajeErrorFeed, pedirFeed } from './api';
@@ -20,13 +23,40 @@ import { fechaCompleta, haceCuanto, iniciales } from './formatos';
 // resaltadas como "Pier Repostería" y en los comentarios propios aparece
 // "Eliminar" con confirmación. Un comentario nuevo entra subiendo 6 px y uno
 // eliminado sale desvaneciéndose; los que ya estaban al montar no se animan.
+// Sin conexión, el comentario queda en la cola del service worker (202 con
+// `encolado`, Diseno_PWA.md §2.7): se ve al final como «Pendiente de enviar»
+// mientras la pantalla siga abierta y, cuando sale de la cola, se vuelven a
+// pedir los comentarios para pintar el publicado.
 
 const MAX_COMENTARIO = 1000;
 /** Desde aquí el contador avisa que ya casi no cabe más */
 const AVISO_CONTADOR = 900;
 const COMENTARIOS_POR_PAGINA = 20;
+/** Lo más que acepta el servidor por página: al traer los nuevos tras un envío de la cola */
+const MAXIMO_POR_PAGINA = 50;
 /** Alto máximo de la caja antes de que tenga su propio scroll */
 const ALTO_MAXIMO_CAJA = 160;
+
+/** Comentario que quedó en la cola sin conexión: solo existe en esta pantalla */
+interface ComentarioPendiente {
+  /** id_envio del 202: con él se sabe cuándo salió de la cola */
+  idEnvio: string;
+  texto: string;
+}
+
+/** a va después de b en el orden del servidor (created_at y, si empatan, id) */
+function esPosterior(a: Comentario, b: Comentario): boolean {
+  const tiempoA = Date.parse(a.created_at);
+  const tiempoB = Date.parse(b.created_at);
+  return tiempoA > tiempoB || (tiempoA === tiempoB && a.id > b.id);
+}
+
+/** «Carla C.»: como verán los demás el comentario (nombreCorto de utils/publicaciones.js del servidor) */
+function nombreParaComentario(nombre: string | undefined, apellido: string | undefined): string {
+  const primero = (nombre ?? '').normalize('NFC').trim().split(/\s+/)[0] || 'Cliente';
+  const inicial = Array.from((apellido ?? '').normalize('NFC').trim())[0];
+  return inicial ? `${primero} ${inicial.toLocaleUpperCase('es-MX')}.` : primero;
+}
 
 // En computadora Enter publica (Shift+Enter hace salto de línea); en el
 // teléfono Enter es salto de línea y se publica con el botón
@@ -104,6 +134,30 @@ function ItemComentario({ comentario, onEliminar }: { comentario: Comentario; on
   );
 }
 
+/** El comentario en la cola: con el nombre y la foto de la sesión, el texto en gris y la etiqueta */
+function ItemPendiente({ texto, nombre, avatarUrl }: { texto: string; nombre: string; avatarUrl: string | undefined }) {
+  return (
+    <motion.li
+      className="flex gap-2.5"
+      initial={{ opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0, transition: { duration: DURACION.media, ease: CURVA.entrada } }}
+      exit={{ opacity: 0, transition: { duration: DURACION.corta, ease: CURVA.salida } }}
+    >
+      <AvatarPersona nombre={nombre} url={avatarUrl} />
+      <div className="min-w-0 flex-1">
+        <div className="inline-block max-w-full rounded-2xl border border-dashed border-gray-300 bg-gray-50 px-3.5 py-2">
+          <p className="truncate text-[13px] font-semibold leading-tight text-gray-600">{nombre}</p>
+          <p className="mt-0.5 whitespace-pre-line text-sm leading-snug text-gray-600 [overflow-wrap:anywhere]">{texto}</p>
+        </div>
+        <p className="mt-1 flex items-center gap-1 px-3 text-xs font-semibold text-gray-600">
+          <Clock size={12} aria-hidden="true" className="shrink-0" />
+          Pendiente de enviar
+        </p>
+      </div>
+    </motion.li>
+  );
+}
+
 interface Props {
   publicacion: PublicacionFeed;
   /** La caja de texto: el botón "Comentar" de la tarjeta la enfoca */
@@ -131,6 +185,8 @@ export default function ComentariosPublicacion({ publicacion, cajaRef, onActuali
   const [porEliminar, setPorEliminar] = useState<Comentario | null>(null);
   const [eliminando, setEliminando] = useState(false);
   const [errorEliminar, setErrorEliminar] = useState<string | null>(null);
+
+  const [pendientes, setPendientes] = useState<ComentarioPendiente[]>([]);
 
   const listaRef = useRef<HTMLUListElement>(null);
   const enfocarLista = useRef(false);
@@ -170,6 +226,54 @@ export default function ComentariosPublicacion({ publicacion, cajaRef, onActuali
     }
   };
 
+  /**
+   * Tras enviarse un pendiente: los comentarios posteriores al más reciente
+   * que ya se tenía (entre ellos el publicado, ya con su id real)
+   */
+  const traerNuevos = async () => {
+    const ultimo = recientes.at(-1);
+    const parametros = new URLSearchParams({ limite: String(MAXIMO_POR_PAGINA) });
+    if (ultimo) parametros.set('despues_id', String(ultimo.id));
+    try {
+      const { comentarios: nuevos } = await pedirFeed<RespuestaComentarios>(`/${id}/comentarios?${parametros.toString()}`);
+      if (nuevos.length === 0) return;
+      onActualizar(id, (p) => {
+        // Solo los posteriores al más reciente que ya está: ninguno se cuenta dos veces
+        const visto = p.comentarios_recientes.at(-1);
+        const agregados = visto ? nuevos.filter((c) => esPosterior(c, visto)) : nuevos;
+        if (agregados.length === 0) return {};
+        return {
+          total_comentarios: p.total_comentarios + agregados.length,
+          comentarios_recientes: [...p.comentarios_recientes, ...agregados].slice(-2),
+        };
+      });
+      if (!hayMas) setTodos((previos) => (previos ? unirSinRepetir(previos, nuevos) : previos));
+    } catch {
+      // Ya está en el servidor: si ahora no responde, se verá al volver a cargar el inicio
+    }
+  };
+
+  // Al salir de la cola (enviado o rechazado; el rechazo lo explica el
+  // indicador global) se piden los comentarios nuevos y, con la respuesta,
+  // el pendiente se quita: el publicado ocupa su lugar sin un hueco en medio
+  const traerNuevosRef = useRef(traerNuevos);
+  const pendientesRef = useRef(pendientes);
+  useEffect(() => {
+    traerNuevosRef.current = traerNuevos;
+    pendientesRef.current = pendientes;
+  });
+  const hayPendientes = pendientes.length > 0;
+  useEffect(() => {
+    if (!hayPendientes) return;
+    return escucharEnviosCompletados((ids) => {
+      const salieron = pendientesRef.current.filter((pendiente) => ids.includes(pendiente.idEnvio)).map((p) => p.idEnvio);
+      if (salieron.length === 0) return;
+      void traerNuevosRef.current().finally(() => {
+        setPendientes((previos) => previos.filter((pendiente) => !salieron.includes(pendiente.idEnvio)));
+      });
+    });
+  }, [hayPendientes]);
+
   const limpio = texto.trim();
   const puedePublicar = limpio.length > 0 && !enviando;
 
@@ -179,11 +283,18 @@ export default function ComentariosPublicacion({ publicacion, cajaRef, onActuali
     setEnviando(true);
     setErrorEnvio(null);
     try {
-      const { comentario } = await pedirFeed<RespuestaComentario>(`/${id}/comentarios`, {
+      const respuesta = await pedirFeed<RespuestaComentario | RespuestaEncolada>(`/${id}/comentarios`, {
         metodo: 'POST',
         cuerpo: { texto: limpio },
       });
       setTexto('');
+      if (esRespuestaEncolada(respuesta)) {
+        const pendiente: ComentarioPendiente = { idEnvio: respuesta.id_envio, texto: limpio };
+        setPendientes((previos) => [...previos, pendiente]);
+        onAviso('Se publicará al volver la conexión', 'exito');
+        return;
+      }
+      const { comentario } = respuesta;
       onActualizar(id, (p) => ({
         total_comentarios: p.total_comentarios + 1,
         comentarios_recientes: [...p.comentarios_recientes.filter((c) => c.id !== comentario.id), comentario].slice(-2),
@@ -236,6 +347,7 @@ export default function ComentariosPublicacion({ publicacion, cajaRef, onActuali
   const faltan = Math.max(0, total - lista.length - cola.length);
   const claseEnlace = 'text-sm font-semibold text-gray-600 hover:text-gray-900 hover:underline disabled:opacity-60';
   const nombrePropio = `${user?.nombre ?? ''} ${user?.apellido ?? ''}`.trim();
+  const nombrePendiente = nombreParaComentario(user?.nombre, user?.apellido);
 
   return (
     <div className="space-y-3 border-t border-gray-100 px-4 pb-4 pt-3">
@@ -266,6 +378,16 @@ export default function ComentariosPublicacion({ publicacion, cajaRef, onActuali
           <AnimatePresence initial={false}>
             {cola.map((comentario) => (
               <ItemComentario key={comentario.id} comentario={comentario} onEliminar={setPorEliminar} />
+            ))}
+          </AnimatePresence>
+        </ul>
+      )}
+
+      {pendientes.length > 0 && (
+        <ul aria-label="Comentarios pendientes de enviar" className="space-y-3">
+          <AnimatePresence initial={false}>
+            {pendientes.map((pendiente) => (
+              <ItemPendiente key={pendiente.idEnvio} texto={pendiente.texto} nombre={nombrePendiente} avatarUrl={user?.avatar_url} />
             ))}
           </AnimatePresence>
         </ul>

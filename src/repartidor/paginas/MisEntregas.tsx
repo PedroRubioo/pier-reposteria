@@ -53,6 +53,18 @@ interface PedidoDisponible {
   cliente_apellido: string;
 }
 
+interface RespuestaMisEntregas {
+  success?: boolean;
+  message?: string;
+  entregas?: Entrega[];
+}
+
+interface RespuestaDisponibles {
+  success?: boolean;
+  message?: string;
+  pedidos?: PedidoDisponible[];
+}
+
 const ESTADO_CHIP: Record<Entrega['estado'], { label: string; color: string }> = {
   asignada: { label: 'Asignada', color: 'bg-blue-50 text-blue-700' },
   en_camino: { label: 'En camino', color: 'bg-amber-50 text-amber-700' },
@@ -61,10 +73,15 @@ const ESTADO_CHIP: Record<Entrega['estado'], { label: string; color: string }> =
 };
 
 const MisEntregas = () => {
-  const [entregas, setEntregas] = useState<Entrega[]>([]);
-  const [disponibles, setDisponibles] = useState<PedidoDisponible[]>([]);
+  // null = todavía sin una carga buena: sin datos no se pintan contadores en 0
+  // ni listas vacías que parezcan verdad (contrato Diseno_PWA.md §3.4)
+  const [entregas, setEntregas] = useState<Entrega[] | null>(null);
+  const [disponibles, setDisponibles] = useState<PedidoDisponible[] | null>(null);
   const [cargando, setCargando] = useState(true);
   const [procesando, setProcesando] = useState(false);
+  /** Error de la última carga (con el mensaje del servidor o del service worker) */
+  const [errorCarga, setErrorCarga] = useState('');
+  /** Error de una acción (aceptar, cambiar estado, avisar llegada) */
   const [error, setError] = useState('');
   const [modalEntregar, setModalEntregar] = useState<Entrega | null>(null);
   const [modalFallo, setModalFallo] = useState<Entrega | null>(null);
@@ -78,20 +95,29 @@ const MisEntregas = () => {
     'Content-Type': 'application/json',
   }), []);
 
+  // Una carga que falla conserva lo último que se vio y avisa por qué
   const cargarEntregas = useCallback(async () => {
+    let fallo = '';
     try {
       const [misRes, dispRes] = await Promise.all([
         fetch(`${API_URL}/api/entregas/mis-entregas`, { headers: authHeaders() }),
         fetch(`${API_URL}/api/entregas/disponibles`, { headers: authHeaders() }),
       ]);
-      const misData = await misRes.json();
-      const dispData = await dispRes.json();
-      if (misData.success) setEntregas(misData.entregas);
-      else setError(misData.message || 'Error al cargar entregas');
-      if (dispData.success) setDisponibles(dispData.pedidos);
-    } catch { setError('Error de conexión'); }
+      const misData = (await misRes.json()) as RespuestaMisEntregas;
+      const dispData = (await dispRes.json()) as RespuestaDisponibles;
+      if (misData.success && Array.isArray(misData.entregas)) setEntregas(misData.entregas);
+      else fallo = misData.message || 'Error al cargar entregas';
+      if (dispData.success && Array.isArray(dispData.pedidos)) setDisponibles(dispData.pedidos);
+      else fallo ||= dispData.message || 'No se pudieron cargar los pedidos disponibles';
+    } catch { fallo = 'Error de conexión'; }
     finally { setCargando(false); }
+    setErrorCarga(fallo);
   }, [authHeaders]);
+
+  const reintentar = () => {
+    setCargando(true);
+    void cargarEntregas();
+  };
 
   const aceptarPedido = async (pedido: PedidoDisponible) => {
     setProcesando(true);
@@ -191,8 +217,14 @@ const MisEntregas = () => {
     ? new Date(iso).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })
     : '—';
 
-  const activas = entregas.filter(e => e.estado === 'asignada' || e.estado === 'en_camino');
-  const terminadas = entregas.filter(e => e.estado === 'entregada' || e.estado === 'fallida');
+  const activas = (entregas ?? []).filter(e => e.estado === 'asignada' || e.estado === 'en_camino');
+  const terminadas = (entregas ?? []).filter(e => e.estado === 'entregada' || e.estado === 'fallida');
+  // Solo se cuenta lo que sí se cargó
+  const resumen = [
+    ...(disponibles ? [`${disponibles.length} disponible${disponibles.length !== 1 ? 's' : ''}`] : []),
+    `${activas.length} activa${activas.length !== 1 ? 's' : ''}`,
+    `${terminadas.length} terminada${terminadas.length !== 1 ? 's' : ''} hoy`,
+  ].join(' · ');
 
   if (cargando) {
     return <div className="flex items-center justify-center py-20"><Loader2 size={32} className="animate-spin text-[#1a2744]" /></div>;
@@ -203,12 +235,33 @@ const MisEntregas = () => {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-xl font-bold text-gray-800">Mis Entregas</h1>
-          <p className="text-xs text-gray-500">{disponibles.length} disponible{disponibles.length !== 1 ? 's' : ''} · {activas.length} activa{activas.length !== 1 ? 's' : ''} · {terminadas.length} terminada{terminadas.length !== 1 ? 's' : ''} hoy</p>
+          {entregas && <p className="text-xs text-gray-500">{resumen}</p>}
         </div>
-        <button onClick={() => { setCargando(true); cargarEntregas(); }} className="p-2.5 bg-white border border-gray-200 rounded-xl text-gray-500 hover:text-[#1a2744] transition-colors">
+        <button onClick={reintentar} aria-label="Actualizar entregas" className="p-2.5 bg-white border border-gray-200 rounded-xl text-gray-500 hover:text-[#1a2744] transition-colors">
           <RefreshCw size={18} />
         </button>
       </div>
+
+      {/* Sin ninguna carga buena: el motivo y Reintentar, sin listas vacías */}
+      {!entregas && (
+        <div role="alert" className="flex flex-col gap-3 bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-xl text-sm sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="font-semibold">No pudimos cargar tus entregas</p>
+            <p className="mt-0.5 flex items-start gap-2"><AlertTriangle size={16} className="mt-0.5 flex-shrink-0" /> {errorCarga || 'Error de conexión'}</p>
+          </div>
+          <button onClick={reintentar}
+            className="self-start sm:self-center flex-shrink-0 px-4 py-2 bg-white border border-red-200 rounded-xl font-semibold text-red-800 hover:bg-red-100 transition-colors">
+            Reintentar
+          </button>
+        </div>
+      )}
+
+      {/* Con datos a la vista, un refresco fallido solo se avisa */}
+      {entregas && errorCarga && (
+        <div role="status" className="flex items-center gap-2 bg-amber-50 border border-amber-200 text-amber-800 px-4 py-3 rounded-xl text-sm">
+          <AlertTriangle size={16} className="flex-shrink-0" /> {errorCarga}
+        </div>
+      )}
 
       {error && (
         <div className="flex items-center gap-2 bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-xl text-sm">
@@ -217,7 +270,7 @@ const MisEntregas = () => {
       )}
 
       {/* Pool de pedidos listos sin repartidor: el primero que acepta se lo queda */}
-      {disponibles.length > 0 && (
+      {disponibles && disponibles.length > 0 && (
         <div>
           <h2 className="text-sm font-bold text-amber-600 mb-2 flex items-center gap-1.5">
             <Package size={14} /> Pedidos disponibles
@@ -245,7 +298,7 @@ const MisEntregas = () => {
         </div>
       )}
 
-      {activas.length === 0 && (
+      {entregas && activas.length === 0 && (
         <div className="bg-white rounded-2xl border border-gray-100 py-14 text-center">
           <Bike size={44} className="mx-auto text-gray-300 mb-3" />
           <p className="font-semibold text-gray-500">Sin entregas activas</p>
@@ -317,7 +370,7 @@ const MisEntregas = () => {
                     <Bike size={16} /> Salir en camino
                   </button>
                   {/* Entrega directa: aceptó estando ya en la zona */}
-                  <button onClick={() => setModalEntregar(e)} disabled={procesando}
+                  <button onClick={() => { setError(''); setModalEntregar(e); }} disabled={procesando}
                     className="py-3.5 bg-green-50 text-green-700 border border-green-200 rounded-xl font-bold text-sm hover:bg-green-100 transition-colors disabled:opacity-50 flex items-center justify-center gap-2">
                     <Check size={16} /> Entregar ya
                   </button>
@@ -330,11 +383,11 @@ const MisEntregas = () => {
                     <MapPin size={14} /> {llegueAvisado.includes(e.id) ? 'Cliente avisado de tu llegada ✓' : 'Llegué al domicilio · avisar al cliente'}
                   </button>
                   <div className="grid grid-cols-2 gap-2">
-                    <button onClick={() => setModalEntregar(e)} disabled={procesando}
+                    <button onClick={() => { setError(''); setModalEntregar(e); }} disabled={procesando}
                       className="py-3.5 bg-green-600 text-white rounded-xl font-bold text-sm hover:bg-green-700 transition-colors disabled:opacity-50 flex items-center justify-center gap-2">
                       <Check size={16} /> Entregado
                     </button>
-                    <button onClick={() => setModalFallo(e)} disabled={procesando}
+                    <button onClick={() => { setError(''); setModalFallo(e); }} disabled={procesando}
                       className="py-3.5 bg-red-50 text-red-600 border border-red-200 rounded-xl font-bold text-sm hover:bg-red-100 transition-colors disabled:opacity-50 flex items-center justify-center gap-2">
                       <X size={16} /> No entregado
                     </button>
@@ -388,6 +441,8 @@ const MisEntregas = () => {
               <input type="file" accept="image/*" capture="environment" className="hidden"
                 onChange={e => setEvidenciaFile(e.target.files?.[0] || null)} />
             </label>
+            {/* El motivo se ve aquí: el aviso de la página queda detrás del diálogo */}
+            {error && <p role="alert" className="text-xs text-red-700 mb-3">{error}</p>}
             <div className="flex gap-2">
               <button onClick={() => setModalEntregar(null)} disabled={procesando}
                 className="flex-1 py-3 text-sm font-semibold text-gray-700 bg-gray-100 rounded-xl hover:bg-gray-200 disabled:opacity-50">Cancelar</button>
@@ -411,6 +466,7 @@ const MisEntregas = () => {
             <textarea value={motivoFallo} onChange={e => setMotivoFallo(e.target.value)} rows={3}
               className="w-full px-3 py-2.5 border-2 border-gray-200 rounded-xl text-sm focus:outline-none focus:border-red-400 resize-none mb-4"
               placeholder="Nadie recibió, dirección incorrecta..." maxLength={300} />
+            {error && <p role="alert" className="text-xs text-red-700 mb-3">{error}</p>}
             <div className="flex gap-2">
               <button onClick={() => setModalFallo(null)} disabled={procesando}
                 className="flex-1 py-3 text-sm font-semibold text-gray-700 bg-gray-100 rounded-xl hover:bg-gray-200 disabled:opacity-50">Cancelar</button>

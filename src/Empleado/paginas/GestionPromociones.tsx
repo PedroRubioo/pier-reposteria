@@ -2,6 +2,8 @@ import { useState, useEffect, useMemo, useCallback, type ReactNode } from 'react
 import { Search, Plus, Check, Pencil, Trash2, Eye, EyeOff, Tag, ChevronDown, Image as ImageIcon } from 'lucide-react';
 import { useAutoRefresh } from '../../hooks/useAutoRefresh';
 import { useAuth } from '../../context/AuthContext';
+import { usarVistaDesdeCopia } from '../../pwa/estadoPwa';
+import { textoError } from '../../direccion/componentes/ventas/utilidadesVentas';
 import EncabezadoPagina from '../../components/admin/EncabezadoPagina';
 import FranjaKpi from '../../components/admin/FranjaKpi';
 import Boton from '../../components/admin/Boton';
@@ -70,6 +72,10 @@ const ESTADOS: Record<EstadoPromocion, { etiqueta: string; tono: TonoInsignia }>
   vencida: { etiqueta: 'Vencida', tono: 'neutro' },
 };
 
+// Sin conexión las promociones pueden venir de la copia guardada: no se guarda
+// nada armado con ellas (Diseno_PWA.md §3.4)
+const TEXTO_COPIA = 'Estás viendo una copia guardada sin conexión. Recarga la página con conexión para editar.';
+
 const ESTACIONALES = ['Primavera', 'Verano', 'Otoño', 'Invierno'];
 const TEMPORADAS_DEFAULT = ['Primavera', 'Verano', 'Otoño', 'Invierno', 'San Valentín', 'Día de las Madres', 'Día de Muertos', 'Navidad', 'Año Nuevo'];
 
@@ -127,6 +133,9 @@ const GestionPromociones = () => {
 
   const [promociones, setPromociones] = useState<Promocion[]>([]);
   const [cargando, setCargando] = useState(true);
+  /** Motivo de la última carga fallida; sin promociones en pantalla se muestra en lugar del falso vacío */
+  const [errorCarga, setErrorCarga] = useState<string | null>(null);
+  const vistaCopia = usarVistaDesdeCopia();
   const [productosDisponibles, setProductosDisponibles] = useState<{id: number; nombre: string; precio_chico: string; imagen_url: string | null}[]>([]);
   const [temporadasDB, setTemporadasDB] = useState<string[]>(TEMPORADAS_DEFAULT);
   const [dialogoTemporadas, setDialogoTemporadas] = useState(false);
@@ -136,22 +145,39 @@ const GestionPromociones = () => {
 
   const cargarPromociones = async () => {
     try {
+      // Todo con token: con conexión el service worker siempre trae lo del
+      // servidor; sin conexión, la copia de esta persona (y guardar se bloquea)
+      const lectura = { headers: { 'Authorization': `Bearer ${localStorage.getItem('pierreposteria_token')}` } };
       const [promoRes, prodRes, tempRes] = await Promise.all([
-        fetch(`${API_URL}/api/promociones`, { headers: { 'Authorization': `Bearer ${localStorage.getItem('pierreposteria_token')}` } }),
-        // Con token para que el service worker no lo sirva desde la caché
-        fetch(`${API_URL}/api/productos`, { headers: { 'Authorization': `Bearer ${localStorage.getItem('pierreposteria_token')}` } }),
-        fetch(`${API_URL}/api/configuracion/promociones`)
+        fetch(`${API_URL}/api/promociones`, lectura),
+        fetch(`${API_URL}/api/productos`, lectura),
+        fetch(`${API_URL}/api/configuracion/promociones`, lectura)
       ]);
       const promoData = await promoRes.json();
       const prodData = await prodRes.json();
       const tempData = await tempRes.json();
-      if (promoData.success) setPromociones(promoData.promociones);
+      if (promoData.success) {
+        setPromociones(promoData.promociones);
+        setErrorCarga(null);
+      } else {
+        // Sin conexión y sin copia llega el mensaje del service worker
+        setErrorCarga(promoData.message || 'No se pudieron cargar las promociones. Intenta de nuevo.');
+      }
       if (prodData.success) setProductosDisponibles(prodData.productos);
       if (tempData.success && Array.isArray(tempData.config?.temporadas)) setTemporadasDB(tempData.config.temporadas);
-    } catch { console.error('Error cargando promociones'); }
+    } catch (e) {
+      console.error('Error cargando promociones');
+      setErrorCarga(textoError(e));
+    }
     finally { setCargando(false); }
   };
   useEffect(() => { cargarPromociones(); }, []);
+
+  const reintentar = () => {
+    setCargando(true);
+    setErrorCarga(null);
+    void cargarPromociones();
+  };
 
   // Datos al momento: se refrescan solos sin recargar la página
   useAutoRefresh(cargarPromociones, 60000);
@@ -255,6 +281,7 @@ const GestionPromociones = () => {
   };
 
   const crearPromocion = async () => {
+    if (vistaCopia) return;
     const error = validarCreacion();
     if (error) { mostrarToast(error, 'error'); return; }
     const producto = productosDisponibles.find(p => p.id === formProductoId);
@@ -316,7 +343,7 @@ const GestionPromociones = () => {
 
   const toggleEstado = async (id: number) => {
     const promo = promociones.find(p => p.id === id);
-    if (!promo) return;
+    if (!promo || vistaCopia) return;
     try {
       const res = await fetch(`${API_URL}/api/promociones/${id}`, {
         method: 'PUT',
@@ -343,7 +370,7 @@ const GestionPromociones = () => {
   };
 
   const guardarEdicion = async () => {
-    if (!editandoPromo) return;
+    if (!editandoPromo || vistaCopia) return;
     const body: Record<string, string | number | null> = {};
     if (editDescuento && Number(editDescuento) >= 1) body.descuento_porcentaje = Number(editDescuento);
     if (editandoPromo.tipo === 'relampago') {
@@ -379,7 +406,7 @@ const GestionPromociones = () => {
   };
 
   const eliminarPromocion = async () => {
-    if (!modalEliminar) return;
+    if (!modalEliminar || vistaCopia) return;
     try {
       const res = await fetch(`${API_URL}/api/promociones/${modalEliminar.id}`, {
         method: 'DELETE',
@@ -428,6 +455,9 @@ const GestionPromociones = () => {
     </div>
   );
 
+  // La carga falló y no hay nada que mostrar: ni cifras en 0 ni «No hay promociones»
+  const sinPromociones = !cargando && errorCarga !== null && promociones.length === 0;
+
   return (
     <div className="space-y-6">
       <EncabezadoPagina
@@ -436,27 +466,40 @@ const GestionPromociones = () => {
         acciones={
           <>
             {esDireccion && (
-              <Boton variante="secundario" onClick={() => setDialogoTemporadas(true)}>Administrar temporadas</Boton>
+              <Boton variante="secundario" onClick={() => setDialogoTemporadas(true)} disabled={vistaCopia}>Administrar temporadas</Boton>
             )}
             <Boton icono={Plus} onClick={() => { resetForm(); setModalCrear(true); }}>Nueva promoción</Boton>
           </>
         }
       />
 
-      <section className="space-y-3" aria-labelledby="promos-activas">
-        <h2 id="promos-activas" className="text-[15px] font-semibold text-stone-900">Activas ahora</h2>
-        <FranjaKpi
-          cargando={cargando}
-          celdasCargando={5}
-          cifras={[
-            { etiqueta: 'Productos nuevos', valor: String(stats.nuevos) },
-            { etiqueta: 'Ofertas relámpago', valor: String(stats.relampago) },
-            { etiqueta: 'De temporada', valor: String(stats.temporada) },
-            { etiqueta: 'Destacados', valor: `${stats.destacados} de 6` },
-            { etiqueta: 'Banner', valor: `${stats.banner} de 1` },
-          ]}
-        />
-      </section>
+      {/* Sin promociones no hay nada que editar: basta el error de abajo */}
+      {vistaCopia && !sinPromociones && <Aviso tono="aviso">{TEXTO_COPIA}</Aviso>}
+
+      {sinPromociones ? (
+        <Aviso
+          tono="error"
+          titulo="No se pudieron cargar las promociones"
+          accion={<Boton variante="secundario" onClick={reintentar}>Reintentar</Boton>}
+        >
+          {errorCarga}
+        </Aviso>
+      ) : (
+        <section className="space-y-3" aria-labelledby="promos-activas">
+          <h2 id="promos-activas" className="text-[15px] font-semibold text-stone-900">Activas ahora</h2>
+          <FranjaKpi
+            cargando={cargando}
+            celdasCargando={5}
+            cifras={[
+              { etiqueta: 'Productos nuevos', valor: String(stats.nuevos) },
+              { etiqueta: 'Ofertas relámpago', valor: String(stats.relampago) },
+              { etiqueta: 'De temporada', valor: String(stats.temporada) },
+              { etiqueta: 'Destacados', valor: `${stats.destacados} de 6` },
+              { etiqueta: 'Banner', valor: `${stats.banner} de 1` },
+            ]}
+          />
+        </section>
+      )}
 
       {/* Filtros */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -473,7 +516,7 @@ const GestionPromociones = () => {
       </div>
 
       {/* Lista */}
-      <div className="tarjeta-admin overflow-hidden">
+      {!sinPromociones && <div className="tarjeta-admin overflow-hidden">
         {cargando ? (
           <p className="px-4 py-12 text-center text-sm text-stone-500">Cargando promociones…</p>
         ) : promosFiltradas.length === 0 ? (
@@ -587,12 +630,12 @@ const GestionPromociones = () => {
                           {promo.estado !== 'vencida' && (
                             <>
                               <Boton variante="secundario" icono={Pencil} onClick={() => abrirEdicion(promo)}>Editar</Boton>
-                              <Boton variante="secundario" icono={promo.estado === 'activa' ? EyeOff : Eye} onClick={() => toggleEstado(promo.id)}>
+                              <Boton variante="secundario" icono={promo.estado === 'activa' ? EyeOff : Eye} onClick={() => toggleEstado(promo.id)} disabled={vistaCopia}>
                                 {promo.estado === 'activa' ? 'Pausar' : 'Activar'}
                               </Boton>
                             </>
                           )}
-                          <Boton variante="peligro" icono={Trash2} onClick={() => setModalEliminar(promo)}>Eliminar</Boton>
+                          <Boton variante="peligro" icono={Trash2} onClick={() => setModalEliminar(promo)} disabled={vistaCopia}>Eliminar</Boton>
                         </div>
                       </div>
                     </div>
@@ -602,7 +645,7 @@ const GestionPromociones = () => {
             })}
           </ul>
         )}
-      </div>
+      </div>}
 
       {/* DIÁLOGO CREAR */}
       <Dialogo
@@ -613,11 +656,12 @@ const GestionPromociones = () => {
         pie={
           <>
             <Boton variante="secundario" onClick={() => setModalCrear(false)}>Cancelar</Boton>
-            <Boton icono={Plus} onClick={crearPromocion} cargando={enviando}>Crear promoción</Boton>
+            <Boton icono={Plus} onClick={crearPromocion} cargando={enviando} disabled={vistaCopia}>Crear promoción</Boton>
           </>
         }
       >
         <div className="space-y-5">
+          {vistaCopia && <Aviso tono="aviso">{TEXTO_COPIA}</Aviso>}
           {/* Tipo */}
           <fieldset>
             <legend className={ETIQUETA}>Tipo de promoción</legend>
@@ -797,12 +841,13 @@ const GestionPromociones = () => {
         pie={
           <>
             <Boton variante="secundario" onClick={() => setEditandoPromo(null)}>Cancelar</Boton>
-            <Boton onClick={guardarEdicion} cargando={enviando}>Guardar cambios</Boton>
+            <Boton onClick={guardarEdicion} cargando={enviando} disabled={vistaCopia}>Guardar cambios</Boton>
           </>
         }
       >
         {editandoPromo && (
           <div className="space-y-4">
+            {vistaCopia && <Aviso tono="aviso">{TEXTO_COPIA}</Aviso>}
             {/* Descuento */}
             <div>
               <label htmlFor="editar-descuento" className={ETIQUETA}>
@@ -888,7 +933,7 @@ const GestionPromociones = () => {
         pie={
           <>
             <Boton variante="secundario" onClick={() => setModalEliminar(null)}>Cancelar</Boton>
-            <Boton variante="peligro" onClick={eliminarPromocion}>Eliminar</Boton>
+            <Boton variante="peligro" onClick={eliminarPromocion} disabled={vistaCopia}>Eliminar</Boton>
           </>
         }
       >

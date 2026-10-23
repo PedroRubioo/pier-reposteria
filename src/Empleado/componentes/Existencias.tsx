@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { LoaderCircle, Minus, Package, Plus, Search, X } from 'lucide-react';
 import { useAutoRefresh } from '../../hooks/useAutoRefresh';
+import { usarVistaDesdeCopia } from '../../pwa/estadoPwa';
 import Aviso from '../../components/admin/Aviso';
 import Boton from '../../components/admin/Boton';
 import EstadoVacio from '../../components/admin/EstadoVacio';
@@ -33,6 +34,10 @@ const FILTROS_VALIDOS: readonly FiltroExistencia[] = OPCIONES_FILTRO.map((opcion
 const UMBRAL_POR_AGOTARSE = 5;
 const EXISTENCIA_MAXIMA = 9999;
 const REFRESCO_MS = 60_000;
+
+// Sin conexión las existencias pueden venir de la copia guardada: no se
+// guarda nada armado con ellas (Diseno_PWA.md §3.4)
+const TEXTO_COPIA = 'Estás viendo una copia guardada sin conexión. Recarga la página con conexión para editar.';
 
 interface ProductoExistencia {
   id: number;
@@ -129,10 +134,12 @@ interface ControlExistenciaProps {
   alSalir: () => void;
   /** En la tabla va alineado a la derecha; en teléfono, a la izquierda */
   aLaDerecha?: boolean;
+  /** Vista desde una copia guardada: se ve, pero no se cambia */
+  bloqueado?: boolean;
 }
 
 /** «−», el número y «+»; «Guardar» solo cuando el número se tecleó */
-const ControlExistencia = ({ renglon, alSumar, alTeclear, alGuardar, alSalir, aLaDerecha = false }: ControlExistenciaProps) => {
+const ControlExistencia = ({ renglon, alSumar, alTeclear, alGuardar, alSalir, aLaDerecha = false, bloqueado = false }: ControlExistenciaProps) => {
   const valido = esNumeroValido(renglon.pantalla);
   const numero = valido ? Number(renglon.pantalla) : renglon.servidor;
   const porGuardar = renglon.pendiente && renglon.pantalla !== String(renglon.servidor);
@@ -153,7 +160,7 @@ const ControlExistencia = ({ renglon, alSumar, alTeclear, alGuardar, alSalir, aL
         <button
           type="button"
           onClick={() => alSumar(-1)}
-          disabled={numero <= 0}
+          disabled={bloqueado || numero <= 0}
           aria-label={`Quitar uno a ${renglon.nombre}`}
           className={BOTON_PASO}
         >
@@ -168,24 +175,25 @@ const ControlExistencia = ({ renglon, alSumar, alTeclear, alGuardar, alSalir, aL
           onKeyDown={(e) => {
             if (e.key === 'Enter') {
               e.preventDefault();
-              if (porGuardar && valido) alGuardar();
+              if (porGuardar && valido && !bloqueado) alGuardar();
             }
           }}
           onBlur={alSalir}
+          readOnly={bloqueado}
           aria-label={`Existencia de ${renglon.nombre}`}
           className="h-9 w-16 rounded-lg border border-stone-300 bg-white px-2 text-center text-sm tabular-nums text-stone-900 focus:border-acento focus:outline-none focus:ring-1 focus:ring-acento"
         />
         <button
           type="button"
           onClick={() => alSumar(1)}
-          disabled={numero >= EXISTENCIA_MAXIMA}
+          disabled={bloqueado || numero >= EXISTENCIA_MAXIMA}
           aria-label={`Agregar uno a ${renglon.nombre}`}
           className={BOTON_PASO}
         >
           <Plus size={16} aria-hidden="true" />
         </button>
         {porGuardar && (
-          <Boton onClick={alGuardar} disabled={!valido || renglon.enCamino} className="ml-1">
+          <Boton onClick={alGuardar} disabled={bloqueado || !valido || renglon.enCamino} className="ml-1">
             Guardar
           </Boton>
         )}
@@ -211,6 +219,7 @@ const Existencias = () => {
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
+  const vistaCopia = usarVistaDesdeCopia();
 
   // Copia al día de los renglones para los guardados en camino (los estados
   // de React se leen hasta el siguiente render)
@@ -245,7 +254,8 @@ const Existencias = () => {
     const marca = refReloj.current;
     refUltimaCarga.current = marca;
     try {
-      // Con token: el service worker no guarda en caché las peticiones autenticadas
+      // Con token: con conexión el service worker siempre trae lo del servidor
+      // (sin conexión, la copia de esta persona y la edición queda bloqueada)
       const res = await fetch(`${API_URL}/api/productos?incluir_inactivos=true`, { headers: encabezados() });
       const datos = await leerJson<RespuestaProductos>(res);
       if (!res.ok || !datos?.success || !Array.isArray(datos.productos)) {
@@ -436,14 +446,18 @@ const Existencias = () => {
   };
 
   const propsControl = (id: number) => ({
-    alSumar: (paso: 1 | -1) => sumar(id, paso),
-    alTeclear: (valor: string) => teclear(id, valor),
-    alGuardar: () => { void guardar(id); },
+    alSumar: (paso: 1 | -1) => { if (!vistaCopia) sumar(id, paso); },
+    alTeclear: (valor: string) => { if (!vistaCopia) teclear(id, valor); },
+    alGuardar: () => { if (!vistaCopia) void guardar(id); },
     alSalir: () => salir(id),
+    bloqueado: vistaCopia,
   });
 
   return (
     <div className="space-y-6">
+      {/* Sin existencias cargadas no hay nada que editar: basta el error de abajo */}
+      {vistaCopia && !(error && productos.length === 0 && !cargando) && <Aviso tono="aviso">{TEXTO_COPIA}</Aviso>}
+
       {/* Búsqueda y filtro */}
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
         <div className="relative min-w-0 flex-1 lg:max-w-sm">

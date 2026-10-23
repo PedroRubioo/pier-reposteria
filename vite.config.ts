@@ -1,11 +1,14 @@
 // vite.config.ts
-import { defineConfig, type Plugin } from 'vite';
+import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
+import { pierPwaModulos } from './vite/pwaModulos';
+import { PAGINAS_POR_ROL } from './src/pwa/modulosPorRol';
 
 // Carpetas cuyo código solo lo usa personal o clientes con sesión. Sus
 // chunks se emiten en assets/panel/ para excluirlos de la precarga del
 // service worker: un visitante no tiene por qué descargar los paneles.
+// Cada rol descarga los suyos al iniciar sesión (vite/pwaModulos.ts).
 const AREAS_PRIVADAS = [
   '/src/cliente/',
   '/src/Empleado/',
@@ -16,6 +19,8 @@ const AREAS_PRIVADAS = [
   // Módulo interno de comandas y el panel de hornos/decoración
   '/src/comandas/',
   '/src/produccion/',
+  // Solo lo usa el checkout del cliente e importa vendor-mapa (no precargado)
+  '/src/components/SelectorUbicacionMapa.tsx',
 ];
 
 const esAreaPrivada = (id: string) => {
@@ -25,34 +30,27 @@ const esAreaPrivada = (id: string) => {
 
 const esDependencia = (id: string) => id.replace(/\\/g, '/').includes('/node_modules/');
 
-// Protección de la precarga: un chunk público que importa de forma
-// estática uno de assets/panel/ no funcionaría sin conexión (el de panel
-// no se precarga). Pasa cuando una página pública usa un componente que
-// vive en una carpeta privada; si ocurre, la compilación se detiene y
-// dice cuál es, para moverlo a src/components/compartido/.
-const verificarPaneles: Plugin = {
-  name: 'pier-verificar-paneles',
-  apply: 'build',
-  generateBundle(_opciones, bundle) {
-    for (const archivo of Object.values(bundle)) {
-      if (archivo.type !== 'chunk' || archivo.fileName.startsWith('assets/panel/')) continue;
-      const privados = archivo.imports.filter((importado) => importado.startsWith('assets/panel/'));
-      if (privados.length > 0) {
-        this.error(
-          `${archivo.fileName} se precarga pero importa ${privados.join(', ')}, que no se precarga. ` +
-          'Mueve el componente compartido fuera de las carpetas de AREAS_PRIVADAS.'
-        );
-      }
-    }
-  },
-};
+// Lo que NO entra a la precarga del service worker. DEBE coincidir con los
+// globIgnores de assets/ de injectManifest (abajo): los paneles de los roles
+// y las librerías que la parte pública no usa. Cada rol baja los suyos al
+// iniciar sesión.
+const fueraDePrecarga = (archivo: string): boolean =>
+  archivo.startsWith('assets/panel/') ||
+  (archivo.startsWith('assets/vendor-graficas-') && archivo.endsWith('.js')) ||
+  (archivo.startsWith('assets/vendor-mapa-') && (archivo.endsWith('.js') || archivo.endsWith('.css'))) ||
+  (archivo.startsWith('assets/vendor-pagos-') && archivo.endsWith('.js'));
+
+// Protección de la precarga (un archivo precargado que importa uno que no lo
+// está no funcionaría sin conexión) y listas de módulos por rol que se
+// incrustan en el SW. Ver vite/pwaModulos.ts
+const pwaModulos = pierPwaModulos({ paginasPorRol: PAGINAS_POR_ROL, fueraDePrecarga });
 
 export default defineConfig({
   plugins: [
     react({
       include: '**/*.tsx',
     }),
-    verificarPaneles,
+    pwaModulos.plugin,
     VitePWA({
       // injectManifest: el service worker es código propio (src/sw.ts) y el
       // plugin solo le inyecta la lista de archivos a precargar
@@ -64,8 +62,9 @@ export default defineConfig({
       registerType: 'prompt',
       // El registro lo hace la app con el hook useRegisterSW
       injectRegister: false,
-      // Los iconos del manifest no se precargan: el navegador los pide por
-      // su cuenta al instalar y no hacen falta para funcionar sin conexión
+      // Los iconos del manifest no se agregan solos a la precarga: el 64 y el
+      // 192 (favicon e ícono sin red) entran por globPatterns y los demás
+      // los pide el navegador al instalar (ver globIgnores)
       includeManifestIcons: false,
       manifest: {
         id: '/',
@@ -107,39 +106,44 @@ export default defineConfig({
             icons: [{ src: '/icons/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
           },
         ],
+        // PNG: Chrome no acepta WebP en el diálogo de instalación enriquecido
         screenshots: [
           {
-            src: '/screenshots/escritorio.webp',
+            src: '/screenshots/escritorio.png',
             sizes: '1440x900',
-            type: 'image/webp',
+            type: 'image/png',
             form_factor: 'wide',
             label: 'Portada de Pier Repostería en escritorio',
           },
           {
-            src: '/screenshots/movil.webp',
+            src: '/screenshots/movil.png',
             sizes: '412x915',
-            type: 'image/webp',
+            type: 'image/png',
             form_factor: 'narrow',
             label: 'Portada de Pier Repostería en el teléfono',
           },
         ],
       },
       injectManifest: {
-        // Qué entra en la precarga (app shell público)
+        // Qué entra en la precarga (app shell público, incluidos vendor-3d de
+        // Conócenos, las fuentes, offline.html y sin-foto.svg)
         globPatterns: ['**/*.{js,css,html,webp,png,svg,woff2}'],
         globIgnores: [
           '**/node_modules/**/*',
           'sw.js',
-          // Paneles de los roles y librerías que la parte pública no usa al
-          // arrancar: se guardan en caché solo si alguien los visita
+          // Paneles de los roles y librerías que la parte pública no usa: cada
+          // rol los descarga al iniciar sesión. DEBEN coincidir con fueraDePrecarga
           'assets/panel/**',
-          'assets/vendor-3d-*.js',
           'assets/vendor-graficas-*.js',
           'assets/vendor-mapa-*.js',
           'assets/vendor-mapa-*.css',
           'assets/vendor-pagos-*.js',
+          // Íconos que solo pide el navegador al instalar (el 64 y el 192 sí se
+          // precargan: favicon e ícono sin red)
+          'icons/pwa-512x512.png',
+          'icons/maskable-512x512.png',
+          'icons/apple-touch-icon-180x180.png',
           // Archivos que usa el navegador o la skill de Alexa, no la app
-          'icons/**',
           'screenshots/**',
           'alexa-*',
           'pierLogo-skill.png',
@@ -147,6 +151,11 @@ export default defineConfig({
           // Resto de la plantilla de Vite que ya no se usa
           'vite.svg',
         ],
+        // El SW se compila en el closeBundle de vite-plugin-pwa, después del
+        // generateBundle de la app: ahí ya están las listas de módulos por rol
+        buildPlugins: {
+          vite: [pwaModulos.pluginSw],
+        },
       },
     }),
   ],
@@ -168,8 +177,8 @@ export default defineConfig({
         // compartido, solo si TODO su código propio es privado. Las librerías
         // no cuentan: Rollup junta con el código de un panel los módulos que
         // solo ese panel usa (p. ej. sus íconos de lucide), y eso no lo vuelve
-        // público. Si un chunk público llegara a importarlo,
-        // pier-verificar-paneles detiene la compilación.
+        // público. Si un chunk público llegara a importarlo, pier-pwa-modulos
+        // detiene la compilación.
         chunkFileNames(chunk) {
           const ids = chunk.facadeModuleId
             ? [chunk.facadeModuleId]

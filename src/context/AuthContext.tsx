@@ -2,6 +2,9 @@
 import type { ReactNode } from 'react';
 import type { User, RegisterData } from '../types/user';
 import authService from '../services/authService';
+// Datos guardados sin conexión: la caché privada es de quien tiene la sesión
+// y se borra al cerrar sesión, al arrancar sin sesión y al entrar otra persona
+import { avisarSesion, enviarPendientesAntesDeSalir, limpiarDatosPrivados, precargarDatosDelRol } from '../pwa/sesion';
 
 interface AuthContextType {
   user: Omit<User, 'password'> | null;
@@ -15,6 +18,17 @@ interface AuthContextType {
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+// Lo más que espera el cierre de sesión al servidor. Si no responde (Render
+// dormido o señal sin datos), la sesión del dispositivo ya se borró
+// (authService.logout) y el aviso sigue en segundo plano: cuando llegue,
+// el servidor pone el token en la lista negra
+const ESPERA_MAXIMA_LOGOUT = 5000;
+
+const esperar = (ms: number) =>
+  new Promise<void>((resolver) => {
+    window.setTimeout(resolver, ms);
+  });
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<Omit<User, 'password'> | null>(null);
@@ -31,12 +45,17 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       const userData = localStorage.getItem('pierreposteria_current_user');
       
       if (token && userData) {
-        const user = JSON.parse(userData);
+        const user = JSON.parse(userData) as Omit<User, 'password'>;
         setUser(user);
+        void avisarSesion(user);
+      } else {
+        // Sin sesión (o vencida: cerrarSesionVencida recarga sin ella) no
+        // queda nada privado de nadie en el dispositivo
+        void limpiarDatosPrivados();
       }
     } catch (error) {
       console.error('Error checking auth:', error);
-      logout();
+      void logout();
     } finally {
       setIsLoading(false);
     }
@@ -47,7 +66,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       const response = await authService.login({ email, password });
       
       if (response.success && response.user && response.token) {
-        setUser(response.user);
+        const usuario = response.user;
+        setUser(usuario);
+        void avisarSesion(usuario).then(() => precargarDatosDelRol(usuario.rol));
         return { success: true };
       } else {
         return {
@@ -93,23 +114,31 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     localStorage.setItem('pierreposteria_token', token);
     localStorage.setItem('pierreposteria_current_user', JSON.stringify(datos));
     setUser(datos);
+    void avisarSesion(datos).then(() => precargarDatosDelRol(datos.rol));
   }, []);
 
-  // 🔥 ACTUALIZADO: Logout ahora es async y llama al backend
+  // Cierre de sesión (Diseno_PWA.md §3.1). El orden importa:
+  //  1. Los cambios pendientes de la cola salen ANTES del logout, porque
+  //     usan el token y el logout lo pone en la lista negra.
+  //  2. POST /api/auth/logout (borra la sesión local antes de enviarlo y no
+  //     se espera más de ESPERA_MAXIMA_LOGOUT: con el servidor sin responder,
+  //     «Salir sin enviarlos» debe cerrar la sesión de todos modos).
+  //  3. Se borran los datos guardados de la persona y la insignia, y el SW
+  //     descarta lo que no salió de la cola.
+  //  4. Recién entonces la app queda sin usuario.
   const logout = async () => {
     try {
-      // Llamar al backend para invalidar el token
-      await authService.logout();
-      
-      // Actualizar estado local
-      setUser(null);
-      
-      console.log('✅ Logout exitoso');
+      await enviarPendientesAntesDeSalir();
+    } catch (error) {
+      console.error('No se pudieron enviar los cambios pendientes:', error);
+    }
+    try {
+      await Promise.race([authService.logout(), esperar(ESPERA_MAXIMA_LOGOUT)]);
     } catch (error) {
       console.error('Error en logout:', error);
-      // Aunque falle, limpiar el estado local
-      setUser(null);
     }
+    await limpiarDatosPrivados();
+    setUser(null);
   };
 
   return (

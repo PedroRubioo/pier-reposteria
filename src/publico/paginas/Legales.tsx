@@ -23,6 +23,13 @@ const SECCION_DE_PESTANA: Record<Pestana, IdSeccion> = {
   refunds: 'legales-reembolsos',
 };
 
+/** <title> de cada pestaña: un enlace a ?tab=terms se ve con su nombre */
+const TITULO_DE_PESTANA: Record<Pestana, string> = {
+  privacy: 'Aviso de privacidad',
+  terms: 'Términos y condiciones',
+  refunds: 'Reembolsos',
+};
+
 const BLOQUES_CON_FECHA = ['legales.privacidad', 'legales.terminos', 'legales.reembolsos'] as const;
 
 const FORMATO_FECHA: Intl.DateTimeFormatOptions = {
@@ -77,6 +84,8 @@ const Legales: React.FC = () => {
   return (
     <LazyMotion features={domAnimation}>
       <div className="min-h-screen bg-gradient-to-br from-white via-pier-arena/10 to-pier-verde/5 font-sans">
+        {/* ?tab= puede traer cualquier texto: sin pestaña conocida, el nombre de la página */}
+        <title>{`${TITULO_DE_PESTANA[activeTab] ?? 'Marco legal'} · Pier Repostería`}</title>
 
         {/* Encabezado / Hero Simple */}
         <div className="bg-pier-verde-oscuro text-white pt-32 pb-12 px-4 relative overflow-hidden">
