@@ -9,6 +9,15 @@ import SeccionEditable from '../../sitio/SeccionEditable';
 // los horarios salen del editor del sitio (Diseno_Editor_Sitio.md §3.2). Una
 // red sin dirección no muestra su ícono.
 
+// Cada enlace con su ruta real (las de App.tsx). Reembolsos abre su pestaña en Legales
+const ENLACES_RAPIDOS: readonly { texto: string; ruta: string }[] = [
+  { texto: 'Inicio', ruta: '/' },
+  { texto: 'Productos', ruta: '/productos' },
+  { texto: 'Nosotros', ruta: '/nosotros' },
+  { texto: 'Contacto', ruta: '/contacto' },
+  { texto: 'Política de Reembolsos', ruta: '/legales?tab=refunds' },
+];
+
 const formatPhone = (phone: string): string => {
   if (phone.length === 10) {
     return `${phone.slice(0, 3)} ${phone.slice(3, 6)} ${phone.slice(6)}`;
@@ -88,18 +97,18 @@ const PieDePaginaPublico: React.FC = () => {
               Enlaces Rápidos
             </h4>
             <ul className="space-y-3">
-              {['Inicio', 'Productos', 'Nosotros', 'Contacto', 'Política de Reembolsos'].map(
-                (link) => (
-                  <li key={link}>
-                    <Link
-                      to={`/${link.toLowerCase().replace(/\s+/g, '-')}`}
-                      className="hover:text-pier-dorado-claro transition-colors duration-300 hover:translate-x-2 inline-block"
-                    >
-                      → {link}
-                    </Link>
-                  </li>
-                )
-              )}
+              {/* Rutas explícitas: armarlas con el texto llevaba a /inicio y a
+                  /política-de-reembolsos, que no existen (404) */}
+              {ENLACES_RAPIDOS.map(({ texto, ruta }) => (
+                <li key={texto}>
+                  <Link
+                    to={ruta}
+                    className="hover:text-pier-dorado-claro transition-colors duration-300 hover:translate-x-2 inline-block"
+                  >
+                    → {texto}
+                  </Link>
+                </li>
+              ))}
             </ul>
           </div>
 
@@ -160,13 +169,13 @@ const PieDePaginaPublico: React.FC = () => {
               © {currentYear} Pier Repostería. Todos los derechos reservados.
             </p>
             <div className="flex flex-wrap justify-center gap-6 text-sm">
-              <Link to="/legales" className="hover:text-pier-dorado-claro transition-colors">
+              <Link to="/legales?tab=privacy" className="hover:text-pier-dorado-claro transition-colors">
                 Política de Privacidad
               </Link>
-              <Link to="/legales" className="hover:text-pier-dorado-claro transition-colors">
+              <Link to="/legales?tab=terms" className="hover:text-pier-dorado-claro transition-colors">
                 Términos y Condiciones
               </Link>
-              <Link to="/legales" className="hover:text-pier-dorado-claro transition-colors">
+              <Link to="/legales?tab=refunds" className="hover:text-pier-dorado-claro transition-colors">
                 Política de Reembolsos
               </Link>
             </div>

@@ -56,8 +56,15 @@ function renderTextContent(text: string) {
 
 const Legales: React.FC = () => {
   const [searchParams] = useSearchParams();
-  const tabParam = searchParams.get('tab') as Pestana | null;
+  const valorTab = searchParams.get('tab');
+  const tabParam = PESTANAS.find((p) => p === valorTab) ?? null;
   const [activeTab, setActiveTab] = useState<Pestana>(tabParam || 'privacy');
+
+  // Los enlaces del pie (?tab=privacy|terms|refunds) cambian la pestaña aunque
+  // la página ya esté abierta
+  useEffect(() => {
+    if (tabParam) setActiveTab(tabParam);
+  }, [tabParam]);
   const { cargando, resaltada } = useContenidoSitio();
   const privacidad = useBloque('legales.privacidad');
   const terminos = useBloque('legales.terminos');
