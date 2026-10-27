@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Menu, X, LogIn, HelpCircle, ChevronDown, Download, Share } from 'lucide-react';
+import { Menu, X, LogIn, HelpCircle, ChevronDown, Share } from 'lucide-react';
 import { BordeGradienteHover } from '../../components/UI/borde-gradiente-hover';
 import Logo from '../assets/imgStatic/logos/PierLogo.webp';
-import { instalarApp, useInstalacionPWA } from '../../pwa/instalacion';
+import { useInstalacionPWA } from '../../pwa/instalacion';
 
 interface NavLink {
   name: string;
@@ -17,9 +17,9 @@ const EncabezadoPublico: React.FC = () => {
   const [isScrolled, setIsScrolled] = useState(false);
   const [submenuOpen, setSubmenuOpen] = useState<string | null>(null);
   const submenuRef = useRef<HTMLDivElement>(null);
-  // El botón solo aparece cuando el navegador ofrece instalar la PWA
-  const { puedeInstalar, mostrarAyudaIOS } = useInstalacionPWA();
-  const [ayudaIOSAbierta, setAyudaIOSAbierta] = useState(false);
+  // Sin botón «Instalar app»: la instala el navegador (ícono de la barra de
+  // direcciones o aviso de Android). En iPhone/iPad, el menú móvil explica cómo
+  const { mostrarAyudaIOS } = useInstalacionPWA();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -170,42 +170,6 @@ const EncabezadoPublico: React.FC = () => {
 
           {/* Action Buttons */}
           <div className="hidden lg:flex items-center space-x-4">
-            {puedeInstalar && (
-              <button
-                type="button"
-                onClick={() => void instalarApp()}
-                className="flex items-center gap-2 px-4 py-2 rounded-full border border-pier-verde text-pier-verde-oscuro font-medium hover:bg-pier-verde-oscuro hover:text-white transition-colors"
-              >
-                <Download className="h-4 w-4" aria-hidden="true" />
-                <span>Instalar app</span>
-              </button>
-            )}
-            {/* iPad con pantalla ancha: ve este encabezado y no el menú
-                móvil, así que la ayuda de Safari se ofrece aquí */}
-            {mostrarAyudaIOS && (
-              <div className="relative">
-                <button
-                  type="button"
-                  onClick={() => setAyudaIOSAbierta(!ayudaIOSAbierta)}
-                  aria-expanded={ayudaIOSAbierta}
-                  aria-controls="ayuda-ios-escritorio"
-                  className="flex items-center gap-2 px-4 py-2 rounded-full border border-pier-verde text-pier-verde-oscuro font-medium hover:bg-pier-verde-oscuro hover:text-white transition-colors"
-                >
-                  <Download className="h-4 w-4" aria-hidden="true" />
-                  <span>Instalar app</span>
-                </button>
-                {ayudaIOSAbierta && (
-                  <p
-                    id="ayuda-ios-escritorio"
-                    className="absolute right-0 top-full mt-2 w-72 text-sm text-gray-700 bg-white border border-gray-200 rounded-xl shadow-xl px-4 py-3 leading-snug"
-                  >
-                    Toca el botón Compartir{' '}
-                    <Share className="inline h-4 w-4 align-text-bottom" aria-hidden="true" />{' '}
-                    de Safari y elige «Agregar a pantalla de inicio».
-                  </p>
-                )}
-              </div>
-            )}
             <BordeGradienteHover
               containerClassName="rounded-full"
               className="bg-gradient-to-r from-pier-verde to-pier-verde-oscuro text-white flex items-center space-x-2 px-6 py-2 font-medium"
@@ -307,19 +271,6 @@ const EncabezadoPublico: React.FC = () => {
           ))}
           
           <div className="flex flex-col space-y-3 pt-4 border-t border-gray-200">
-            {puedeInstalar && (
-              <button
-                type="button"
-                onClick={() => {
-                  setIsMenuOpen(false);
-                  void instalarApp();
-                }}
-                className="border border-pier-verde text-pier-verde-oscuro py-3 px-4 rounded-lg font-medium hover:bg-pier-arena transition-colors flex items-center justify-center gap-2"
-              >
-                <Download className="h-4 w-4" aria-hidden="true" />
-                <span>Instalar app</span>
-              </button>
-            )}
             {/* Safari no permite instalar desde un botón: se explica cómo */}
             {mostrarAyudaIOS && (
               <p className="text-sm text-gray-700 bg-pier-arena rounded-lg px-4 py-3 leading-snug">
