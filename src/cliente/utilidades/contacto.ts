@@ -54,6 +54,20 @@ export function coordenadasDeMapa(url: string): { lat: number; lng: number } | n
 }
 
 /**
+ * Destino de una ruta en coche hasta la sucursal: sus coordenadas (las del
+ * mapa de Google de la sucursal, el más exacto para navegar); si no tiene,
+ * la dirección o «Pier Repostería {sucursal}, {ciudad}».
+ */
+export function destinoSucursal(s: SucursalHorario, general: DireccionContacto, totalSucursales: number): { lat: number; lng: number } | string {
+  const coordenadas = s.mapa ? coordenadasDeMapa(s.mapa) : null;
+  if (coordenadas) return coordenadas;
+  const ciudad = general.ciudad?.trim() ?? '';
+  const direccion = direccionSucursal(s, general, totalSucursales);
+  if (direccion) return ciudad && !direccion.includes(ciudad) ? unir(direccion, ciudad) : direccion;
+  return unir(`Pier Repostería ${s.sucursal.trim()}`, ciudad);
+}
+
+/**
  * «Cómo llegar» en Google Maps, con lo primero que exista: la dirección (y
  * la ciudad); las coordenadas del mapa de la sucursal (el propio o el que
  * useBloque le asigna por posición); o «Pier Repostería {sucursal}, {ciudad}».

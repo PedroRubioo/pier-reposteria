@@ -1,10 +1,13 @@
 import { motion } from 'motion/react';
-import { ExternalLink, MessageCircle, Phone } from 'lucide-react';
+import { ExternalLink, Loader2, LocateFixed, MessageCircle, Phone } from 'lucide-react';
+import { geolocalizacionDisponible, pedirUbicacion, useUbicacionActual } from '../../hooks/useUbicacionActual';
+import type { EstadoUbicacion } from '../../hooks/useUbicacionActual';
 import { useBloque, useContenidoSitio } from '../../sitio/ContenidoSitioProvider';
+import { distanciaKm, enlaceRuta, formatoDistancia } from '../../utils/geolocalizacion';
 import { Esqueleto } from '../componentes/Esqueleto';
 import { PRESIONABLE, TARJETA } from '../movimiento/clases';
 import { RESORTE } from '../movimiento/tokens';
-import { direccionSucursal, enlaceComoLlegar, enlacesContacto } from '../utilidades/contacto';
+import { coordenadasDeMapa, destinoSucursal, direccionSucursal, enlaceComoLlegar, enlacesContacto } from '../utilidades/contacto';
 import { BloqueLado } from './BloqueLado';
 import { sucursalesHoy, useAhora } from './tienda';
 import type { SucursalHoy } from './tienda';
@@ -59,40 +62,109 @@ export function BotonesContacto({ className = '' }: { className?: string }) {
   );
 }
 
-/** Las sucursales con su estado, horario, dirección (si la tienen) y «Cómo llegar» */
+/** Más de 500 m de margen: la computadora ubica por la red, no por GPS */
+const PRECISION_APROXIMADA_M = 500;
+
+/**
+ * Sucursal más cercana con el GPS del dispositivo. Antes de tocar el botón no
+ * se pide nada; con la ubicación, «Estás a 1.4 km de Sucursal Tahuizán ·
+ * abierta». Las coordenadas de cada sucursal salen de su mapa de Google.
+ */
+function AvisoCercania({ ubicacion, cercana }: { ubicacion: EstadoUbicacion; cercana: { s: SucursalHoy; km: number } | null }) {
+  if (ubicacion.tipo === 'lista' && cercana) {
+    const { s, km } = cercana;
+    return (
+      <p role="status" className="mb-3 flex items-start gap-2 rounded-xl bg-pier-verde/5 px-3 py-2 text-[13px] leading-snug text-gray-800">
+        <LocateFixed size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-pier-verde-oscuro" />
+        <span>
+          Estás a <strong>{formatoDistancia(km)}</strong> de <strong>{s.nombre}</strong>
+          {s.estado ? ` · ${s.estado.abierta ? 'abierta' : 'cerrada'}` : ''}
+          {ubicacion.precisionM > PRECISION_APROXIMADA_M && <span className="text-gray-600"> (ubicación aproximada)</span>}
+        </span>
+      </p>
+    );
+  }
+  const buscando = ubicacion.tipo === 'buscando';
+  return (
+    <div className="mb-3">
+      <button type="button" onClick={pedirUbicacion} disabled={buscando} className={`${BOTON_CHICO} disabled:opacity-70`}>
+        {buscando ? (
+          <Loader2 size={16} aria-hidden="true" className="motion-safe:animate-spin" />
+        ) : (
+          <LocateFixed size={16} aria-hidden="true" />
+        )}
+        {buscando ? 'Buscando tu ubicación…' : 'Ver la más cercana'}
+      </button>
+      {ubicacion.tipo === 'error' && (
+        <p role="alert" className="mt-1.5 text-[13px] text-amber-800">
+          {ubicacion.mensaje}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Las sucursales con su estado, horario, dirección (si la tienen) y «Cómo
+ * llegar». Con la ubicación del GPS se ordenan de la más cercana a la más
+ * lejana, cada una dice a cuántos km está y «Cómo llegar» traza la ruta
+ * desde donde está la persona.
+ */
 export function ListaSucursales({ sucursales }: { sucursales: readonly SucursalHoy[] }) {
   const general = useBloque('contacto.direccion');
+  const ubicacion = useUbicacionActual();
   const total = sucursales.length;
+  const posicion = ubicacion.tipo === 'lista' ? ubicacion.posicion : null;
+  const medidas = sucursales.map((s) => {
+    const punto = s.sucursal.mapa ? coordenadasDeMapa(s.sucursal.mapa) : null;
+    return { s, punto, km: posicion && punto ? distanciaKm(posicion, punto) : null };
+  });
+  const ordenadas = posicion
+    ? [...medidas].sort((a, b) => (a.km ?? Number.POSITIVE_INFINITY) - (b.km ?? Number.POSITIVE_INFINITY))
+    : medidas;
+  const primera = ordenadas[0];
+  const cercana = primera && primera.km !== null ? { s: primera.s, km: primera.km } : null;
+  const puedeMedir = geolocalizacionDisponible && medidas.some((m) => m.punto);
+
   return (
-    <ul className="divide-y divide-gray-100">
-      {sucursales.map((s, i) => {
-        const direccion = direccionSucursal(s.sucursal, general, total);
-        return (
-          <li key={`${s.nombre}-${i}`} className="py-3 first:pt-0 last:pb-0">
-            <p className="text-[15px] font-semibold text-gray-900">{s.nombre}</p>
-            {s.descripcion && <p className="text-[13px] text-gray-600">{s.descripcion}</p>}
-            {s.estado && (
-              <p className="mt-1.5 flex items-center gap-1.5 text-[13px] font-medium text-gray-800">
-                <PuntoEstado abierta={s.estado.abierta} />
-                {s.estado.texto}
+    <div>
+      {puedeMedir && <AvisoCercania ubicacion={ubicacion} cercana={cercana} />}
+      <ul className="divide-y divide-gray-100">
+        {ordenadas.map(({ s, km }, i) => {
+          const direccion = direccionSucursal(s.sucursal, general, total);
+          const ruta = posicion
+            ? enlaceRuta(posicion, destinoSucursal(s.sucursal, general, total))
+            : enlaceComoLlegar(s.sucursal, general, total);
+          return (
+            <li key={`${s.nombre}-${i}`} className="py-3 first:pt-0 last:pb-0">
+              <p className="flex flex-wrap items-baseline gap-x-2 text-[15px] font-semibold text-gray-900">
+                {s.nombre}
+                {km !== null && <span className="text-[13px] font-medium text-pier-verde-oscuro">a {formatoDistancia(km)}</span>}
               </p>
-            )}
-            <p className="mt-0.5 text-[13px] text-gray-600">{s.horario}</p>
-            {direccion && <p className="mt-0.5 text-[13px] text-gray-600">{direccion}</p>}
-            <a
-              href={enlaceComoLlegar(s.sucursal, general, total)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="group mt-1.5 inline-flex items-center gap-1 rounded-md text-[13px] font-semibold text-pier-verde-oscuro hover:underline"
-            >
-              Cómo llegar
-              <ExternalLink size={14} aria-hidden="true" />
-              <span className="sr-only"> a {s.nombre} (se abre en otra pestaña)</span>
-            </a>
-          </li>
-        );
-      })}
-    </ul>
+              {s.descripcion && <p className="text-[13px] text-gray-600">{s.descripcion}</p>}
+              {s.estado && (
+                <p className="mt-1.5 flex items-center gap-1.5 text-[13px] font-medium text-gray-800">
+                  <PuntoEstado abierta={s.estado.abierta} />
+                  {s.estado.texto}
+                </p>
+              )}
+              <p className="mt-0.5 text-[13px] text-gray-600">{s.horario}</p>
+              {direccion && <p className="mt-0.5 text-[13px] text-gray-600">{direccion}</p>}
+              <a
+                href={ruta}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="group mt-1.5 inline-flex items-center gap-1 rounded-md text-[13px] font-semibold text-pier-verde-oscuro hover:underline"
+              >
+                {posicion ? 'Cómo llegar desde aquí' : 'Cómo llegar'}
+                <ExternalLink size={14} aria-hidden="true" />
+                <span className="sr-only"> a {s.nombre} (se abre en otra pestaña)</span>
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }
 

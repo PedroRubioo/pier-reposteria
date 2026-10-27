@@ -2,6 +2,8 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigationType, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { Search, SlidersHorizontal, X } from 'lucide-react';
+import BotonBusquedaVoz from '../../components/BotonBusquedaVoz';
+import { vozDisponible } from '../../hooks/useBusquedaPorVoz';
 import { registrarBusqueda } from '../../utils/demandaNoAtendida';
 import { obtenerIdsFavoritos } from '../api/favoritos';
 import { obtenerPromocionesActivas } from '../api/promociones';
@@ -462,8 +464,10 @@ function Buscador({ valor, onCambio }: { valor: string; onCambio: (valor: string
         value={valor}
         onChange={(e) => onCambio(e.target.value)}
         placeholder={amplio ? 'Buscar pastel, café, sabor…' : 'Buscar…'}
-        className={`${CAMPO} pl-10 pr-11 [&::-webkit-search-cancel-button]:hidden`}
+        className={`${CAMPO} pl-10 ${vozDisponible ? 'pr-20' : 'pr-11'} [&::-webkit-search-cancel-button]:hidden`}
       />
+      {/* Búsqueda por voz (micrófono): lo dicho se escribe en el buscador */}
+      <BotonBusquedaVoz onTexto={onCambio} className="absolute right-1 top-1" />
       <AnimatePresence initial={false}>
         {valor && (
           <motion.button
@@ -478,7 +482,7 @@ function Buscador({ valor, onCambio }: { valor: string; onCambio: (valor: string
             animate={{ scale: 1, opacity: 1 }}
             exit={{ scale: 0.6, opacity: 0 }}
             transition={RESORTE.rebote}
-            className="absolute right-0 top-0 flex h-11 w-11 items-center justify-center rounded-xl text-gray-500 hover:text-gray-900"
+            className={`absolute ${vozDisponible ? 'right-10' : 'right-0'} top-0 flex h-11 w-11 items-center justify-center rounded-xl text-gray-500 hover:text-gray-900`}
           >
             <X size={16} aria-hidden="true" />
           </motion.button>

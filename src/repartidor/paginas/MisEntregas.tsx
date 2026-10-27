@@ -1,9 +1,11 @@
 import { useState, useEffect, useCallback } from 'react';
 import {
   Bike, MapPin, Phone, MessageCircle, Navigation, Clock, Check,
-  AlertTriangle, Camera, Loader2, Package, X, RefreshCw
+  AlertTriangle, Camera, Loader2, Package, X, RefreshCw, LocateFixed
 } from 'lucide-react';
 import { useAutoRefresh } from '../../hooks/useAutoRefresh';
+import { geolocalizacionDisponible, pedirUbicacion, useUbicacionActual } from '../../hooks/useUbicacionActual';
+import { distanciaKm, enlaceRuta, formatoDistancia } from '../../utils/geolocalizacion';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
@@ -213,6 +215,19 @@ const MisEntregas = () => {
     ? `https://www.google.com/maps/search/?api=1&query=${d.lat},${d.lng}`
     : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${d.calle_numero}, ${d.colonia}, Huejutla de Reyes, Hidalgo`)}`;
 
+  // Ubicación del repartidor (sensor GPS): solo cuando toca «Usar mi ubicación».
+  // Con ella cada entrega dice a cuántos km está y «Ruta» la traza desde ahí.
+  const ubicacion = useUbicacionActual();
+  const posicion = ubicacion.tipo === 'lista' ? ubicacion.posicion : null;
+  const puntoDe = (d: DireccionEntrega) => {
+    const lat = Number(d.lat);
+    const lng = Number(d.lng);
+    return d.lat && d.lng && Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng } : null;
+  };
+  const rutaUrl = (d: DireccionEntrega) => posicion
+    ? enlaceRuta(posicion, puntoDe(d) ?? `${d.calle_numero}, ${d.colonia}, Huejutla de Reyes, Hidalgo`)
+    : mapsUrl(d);
+
   const formatHora = (iso: string | null) => iso
     ? new Date(iso).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })
     : '—';
@@ -306,9 +321,33 @@ const MisEntregas = () => {
         </div>
       )}
 
+      {/* Rutas desde la ubicación actual del repartidor (GPS) */}
+      {geolocalizacionDisponible && activas.length > 0 && (
+        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm px-4 py-3">
+          {posicion ? (
+            <p role="status" className="text-sm text-gray-700 flex items-center gap-2">
+              <LocateFixed size={16} className="text-[#1a2744] flex-shrink-0" />
+              Rutas desde tu ubicación actual
+              {ubicacion.tipo === 'lista' && <span className="text-xs text-gray-500">(±{ubicacion.precisionM} m)</span>}
+            </p>
+          ) : (
+            <>
+              <button onClick={pedirUbicacion} disabled={ubicacion.tipo === 'buscando'}
+                className="w-full py-2.5 bg-[#1a2744] text-white rounded-xl font-semibold text-sm hover:bg-[#24365c] transition-colors disabled:opacity-60 flex items-center justify-center gap-2">
+                {ubicacion.tipo === 'buscando' ? <Loader2 size={16} className="animate-spin" /> : <LocateFixed size={16} />}
+                {ubicacion.tipo === 'buscando' ? 'Buscando tu ubicación…' : 'Usar mi ubicación para las rutas'}
+              </button>
+              {ubicacion.tipo === 'error' && <p role="alert" className="text-xs text-amber-700 mt-2">{ubicacion.mensaje}</p>}
+            </>
+          )}
+        </div>
+      )}
+
       {activas.map(e => {
         const chip = ESTADO_CHIP[e.estado];
         const d = e.direccion_entrega;
+        const punto = d ? puntoDe(d) : null;
+        const km = posicion && punto ? distanciaKm(posicion, punto) : null;
         return (
           <div key={e.id} className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
             <div className="p-4 space-y-3">
@@ -332,6 +371,7 @@ const MisEntregas = () => {
                     {d.calle_numero}, {d.colonia}
                   </p>
                   {d.referencias && <p className="text-xs text-gray-500 mt-1 ml-5">{d.referencias}</p>}
+                  {km !== null && <p className="text-xs font-semibold text-[#1a2744] mt-1 ml-5">A {formatoDistancia(km)} de ti</p>}
                 </div>
               )}
 
@@ -343,9 +383,9 @@ const MisEntregas = () => {
               {/* Acciones de contacto y navegación */}
               <div className="grid grid-cols-3 gap-2">
                 {d && (
-                  <a href={mapsUrl(d)} target="_blank" rel="noopener noreferrer"
+                  <a href={rutaUrl(d)} target="_blank" rel="noopener noreferrer"
                     className="flex items-center justify-center gap-1.5 py-2.5 bg-gray-100 rounded-xl text-xs font-semibold text-gray-700 hover:bg-gray-200 transition-colors">
-                    <Navigation size={14} /> Mapa
+                    <Navigation size={14} /> {posicion ? 'Ruta' : 'Mapa'}
                   </a>
                 )}
                 {(d?.telefono || e.cliente_telefono) && (

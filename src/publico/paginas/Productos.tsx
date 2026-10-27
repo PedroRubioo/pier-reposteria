@@ -1,6 +1,8 @@
 import { AlertCircle, Grid3X3, Heart, LayoutList, LogIn, RefreshCw, Search, ShoppingCart, SlidersHorizontal, Star, Tag, X, Zap } from 'lucide-react';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import BotonBusquedaVoz from '../../components/BotonBusquedaVoz';
+import { vozDisponible } from '../../hooks/useBusquedaPorVoz';
 import { registrarBusqueda, registrarClicAgotado } from '../../utils/demandaNoAtendida';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
@@ -402,13 +404,15 @@ const Productos: React.FC = () => {
                 placeholder="Buscar productos..."
                 value={busqueda}
                 onChange={(e) => setBusqueda(e.target.value)}
-                className="w-full pl-10 pr-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-pier-verde focus:ring-1 focus:ring-pier-verde transition-all"
+                className={`w-full pl-10 ${vozDisponible ? 'pr-20' : 'pr-4'} py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-pier-verde focus:ring-1 focus:ring-pier-verde transition-all`}
               />
               {busqueda && (
-                <button onClick={() => setBusqueda('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
+                <button onClick={() => setBusqueda('')} aria-label="Borrar búsqueda" className={`absolute ${vozDisponible ? 'right-12' : 'right-3'} top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600`}>
                   <X size={16} />
                 </button>
               )}
+              {/* Búsqueda por voz (micrófono): lo dicho se escribe en el buscador */}
+              <BotonBusquedaVoz onTexto={setBusqueda} className="absolute right-1 top-1/2 -translate-y-1/2" />
             </div>
 
             <select
