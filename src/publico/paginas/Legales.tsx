@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Shield, ScrollText, Mail, Phone, MapPin, ChevronLeft, Loader2, RotateCcw } from 'lucide-react';
-import { useSearchParams } from 'react-router-dom';
+import { Shield, ScrollText, Mail, Phone, MapPin, ChevronLeft, Loader2, RotateCcw, UserX } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { m, AnimatePresence, LazyMotion, domAnimation } from 'framer-motion';
 
 import { useBloque, useContenidoSitio, useUltimaActualizacion } from '../../sitio/ContenidoSitioProvider';
@@ -187,6 +187,17 @@ const Legales: React.FC = () => {
                       </div>
                       <div className="prose prose-gray max-w-none">
                         {renderTextContent(privacidad)}
+                      </div>
+                      {/* El texto del editor es plano: el enlace a la baja va aparte y siempre está */}
+                      <div className="mt-8 flex items-start gap-3 rounded-2xl border border-pier-verde/20 bg-pier-verde/5 p-5">
+                        <UserX className="text-pier-verde flex-shrink-0 mt-0.5" size={22} aria-hidden="true" />
+                        <p>
+                          ¿Quieres eliminar tu cuenta?{' '}
+                          <Link to="/eliminar-cuenta" className="font-medium text-pier-verde underline hover:text-pier-verde-oscuro">
+                            Consulta cómo pedirlo y qué datos borramos
+                          </Link>
+                          .
+                        </p>
                       </div>
                     </m.div>
                   )}

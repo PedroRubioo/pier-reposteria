@@ -178,6 +178,9 @@ const PieDePaginaPublico: React.FC = () => {
               <Link to="/legales?tab=refunds" className="hover:text-pier-dorado-claro transition-colors">
                 Política de Reembolsos
               </Link>
+              <Link to="/eliminar-cuenta" className="hover:text-pier-dorado-claro transition-colors">
+                Eliminar tu cuenta
+              </Link>
             </div>
           </div>
         </div>

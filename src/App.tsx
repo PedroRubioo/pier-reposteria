@@ -38,6 +38,7 @@ const Nosotros = lazy(() => import('./publico/paginas/Nosotros'));
 const Contacto = lazy(() => import('./publico/paginas/Contacto'));
 const FAQ = lazy(() => import('./publico/paginas/FAQ'));
 const Legales = lazy(() => import('./publico/paginas/Legales'));
+const EliminarCuenta = lazy(() => import('./publico/paginas/EliminarCuenta'));
 const Conocenos = lazy(() => import('./publico/paginas/Conocenos'));
 const DetalleProductoPublico = lazy(() => import('./publico/paginas/DetalleProductoPublico'));
 
@@ -193,6 +194,8 @@ function AppRoutes() {
           <Route path="/contacto" element={<Contacto />} />
           <Route path="/preguntas-frecuentes" element={<FAQ />} />
           <Route path="/legales" element={<Legales />} />
+          {/* Pública y sin sesión: es la URL de «Eliminación de datos» en Google Play */}
+          <Route path="/eliminar-cuenta" element={<EliminarCuenta />} />
           <Route path="/conocenos" element={<Conocenos />} />
           <Route path="/producto/:id" element={<DetalleProductoPublico />} />
         </Route>
