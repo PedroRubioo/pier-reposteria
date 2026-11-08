@@ -2,9 +2,12 @@ import type { DefinicionBloque } from '../tipos';
 import { textoLargo } from './comunes';
 
 // Bloques de Legales (/legales): un texto largo por pestaña. Cada renglón se
-// pinta como un párrafo. Los valores por defecto son EXACTAMENTE los textos
-// que la página mostraba sin datos guardados (Legales.tsx). "Última
-// actualización" sale de la fecha más reciente de estos tres bloques.
+// pinta como un párrafo. Los valores por defecto nacieron de los textos que la
+// página mostraba sin datos guardados (Legales.tsx); el 8-nov-2026 se
+// corrigieron para Google Play (aviso: sin Facebook, con ubicación, fotos,
+// reportes de fallos y la baja de la cuenta; términos: sí hay envío a
+// domicilio). Lo publicado vive en la base y se cambia en el Editor del sitio.
+// "Última actualización" sale de la fecha más reciente de estos tres bloques.
 // La app Flutter los lee (GET /api/configuracion/legales): siguen siendo texto.
 
 const AYUDA_LEGAL = 'Cada renglón se muestra como un párrafo; deja un renglón vacío entre apartados.';
@@ -14,7 +17,7 @@ const AYUDA_LEGAL = 'Cada renglón se muestra como un párrafo; deja un renglón
  * la fecha de los textos por defecto (la que la página mostraba fija). Al
  * mediodía de Huejutla, para que ninguna zona horaria la cambie de día.
  */
-export const FECHA_TEXTOS_LEGALES = '2025-09-25T12:00:00-06:00';
+export const FECHA_TEXTOS_LEGALES = '2026-11-08T12:00:00-06:00';
 
 const privacidad: DefinicionBloque<string> = {
   id: 'legales.privacidad',
@@ -29,8 +32,11 @@ Contacto: pierreposteria@gmail.com
 
 2. Datos que Recopilamos
 - Identificación y contacto: Nombre completo, teléfono, correo electrónico, domicilio.
-- Acceso digital: Usuario, contraseñas, datos de registro vía redes sociales (Google/Facebook).
+- Acceso digital: Usuario, contraseñas y datos de registro con su cuenta de Google.
 - Transaccionales: Historial de pedidos y confirmaciones de pago.
+- Ubicación (opcional): solo para ubicar su dirección de entrega en el mapa, cuando usted lo autoriza.
+- Fotografías: su foto de perfil (opcional) y las que sube como evidencia en una solicitud de reembolso o en sus reseñas.
+- Reportes de fallos de la app: información técnica del error, que se envía al servicio Sentry sin datos personales.
 Importante: Pastelería Pier no recopila ni almacena datos financieros sensibles (números de tarjeta, CVV). Todas las transacciones se realizan mediante pasarelas de pago externas y seguras.
 
 3. Finalidades del Tratamiento
@@ -43,7 +49,10 @@ Usted tiene derecho a Acceder, Rectificar, Cancelar u Oponerse al tratamiento de
 - Requisitos: Identificación oficial vigente y descripción clara de la solicitud.
 
 5. Seguridad y Conservación
-Implementamos medidas de seguridad administrativas, técnicas y físicas (cifrado, servidores seguros) para proteger sus datos. La información se conservará por un periodo máximo de 5 años tras su última interacción.`,
+Implementamos medidas de seguridad administrativas, técnicas y físicas (cifrado, servidores seguros) para proteger sus datos. La información se conservará por un periodo máximo de 5 años tras su última interacción.
+
+6. Eliminación de su Cuenta
+Puede pedir en cualquier momento que eliminemos su cuenta y los datos asociados a ella, desde la app (Más → Mis datos → «Eliminar mi cuenta») o escribiendo a pierreposteria@gmail.com desde el correo de su cuenta. Qué datos se borran, cuáles se conservan y por cuánto tiempo: https://pier-reposteria.vercel.app/eliminar-cuenta`,
 };
 
 const terminos: DefinicionBloque<string> = {
@@ -57,7 +66,7 @@ const terminos: DefinicionBloque<string> = {
 Todos los precios mostrados incluyen impuestos. Aceptamos pagos en efectivo y tarjetas de crédito/débito (principalmente Santander). La transacción se considera confirmada una vez procesado el pago.
 
 Política de Envíos y Entregas
-Actualmente, Pastelería Pier NO ofrece servicio de envíos a domicilio. Todos los pedidos realizados a través de la web o app deben ser recolectados directamente en la sucursal seleccionada dentro del horario operativo.
+Los pedidos realizados a través de la web o app pueden recogerse en la sucursal seleccionada dentro del horario operativo o enviarse a domicilio dentro de las zonas de cobertura, con el costo de envío que se muestra antes de confirmar el pedido.
 
 2. Devoluciones y Garantías
 Condiciones de Devolución: Aplica únicamente el mismo día de la compra. Debe presentarse al menos el 50% del producto. No aplica en productos personalizados o manipulados incorrectamente.

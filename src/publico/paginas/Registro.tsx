@@ -929,7 +929,7 @@ function Registro() {
                 checked={acceptTerms}
                 onChange={handleAcceptTermsChange}
                 label="He leído y acepto los"
-                linkTo="/terminos"
+                linkTo="/legales?tab=terms"
                 linkText="Términos y Condiciones"
               />
 
@@ -939,7 +939,7 @@ function Registro() {
                 checked={acceptPrivacy}
                 onChange={handleAcceptPrivacyChange}
                 label="Acepto la"
-                linkTo="/privacidad"
+                linkTo="/legales?tab=privacy"
                 linkText="Política de Privacidad"
               />
 

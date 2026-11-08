@@ -34,7 +34,7 @@ const preguntas: DefinicionBloque<PreguntaFrecuente[]> = {
       categoria: 'Pedidos',
       pregunta: '¿Ofrecen servicio de entrega a domicilio?',
       respuesta:
-        'Actualmente, Pastelería Pier NO ofrece servicio de envíos o entregas a domicilio. Todos los pedidos realizados a través de la web o app deben recogerse directamente en la sucursal seleccionada en Huejutla de Reyes.',
+        'Sí. Al hacer tu pedido en la web o en la app eliges recogerlo en la sucursal seleccionada en Huejutla de Reyes o recibirlo a domicilio dentro de las zonas de cobertura, con el costo de envío que se muestra antes de confirmar.',
     },
     {
       categoria: 'Pedidos',
