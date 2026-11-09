@@ -82,7 +82,7 @@ export const GUARDABLE_POR_USUARIO: readonly RegExp[] = [
   /^\/api\/comandas$/, /^\/api\/comandas\/\d+$/,
   /^\/api\/turno\/corte$/,
   /^\/api\/reportes\/(ventas|auditoria|actividad-equipo)$/,
-  /^\/api\/contacto$/, /^\/api\/quejas$/, /^\/api\/reembolsos$/, /^\/api\/resenas$/,
+  /^\/api\/contacto$/, /^\/api\/quejas$/, /^\/api\/reembolsos$/, /^\/api\/resenas$/, /^\/api\/reportes-contenido$/,
   /^\/api\/usuarios$/, /^\/api\/segmentos-clientes$/, /^\/api\/sorteos$/,
   /^\/api\/demanda\/plan$/,
   /^\/api\/notificaciones\/envios$/, /^\/api\/publicaciones\/\d+\/comentarios\/todos$/,

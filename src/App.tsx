@@ -264,7 +264,7 @@ function AppRoutes() {
           {/* Tienda. Productos: Existencias · Productos (decide por el área) */}
           <Route path="/empleado/productos" element={<ProductosDireccion />} />
           <Route path="/empleado/publicaciones" element={<GestionPublicaciones />} />
-          {/* Clientes. Atención: Mensajes · Reembolsos · Quejas · Reseñas (?tab=) */}
+          {/* Clientes. Atención: Mensajes · Reembolsos · Quejas · Reseñas · Reportes (?tab=) */}
           <Route path="/empleado/atencion" element={<AtencionClientes />} />
           {/* Menú del avatar */}
           <Route path="/empleado/cuenta" element={<MiCuenta />} />
@@ -371,7 +371,7 @@ function AppRoutes() {
           <Route path="/direccion/productos" element={<ProductosDireccion />} />
           <Route path="/direccion/promociones" element={<GestionPromociones />} />
           <Route path="/direccion/zonas-envio" element={<ZonasEnvio />} />
-          {/* Clientes. Atención: Mensajes · Reembolsos · Quejas · Reseñas
+          {/* Clientes. Atención: Mensajes · Reembolsos · Quejas · Reseñas · Reportes
               (?tab=); Publicaciones del inicio: la página del empleado */}
           <Route path="/direccion/atencion" element={<AtencionClientes />} />
           <Route path="/direccion/publicaciones" element={<GestionPublicaciones />} />
