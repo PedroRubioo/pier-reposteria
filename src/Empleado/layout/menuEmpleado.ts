@@ -1,4 +1,4 @@
-import { ClipboardList, ClipboardPen, LayoutDashboard, MessagesSquare, Newspaper, Package, Receipt } from 'lucide-react';
+import { ClipboardList, ClipboardPen, LayoutDashboard, LayoutTemplate, MessagesSquare, Newspaper, Package, Receipt } from 'lucide-react';
 import type { AdminNavGrupo } from '../../components/admin/SidebarAdmin';
 import type { MigaAdmin } from '../../components/admin/EncabezadoAdmin';
 
@@ -23,6 +23,8 @@ export const gruposMenuEmpleado: AdminNavGrupo[] = [
     items: [
       { name: 'Productos', path: '/empleado/productos', icon: Package },
       { name: 'Publicaciones', path: '/empleado/publicaciones', icon: Newspaper },
+      // El mismo editor de dirección: la clienta pidió que también lo use el empleado
+      { name: 'Editor del sitio', path: '/empleado/sitio', icon: LayoutTemplate },
     ],
   },
   {

@@ -96,7 +96,7 @@ const cabeceraSesion = (): Record<string, string> => {
 function mensajeDeRespuesta(status: number, datos: Record<string, unknown>): string {
   if (status === 401) return 'Tu sesión terminó. Vuelve a iniciar sesión; tus cambios sin publicar se conservan.';
   if (typeof datos.message === 'string' && datos.message.trim()) return datos.message;
-  if (status === 403) return 'Solo dirección general puede cambiar el contenido del sitio.';
+  if (status === 403) return 'Tu rol no puede cambiar el contenido del sitio.';
   if (status === 413) return 'La foto pesa más de 10 MB. Elige una más ligera.';
   if (status === 429) return 'Vas muy rápido. Espera un momento e inténtalo de nuevo.';
   if (status === 503) return 'La subida de fotos no está disponible por ahora. Inténtalo más tarde.';

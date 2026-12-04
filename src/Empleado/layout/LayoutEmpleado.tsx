@@ -28,6 +28,9 @@ const LayoutEmpleado: React.FC = () => {
     window.scrollTo(0, 0);
   }, [pathname]);
 
+  // El Editor del sitio usa todo el ancho, como en dirección
+  const anchoCompleto = pathname === '/empleado/sitio';
+
   return (
     <div className="min-h-screen bg-lienzo">
       <div className="print:hidden">
@@ -37,7 +40,9 @@ const LayoutEmpleado: React.FC = () => {
         <div className="print:hidden">
           <EncabezadoEmpleado />
         </div>
-        <main className="mx-auto max-w-[1320px] px-4 py-6 sm:px-6 lg:px-8 print:max-w-none print:p-0">
+        <main
+          className={`${anchoCompleto ? '' : 'mx-auto max-w-[1320px] '}px-4 py-6 sm:px-6 lg:px-8 print:max-w-none print:p-0`}
+        >
           <Outlet />
         </main>
       </div>

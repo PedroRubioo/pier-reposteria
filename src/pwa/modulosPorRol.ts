@@ -35,6 +35,7 @@ const MOSTRADOR: readonly string[] = [
 const EMPLEADO: readonly string[] = [
   'src/Empleado/layout/LayoutEmpleado.tsx',
   'src/Empleado/paginas/HoyEmpleado.tsx',
+  'src/direccion/paginas/EditorSitio.tsx',
   ...MOSTRADOR,
 ];
 

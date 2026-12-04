@@ -264,6 +264,7 @@ function AppRoutes() {
           {/* Tienda. Productos: Existencias · Productos (decide por el área) */}
           <Route path="/empleado/productos" element={<ProductosDireccion />} />
           <Route path="/empleado/publicaciones" element={<GestionPublicaciones />} />
+          <Route path="/empleado/sitio" element={<EditorSitio />} />
           {/* Clientes. Atención: Mensajes · Reembolsos · Quejas · Reseñas · Reportes (?tab=) */}
           <Route path="/empleado/atencion" element={<AtencionClientes />} />
           {/* Menú del avatar */}
