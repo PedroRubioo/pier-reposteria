@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from 'react';
+import { etiquetaTemperatura } from '../../utils/temperatura';
 import { Link } from 'react-router-dom';
 import { useAnimate } from 'motion/react';
 import { Minus, Plus, Trash2 } from 'lucide-react';
@@ -46,6 +47,8 @@ export function RenglonCarrito({ item, cantidad, maximo, onCantidad, onQuitar, r
   const idProblema = useId();
   const [enTope, setEnTope] = useState(false);
   const nombre = legible(item.nombre);
+  // Bebida fría o caliente; las que llegan de la app sin elegir se marcan
+  const temperatura = etiquetaTemperatura(item.temperatura ?? (item.opcion_temperatura ? 'sin_elegir' : null));
   const enlace = `/cliente/producto/${item.producto_id}`;
   const descuento = item.tiene_descuento ? item.promo_descuento : null;
   const puedeSubir = cantidad < maximo;
@@ -104,6 +107,7 @@ export function RenglonCarrito({ item, cantidad, maximo, onCantidad, onQuitar, r
             </Link>
             <p className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5 text-[13px] text-gray-600">
               {item.precio_grande !== null && <span>{item.tamano === 'grande' ? 'Grande' : 'Chico'} ·</span>}
+              {temperatura && <span className={item.temperatura ? 'font-semibold text-pier-verde-oscuro' : 'text-amber-800'}>{temperatura} ·</span>}
               <Precio precio={item.precio_original} descuento={descuento} tamano="sm" />
               <span>c/u</span>
             </p>

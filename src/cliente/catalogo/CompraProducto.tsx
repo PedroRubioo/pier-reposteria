@@ -6,7 +6,7 @@ import { ArrowRight, Minus, Plus, Share2 } from 'lucide-react';
 import { agregarAlCarrito } from '../api/carrito';
 import { ErrorApi, mensajeError } from '../api/http';
 import { precioConDescuento } from '../api/promociones';
-import type { Tamano } from '../api/tipos';
+import type { Tamano, Temperatura } from '../api/tipos';
 import { useAvisos } from '../componentes/Avisos';
 import { BotonAgregar, BotonAvisame } from '../componentes/BotonAgregar';
 import { CorazonFavorito } from '../componentes/CorazonFavorito';
@@ -18,7 +18,7 @@ import { PRESIONABLE, TARJETA } from '../movimiento/clases';
 import { CURVA, DURACION } from '../movimiento/tokens';
 import { useMovimientoReducido } from '../movimiento/useMovimientoReducido';
 import { dinero } from '../utilidades/texto';
-import { POCAS_EXISTENCIAS, precioDelTamano, topeCantidad } from './compra';
+import { POCAS_EXISTENCIAS, claveCompra, precioDelTamano, topeCantidad } from './compra';
 import type { InfoCompra } from './compra';
 
 // Compra en el detalle (§4.3): tamaño (si hay grande) con su precio,
@@ -27,18 +27,23 @@ import type { InfoCompra } from './compra';
 // compartir. Más abajo, la barra inferior del teléfono (BarraCompra).
 //
 // «Comprar ahora» solo lleva al pago si agregar salió bien; si en esta vista
-// ya se agregó ese tamaño, solo lleva al pago (no lo duplica). Si el
+// ya se agregó ese tamaño (y temperatura), solo lleva al pago (no lo duplica).
+// Bebidas frías o calientes: «¿Cómo la quieres?» con el precio de cada una;
+// sin elegir, «Agregar» abre la misma pregunta (BotonAgregar). Si el
 // servidor lo rechaza por existencias, el aviso ofrece «Ir al carrito».
 
 interface Props {
   info: InfoCompra;
   tamano: Tamano;
   onTamano: (tamano: Tamano) => void;
+  /** Solo en bebidas con la opción; null mientras no elige */
+  temperatura: Temperatura | null;
+  onTemperatura: (temperatura: Temperatura) => void;
   cantidad: number;
   onCantidad: (cantidad: number) => void;
-  /** Tamaños ya agregados en esta vista */
-  agregados: ReadonlySet<Tamano>;
-  onAgregado: (tamano: Tamano) => void;
+  /** Ya agregados en esta vista (claveCompra: tamaño y temperatura) */
+  agregados: ReadonlySet<string>;
+  onAgregado: (clave: string) => void;
   favorito: boolean;
   onFavorito: (activo: boolean) => void;
   /** Los botones principales: la página sabe así si salieron de la pantalla */
@@ -49,6 +54,8 @@ export function CompraProducto({
   info,
   tamano,
   onTamano,
+  temperatura,
+  onTemperatura,
   cantidad,
   onCantidad,
   agregados,
@@ -70,20 +77,26 @@ export function CompraProducto({
 
   const agotado = info.existencias <= 0;
   const tope = topeCantidad(info);
-  const base = precioDelTamano(info, tamano);
+  const temperaturaElegida = info.opcionTemperatura ? temperatura : null;
+  const base = precioDelTamano(info, tamano, temperaturaElegida);
   const unitario = precioConDescuento(base, info.descuento);
   const conDescuento = info.descuento !== null && info.descuento > 0;
+  const clave = claveCompra(tamano, temperaturaElegida);
 
   const comprarAhora = async () => {
     if (comprando) return;
-    if (agregados.has(tamano)) {
+    if (info.opcionTemperatura && temperaturaElegida === null) {
+      avisar('Elige si la quieres caliente o fría', 'error');
+      return;
+    }
+    if (agregados.has(clave)) {
       navigate('/cliente/checkout');
       return;
     }
     setComprando(true);
     try {
-      await agregarAlCarrito({ producto_id: info.id, cantidad, tamano });
-      onAgregado(tamano);
+      await agregarAlCarrito({ producto_id: info.id, cantidad, tamano, temperatura: temperaturaElegida });
+      onAgregado(clave);
       navigate('/cliente/checkout');
     } catch (error) {
       const porExistencias = error instanceof ErrorApi && error.status === 400 && /quedan|agotado|hasta 100/i.test(error.message);
@@ -110,6 +123,21 @@ export function CompraProducto({
               { valor: 'chico', texto: `Chico · ${dinero(precioConDescuento(info.precioChico, info.descuento))}` },
               { valor: 'grande', texto: `Grande · ${dinero(precioConDescuento(info.precioGrande, info.descuento))}` },
             ]}
+          />
+        </div>
+      )}
+
+      {info.opcionTemperatura && (
+        <div>
+          <p className="mb-1.5 text-[13px] font-semibold text-gray-700">¿Cómo la quieres?</p>
+          <Segmentado
+            etiqueta="¿Caliente o fría?"
+            valor={temperaturaElegida ?? ''}
+            onCambio={(valor) => onTemperatura(valor === 'fria' ? 'fria' : 'caliente')}
+            opciones={(['caliente', 'fria'] as const).map((valor) => ({
+              valor,
+              texto: `${valor === 'caliente' ? 'Caliente' : 'Fría'} · ${dinero(precioConDescuento(precioDelTamano(info, tamano, valor), info.descuento))}`,
+            }))}
           />
         </div>
       )}
@@ -183,9 +211,10 @@ export function CompraProducto({
               nombre={info.nombre}
               imagenUrl={info.imagenUrl}
               tamano={tamano}
+              temperatura={temperaturaElegida}
               cantidad={cantidad}
               variante="texto"
-              alAgregar={() => onAgregado(tamano)}
+              alAgregar={() => onAgregado(clave)}
             />
           </div>
         )}
@@ -266,9 +295,10 @@ function BotonCompartir({ productoId, nombre }: { productoId: number; nombre: st
 interface PropsBarra {
   info: InfoCompra;
   tamano: Tamano;
+  temperatura: Temperatura | null;
   cantidad: number;
   visible: boolean;
-  onAgregado: (tamano: Tamano) => void;
+  onAgregado: (clave: string) => void;
 }
 
 /**
@@ -276,8 +306,9 @@ interface PropsBarra {
  * principales salieron de la pantalla. Es sticky (no fixed) y no ocupa
  * lugar: la página la pone al final de su contenedor.
  */
-export function BarraCompra({ info, tamano, cantidad, visible, onAgregado }: PropsBarra) {
-  const unitario = precioConDescuento(precioDelTamano(info, tamano), info.descuento);
+export function BarraCompra({ info, tamano, temperatura, cantidad, visible, onAgregado }: PropsBarra) {
+  const temperaturaElegida = info.opcionTemperatura ? temperatura : null;
+  const unitario = precioConDescuento(precioDelTamano(info, tamano, temperaturaElegida), info.descuento);
   const reducido = useMovimientoReducido();
 
   return (
@@ -297,6 +328,7 @@ export function BarraCompra({ info, tamano, cantidad, visible, onAgregado }: Pro
                 <p className="truncate text-[13px] text-gray-600">
                   {info.nombre}
                   {info.precioGrande !== null && ` · ${tamano === 'grande' ? 'Grande' : 'Chico'}`}
+                  {temperaturaElegida !== null && ` · ${temperaturaElegida === 'fria' ? 'Fría' : 'Caliente'}`}
                   {cantidad > 1 && ` · ${cantidad} piezas`}
                 </p>
                 <MontoAnimado valor={unitario * cantidad} className="text-[17px] font-semibold text-pier-verde-oscuro" />
@@ -306,9 +338,10 @@ export function BarraCompra({ info, tamano, cantidad, visible, onAgregado }: Pro
                 nombre={info.nombre}
                 imagenUrl={info.imagenUrl}
                 tamano={tamano}
+                temperatura={temperaturaElegida}
                 cantidad={cantidad}
                 variante="texto"
-                alAgregar={() => onAgregado(tamano)}
+                alAgregar={() => onAgregado(claveCompra(tamano, temperaturaElegida))}
               />
             </div>
           </motion.div>

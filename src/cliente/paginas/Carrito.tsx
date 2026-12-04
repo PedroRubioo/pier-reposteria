@@ -40,7 +40,7 @@ import { legible } from '../utilidades/texto';
 
 const ESPERA_GUARDADO_MS = 350;
 
-const claveDe = (item: ItemCarrito): string => `${item.producto_id}:${item.tamano}`;
+const claveDe = (item: ItemCarrito): string => `${item.producto_id}:${item.tamano}:${item.temperatura ?? ''}`;
 
 const conTotales = (carrito: DatosCarrito, items: ItemCarrito[]): DatosCarrito => ({
   ...carrito,
@@ -203,7 +203,7 @@ export default function Carrito() {
 
   const deshacer = async (item: ItemCarrito, cantidad: number) => {
     try {
-      await agregarAlCarrito({ producto_id: item.producto_id, cantidad, tamano: item.tamano });
+      await agregarAlCarrito({ producto_id: item.producto_id, cantidad, tamano: item.tamano, temperatura: item.temperatura ?? null });
       // Toma el nuevo carrito_item_id; el orden pintado lo regresa a su lugar
       carrito.recargar();
     } catch (error) {

@@ -17,6 +17,9 @@ export type EstadoPedido =
 
 export type TipoEntrega = 'pickup' | 'domicilio';
 export type Tamano = 'chico' | 'grande';
+/** Bebidas que se sirven frías o calientes (migración 013); el pedido guarda 'sin_elegir' si no llegó */
+export type Temperatura = 'caliente' | 'fria';
+export type TemperaturaPedido = Temperatura | 'sin_elegir';
 export type EstadoPago = 'pendiente' | 'pagado' | 'fallido' | 'reembolsado';
 export type EstadoReembolso = 'pendiente' | 'en_revision' | 'aprobado' | 'rechazado' | 'procesado';
 export type EstadoResena = 'pendiente' | 'aprobada' | 'rechazada';
@@ -67,6 +70,11 @@ export interface ProductoApi {
   /** Promedio de reseñas aprobadas, NUMERIC(2,1) como texto ("4.8"; "0.0" sin reseñas) */
   rating: string;
   reviews: number;
+  /** El cliente elige fría o caliente (no llega de un backend anterior a la migración 013) */
+  opcion_temperatura?: boolean;
+  /** Precio de la fría si es distinto (NUMERIC como texto); null: cuesta lo mismo */
+  precio_frio_chico?: string | null;
+  precio_frio_grande?: string | null;
 }
 
 /** Lo que pinta TarjetaProducto (ya con números y el descuento vigente) */
@@ -200,6 +208,9 @@ export interface ItemCarrito {
   carrito_item_id: number;
   cantidad: number;
   tamano: Tamano;
+  /** La elegida; null si el producto no la pide o el renglón llegó sin elegir (la app) */
+  temperatura?: Temperatura | null;
+  opcion_temperatura?: boolean;
   agregado_el: string;
   producto_id: number;
   nombre: string;
@@ -244,6 +255,7 @@ export interface ItemPedido {
   nombre: string;
   cantidad: number;
   tamano: string | null;
+  temperatura?: TemperaturaPedido | null;
   /** json_build_object: llega como número */
   precio_unitario: number;
   subtotal: number;

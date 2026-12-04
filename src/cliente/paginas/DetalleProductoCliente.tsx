@@ -6,7 +6,7 @@ import { useAuth } from '../../context/AuthContext';
 import { obtenerIdsFavoritos } from '../api/favoritos';
 import { descuentoVigente, obtenerPromocionesActivas } from '../api/promociones';
 import { aNumero } from '../api/tipos';
-import type { Tamano } from '../api/tipos';
+import type { Tamano, Temperatura } from '../api/tipos';
 import { useRecurso } from '../api/useRecurso';
 import { obtenerDetalle, obtenerMisResenas, obtenerMisUtiles } from '../catalogo/api';
 import type { DetalleProducto, ProductoDetalleApi, RelacionadoApi } from '../catalogo/api';
@@ -106,7 +106,8 @@ export default function DetalleProductoCliente() {
 
   const [tamano, setTamano] = useState<Tamano>('chico');
   const [cantidad, setCantidad] = useState(1);
-  const [agregados, setAgregados] = useState<ReadonlySet<Tamano>>(() => new Set());
+  const [temperatura, setTemperatura] = useState<Temperatura | null>(null);
+  const [agregados, setAgregados] = useState<ReadonlySet<string>>(() => new Set());
   const [favoritoLocal, setFavoritoLocal] = useState<boolean | null>(null);
   const [botones, setBotones] = useState<HTMLDivElement | null>(null);
   const [botonesVisibles, setBotonesVisibles] = useState(true);
@@ -217,6 +218,9 @@ export default function DetalleProductoCliente() {
     precioGrande: aNumero(producto.precio_grande),
     descuento,
     existencias: producto.stock_online,
+    opcionTemperatura: producto.opcion_temperatura === true,
+    precioFrioChico: aNumero(producto.precio_frio_chico),
+    precioFrioGrande: aNumero(producto.precio_frio_grande),
   };
   const agotado = info.existencias <= 0;
   const tamanoElegido: Tamano = info.precioGrande === null ? 'chico' : tamano;
@@ -230,7 +234,7 @@ export default function DetalleProductoCliente() {
   const ingredientes = (producto.ingredientes ?? []).map((ingrediente) => legible(ingrediente)).filter(Boolean);
   const conBarra = !escritorio && disponible && !agotado;
 
-  const marcarAgregado = (agregado: Tamano) =>
+  const marcarAgregado = (agregado: string) =>
     setAgregados((previos) => (previos.has(agregado) ? previos : new Set([...previos, agregado])));
 
   const irAOpiniones = (e: MouseEvent<HTMLAnchorElement>) => {
@@ -306,6 +310,8 @@ export default function DetalleProductoCliente() {
                 info={info}
                 tamano={tamanoElegido}
                 onTamano={setTamano}
+                temperatura={temperatura}
+                onTemperatura={setTemperatura}
                 cantidad={cantidadElegida}
                 onCantidad={setCantidad}
                 agregados={agregados}
@@ -377,6 +383,7 @@ export default function DetalleProductoCliente() {
           <BarraCompra
             info={info}
             tamano={tamanoElegido}
+            temperatura={temperatura}
             cantidad={cantidadElegida}
             visible={!botonesVisibles}
             onAgregado={marcarAgregado}

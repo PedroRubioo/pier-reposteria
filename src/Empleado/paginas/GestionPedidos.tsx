@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { etiquetaTemperatura } from '../../utils/temperatura';
 import { useSearchParams } from 'react-router-dom';
 import {
   Bike, Check, ChevronDown, ClipboardList, Clock, ExternalLink, LoaderCircle, MessageCircle, PackageCheck, Phone,
@@ -47,6 +48,8 @@ interface ProductoPedido {
   nombre: string | null;
   cantidad: number;
   tamano: string | null;
+  /** Bebida fría o caliente: 'sin_elegir' si llegó de la app sin elegir (hay que preguntar) */
+  temperatura?: string | null;
   precio_unitario: number | string;
   subtotal: number | string;
 }
@@ -1255,6 +1258,11 @@ const DetallePedido = ({ id, pedido: p, riesgo, ahora, ocupado, alAccion }: Deta
                   <td className={clasesTabla.td}>
                     {legible(item.nombre) || 'Producto'}
                     {item.tamano && <span className="text-stone-500"> ({legible(item.tamano)})</span>}
+                    {etiquetaTemperatura(item.temperatura) && (
+                      <span className={`ml-1.5 font-semibold ${item.temperatura === 'sin_elegir' ? 'text-amber-800' : 'text-stone-900'}`}>
+                        · {item.temperatura === 'sin_elegir' ? 'Fría o caliente: pregunta al cliente' : etiquetaTemperatura(item.temperatura)}
+                      </span>
+                    )}
                   </td>
                   <td className={clasesTabla.tdNumero}>{item.cantidad}</td>
                   <td className={clasesTabla.tdNumero}>{pesos(aNumero(item.subtotal))}</td>

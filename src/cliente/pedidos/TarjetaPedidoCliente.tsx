@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { etiquetaTemperatura } from '../../utils/temperatura';
 import type { ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
@@ -161,6 +162,8 @@ export function TarjetaPedidoCliente({ pedido, abierto, resaltado, onAlternar, o
           producto_id: item.producto_id,
           cantidad: item.cantidad,
           tamano: item.tamano === 'grande' ? 'grande' : 'chico',
+          // La misma temperatura; si no se eligió, la web vuelve a preguntar
+          temperatura: item.temperatura === 'caliente' || item.temperatura === 'fria' ? item.temperatura : null,
         });
         agregados += 1;
       } catch (error) {
@@ -269,7 +272,7 @@ export function TarjetaPedidoCliente({ pedido, abierto, resaltado, onAlternar, o
               ) : (
                 <ul className="divide-y divide-gray-100">
                   {items.map((item, i) => {
-                    const tamano = textoTamano(item.tamano);
+                    const tamano = [textoTamano(item.tamano), etiquetaTemperatura(item.temperatura)].filter(Boolean).join(' · ');
                     return (
                       <li key={`${item.producto_id ?? 'sin-id'}-${i}`} className="flex items-start justify-between gap-3 py-2 first:pt-0 last:pb-0">
                         <span className="min-w-0">

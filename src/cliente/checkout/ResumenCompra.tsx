@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import { etiquetaTemperatura } from '../../utils/temperatura';
 import type { Carrito } from '../api/tipos';
 import { FotoProducto } from '../componentes/FotoProducto';
 import { MontoAnimado } from '../movimiento/MontoAnimado';
@@ -37,6 +38,7 @@ export function ResumenCompra({ carrito, envio, totalServidor }: Props) {
                 <p className="text-[13px] tabular-nums text-gray-600">
                   {item.cantidad} × {dinero(item.precio_unitario)}
                   {item.precio_grande !== null ? ` · ${item.tamano === 'grande' ? 'Grande' : 'Chico'}` : ''}
+                  {item.temperatura ? ` · ${etiquetaTemperatura(item.temperatura)}` : ''}
                 </p>
               </div>
               <span className="shrink-0 text-[14px] font-semibold tabular-nums text-gray-900">{dinero(item.subtotal)}</span>

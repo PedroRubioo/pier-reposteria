@@ -43,6 +43,11 @@ interface Producto {
   updated_at: string;
   rating: number;
   reviews: number;
+  /** Bebida que el cliente pide fría o caliente (migración 013) */
+  opcion_temperatura: boolean;
+  /** Precio de la fría si es distinto; null: cuesta lo mismo */
+  precio_frio_chico: number | null;
+  precio_frio_grande: number | null;
   // Campos JSONB/numéricos que el backend devuelve y antes se leían con casts
   imagenes?: string | ImagenGaleria[];
   ingredientes?: string | string[];
@@ -77,6 +82,12 @@ interface FormProducto {
   marcar_nuevo: boolean;
   /** Solo al crear: después se ajusta en la pestaña Existencias */
   stock_online: number;
+  /** Bebida: el cliente elige fría o caliente */
+  opcion_temperatura: boolean;
+  /** Con la opción: misma tarifa fría y caliente (si no, se capturan los precios de la fría) */
+  mismo_precio_temperatura: boolean;
+  precio_frio_chico: number | null;
+  precio_frio_grande: number | null;
 }
 
 type FiltroEstado = 'todos' | 'activo' | 'inactivo';
@@ -143,6 +154,16 @@ const formVacio: FormProducto = {
   nombre: '', descripcion: '', categoria_id: 0, precio_chico: 0, precio_grande: null,
   imagen_url: '', imagenes: [], ingredientes: [], sabor: '', tamano: '', tipo: '', activo: true, marcar_nuevo: true,
   stock_online: 0,
+  opcion_temperatura: false, mismo_precio_temperatura: true, precio_frio_chico: null, precio_frio_grande: null,
+};
+
+// La opción fría o caliente se ofrece en las categorías de bebidas (por su
+// nombre) y en cualquier producto que ya la tenga
+const PALABRAS_BEBIDA = /bebida|caf[eé]|frap|\bt[eé]s?\b|tisana|smoothie|jugo|soda|malteada/i;
+const esCategoriaBebida = (nombre: string | undefined): boolean => PALABRAS_BEBIDA.test(nombre ?? '');
+const numeroONulo = (valor: string | number | boolean | null | undefined): number | null => {
+  const n = valor === null || valor === undefined || valor === '' ? NaN : parseFloat(String(valor));
+  return Number.isFinite(n) ? n : null;
 };
 
 const PRODUCTOS_POR_PAGINA = 10;
@@ -322,6 +343,8 @@ const GestionProductos = ({ incrustada = false }: GestionProductosProps) => {
           precio_chico: parseFloat(String(p.precio_chico)), precio_grande: p.precio_grande ? parseFloat(String(p.precio_grande)) : null,
           imagen_url: p.imagen_url || '', imagenes: p.imagenes || null, sabor: p.sabor || '', tamano: p.tamano || '', tipo: p.tipo || '',
           stock_online: parseInt(String(p.stock_online || 0)),
+          opcion_temperatura: p.opcion_temperatura === true,
+          precio_frio_chico: numeroONulo(p.precio_frio_chico), precio_frio_grande: numeroONulo(p.precio_frio_grande),
           popular: Boolean(p.popular), activo: Boolean(p.activo), es_nuevo: Boolean(p.es_nuevo),
           fecha_nuevo_expira: p.fecha_nuevo_expira ? String(p.fecha_nuevo_expira) : null,
           created_at: String(p.created_at), updated_at: String(p.updated_at),
@@ -384,6 +407,10 @@ const GestionProductos = ({ incrustada = false }: GestionProductosProps) => {
   const [accionEnCurso, setAccionEnCurso] = useState<number | null>(null);
   const [toast, setToast] = useState<{ mensaje: string; tipo: 'exito' | 'error' } | null>(null);
 
+  // Bebida fría o caliente: la sección se ve en categorías de bebidas o si el producto ya la tiene
+  const mostrarTemperatura = form.opcion_temperatura || esCategoriaBebida(categoriasAPI.find((c) => c.id === form.categoria_id)?.nombre);
+  const preciosDistintos = form.opcion_temperatura && !form.mismo_precio_temperatura;
+
   const productosFiltrados = useMemo(() => {
     return productos.filter(p => {
       const matchBusqueda = p.nombre.toLowerCase().includes(busqueda.toLowerCase()) || p.descripcion.toLowerCase().includes(busqueda.toLowerCase());
@@ -421,6 +448,10 @@ const GestionProductos = ({ incrustada = false }: GestionProductosProps) => {
     if (!form.precio_chico || form.precio_chico <= 0) err.precio_chico = 'El precio debe ser mayor a $0';
     if (form.precio_grande !== null && form.precio_grande <= 0) err.precio_grande = 'Debe ser mayor a $0';
     if (form.precio_grande !== null && form.precio_chico && form.precio_grande <= form.precio_chico) err.precio_grande = 'Debe ser mayor al precio chico';
+    if (form.opcion_temperatura && !form.mismo_precio_temperatura) {
+      if (!form.precio_frio_chico || form.precio_frio_chico <= 0) err.precio_frio_chico = 'Escribe el precio de la fría';
+      if (form.precio_grande !== null && (!form.precio_frio_grande || form.precio_frio_grande <= 0)) err.precio_frio_grande = 'Escribe el precio de la fría grande';
+    }
     if (!form.sabor) err.sabor = 'Selecciona un sabor';
     if (!form.tipo) err.tipo = 'Selecciona un tipo';
     setErroresForm(err); return Object.keys(err).length === 0;
@@ -456,6 +487,9 @@ const GestionProductos = ({ incrustada = false }: GestionProductosProps) => {
       sabor: p.sabor, tamano: p.tamano, tipo: p.tipo, activo: p.activo,
       marcar_nuevo: false,
       stock_online: p.stock_online || 0,
+      opcion_temperatura: p.opcion_temperatura,
+      mismo_precio_temperatura: p.precio_frio_chico === null,
+      precio_frio_chico: p.precio_frio_chico, precio_frio_grande: p.precio_frio_grande,
     });
     setErroresForm({}); setModoEdicion(true); setProductoEditando(p.id); setModalAbierto(true);
     cargarOpcionesCategoria(p.categoria_id);
@@ -473,6 +507,11 @@ const GestionProductos = ({ incrustada = false }: GestionProductosProps) => {
         imagenes: form.imagenes.length > 0 ? form.imagenes : null,
         ingredientes: form.ingredientes.length > 0 ? form.ingredientes : null,
         sabor: form.sabor, tamano: tamanoAuto, tipo: form.tipo,
+        // Bebida fría o caliente: sin la opción o con el mismo precio, el servidor borra los precios de la fría
+        opcion_temperatura: form.opcion_temperatura,
+        mismo_precio_temperatura: form.mismo_precio_temperatura,
+        precio_frio_chico: form.opcion_temperatura && !form.mismo_precio_temperatura ? form.precio_frio_chico : null,
+        precio_frio_grande: form.opcion_temperatura && !form.mismo_precio_temperatura && form.precio_grande !== null ? form.precio_frio_grande : null,
       };
       // Al editar no se mandan stock_online, es_nuevo ni popular: pisaban las
       // existencias y le quitaban «Nuevo» al producto (contrato §3.5). La
@@ -655,6 +694,11 @@ const GestionProductos = ({ incrustada = false }: GestionProductosProps) => {
                       <td className={clasesTabla.tdNumero}>
                         <p className="font-medium text-stone-900">{formatearPrecio(producto.precio_chico)}</p>
                         {producto.precio_grande && <p className="text-xs text-stone-500">Grande {formatearPrecio(producto.precio_grande)}</p>}
+                        {producto.opcion_temperatura && (
+                          <p className="text-xs text-stone-500">
+                            {producto.precio_frio_chico !== null ? `Fría ${formatearPrecio(producto.precio_frio_chico)}` : 'Fría o caliente'}
+                          </p>
+                        )}
                       </td>
                       <td className={`${clasesTabla.tdNumero} hidden md:table-cell`}>
                         {stock === 0 ? <Insignia tono="peligro">Agotado</Insignia>
@@ -901,7 +945,7 @@ const GestionProductos = ({ incrustada = false }: GestionProductosProps) => {
           {/* Precios */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label htmlFor="producto-precio-chico" className={ETIQUETA}>Precio chico o único</label>
+              <label htmlFor="producto-precio-chico" className={ETIQUETA}>{preciosDistintos ? 'Precio caliente (chico o único)' : 'Precio chico o único'}</label>
               <div className="relative">
                 <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-stone-400" aria-hidden="true">$</span>
                 <input id="producto-precio-chico" type="number" value={form.precio_chico || ''}
@@ -912,7 +956,7 @@ const GestionProductos = ({ incrustada = false }: GestionProductosProps) => {
               <ErrorCampo mensaje={erroresForm.precio_chico} />
             </div>
             <div>
-              <label htmlFor="producto-precio-grande" className={ETIQUETA}>Precio grande <span className={OPCIONAL}>(opcional)</span></label>
+              <label htmlFor="producto-precio-grande" className={ETIQUETA}>{preciosDistintos ? 'Precio caliente grande' : 'Precio grande'} <span className={OPCIONAL}>(opcional)</span></label>
               <div className="relative">
                 <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-stone-400" aria-hidden="true">$</span>
                 <input id="producto-precio-grande" type="number" value={form.precio_grande ?? ''}
@@ -923,6 +967,61 @@ const GestionProductos = ({ incrustada = false }: GestionProductosProps) => {
               <ErrorCampo mensaje={erroresForm.precio_grande} />
             </div>
           </div>
+
+          {/* Bebida fría o caliente: en categorías de bebidas (o si ya la tiene) */}
+          {mostrarTemperatura && (
+            <fieldset className="space-y-3 rounded-lg border border-stone-200 p-4">
+              <legend className="px-1 text-sm font-medium text-stone-700">Bebida fría o caliente</legend>
+              <label className="flex cursor-pointer items-start gap-3">
+                <input type="checkbox" checked={form.opcion_temperatura}
+                  onChange={(e) => { const activa = e.target.checked; setForm(p => ({ ...p, opcion_temperatura: activa, mismo_precio_temperatura: true, precio_frio_chico: null, precio_frio_grande: null })); setErroresForm(p => ({ ...p, precio_frio_chico: undefined, precio_frio_grande: undefined })); }}
+                  className="mt-0.5 h-4 w-4 rounded border-stone-300 accent-acento" />
+                <span className="text-sm text-stone-800">
+                  El cliente elige si la quiere fría o caliente
+                  <span className="block text-xs text-stone-500">Se vende como un solo producto; al pedir, el cliente escoge.</span>
+                </span>
+              </label>
+              {form.opcion_temperatura && (
+                <label className="flex cursor-pointer items-start gap-3">
+                  <input type="checkbox" checked={form.mismo_precio_temperatura}
+                    onChange={(e) => { const mismo = e.target.checked; setForm(p => ({ ...p, mismo_precio_temperatura: mismo, precio_frio_chico: mismo ? null : p.precio_frio_chico, precio_frio_grande: mismo ? null : p.precio_frio_grande })); setErroresForm(p => ({ ...p, precio_frio_chico: undefined, precio_frio_grande: undefined })); }}
+                    className="mt-0.5 h-4 w-4 rounded border-stone-300 accent-acento" />
+                  <span className="text-sm text-stone-800">
+                    Mismo precio fría y caliente
+                    <span className="block text-xs text-stone-500">Desactívalo para poner un precio distinto a la fría.</span>
+                  </span>
+                </label>
+              )}
+              {preciosDistintos && (
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div>
+                    <label htmlFor="producto-precio-frio" className={ETIQUETA}>Precio fría (chico o único)</label>
+                    <div className="relative">
+                      <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-stone-400" aria-hidden="true">$</span>
+                      <input id="producto-precio-frio" type="number" value={form.precio_frio_chico ?? ''}
+                        onChange={(e) => { setForm(p => ({ ...p, precio_frio_chico: e.target.value === '' ? null : parseFloat(e.target.value) || 0 })); if (erroresForm.precio_frio_chico) setErroresForm(p => ({ ...p, precio_frio_chico: undefined })); }}
+                        placeholder="0.00" min={0} step={5} aria-invalid={erroresForm.precio_frio_chico ? true : undefined}
+                        className={`${campo(erroresForm.precio_frio_chico)} h-9 w-full pl-7 tabular-nums`} />
+                    </div>
+                    <ErrorCampo mensaje={erroresForm.precio_frio_chico} />
+                  </div>
+                  {form.precio_grande !== null && (
+                    <div>
+                      <label htmlFor="producto-precio-frio-grande" className={ETIQUETA}>Precio fría grande</label>
+                      <div className="relative">
+                        <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-stone-400" aria-hidden="true">$</span>
+                        <input id="producto-precio-frio-grande" type="number" value={form.precio_frio_grande ?? ''}
+                          onChange={(e) => { setForm(p => ({ ...p, precio_frio_grande: e.target.value === '' ? null : parseFloat(e.target.value) || 0 })); if (erroresForm.precio_frio_grande) setErroresForm(p => ({ ...p, precio_frio_grande: undefined })); }}
+                          placeholder="0.00" min={0} step={5} aria-invalid={erroresForm.precio_frio_grande ? true : undefined}
+                          className={`${campo(erroresForm.precio_frio_grande)} h-9 w-full pl-7 tabular-nums`} />
+                      </div>
+                      <ErrorCampo mensaje={erroresForm.precio_frio_grande} />
+                    </div>
+                  )}
+                </div>
+              )}
+            </fieldset>
+          )}
 
           {/* Existencia (solo al crear) + tamaño automático */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

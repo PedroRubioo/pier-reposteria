@@ -60,6 +60,11 @@ export interface ProductoDetalleApi {
   rating_promedio: string;
   /** Total de reseñas aprobadas */
   reviews: number;
+  /** Bebida fría o caliente (p.*: llega desde la migración 013) */
+  opcion_temperatura?: boolean;
+  /** Precio de la fría si es distinto (NUMERIC como texto) */
+  precio_frio_chico?: string | null;
+  precio_frio_grande?: string | null;
 }
 
 /** Fila de `relacionados`: misma categoría, activos (4 al azar) */
@@ -139,6 +144,9 @@ const detalleDesdeCatalogo = (fila: ProductoApi): DetalleProducto => ({
     stock_online: fila.stock_online,
     rating_promedio: fila.rating,
     reviews: fila.reviews,
+    opcion_temperatura: fila.opcion_temperatura,
+    precio_frio_chico: fila.precio_frio_chico,
+    precio_frio_grande: fila.precio_frio_grande,
   },
   resenas: [],
   relacionados: [],
