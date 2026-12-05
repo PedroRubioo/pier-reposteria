@@ -1,4 +1,4 @@
-import { ClipboardList, ClipboardPen, LayoutDashboard, LayoutTemplate, MessagesSquare, Newspaper, Package, Receipt } from 'lucide-react';
+import { ClipboardList, ClipboardPen, LayoutDashboard, LayoutTemplate, Megaphone, MessagesSquare, Newspaper, Package, Receipt } from 'lucide-react';
 import type { AdminNavGrupo } from '../../components/admin/SidebarAdmin';
 import type { MigaAdmin } from '../../components/admin/EncabezadoAdmin';
 
@@ -22,6 +22,8 @@ export const gruposMenuEmpleado: AdminNavGrupo[] = [
     titulo: 'Tienda',
     items: [
       { name: 'Productos', path: '/empleado/productos', icon: Package },
+      // La misma página de gerencia y dirección (las temporadas siguen siendo de dirección)
+      { name: 'Promociones', path: '/empleado/promociones', icon: Megaphone },
       { name: 'Publicaciones', path: '/empleado/publicaciones', icon: Newspaper },
       // El mismo editor de dirección: la clienta pidió que también lo use el empleado
       { name: 'Editor del sitio', path: '/empleado/sitio', icon: LayoutTemplate },

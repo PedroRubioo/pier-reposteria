@@ -28,6 +28,7 @@ const MOSTRADOR: readonly string[] = [
   'src/comandas/DetalleComanda.tsx',
   'src/comandas/ImpresionComanda.tsx',
   'src/direccion/paginas/ProductosDireccion.tsx',
+  'src/Empleado/paginas/GestionPromociones.tsx',
   'src/direccion/paginas/AtencionClientes.tsx',
   'src/direccion/paginas/MiCuenta.tsx',
 ];
@@ -45,7 +46,6 @@ const GERENCIA: readonly string[] = [
   'src/gerencia/paginas/HoyGerencia.tsx',
   'src/gerencia/paginas/PlanProduccion.tsx',
   'src/comandas/OpcionesComandas.tsx',
-  'src/Empleado/paginas/GestionPromociones.tsx',
   ...[
     'DashboardDireccion', 'ReportesVentas', 'GestionUsuariosRoles', 'ActividadEquipo', 'Bitacora',
     'PrediccionDemanda', 'DemandaNoAtendida',

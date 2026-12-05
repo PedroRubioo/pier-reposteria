@@ -261,8 +261,9 @@ function AppRoutes() {
           <Route path="/empleado/comandas/:id" element={<DetalleComanda />} />
           <Route path="/empleado/comandas/:id/editar" element={<FormularioComanda />} />
           <Route path="/empleado/corte" element={<CorteDia />} />
-          {/* Tienda. Productos: Existencias · Productos (decide por el área) */}
+          {/* Tienda. Productos: Existencias · Productos · Categorías (decide por el área) */}
           <Route path="/empleado/productos" element={<ProductosDireccion />} />
+          <Route path="/empleado/promociones" element={<GestionPromociones />} />
           <Route path="/empleado/publicaciones" element={<GestionPublicaciones />} />
           <Route path="/empleado/sitio" element={<EditorSitio />} />
           {/* Clientes. Atención: Mensajes · Reembolsos · Quejas · Reseñas · Reportes (?tab=) */}
@@ -271,7 +272,6 @@ function AppRoutes() {
           <Route path="/empleado/cuenta" element={<MiCuenta />} />
           {/* Rutas reubicadas: se conservan como redirecciones */}
           <Route path="/empleado/categorias" element={<Navigate to="/empleado/productos" replace />} />
-          <Route path="/empleado/promociones" element={<Navigate to="/empleado/dashboard" replace />} />
           <Route path="/empleado/pagos" element={<Navigate to="/empleado/corte" replace />} />
           <Route path="/empleado/reportes" element={<Navigate to="/empleado/corte" replace />} />
           <Route path="/empleado/notificaciones" element={<Navigate to="/empleado/pedidos" replace />} />
