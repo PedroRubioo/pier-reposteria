@@ -76,6 +76,7 @@ export interface PastelForm extends Record<CampoPastel, string> {
 export interface GuardadoProducto {
   nombre: string;
   categoria: string | null;
+  tipo_producto: string | null;
   imagen_url: string | null;
   tamano_catalogo: 'chico' | 'grande';
   /** null si no llegó: solo quien cobra recibe montos */
@@ -315,6 +316,7 @@ export function formDesdeDetalle(d: DetalleComanda): FormComanda {
               guardado: {
                 nombre: item.nombre,
                 categoria: item.categoria,
+                tipo_producto: item.tipo_producto ?? null,
                 imagen_url: item.imagen_url,
                 tamano_catalogo: item.tamano_catalogo,
                 precio_unitario: item.precio_unitario,

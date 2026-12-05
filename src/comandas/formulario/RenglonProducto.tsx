@@ -46,6 +46,7 @@ export default function RenglonProducto({
 
   const nombre = producto?.nombre ?? renglon.guardado?.nombre ?? 'Producto no disponible';
   const categoria = producto?.categoria ?? renglon.guardado?.categoria ?? null;
+  const tipoProducto = producto ? (producto.tipo_producto ?? null) : (renglon.guardado?.tipo_producto ?? null);
   const imagen = producto?.imagen_url ?? renglon.guardado?.imagen_url ?? null;
   const precio = precioProducto(renglon, producto);
   const cantidad = leerEntero(renglon.cantidad);
@@ -79,8 +80,8 @@ export default function RenglonProducto({
             <h3 id={`${renglon.clave}-titulo`} className="line-clamp-2 break-words font-bold leading-snug text-stone-800">
               {nombre}
             </h3>
-            {esMesaDePostres(categoria) ? (
-              // La categoría explica por qué apareció la sección "Mesa de postres"
+            {esMesaDePostres(categoria, tipoProducto) ? (
+              // Explica por qué apareció la sección "Mesa de postres"
               <span className="mt-0.5 inline-block max-w-full truncate rounded-md bg-stone-100 px-2 py-0.5 align-top text-xs font-medium text-stone-700">
                 Mesa de postres
               </span>

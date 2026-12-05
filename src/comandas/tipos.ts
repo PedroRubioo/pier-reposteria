@@ -96,6 +96,8 @@ export interface ItemProducto {
   cantidad: number;
   producto_id: number | null;
   categoria: string | null;
+  /** Tipo del producto del catálogo ('Mesa de postres'…); falta en un backend anterior */
+  tipo_producto?: string | null;
   imagen_url: string | null;
   tamano_catalogo: 'chico' | 'grande';
   indicaciones: string | null;
@@ -217,6 +219,8 @@ export interface ProductoCatalogo {
   id: number;
   nombre: string;
   categoria: string;
+  /** Tipo del producto ('Mesa de postres'…); falta en un backend anterior */
+  tipo_producto?: string | null;
   precio_chico: string;
   precio_grande: string | null;
   imagen_url: string | null;

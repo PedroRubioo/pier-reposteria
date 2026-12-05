@@ -18,9 +18,17 @@ export function telefonoLegible(texto: string): string {
   return /^\d{10}$/.test(d) ? `${d.slice(0, 3)} ${d.slice(3, 6)} ${d.slice(6)}` : texto;
 }
 
-/** Los productos de esta categoría hacen aparecer la sección de colores de la mesa */
-export const esMesaDePostres = (categoria: string | null | undefined): boolean =>
-  categoria !== null && categoria !== undefined && normalizar(categoria) === 'mesa de postres';
+const esMesa = (texto: string | null | undefined): boolean =>
+  texto !== null && texto !== undefined && normalizar(texto) === 'mesa de postres';
+
+/**
+ * Los productos de mesa de postres hacen aparecer la sección de colores de la
+ * mesa. Desde el 5-dic-2026 ya no hay categoría «Mesa de postres» (la clienta
+ * dejó cinco categorías): esos productos llevan el tipo «Mesa de postres». La
+ * categoría se sigue aceptando por si vuelve a existir.
+ */
+export const esMesaDePostres = (categoria: string | null | undefined, tipoProducto?: string | null): boolean =>
+  esMesa(tipoProducto) || esMesa(categoria);
 
 /** '1 imagen', '3 imágenes' */
 export const plural = (n: number, singular: string, varios: string): string =>

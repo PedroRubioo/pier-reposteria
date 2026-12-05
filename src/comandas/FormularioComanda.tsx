@@ -576,8 +576,13 @@ function PaginaFormulario({ idRuta }: { idRuta: string | null }) {
   const fechaMinima = detalle && detalle.fecha_entrega < hoy ? detalle.fecha_entrega : hoy;
   const hora = form.hora_entrega.slice(0, 5);
 
-  const categoriaDe = (r: ProductoForm) => productosPorId.get(r.producto_id)?.categoria ?? r.guardado?.categoria ?? null;
-  const llevaMesa = form.renglones.some((r) => r.tipo === 'producto' && esMesaDePostres(categoriaDe(r)));
+  const esDeMesa = (r: ProductoForm): boolean => {
+    const producto = productosPorId.get(r.producto_id);
+    return producto
+      ? esMesaDePostres(producto.categoria, producto.tipo_producto)
+      : esMesaDePostres(r.guardado?.categoria, r.guardado?.tipo_producto);
+  };
+  const llevaMesa = form.renglones.some((r) => r.tipo === 'producto' && esDeMesa(r));
   const mostrarMesa = llevaMesa || COLORES_MESA.some((c) => form[c].trim() !== '');
 
   const numerosPastel = new Map<string, number>();
