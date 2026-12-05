@@ -11,8 +11,10 @@ import { useAreaPersonal } from '../../Empleado/turno/turno';
 // con la pestaña en ?tab= para poder enlazarla (p. ej.
 // /empleado/productos?tab=existencias&filtro=agotados desde Hoy). Las
 // pestañas dependen del área de la ruta:
-//   empleado            → Existencias · Productos (por defecto Existencias)
+//   empleado            → Existencias · Productos · Categorías (por defecto Existencias)
 //   gerencia, dirección → Productos · Existencias · Categorías (por defecto Productos)
+// El empleado también crea, edita y desactiva categorías (pedido de la
+// clienta, 4-dic-2026); el backend ya se lo permitía.
 // Cada pestaña va sin encabezado propio para que la página tenga un solo h1.
 
 type PestanaCatalogo = 'productos' | 'existencias' | 'categorias';
@@ -20,6 +22,7 @@ type PestanaCatalogo = 'productos' | 'existencias' | 'categorias';
 const PESTANAS_EMPLEADO: readonly OpcionPestana<PestanaCatalogo>[] = [
   { valor: 'existencias', etiqueta: 'Existencias' },
   { valor: 'productos', etiqueta: 'Productos' },
+  { valor: 'categorias', etiqueta: 'Categorías' },
 ];
 
 const PESTANAS_SUPERVISION: readonly OpcionPestana<PestanaCatalogo>[] = [
@@ -46,7 +49,7 @@ const ProductosDireccion = () => {
         titulo="Productos"
         subtitulo={
           esEmpleado
-            ? 'Existencias y catálogo de la tienda en línea.'
+            ? 'Existencias, productos y categorías de la tienda en línea.'
             : 'El catálogo de la tienda en línea: productos, precios, existencias y categorías.'
         }
       />
