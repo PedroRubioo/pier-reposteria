@@ -18,6 +18,18 @@ export interface MensajeContacto {
   mensaje: string;
   leido: boolean;
   created_at: string;
+  /** Última respuesta mandada desde el panel; null si aún no se responde */
+  respuesta?: string | null;
+  respondido_por_nombre?: string | null;
+  respondido_at?: string | null;
+  /** Tiene cuenta de cliente con ese correo: la respuesta también le llega como aviso */
+  tiene_cuenta?: boolean;
+}
+
+/** Por dónde le llegó la respuesta al cliente */
+export interface EntregasRespuesta {
+  correo: boolean;
+  aviso: boolean;
 }
 
 interface RespuestaServidor {
@@ -33,7 +45,8 @@ const encabezados = (): HeadersInit => ({
 async function pedir<T extends RespuestaServidor>(ruta: string, opciones: RequestInit, porDefecto: string): Promise<T> {
   let respuesta: Response;
   try {
-    respuesta = await fetch(`${API_URL}${ruta}`, { ...opciones, headers: encabezados() });
+    const json: HeadersInit = opciones.body ? { 'Content-Type': 'application/json' } : {};
+    respuesta = await fetch(`${API_URL}${ruta}`, { ...opciones, headers: { ...encabezados(), ...json } });
   } catch (error) {
     // Una petición cancelada (la página se cerró) no es un error de conexión
     if (error instanceof DOMException && error.name === 'AbortError') throw error;
@@ -44,7 +57,8 @@ async function pedir<T extends RespuestaServidor>(ruta: string, opciones: Reques
   return datos;
 }
 
-// Bandeja de mensajes de contacto (GET /api/contacto y PUT /api/contacto/:id/leer).
+// Bandeja de mensajes de contacto (GET /api/contacto, PUT /api/contacto/:id/leer
+// y POST /api/contacto/:id/responder).
 // Vive en la página de Atención a clientes y no en la pestaña: así la
 // pestaña Mensajes muestra cuántos hay sin leer aunque se vea otra.
 export function useMensajesContacto() {
@@ -106,11 +120,39 @@ export function useMensajesContacto() {
     [cargar],
   );
 
+  /**
+   * Manda la respuesta desde el servidor (correo y, si tiene cuenta, aviso);
+   * devuelve por dónde le llegó. Si no se pudo, lanza el motivo.
+   */
+  const responder = useCallback(
+    async (id: number, texto: string): Promise<EntregasRespuesta> => {
+      const datos = await pedir<RespuestaServidor & {
+        mensaje: { respuesta: string; respondido_at: string };
+        entregas: EntregasRespuesta;
+      }>(
+        `/api/contacto/${id}/responder`,
+        { method: 'POST', body: JSON.stringify({ respuesta: texto }) },
+        'No se pudo enviar la respuesta.',
+      );
+      setMensajes((lista) =>
+        lista.map((mensaje) =>
+          mensaje.id === id
+            ? { ...mensaje, leido: true, respuesta: datos.mensaje.respuesta, respondido_at: datos.mensaje.respondido_at }
+            : mensaje,
+        ),
+      );
+      // Trae quién respondió y reemplaza una lista pedida antes de responder
+      void cargar(true);
+      return datos.entregas;
+    },
+    [cargar],
+  );
+
   const recargar = useCallback(() => {
     void cargar();
   }, [cargar]);
 
   const sinLeer = mensajes.filter((mensaje) => !mensaje.leido).length;
 
-  return { mensajes, cargando, error, sinLeer, recargar, marcarLeido };
+  return { mensajes, cargando, error, sinLeer, recargar, marcarLeido, responder };
 }

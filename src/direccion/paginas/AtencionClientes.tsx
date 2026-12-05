@@ -53,6 +53,7 @@ const AtencionClientes = () => {
             error={bandeja.error}
             onReintentar={bandeja.recargar}
             onMarcarLeido={bandeja.marcarLeido}
+            onResponder={bandeja.responder}
           />
         )}
         {seccion === 'reembolsos' && <GestionReembolsos incrustada />}
