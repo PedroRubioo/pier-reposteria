@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
-import { DatabaseBackup, Download, FileDown, Play, RefreshCw, Trash2, Upload } from 'lucide-react';
+import { DatabaseBackup, Download, FileDown, Lock, Play, RefreshCw, Trash2, Upload } from 'lucide-react';
 import EncabezadoPagina from '../../components/admin/EncabezadoPagina';
 import Aviso from '../../components/admin/Aviso';
 import type { TonoAviso } from '../../components/admin/Aviso';
@@ -10,10 +10,14 @@ import EstadoVacio from '../../components/admin/EstadoVacio';
 import { clasesTabla } from '../../components/admin/clasesTabla';
 
 // Dirección → Sistema → Respaldos (/direccion/backups).
-//  - Automáticos: GitHub Actions corre pg_dump de toda la base cada día a las
-//    00:00 (hora del centro de México) y guarda cada respaldo 30 días
-//    (.github/workflows/backup-neon.yml: cron '0 6 * * *', retention-days 30).
-//    La lista se pide al abrir la página.
+//  - Automáticos: GitHub Actions corre pg_dump de toda la base dos veces al
+//    día (00:00 y 12:00, hora del centro de México), lo restaura en una base
+//    de prueba, lo cifra y lo guarda 90 días (.github/workflows/backup-neon.yml).
+//    La lista se pide al abrir la página; el servidor manda además cómo van los
+//    automáticos para avisar aquí si fallan o si GitHub apagó la programación.
+//    Los cifrados se descargan ya descifrados como .sql (el servidor tiene la
+//    llave); los de antes del 5-dic-2026, y cualquiera si falta la llave en el
+//    servidor, llegan como .zip.
 //  - Por tablas: descarga un .sql con los INSERT de las tablas de core elegidas.
 //  - Restaurar: el servidor solo ejecuta INSERT INTO core.<tabla> (y BEGIN,
 //    COMMIT, SET); cualquier otra cosa la rechaza con 400 y aquí se explica.
@@ -22,17 +26,29 @@ const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 const SIN_CONEXION = 'No hay conexión con el servidor. Revisa tu internet e inténtalo de nuevo.';
 
 /** Los mismos valores del workflow backup-neon.yml */
-const HORA_RESPALDO = '00:00';
-const DIAS_QUE_SE_GUARDAN = 30;
+const HORAS_RESPALDO = '00:00 y 12:00';
+const DIAS_QUE_SE_GUARDAN = 90;
 
-/** El servidor publica el respaldo en GitHub unos 30 s después de pedirlo */
-const ESPERA_RESPALDO_MS = 35000;
+/** El respaldo se crea, se prueba y se cifra: tarda unos 3 minutos en aparecer */
+const ESPERA_RESPALDO_MS = 210000;
+
+/** Se hace cada 12 h; con 26 h sin uno nuevo ya se perdieron dos seguidos */
+const HORAS_SIN_RESPALDO_PARA_AVISAR = 26;
 
 interface Respaldo {
   id: number;
   nombre: string;
   creado: string;
   tamaño: string;
+  /** Cifrado en GitHub (desde el 5-dic-2026) */
+  cifrado?: boolean;
+}
+
+interface EstadoAutomatico {
+  programacion_activa: boolean;
+  en_curso: boolean;
+  ultima: { resultado: string | null; fecha: string; url: string } | null;
+  ultimo_exito: string | null;
 }
 
 interface Tabla {
@@ -92,12 +108,17 @@ async function pedirJson(ruta: string, opciones: RequestInit = {}): Promise<Reco
   return esObjeto(datos) ? datos : {};
 }
 
-async function descargar(ruta: string, nombreArchivo: string, opciones: RequestInit = {}): Promise<void> {
-  const blob = await (await pedir(ruta, opciones)).blob();
+async function descargar(
+  ruta: string,
+  nombreArchivo: string | ((tipo: string) => string),
+  opciones: RequestInit = {},
+): Promise<void> {
+  const respuesta = await pedir(ruta, opciones);
+  const blob = await respuesta.blob();
   const url = URL.createObjectURL(blob);
   const enlace = document.createElement('a');
   enlace.href = url;
-  enlace.download = nombreArchivo;
+  enlace.download = typeof nombreArchivo === 'string' ? nombreArchivo : nombreArchivo(respuesta.headers.get('Content-Type') ?? '');
   enlace.click();
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
@@ -115,9 +136,82 @@ function tamanoLegible(texto: string): string {
 
 const registrosTexto = (n: number): string => (n === 1 ? '1 registro' : `${NUMERO.format(n)} registros`);
 
+const FECHA_HORA = new Intl.DateTimeFormat('es-MX', {
+  timeZone: 'America/Mexico_City',
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+
+const fechaHora = (iso: string): string => FECHA_HORA.format(new Date(iso));
+
+const RESULTADOS_FALLIDOS = ['failure', 'timed_out', 'startup_failure', 'action_required'];
+
+function leerEstadoAutomatico(valor: unknown): EstadoAutomatico | null {
+  if (!esObjeto(valor) || typeof valor.programacion_activa !== 'boolean') return null;
+  const ultima = esObjeto(valor.ultima) && typeof valor.ultima.fecha === 'string' && typeof valor.ultima.url === 'string'
+    ? {
+        resultado: typeof valor.ultima.resultado === 'string' ? valor.ultima.resultado : null,
+        fecha: valor.ultima.fecha,
+        url: valor.ultima.url,
+      }
+    : null;
+  return {
+    programacion_activa: valor.programacion_activa,
+    en_curso: valor.en_curso === true,
+    ultima,
+    ultimo_exito: typeof valor.ultimo_exito === 'string' ? valor.ultimo_exito : null,
+  };
+}
+
+interface ProblemaRespaldos {
+  tono: TonoAviso;
+  titulo: string;
+  texto: string;
+  url: string | null;
+}
+
+/** Qué decir si los automáticos no están funcionando; null si todo va bien */
+function problemaDe(estado: EstadoAutomatico | null, ahora: number): ProblemaRespaldos | null {
+  if (!estado) return null;
+  const ultimoBueno = estado.ultimo_exito
+    ? ` El último que salió bien es del ${fechaHora(estado.ultimo_exito)}.`
+    : ' No hay ninguno reciente que haya salido bien.';
+  if (!estado.programacion_activa) {
+    return {
+      tono: 'error',
+      titulo: 'Los respaldos automáticos están apagados',
+      texto: `GitHub apaga la programación cuando el repositorio pasa 60 días sin cambios. «Respaldar ahora» la vuelve a encender.${ultimoBueno}`,
+      url: null,
+    };
+  }
+  if (estado.ultima?.resultado && RESULTADOS_FALLIDOS.includes(estado.ultima.resultado)) {
+    return {
+      tono: 'error',
+      titulo: 'El último respaldo automático falló',
+      texto: `Falló el ${fechaHora(estado.ultima.fecha)}.${ultimoBueno} En GitHub se abrió un aviso con el detalle.`,
+      url: estado.ultima.url,
+    };
+  }
+  const horasSinRespaldo = estado.ultimo_exito ? (ahora - Date.parse(estado.ultimo_exito)) / 3600000 : Infinity;
+  if (horasSinRespaldo > HORAS_SIN_RESPALDO_PARA_AVISAR && !estado.en_curso) {
+    return {
+      tono: 'aviso',
+      titulo: 'No hay respaldos recientes',
+      texto: `Se esperaba uno cada 12 horas.${ultimoBueno}`,
+      url: null,
+    };
+  }
+  return null;
+}
+
 export default function Backups() {
   // Respaldos automáticos
   const [respaldos, setRespaldos] = useState<Respaldo[] | null>(null);
+  const [automatico, setAutomatico] = useState<EstadoAutomatico | null>(null);
   const [errorLista, setErrorLista] = useState<string | null>(null);
   const [cargandoLista, setCargandoLista] = useState(true);
   const [generando, setGenerando] = useState(false);
@@ -151,6 +245,7 @@ export default function Backups() {
       const lista = Array.isArray(datos.backups) ? (datos.backups as Respaldo[]) : [];
       // Los id de GitHub crecen con el tiempo: el más nuevo primero
       setRespaldos([...lista].sort((a, b) => b.id - a.id));
+      setAutomatico(leerEstadoAutomatico(datos.automatico));
     } catch (error) {
       setErrorLista(mensajeDe(error));
     } finally {
@@ -193,7 +288,10 @@ export default function Backups() {
   const descargarRespaldo = async (respaldo: Respaldo) => {
     setDescargandoId(respaldo.id);
     try {
-      await descargar(`/api/backups/download/${respaldo.id}`, `${respaldo.nombre}.zip`);
+      // Los cifrados llegan descifrados como .sql; los demás, como .zip
+      await descargar(`/api/backups/download/${respaldo.id}`, (tipo) =>
+        tipo.includes('sql') ? `${respaldo.nombre}.sql` : `${respaldo.nombre}.zip`,
+      );
     } catch (error) {
       avisar('error', `No se pudo descargar el respaldo: ${mensajeDe(error)}`);
     } finally {
@@ -278,6 +376,7 @@ export default function Backups() {
   };
 
   const ultimo = respaldos?.[0];
+  const problema = problemaDe(automatico, Date.now());
 
   return (
     <div className="space-y-6">
@@ -294,9 +393,11 @@ export default function Backups() {
               Respaldos automáticos
             </h2>
             <p className="mt-1 text-sm text-stone-500">
-              Copia completa de la base, todos los días a las {HORA_RESPALDO} (hora del centro de México). Cada copia se guarda{' '}
-              {DIAS_QUE_SE_GUARDAN} días.
+              Copia completa de la base dos veces al día, a las {HORAS_RESPALDO} (hora del centro de México). Antes de
+              guardarse se prueba restaurándola en una base aparte y se cifra; cada copia se guarda {DIAS_QUE_SE_GUARDAN}{' '}
+              días.
               {ultimo && <> Última: {ultimo.creado}.</>}
+              {automatico?.en_curso && <> Hay un respaldo en proceso.</>}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -308,6 +409,21 @@ export default function Backups() {
             </Boton>
           </div>
         </div>
+
+        {!errorLista && problema && (
+          <div className="px-5 pt-5">
+            <Aviso tono={problema.tono} titulo={problema.titulo}>
+              <p>{problema.texto}</p>
+              {problema.url && (
+                <p className="mt-1">
+                  <a href={problema.url} target="_blank" rel="noreferrer" className="font-medium underline">
+                    Ver el detalle en GitHub
+                  </a>
+                </p>
+              )}
+            </Aviso>
+          </div>
+        )}
 
         {errorLista && (
           <div className="p-5">
@@ -336,7 +452,7 @@ export default function Backups() {
           <EstadoVacio
             icono={DatabaseBackup}
             titulo="Aún no hay respaldos guardados"
-            descripcion="El primero aparecerá después de las 00:00, o usa «Respaldar ahora»."
+            descripcion="El primero aparecerá después de las 00:00 o de las 12:00, o usa «Respaldar ahora»."
           />
         )}
 
@@ -358,7 +474,12 @@ export default function Backups() {
                   <tr key={respaldo.id} className={clasesTabla.fila}>
                     <td className={`${clasesTabla.tdPrincipal} whitespace-nowrap`}>{respaldo.creado}</td>
                     <td className={clasesTabla.tdNumero}>{tamanoLegible(respaldo.tamaño)}</td>
-                    <td className={`${clasesTabla.td} hidden font-mono text-xs text-stone-500 sm:table-cell`}>{respaldo.nombre}</td>
+                    <td className={`${clasesTabla.td} hidden font-mono text-xs text-stone-500 sm:table-cell`}>
+                      <span className="inline-flex items-center gap-1.5">
+                        {respaldo.cifrado && <Lock size={12} className="flex-shrink-0 text-oliva-700" aria-label="Cifrado" />}
+                        {respaldo.nombre}
+                      </span>
+                    </td>
                     <td className="px-4 py-2">
                       <div className="flex justify-end gap-2">
                         <Boton

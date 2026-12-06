@@ -1,40 +1,211 @@
 name: Backup Neon DB
 
+# Respaldo completo de la base de Neon: pg_dump de la base entera (todos los
+# esquemas y todas las tablas; las tablas nuevas entran solas).
+#
+# Medidas de seguridad:
+#  - Postgres 17 desde la imagen oficial de Docker: ya no depende del apt del
+#    runner (el paso de apt-key dejó de funcionar el 12-nov-2026).
+#  - Se revisa el respaldo y se RESTAURA completo en un Postgres 17 limpio;
+#    si algo no entra, el respaldo se marca como fallido.
+#  - El repositorio es público: nada se sube en claro. Se cifra con AES-256-GCM
+#    (.github/respaldos/cifrado.mjs) y se comprueba que se puede descifrar.
+#  - En los registros públicos solo salen totales, nunca datos ni conteos.
+#  - Si falla, se abre un issue (le llega un correo al dueño del repositorio);
+#    cuando vuelve a funcionar, se cierra solo.
+#  - Cada respaldo se guarda 90 días (el máximo de GitHub).
+
 on:
   schedule:
-    - cron: '0 6 * * *'   # Una vez al dia a las 6:00 AM UTC (12:00 AM Mexico)
+    - cron: '0 6 * * *'    # 00:00 hora del centro de México
+    - cron: '0 18 * * *'   # 12:00 hora del centro de México
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/backup-neon.yml'
+      - '.github/respaldos/**'
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: respaldo-neon
+  cancel-in-progress: false
 
 jobs:
   backup:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      IMAGEN_PG: postgres:17
+      PGPASSWORD: prueba-local
+    services:
+      prueba:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: prueba-local
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 30
     steps:
-      - name: Agregar repositorio PostgreSQL 17
+      - name: Descargar scripts de respaldo
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/respaldos
+          persist-credentials: false
+
+      - name: Preparar Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Preparar Postgres 17
         run: |
-          sudo sh -c 'echo "deb http://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" > /etc/apt/sources.list.d/pgdg.list'
-          wget --quiet -O - https://www.postgresql.org/media/keys/ACCC4CF8.asc | sudo apt-key add -
-          sudo apt-get update
+          for intento in 1 2 3; do
+            docker pull --quiet "$IMAGEN_PG" && break
+            [ "$intento" = 3 ] && { echo "::error::No se pudo bajar la imagen $IMAGEN_PG"; exit 1; }
+            sleep 15
+          done
+          docker run --rm "$IMAGEN_PG" pg_dump --version
 
-      - name: Instalar PostgreSQL 17
-        run: sudo apt-get install -y postgresql-client-17
-
-      - name: Usar pg_dump 17
-        run: |
-          sudo update-alternatives --install /usr/bin/pg_dump pg_dump /usr/lib/postgresql/17/bin/pg_dump 100
-          sudo update-alternatives --set pg_dump /usr/lib/postgresql/17/bin/pg_dump
-
-      - name: Verificar version
-        run: pg_dump --version
-
-      - name: Crear backup
+      - name: Crear respaldo
         env:
           DB_URL: ${{ secrets.NEON_DATABASE_URL }}
         run: |
-          pg_dump "$DB_URL" > backup-$(date +%Y%m%d-%H%M%S).sql
+          set -euo pipefail
+          [ -n "$DB_URL" ] || { echo "::error::Falta el secreto NEON_DATABASE_URL"; exit 1; }
+          FECHA=$(TZ=America/Mexico_City date +%Y%m%d-%H%M%S)
+          echo "FECHA=$FECHA" >> "$GITHUB_ENV"
+          mkdir -p trabajo salida
+          # Formato custom: comprimido y restaurable por partes con pg_restore
+          docker run --rm --network host -e DB_URL "$IMAGEN_PG" \
+            sh -c 'pg_dump --format=custom --compress=9 --dbname="$DB_URL"' > trabajo/respaldo.dump
+          # Copia en SQL plano (misma foto de la base), comprimida
+          docker run --rm -v "$PWD/trabajo:/w" "$IMAGEN_PG" pg_restore --file=- /w/respaldo.dump | gzip -9 > trabajo/respaldo.sql.gz
+          echo "Respaldo creado: $(du -h trabajo/respaldo.dump | cut -f1) (custom) y $(du -h trabajo/respaldo.sql.gz | cut -f1) (SQL comprimido)"
 
-      - name: Subir backup
+      - name: Revisar el respaldo
+        run: |
+          set -euo pipefail
+          [ "$(stat -c %s trabajo/respaldo.dump)" -gt 10240 ] || { echo "::error::El respaldo pesa menos de 10 KB"; exit 1; }
+          docker run --rm -v "$PWD/trabajo:/w" "$IMAGEN_PG" pg_restore --list /w/respaldo.dump > trabajo/contenido.txt
+          TABLAS=$(grep -c ' TABLE DATA ' trabajo/contenido.txt || true)
+          [ "$TABLAS" -gt 0 ] || { echo "::error::El respaldo no trae datos de ninguna tabla"; exit 1; }
+          gzip -dc trabajo/respaldo.sql.gz | tail -n 20 | grep -q 'PostgreSQL database dump complete' \
+            || { echo "::error::La copia SQL quedó incompleta"; exit 1; }
+          echo "TABLAS=$TABLAS" >> "$GITHUB_ENV"
+          echo "Índice del respaldo correcto: $TABLAS tablas con datos"
+
+      - name: Probar la restauración en una base limpia
+        env:
+          DB_URL: ${{ secrets.NEON_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          pg() { docker run --rm -i --network host -e PGPASSWORD -e DB_URL -v "$PWD/trabajo:/w" "$IMAGEN_PG" "$@"; }
+          pg createdb --host=127.0.0.1 --username=postgres restaurada
+          # Sin dueños ni permisos: los roles de Neon no existen en la base de prueba
+          pg pg_restore --host=127.0.0.1 --username=postgres --dbname=restaurada \
+            --no-owner --no-privileges --exit-on-error /w/respaldo.dump
+          CONTEO="SELECT table_schema || '.' || table_name || ' ' ||
+            (xpath('/row/n/text()', query_to_xml(format('SELECT count(*) AS n FROM %I.%I', table_schema, table_name), false, true, '')))[1]::text
+            FROM information_schema.tables
+            WHERE table_type = 'BASE TABLE' AND table_schema NOT IN ('pg_catalog', 'information_schema')
+            ORDER BY 1"
+          pg psql --host=127.0.0.1 --username=postgres --dbname=restaurada -At -v ON_ERROR_STOP=1 -c "$CONTEO" > trabajo/restaurada.txt
+          pg sh -c 'psql "$DB_URL" -At -v ON_ERROR_STOP=1 -c "$1"' _ "$CONTEO" > trabajo/origen.txt
+          # comm necesita los dos archivos ordenados igual
+          export LC_ALL=C
+          sort -o trabajo/restaurada.txt trabajo/restaurada.txt
+          sort -o trabajo/origen.txt trabajo/origen.txt
+          FALTAN=$(comm -23 <(cut -d' ' -f1 trabajo/origen.txt) <(cut -d' ' -f1 trabajo/restaurada.txt))
+          if [ -n "$FALTAN" ]; then
+            echo "::error::Tablas que no quedaron en la restauración: $(echo $FALTAN)"
+            exit 1
+          fi
+          FILAS=$(awk '{ s += $2 } END { print s + 0 }' trabajo/restaurada.txt)
+          [ "$FILAS" -gt 0 ] || { echo "::error::La base restaurada quedó vacía"; exit 1; }
+          # Si alguien escribió en la tienda durante el respaldo, el conteo de
+          # Neon puede ir un poco adelante: se avisa, no se falla
+          DISTINTAS=$(comm -3 trabajo/origen.txt trabajo/restaurada.txt | awk '{print $1}' | sort -u | tr '\n' ' ')
+          [ -z "$DISTINTAS" ] || echo "::warning::Tablas con cambios durante el respaldo: $DISTINTAS"
+          echo "Restauración correcta: $(wc -l < trabajo/restaurada.txt) tablas"
+
+      - name: Cifrar y comprobar
+        env:
+          BACKUP_ENCRYPTION_KEY: ${{ secrets.BACKUP_ENCRYPTION_KEY }}
+        run: |
+          set -euo pipefail
+          CIFRADO=.github/respaldos/cifrado.mjs
+          for archivo in respaldo.dump respaldo.sql.gz; do
+            destino="salida/${archivo/respaldo/respaldo-$FECHA}.enc"
+            node "$CIFRADO" cifrar "trabajo/$archivo" "$destino"
+            node "$CIFRADO" descifrar "$destino" trabajo/comprobacion
+            cmp -s "trabajo/$archivo" trabajo/comprobacion || { echo "::error::El archivo cifrado no regresa igual"; exit 1; }
+            rm -f trabajo/comprobacion
+          done
+          SHA_DUMP=$(sha256sum trabajo/respaldo.dump | cut -d' ' -f1)
+          SHA_SQL=$(sha256sum trabajo/respaldo.sql.gz | cut -d' ' -f1)
+          VERSION=$(docker run --rm "$IMAGEN_PG" pg_dump --version)
+          cat > salida/manifiesto.json <<EOF
+          {
+            "fecha": "$FECHA",
+            "zona": "America/Mexico_City",
+            "pg_dump": "$VERSION",
+            "tablas_con_datos": $TABLAS,
+            "restauracion_probada": true,
+            "cifrado": "AES-256-GCM, llave scrypt de BACKUP_ENCRYPTION_KEY (formato PIERBK01)",
+            "sha256_sin_cifrar": {
+              "respaldo-$FECHA.dump": "$SHA_DUMP",
+              "respaldo-$FECHA.sql.gz": "$SHA_SQL"
+            }
+          }
+          EOF
+          rm -rf trabajo
+          ls -l salida
+
+      - name: Guardar respaldo cifrado
         uses: actions/upload-artifact@v4
         with:
-          name: neon-backup-${{ github.run_id }}
-          path: backup-*.sql
-          retention-days: 30
+          name: neon-backup-cifrado-${{ github.run_id }}
+          path: salida/
+          retention-days: 90
+          compression-level: 0
+          if-no-files-found: error
+
+      - name: Avisar que el respaldo falló
+        if: failure()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const titulo = 'El respaldo automático de la base falló';
+            const ejecucion = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const { data } = await github.rest.issues.listForRepo({ ...context.repo, state: 'open', per_page: 50 });
+            const abierto = data.find((i) => i.title === titulo && !i.pull_request);
+            if (abierto) {
+              await github.rest.issues.createComment({ ...context.repo, issue_number: abierto.number, body: `Volvió a fallar: ${ejecucion}` });
+            } else {
+              await github.rest.issues.create({
+                ...context.repo,
+                title: titulo,
+                body: `El respaldo no se guardó. Revisa la ejecución: ${ejecucion}\n\nEste aviso se cierra solo cuando un respaldo vuelve a salir bien.`,
+              });
+            }
+
+      - name: Cerrar el aviso de falla
+        if: success()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const titulo = 'El respaldo automático de la base falló';
+            const ejecucion = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const { data } = await github.rest.issues.listForRepo({ ...context.repo, state: 'open', per_page: 50 });
+            for (const issue of data.filter((i) => i.title === titulo && !i.pull_request)) {
+              await github.rest.issues.createComment({ ...context.repo, issue_number: issue.number, body: `Ya funciona: ${ejecucion}` });
+              await github.rest.issues.update({ ...context.repo, issue_number: issue.number, state: 'closed' });
+            }
