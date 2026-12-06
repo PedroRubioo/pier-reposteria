@@ -55,13 +55,13 @@ jobs:
           --health-retries 30
     steps:
       - name: Descargar scripts de respaldo
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           sparse-checkout: .github/respaldos
           persist-credentials: false
 
       - name: Preparar Node 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
 
@@ -170,7 +170,7 @@ jobs:
           ls -l salida
 
       - name: Guardar respaldo cifrado
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: neon-backup-cifrado-${{ github.run_id }}
           path: salida/
@@ -180,7 +180,7 @@ jobs:
 
       - name: Avisar que el respaldo falló
         if: failure()
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           script: |
             const titulo = 'El respaldo automático de la base falló';
@@ -199,7 +199,7 @@ jobs:
 
       - name: Cerrar el aviso de falla
         if: success()
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           script: |
             const titulo = 'El respaldo automático de la base falló';
